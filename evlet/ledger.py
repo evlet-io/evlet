@@ -1,22 +1,7 @@
 """Ledger models (Meta.ledger = True) and named transaction locks (Session.lock). See docs/guides/ledger.md.
 
-A ledger model is a lean table that trusted Python writes: an integer `id` the database assigns in
-insert order, then the declared columns, and nothing else (no standard name and title, no record
-times, no public surface). It computes nothing; rows are stored as given.
-
-    class PointMove(Model):
-        member = Link("Member")
-        points = Decimal(scale=2, required=True)
-
-        class Meta:
-            ledger = True
-            append_only = True          # database triggers refuse UPDATE and DELETE
-            timestamps = None           # "created", "modified" or "both"
-            indexes = [("member",)]     # composite and unique indexes, as on any model
-
-This module checks the declaration when the class is created, describes the options for the saved
-schema, and holds the append-only triggers and the lock keys. Session (evlet/database.py) does the
-reads and writes; migrations (evlet/migrations.py) create the tables.
+A ledger table holds an `id` in insert order and the declared columns, nothing else. Trusted Python writes it,
+and it computes nothing. Session (evlet/database.py) reads and writes it.
 """
 
 from datetime import datetime, timezone
@@ -25,8 +10,7 @@ import json
 from . import qb
 from .models import build_step
 
-# Field types a ledger model may declare, matched exactly (a subclass such as State, LongText, Email or
-# Duration is a different type).
+# Field types a ledger model may declare, matched exactly: subclasses such as State or Email do not count.
 FIELD_TYPES = ('Text', 'Integer', 'Decimal', 'Currency', 'Percent', 'Boolean', 'Date', 'DateTime', 'Select', 'Link')
 # Meta options a ledger model may set; every other option belongs to records and their screens.
 META = frozenset(('ledger', 'append_only', 'activity', 'timestamps', 'indexes', 'period', 'period_scope', 'api', 'measures',
@@ -167,8 +151,7 @@ def now():
 # Append-only tables
 
 def add_triggers(connection, table):
-    """Refuse UPDATE and DELETE on a ledger table, so also REPLACE and upsert updates, as the
-    evlet_audit and evlet_activity tables do. Idempotent."""
+    """Refuse UPDATE and DELETE on a ledger table, so also REPLACE and upsert updates. Idempotent."""
     connection.make_append_only(table, f'{table} {APPEND_ONLY}')
 
 
@@ -184,8 +167,7 @@ def has_triggers(connection, table):
 # Transaction locks
 
 class LockTimeout(RuntimeError):
-    """tx.lock() waited longer than its timeout: another transaction holds one of the keys. The
-    transaction rolls back; try again."""
+    """tx.lock() waited past its timeout because another transaction holds a key. The transaction rolls back."""
 
     def __init__(self, message='Another transaction is busy with the same records; try again'):
         super().__init__(message)
@@ -212,8 +194,9 @@ def lock_key(key):
 
 
 def lock_hash(key):
-    """The signed 64-bit number a database adapter locks for a key (connection.lock). Stable across processes and releases; two keys
-    that share a number only make a writer wait, they never let two writers in at once."""
+    """The signed 64-bit number connection.lock takes for a key; stable across processes and releases.
+
+    Two keys sharing a number only make a writer wait; they never let two writers in at once."""
     return int.from_bytes(hashlib.blake2b(lock_key(key).encode('utf-8'), digest_size=8).digest(), 'big', signed=True)
 
 
@@ -228,9 +211,8 @@ def lock_timeout(value):
 # Review
 
 def describe(database):
-    """One dict per ledger model of a database: `model`, `table`, `rows`, `append_only`, `activity` ("off",
-    "on" or "tamper evident"), `timestamps` and `period` (the field name, with " per <scope>" when scoped).
-    Read in one snapshot; `evlet ledger list` prints it."""
+    """One dict per ledger model: `model`, `table`, `rows`, `append_only`, `activity` ("off", "on" or
+    "tamper evident"), `timestamps` and `period` (the field, with " per <scope>" when scoped). One snapshot."""
     from .models import identifier
     registry = database.registry
     models = [(name, model) for name, model in registry.models.items() if is_ledger(model)]

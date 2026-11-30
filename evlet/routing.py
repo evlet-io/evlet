@@ -154,8 +154,8 @@ class Docs:
 
 @dataclass(frozen=True)
 class ApiScope:
-    """What a frontend may call from a sub-host: records of models, the named (Model, action) pairs (also
-    moves by rule key), service endpoints, and the extra record routes listed in extras."""
+    """What a frontend may call from a sub-host: model records, named (Model, action) pairs (moves by rule key),
+    service endpoints and the record routes listed in extras."""
     name: str
     models: tuple = ()
     actions: tuple = ()
@@ -298,8 +298,9 @@ class RouteTable:
         return 'desk' if root is None else self._frontends[root].auth or 'public'
 
     def public(self, host):
-        """Whether host is a public sub-host: its root frontend has auth=None. Such a host serves only the
-        site's own files and the public service endpoints its API scopes list; every Evlet path is 404."""
+        """Whether host is a public sub-host (root frontend with auth=None).
+
+        It serves only its own files and the public endpoints its API scopes list; every Evlet path is 404."""
         root = self._subs.get(host_name(host))
         return root is not None and self._frontends[root].auth is None and self._known(host)
 
@@ -528,8 +529,9 @@ SITE = re.compile(r'[a-z][a-z0-9_-]{0,62}')
 
 
 def target_error(table, host, target, sites=None):
-    """Why table can't add host serving target from data, or None. target is a frontend id ("app.frontend")
-    of a static or server frontend, or a site name from sites ({name: (Frontend, dist folder or None)})."""
+    """Why table can't add host serving target from data, or None.
+
+    target is a frontend id ("app.frontend") or a site name from sites ({name: (Frontend, dist folder or None)})."""
     if not isinstance(host, str) or not HOSTNAME.fullmatch(host) or '..' in host or '.' not in host:
         return f'{host!r} is not a lowercase hostname such as www.example.com'
     if (table.primary is None) != host.endswith('.localhost'):
@@ -556,10 +558,9 @@ def target_error(table, host, target, sites=None):
 def with_hosts(table, entries, sites=None):
     """The code table plus sub-hosts from data: entries are (host, target) pairs (evlet.hosts reads them).
 
-    Returns (table, problems). An entry the table can't serve is skipped and named in problems as
-    (host, reason); it never fails. routes.py wins a clash. A data host leaves its frontend's paths on
-    the primary host as they are, like Host(..., also_on_primary=True), so a change never moves a path.
-    sites maps a site name to (Frontend, dist folder or None) for targets that name a site."""
+    Returns (table, problems): an entry the table can't serve is skipped and listed as (host, reason). routes.py
+    wins a clash. A data host keeps its frontend's paths on the primary host, so a change never moves a path.
+    sites maps a site name to (Frontend, dist folder or None)."""
     subs, frontends, dists, scopes = dict(table._subs), dict(table._frontends), dict(table._dists), dict(table._scopes)
     rows, data, problems = list(table._rows), [], []
     for host, target in entries:

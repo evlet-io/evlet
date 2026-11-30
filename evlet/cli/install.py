@@ -30,15 +30,17 @@ def recover(path, *, restoring=False):
     actual = database_state(path / 'data/database.sqlite3')
     if actual not in (value['before'], value['after']):
         raise ValueError('Interrupted installation cannot be recovered automatically; database does not match either recorded state')
-    # Old journals never recorded the side generation. Even a new main can survive a power failure
-    # while a preceding side rename does not, until the directory fsync has completed.
+    # This journal has no side generation: a new main file may survive a power failure while an earlier
+    # side rename does not, until the directory fsync completes.
     if not restoring:
         raise ValueError('Interrupted legacy installation may have mixed database files. Run evlet restore with a matching backup')
 
 
 def publish_set(path, stage, after):
-    """Publish a database generation with durable, replayable intent. Keep the complete staged generation
-    until every live file and apps.lock are durable, so any interrupted rename can be safely retried."""
+    """Publish a database generation with durable, replayable intent.
+
+    The staged generation is kept until every live file and apps.lock are durable, so an interrupted rename can
+    be retried."""
     data = path / 'data'
     directory = Path(tempfile.mkdtemp(prefix='.publish-', dir=data))
     journal = path / '.install-journal.json'
@@ -172,9 +174,7 @@ def install(root, name, *, app_name=None, app_names=(), trust=False, confirm=Non
                 snapshot_set(database, backup)
                 snapshot_set(backup, stage)
             app, schedules = build_instance(config, path, packages, database_path=stage, storage_path=Path(directory) / 'private')
-            # A backup of the current database is written above before any migration runs, including DropField.
-            # An app new to this instance gets its tables from its models, as on a first install; its migrations are
-            # recorded without running. Changes after that need a migration (evlet makemigration).
+            # An app new to this instance gets its tables from its models; its migrations are recorded without running.
             from ..migrations import migrate
             new_apps = [new_app(app, package.name) for package in packages if package.name not in before['apps']]
             applied = migrate(app.database, app.database.migrations, recompute_posted=recompute_posted, allow_destructive=allow_destructive,
@@ -231,11 +231,10 @@ def migration_label(name):
 
 
 def plan(root, name, *, trust=False, confirm=None, label='changes'):
-    """What `migrate` would do to an instance, worked out on a copy of its database.
+    """What `migrate` would do to an instance, worked out on a temporary copy of its database.
 
-    Returns (MigrationPlan, {app: (suggested migration name, Python or '')}, packages, pending framework
-    steps). Nothing in the
-    instance is written: the apps are built against a temporary copy that is deleted afterwards."""
+    Returns (MigrationPlan, {app: (suggested migration name, Python or '')}, packages, pending framework steps).
+    Writes nothing to the instance."""
     path = child(root, 'instances', name)
     if not path.is_dir():
         raise ValueError(f'Instance does not exist: {name}')

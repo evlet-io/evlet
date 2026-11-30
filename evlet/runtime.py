@@ -1,10 +1,7 @@
 """Bounded, process-wide HTTP work with a short waiting queue per lane; no executor per tenant.
 
-A request waits up to the queue time for a slot in its lane, then gets 503; when the lane's queue is
-already full (EVLET_HTTP_QUEUE times its limit) it gets 503 at once instead of waiting. Bodies are read
-before admission, so a slow client holds no slot. A cancelled ASGI waiter does not cancel its
-synchronous work: that work retains its slot until its actual completion. See
-docs/operations/production.md.
+A request waits up to the queue time for a slot, then gets 503; a full queue refuses at once. Bodies are read
+before admission, and a cancelled waiter's work keeps its slot until it ends. See docs/operations/production.md.
 """
 
 import asyncio
@@ -107,9 +104,8 @@ def _cpus():
 
 
 class HTTPRuntime:
-    # Slots per lane on a host with 4 or more CPUs. Fewer CPUs get fewer write, heavy, init and read-worker
-    # threads (defaults()): on one core extra threads only contend for the GIL, and a writer holding the
-    # SQLite turn then waits behind readers.
+    # Slots per lane with 4 or more CPUs. Fewer CPUs get fewer threads (defaults()): on one core extra threads
+    # only contend for the GIL, and a writer holding the SQLite turn waits behind readers.
     DEFAULTS = {'read': 32, 'write': 4, 'probe': 2, 'heavy': 2, 'stream': 64, 'route': 8, 'init': 8}
 
     @classmethod
@@ -138,7 +134,7 @@ class HTTPRuntime:
             raise ValueError('EVLET_HTTP_QUEUE must be an integer from 0 to 64')
         queue = int(queue)
         from . import auth
-        auth._password_slots()  # refuse a bad EVLET_PASSWORD_SLOTS when serving
+        auth._password_slots()  # Refuse a bad EVLET_PASSWORD_SLOTS when serving.
         auth.fit_hash_queue(values['write'])
         self.lanes = {name: _Lane(name, limit, read_workers if name == 'read' else None, queue * limit) for name, limit in values.items()}
         self.queue_seconds = float(os.environ.get('EVLET_HTTP_QUEUE_SECONDS', '5'))

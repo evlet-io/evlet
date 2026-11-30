@@ -34,12 +34,11 @@ logger = logging.getLogger(__name__)
 PUBLIC_LIMITS = TableDefinition('evlet_public_limits', (
     Column('client', 'TEXT', required=True), Column('period', 'INTEGER', required=True),
     Column('calls', 'INTEGER', required=True), Column('resets', 'INTEGER', required=True)), primary_key=('client', 'period'))
-# The plan each saved finite-v1 document was calculated with (history guard).
+# The plan each saved document was calculated with.
 CALCULATION_VERSIONS = TableDefinition('evlet_calculation_versions', (
     Column('resource', 'TEXT', required=True), Column('record_id', 'INTEGER', required=True),
     Column('plan_hash', 'TEXT', required=True)), primary_key=('resource', 'record_id'))
-# A successful create and its retry receipt commit in the same main-file transaction. Responses are
-# read again under the retrying caller's current permissions, never cached with formerly readable fields.
+# A create and its retry receipt commit together. A replay is read again under the caller's current permissions.
 CREATE_REQUESTS = TableDefinition('evlet_create_requests', (
     Column('principal', 'TEXT', required=True), Column('model', 'TEXT', required=True), Column('key', 'TEXT', required=True),
     Column('request_hash', 'TEXT', required=True), Column('record_id', 'INTEGER', required=True),
@@ -50,7 +49,7 @@ FILES = qb.or_(qb.is_null('purpose'), qb.ne('purpose', 'image'))
 
 @dataclass(frozen=True)
 class Action:
-    """A model's @action method as the schema and routes list it (internal; legacy Action(...) was removed)."""
+    """A model's @action method as the schema and routes list it (internal)."""
     model: type
     name: str
     label: str
@@ -71,8 +70,9 @@ class Download:
 
 
 class Gate:
-    """Requests and jobs pass in shared; a schema change (adding or removing an instance field) passes
-    alone, after the work in flight has finished. A thread already inside may enter again."""
+    """Requests and jobs pass shared; an instance field change passes alone, after work in flight ends.
+
+    A thread already inside may enter again."""
 
     def __init__(self):
         self.condition, self.readers, self.writer, self.waiting = threading.Condition(), 0, False, 0
@@ -235,8 +235,7 @@ class Business:
         if self.registry.plans:
             with self.database.transaction() as tx:
                 tx.connection.ensure_table(CALCULATION_VERSIONS)
-                # Earlier releases recorded the whole plan's hash; rows saved under the active plan
-                # move to its formula hash so they keep saving without a recalculation round trip.
+                # Rows stamped with the whole plan's hash move to its formula hash, so they save without recalculating.
                 for root, plan in self.registry.plans.items():
                     tx.connection.run(qb.update('evlet_calculation_versions', plan_hash=self.registry.formula_hashes[root])
                                       .where(plan_hash=plan['model_schema_hash']))
@@ -296,8 +295,7 @@ class Business:
     @contextmanager
     def context(self, user, *, readonly=False, source=None, correlation_id=None):
         from .documents import Context
-        # A read-only context reads one snapshot without the write turn, so reports, exports, previews and
-        # prints never hold up a save (docs/operations/performance.md).
+        # A read-only context reads one snapshot without the write turn, so it never holds up a save.
         opened = self.database.read_transaction() if readonly else self.database.transaction()
         with self.gate.shared(), opened as tx:
             yield Context(self, tx, user, readonly=readonly, source=source, correlation_id=correlation_id)
@@ -374,8 +372,7 @@ class Business:
         result['currency_decimals'] = decimals_table(displays)
         if self.tenant:
             result['tenant'] = self.tenant
-        # The IANA zone the server dates today() in (Instance.timezone, UTC by default), so the browser's
-        # calculation previews and date pickers pick the same day as the save.
+        # The IANA zone today() uses (UTC by default), so the browser picks the same day as the save.
         result['timezone'] = self.timezone or 'UTC'
         available = {name for name, model in self.registry.models.items() if self.policy.allows(user, model, 'read')}
         result['models'] = [entry for entry in result['models'] if entry['name'] in available]
@@ -470,8 +467,8 @@ class Business:
             entry['child_only'] = model in self.child_models
             from .documents import row_bounds
             from .sections import enabled as sections_enabled, total_fields
-            # row_changes: the parent's save takes {create, update, delete, order} change sets (document route);
-            # otherwise it takes only full row lists without _key (legacy ChildTable on a plain model).
+            # row_changes: the parent's save takes {create, update, delete, order} change sets; otherwise only full
+            # row lists without _key (a ChildTable on a plain model).
             entry['children'] = [{'name': child.name, 'model': self.registry.name_for(child.model), 'link': child.link, 'label': child.label,
                                   'row_changes': bool(getattr(model, '__declaration_mode__', False)),
                                   # Whether list filters may match the parent on these rows (no row scope of their own).
@@ -488,8 +485,7 @@ class Business:
                                   # A Table that derive() fills (derived=True) is read only on the form; the save sends none of its rows.
                                   **({'read_only': True} if child.name in getattr(model, '__derives__', ()) else {})}
                                  for child in self.children.values() if child.parent is model and self.policy.allows(user, child.model, 'read')]
-            # What derive() fills on every save and preview (derived=True): "field", "table" or "table.field". The form asks
-            # the server for a preview when the person pauses, so these show before the save. Only readable names are listed.
+            # What derive() fills on every save and preview: "field", "table" or "table.field". Readable names only.
             derives = [name for name in getattr(model, '__derives__', ())
                        if name.split('.')[0] in readable or any(child['name'] == name.split('.')[0] for child in entry['children'])]
             if derives:
@@ -728,9 +724,9 @@ class Business:
         return bool(getattr(model, '__declaration_mode__', False)) and model not in self.child_models and self.registry.api.get(model) is not None
 
     def draft_answer(self, context, model, record_id, submitted):
-        """A draft of `model` (a new record when record_id is None) evaluated as /api/_draft/<model> answers it:
-        (values, errors, states). Inputs, fetches, derive() and calculations apply; nothing is saved. The values hold
-        only the fields, rows and Link targets this user may read, and errors and states only for those."""
+        """A draft of `model` (new when record_id is None) as /api/_draft/<model> answers it: (values, errors, states).
+
+        Nothing is saved, and only what this user may read is returned."""
         from .documents import keeps_saved_results, load_draft, settle, source_values, walk
         user = context.user
         draft, previous = load_draft(context, model, record_id, submitted, preview=True)
@@ -781,9 +777,9 @@ class Business:
         return result, errors, states
 
     def writable_values(self, user, model, values):
-        """`values` (with rows as {children: {table: [rows]}}) without the fields this user may not write, at every
-        depth: what the record form would send for them. Tables the user may not read, and Tables derive() builds
-        (derived=True), are left out."""
+        """`values` (rows as {children: {table: [rows]}}) without fields this user may not write, at every depth.
+
+        Unreadable and derived Tables are left out."""
         allowed = self.policy.fields(user, model, write=True)
         result = {name: value for name, value in values.items() if name != 'children' and name in allowed}
         children, derived = {}, getattr(model, '__derives__', ())
@@ -796,13 +792,11 @@ class Business:
         return result
 
     def calculated_new(self, context, model, values):
-        """(values, calculated) of an Outcome(new=(model, values)). `calculated` is the new record of `model` as
-        /api/_draft/<model> works it out for this user: fetches from the linked records as they are now, derive() and
-        formulas, with the given values kept, and only fields and rows this user may read. `values` is the part of it
-        this user may write, as the record form would send it: a caller may post it back unchanged to create the
-        record. Derived, calculated and read-only values are only in `calculated`, which the form shows. A model the
-        draft route does not evaluate, or one this user may not create, keeps the values as given in both; the save
-        checks them."""
+        """(values, calculated) of an Outcome(new=(model, values)).
+
+        `calculated` is the new record as /api/_draft/<model> works it out for this user; `values` is the part they
+        may write, safe to post back to create. A model the draft route does not evaluate keeps the values as given
+        in both; the save checks them."""
         if not self.drafts_model(model) or self.registry.api.get(model) == 'read' or not self.policy.allows(context.user, model, 'create'):
             return values, values
         result, _, _ = self.draft_answer(context, model, None, self.writable_values(context.user, model, values))
@@ -873,7 +867,7 @@ class Business:
                     raise AccessError(403, 'Your role cannot write to this activity')
                 return 200, {'items': mentionable(self, tx, user, model, path_id(parts[3]), query.get('q', [''])[0])}, []
         if len(parts) == 5 and parts[4] == 'journal':
-            # Renamed after 0.4.7 (docs/guides/activity.md); the old path says where to go.
+            # The old path says where to go (docs/guides/activity.md).
             raise AccessError(410, f'/api/{parts[2]}/{{id}}/journal was renamed: use /api/{parts[2]}/{{id}}/activity')
         if len(parts) == 5 and parts[4] == 'activity':
             if path_id(parts[3]) is None: raise AccessError(404, 'Record not found')
@@ -1061,10 +1055,9 @@ class Business:
     def saved_answer(self, tx, user, model, record_id, *, context=None, written=None, status=201):
         """(status, body, headers) answering a save of one record, so a create and its replay answer alike.
 
-        The body is the record's detail with its first page of rows, the moves and actions available now, its
-        virtual results and the `_calculation` stamp; the ETag covers every readable row. `written` is what a
-        document write returned (every readable row, and possibly `_row_ids`, `_outcome` and `_job`, which only
-        the write itself reports and the ETag leaves out); without it the record is read here.
+        The body is the record's detail with its first page of rows, moves, actions, virtual results and the
+        `_calculation` stamp; the ETag covers every readable row. `written` is what a document write returned;
+        without it the record is read here.
         """
         from .documents import Context
         record, loaded = tx.get(model, RecordId(record_id)), None
@@ -1105,10 +1098,8 @@ class Business:
     def virtual_values(self, context, model, record_id, loaded=None, record=None):
         """A saved document's virtual results (compute, fetch, Query lookups, query functions), as the caller sees them.
 
-        Returns {(model, record or row id): {field: value}}. They are calculated as the draft preview calculates
-        them, from the saved values and every saved row (rows a row scope hides too, as on a save), and each one is
-        given only when the field is readable, like a stored field. `loaded` holds the owned rows a detail of
-        `record` just read (see `detail`); when it has them all, they are not read again.
+        Returns {(model, record or row id): {field: value}}, calculated as the draft preview does over every saved
+        row, each only when its field is readable. `loaded` holds rows a detail just read, so they are not read again.
         """
         if not getattr(model, '__declaration_mode__', False) or model in self.child_models or not self.virtual_models(model):
             return {}
@@ -1159,8 +1150,8 @@ class Business:
         return node
 
     def add_virtual_values(self, context, model, record_id, result, loaded=None, record=None):
-        """A record's detail with its virtual results (see virtual_values). They are not part of the ETag: they
-        may read other records or the date, which a save of this record does not change."""
+        """A record's detail with its virtual results, which stay out of the ETag since they may read other records
+        or the date."""
         return self.apply_virtual_values(model, result, self.virtual_values(context, model, record_id, loaded, record))
 
     def availability(self, context, model, record, loaded=None):
@@ -1208,9 +1199,8 @@ class Business:
     def calculation_projection(self, user, model, plan):
         """Which calculated results this user may evaluate locally; never ships hidden inputs.
 
-        A result is local only when it and its whole input closure are readable and every collection
-        it aggregates is complete for this user. Other results are withheld (no declassification policy).
-        The plan itself is shipped only when every calculated field is local for this user.
+        A result is local only when it and all its inputs are readable and every collection it aggregates is
+        complete for this user. The plan ships only when every calculated field is local.
         """
         owners = {child.model: child for child in self.children.values()}
         models = {}
@@ -1236,9 +1226,8 @@ class Business:
                     local = local and (not shown or field['kind'] != 'applies_when')
                 continue
             if field.get('kind'):
-                # Rules and initial suggestions over inputs this role cannot read are left out of the shipped
-                # plan (the server still applies them). Leaving out one that writes a value would make the
-                # preview disagree with the save, so then no plan is shipped.
+                # Rules and initials over unreadable inputs are left out (the server still applies them). If one of them
+                # writes a value the preview would disagree with the save, so then no plan ships.
                 readable_field = field['field'] in readable(target)
                 if not readable_field or not self.policy.expression_allowed(user, target, field['field'], field['kind']):
                     withheld.add(field['target'])
@@ -1291,7 +1280,7 @@ class Business:
         return result
 
     def check_calculation(self, model, calculation):
-        """A finite-v1 client names the plan it previewed; a different active plan is a conflict."""
+        """A client names the plan it previewed; a different active plan is a conflict."""
         plan = self.registry.plan_for(model)
         if plan is None or not isinstance(calculation, dict) or set(calculation) - {'language', 'model_schema_hash', 'recalculate'} \
                 or type(calculation.get('recalculate', False)) is not bool:
@@ -1332,7 +1321,7 @@ class Business:
             raise AccessError(409, 'This record changed since you opened it. Reload it before saving.')
 
     def accounts(self, scope, body, user):
-        """The older account routes: the same access check, limits and audit rows as Controls Users."""
+        """The account routes: the same access check, limits and audit rows as Controls Users."""
         path, method = scope['path'], scope['method']
         if not self.controls.allows(scope, user):
             raise AccessError(403, 'Administrator access required')
@@ -1367,8 +1356,9 @@ class Business:
         return [name for name, field in model.__declared_fields__.items() if getattr(field, 'remember', False)]
 
     def remember(self, tx, user, model, record_id):
-        """Keep what a person just saved in the model's remember=True fields, for the next new record's form.
-        Saves through an API key are integrations, not a person's habit, so they are not kept."""
+        """Keep what a person just saved in remember=True fields, for the next new record's form.
+
+        Saves through an API key are integrations, so they are not kept."""
         names = self.remembered_fields(model)
         if not names or user is None or not user.id or getattr(user, 'access', None) is not None or not tx.connection.table_exists('evlet_user_prefs'):
             return
@@ -1384,8 +1374,8 @@ class Business:
                                   .on_conflict('user_id', 'scope', 'key').do_update(value=qb.col('excluded.value')))
 
     def remembered(self, tx, user, model):
-        """{field: value} a new record's form suggests to this person: their last saved value in each remember=True
-        field they may still write, still valid, and for a Link still a record they can read."""
+        """{field: value} a new form suggests to this person: their last saved remember=True values that they may
+        still write and that are still valid."""
         names = self.remembered_fields(model)
         if not names or not self.policy.allows(user, model, 'create') or not user.id or not tx.connection.table_exists('evlet_user_prefs'):
             return {}
@@ -1503,11 +1493,9 @@ class Business:
     def detail(self, tx, user, record, *, row_limit=EMBEDDED_ROWS, loaded=None):
         """A record with its readable owned rows at every depth, in position order.
 
-        Each collection embeds at most `row_limit` rows (None embeds all). A collection with more
-        readable rows is listed under `children_pages` with its total so a client can page it.
-        Rows load one table level at a time, so the statement count does not grow with the rows.
-        A `loaded` dict receives the saved rows read ({(child, owner id): records}) and is marked
-        partial when some saved rows were left out (unreadable, outside the row scope or not embedded).
+        Each collection embeds at most `row_limit` rows (None: all); longer ones are listed under `children_pages`.
+        Rows load one table level at a time, so statements do not grow with rows. A `loaded` dict receives the rows
+        read ({(child, owner id): records}) and is marked partial when some were left out.
         """
         result = self.policy.serialize(tx, user, record)
         self.embed(tx, user, type(record), {record.id: result}, row_limit, loaded)
@@ -1595,8 +1583,7 @@ class Business:
             from . import sections
             headings = sections.load(tx, child, [owner_id]).get(owner_id)
             if headings:
-                # A page carries the section rows placed after the previous page's last row and up to its own last row
-                # (the last page also those after it).
+                # A page carries the section rows between the previous page's last row and its own (the last page, all after).
                 before = connection.run(qb.select(table, 'record.evlet_position', 'record.id').where(*where).order_by(*order)
                                         .limit(1).offset(offset - 1)).one() if offset else None
                 floor = (before[0], before[1]) if before else None
@@ -1613,8 +1600,8 @@ class Business:
     def relation_order(self, user, relation):
         """The part of a relation's order this role may use, by the rule of the list route's order_by.
 
-        A field must be readable, and a Link must not point to a model with a row scope for the role,
-        since ordering by it would reveal which rows link to records the role cannot see.
+        A field must be readable, and a Link may not point to a row-scoped model, since ordering by it would reveal
+        which rows link to records the role cannot see.
         """
         source = relation.source
         readable = self.policy.fields(user, source)

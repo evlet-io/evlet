@@ -42,11 +42,10 @@ def ensure_tickets(connection):
 
 
 class Prompt(Model):
-    """A form without storage: fields, Child Tables, finite formulas, field rules and @validate, laid out with
-    Meta.layout. load(self, source) fills it; submit(self) is the callback, run in one transaction.
+    """A form without storage: fields, Child Tables, formulas, field rules and @validate, laid out with Meta.layout.
 
-    Return the class (or an instance with starting values, ConfirmQuotation(customer_po='...')) from an @action,
-    a prompt's submit() or an @api function to show it."""
+    load(self, source) fills it; submit(self) runs in one transaction. Return the class, or an instance with
+    starting values, from an @action, a submit() or an @api function to show it."""
     __transient__ = True
 
     def __init_subclass__(cls, **kwargs):
@@ -91,9 +90,8 @@ class Prompt(Model):
 
 
 def opens_prompt(method):
-    """Whether an @action only opens a prompt and so writes nothing: its body (after a docstring) is `return P` or
-    `return P(...)` with constant or plain-name arguments, where P is a Prompt class, as in
-    `def confirm(self): return ConfirmQuotation`. Read from the source once; anything else is False."""
+    """Whether an @action only opens a prompt, so writes nothing: its body is `return P` or `return P(...)` with
+    constant or plain-name arguments, P a Prompt class. Read from the source once; anything else is False."""
     import ast
     import inspect
     import textwrap
@@ -125,8 +123,8 @@ def is_prompt(value):
 
 
 def inputs_prompt(model, name):
-    """The prompt an action's inputs={...} make: the inputs as its fields, its label as title and button; its
-    submit() runs the action with them, with every check."""
+    """The prompt an action's inputs={...} make: inputs as fields, its label as title and button. submit() runs
+    the action with every check."""
     import copy
     cached = model.__dict__.get('__inputs_prompts__', {})
     if name in cached:
@@ -162,12 +160,10 @@ def option(prompt, name, default=None):
 
 
 class Outcome(dict):
-    """What an action or a prompt's submit() returns: a message, a record to open, a new record to review
-    prefilled (new=(Model, values)) or data for browser code. Return another Prompt to chain one.
+    """What an action or a prompt's submit() returns: a message, a record to open, a prefilled new record
+    (new=(Model, values)) or data for browser code. Return another Prompt to chain one.
 
-    A model may be named by class or by name ("deliveryorder" or its resource name), in `open=(model, id)` and
-    `new=(model, values)`. A name is resolved, and the values serialized, where the outcome goes into the answer;
-    an unknown name fails there with "Unknown model"."""
+    open= and new= take a model class or name; names resolve when the outcome is answered."""
     def __init__(self, message=None, *, open=None, new=None, data=None):
         super().__init__()
         self._pending = {}
@@ -294,8 +290,8 @@ class PromptDraft(Draft):
 
 
 def build(context, prompt, source, starting=None, values=None, *, wire=False):
-    """The prompt's draft: load(source), the starting values, then `values` (the person's input over HTTP when
-    `wire`, otherwise trusted Python values that replace whole tables)."""
+    """The prompt's draft: load(source), the starting values, then `values` (a person's input when `wire`, else
+    trusted Python values that replace whole tables)."""
     check(prompt)
     draft = PromptDraft(prompt, context=context.read_context(), source=source)
     with trusted():
@@ -320,8 +316,8 @@ def build(context, prompt, source, starting=None, values=None, *, wire=False):
 
 
 def submit_draft(context, draft):
-    """Settle and fully validate the prompt (ValidationError keyed by field), then run its submit() in this
-    transaction, with the transaction session open as in an @action."""
+    """Settle and validate the prompt (ValidationError keyed by field), then run its submit() in this
+    transaction, as in an @action."""
     if context.readonly:
         raise AccessError(403, 'This context is read only')
     settle(context, draft, complete=True)
@@ -337,8 +333,9 @@ def digest(ticket):
 
 
 def issue(business, context, value, *, origin, model=None, record_id=None):
-    """Store a single-use ticket for a returned prompt and answer its surface. `origin` is the presenting
-    action ('action:<name>' on the record `model`/`record_id`) or endpoint ('api:<name>')."""
+    """Store a single-use ticket for a returned prompt and answer its surface.
+
+    `origin` is the presenting action ('action:<name>' on `model`/`record_id`) or endpoint ('api:<name>')."""
     prompt, starting = (type(value), value.starting) if isinstance(value, Prompt) else (value, {})
     tx, user = context._tx, context.user
     record = source = None
@@ -367,8 +364,8 @@ def outcome_of(business, context, value, *, origin=None, model=None, record_id=N
     if isinstance(value, Outcome):
         value = value.resolve(business.registry)
         if 'new' in value:
-            # The new record arrives calculated, as the form would show it after any edit (Business.calculated_new):
-            # `values` holds what the user may write, so it can be posted back to create; `calculated` is all of it.
+            # The new record arrives calculated (Business.calculated_new): `values` is what the user may write and post
+            # back, `calculated` is all of it.
             new = value['new']
             new['values'], new['calculated'] = business.calculated_new(context, business.registry.resolve(new['model']), new['values'])
     encoded = json.dumps(jsonable(value), allow_nan=False)

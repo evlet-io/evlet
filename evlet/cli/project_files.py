@@ -93,7 +93,7 @@ def write(root, relative, text):
         raise ValueError(f'There is no instance named {relative.split("/")[1]}')
     if not relative.startswith('instances/'):
         path.parent.mkdir(parents=True, exist_ok=True)
-        inside(root, relative)  # nothing on the way became a link meanwhile
+        inside(root, relative)  # Nothing on the way became a link meanwhile.
     temporary = path.with_name(f'.{path.name}.evlet-write')
     descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, 'O_NOFOLLOW', 0), 0o644)
     with os.fdopen(descriptor, 'wb') as file:

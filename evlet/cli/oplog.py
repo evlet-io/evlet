@@ -1,8 +1,7 @@
 """The project's operation log in project.db: one append-only row when a lifecycle operation starts and one when it ends.
 
-Only a project with an endpoint has project.db (.evlet/project.sqlite3, docs/operations/project-endpoint.md). There every
-lifecycle function of evlet/cli/core.py marked @logged appends its rows, whether the CLI, the portal or an MCP client
-called it; without project.db the functions run exactly as before and nothing is written.
+Only a project with an endpoint has project.db (.evlet/project.sqlite3, docs/operations/project-endpoint.md);
+without it nothing is written.
 """
 
 from contextlib import closing
@@ -48,8 +47,9 @@ class Operation(Model):
 
 
 class Project(Model):
-    """What every project service names as its permission: the owner (the admin role) reads it. It holds no rows;
-    a ledger model has no public surface, so the services cannot name the operation log itself."""
+    """The permission every project service names: the owner (admin role) reads it.
+
+    It holds no rows; ledger models have no public surface, so services cannot name the log itself."""
     permissions = {'admin': Rule(('read',))}
 
     class Meta:
@@ -91,8 +91,7 @@ def _insert(root, row, tx=None):
 
 
 def begin(root, kind, instance, arguments, origin, started, tx=None):
-    """Append the start row of an operation and return its id. tx: the endpoint's own transaction on project.db, when
-    the caller holds one (a service of the endpoint writes through the transaction of its request)."""
+    """Append an operation's start row and return its id. tx: the caller's open transaction on project.db, if any."""
     if origin not in ORIGINS:
         raise ValueError('origin is cli, portal or mcp')
     return _insert(root, {'kind': kind, 'instance': instance or '', 'arguments': _text(arguments, 20_000), 'origin': origin,
@@ -110,8 +109,9 @@ COLUMNS = ('id', 'kind', 'instance', 'arguments', 'origin', 'result', 'started',
 
 
 def operations(root, *, limit=50, before=0):
-    """The newest operations, newest first: each start row merged with its end row. An operation with no end row is
-    'started' (still running, or interrupted when the process that ran it ended)."""
+    """The newest operations first, each start row merged with its end row.
+
+    One with no end row reads 'started': still running, or interrupted."""
     from ..writes import read_file
     if not exists(root):
         return []
@@ -150,8 +150,9 @@ def merged(start, finish):
 
 @dataclass
 class Running:
-    """The operation this thread is running, set by whoever logged its start (the endpoint, or @logged for the CLI).
-    It is the out of the functions it runs; lifecycle functions called inside it do not log again."""
+    """The operation this thread runs, set by whoever logged its start (the endpoint, or @logged for the CLI).
+
+    Passed as `out` to the functions it runs; lifecycle functions called inside it do not log again."""
     origin: str = 'cli'
     id: int | None = None
     lines: list = field(default_factory=list)
@@ -169,8 +170,8 @@ CURRENT = ContextVar('evlet_operation', default=None)
 def logged(kind, *, instance='instance'):
     """Log each call of a lifecycle function of evlet/cli/core.py when the project has an endpoint.
 
-    instance names the argument that holds the instance (None: the operation is for the whole project). The function's
-    out lines become the operation's output; its Outcome.before its before state."""
+    instance names the argument holding the instance (None: the whole project). The function's out lines become
+    the operation's output, and its Outcome.before the before state."""
     def decorate(function):
         signature = inspect.signature(function)
 
@@ -178,8 +179,7 @@ def logged(kind, *, instance='instance'):
         def call(*args, **kwargs):
             values = signature.bind(*args, **kwargs).arguments
             if CURRENT.get() is not None:
-                # Inside an operation already (app_update runs migrate): its lines reach that operation through out,
-                # and that operation logs once.
+                # Already inside an operation (app_update runs migrate): it logs once, its lines arrive through out.
                 return function(*args, **kwargs)
             root = values['root']
             if not exists(root):
@@ -189,7 +189,7 @@ def logged(kind, *, instance='instance'):
             running, started = Running(origin='cli'), now()
             try:
                 running.id = begin(root, kind, name, arguments, 'cli', started)
-            except Exception as exc:  # the log must never stop a lifecycle command
+            except Exception as exc:  # The log must never stop a lifecycle command.
                 print(f'Note: the operation log in {database_path(root)} could not be written: {exc}', file=sys.stderr)
                 return function(*args, **kwargs)
             token = CURRENT.set(running)

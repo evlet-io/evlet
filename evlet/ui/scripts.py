@@ -1,9 +1,7 @@
-"""Model scripts: one JavaScript file per document, wired from the Python model (docs/guides/model-scripts.md).
+"""Model scripts: one JavaScript file per document, named by Meta.script. See docs/guides/model-scripts.md.
 
-Meta.script names a .js file relative to the folder of the module that declares the model; it may go up with ..
-as long as the file stays inside the app package. The browser loads it from /assets/scripts/<hash>/<path>, where
-<path> is relative to the app package and the hash covers every .js file of the app, so one script may import any
-other of the app by relative path (../trade.js). The server never runs it and never depends on it.
+Served from /assets/scripts/<hash>/<path>; the hash covers every .js file of the app, so scripts can import each
+other by relative path. The server never runs them.
 """
 
 from hashlib import sha256
@@ -16,9 +14,9 @@ PREFIX = '/assets/scripts/'
 def compile_scripts(registry):
     """({model: {'url', 'on_open'?}}, {hash: folder}) for the documents that declare Meta.script.
 
-    Checked at start-up: the file exists and ends in .js; a script belongs to a document, not to a Table row (ledger
-    models refuse Meta.script when defined, and a prompt's is checked then too, prompt_script); every hook (a field's on_change, tooltip=Js, look=Js and control, Meta.on_open and a
-    custom layout block) is on a document with a script. Raises ValueError naming the model."""
+    Checked at start-up: the file exists and ends in .js, only documents have scripts, and every script hook
+    (on_change, tooltip=Js, look=Js, control, Meta.on_open, custom layout blocks) is on a document with one.
+    Raises ValueError naming the model."""
     from ..fields import script_method
     roots, scripts, uses = {}, {}, {}
     for model in registry.models.values():
@@ -50,9 +48,10 @@ def compile_scripts(registry):
 
 
 def compile_extensions(registry, extensions):
-    """{model: ((Extend, its schema entry), ...)} in the order given (app install order); checked at start-up: the
-    model exists and is a document, each on_change names one of its fields ("field" or "table.field"), and the
-    script is a file beside the extension. Raises ValueError naming the extension."""
+    """{model: ((Extend, its schema entry), ...)} in app install order.
+
+    Checked at start-up: the model is a document, each on_change names one of its fields ("field" or
+    "table.field"), and the script sits beside the extension. Raises ValueError naming the extension."""
     from ..declarations import Extend
     result = {}
     for extension in extensions:
@@ -81,8 +80,7 @@ def compile_extensions(registry, extensions):
     return {model: tuple(items) for model, items in result.items()}
 
 
-# Script folders of prompts, which are not in a registry: a prompt names its script when its class is defined. Its
-# module's packages are imported by then, so its app root is known.
+# Script folders of prompts, which have no registry; filled when a prompt class is defined.
 PROMPT_ROOTS = {}
 
 
@@ -95,8 +93,7 @@ def prompt_script(prompt, script, on_open):
 
 
 def app_root(owner):
-    """The folder of the app package that declares `owner`: the outermost package of its module (an app's
-    package.source_root), or the module's own folder when it is in no package."""
+    """The folder of the outermost package of `owner`'s module, or the module's folder outside a package."""
     module = sys.modules.get(owner.__module__)
     file = getattr(module, '__file__', None)
     if not file:
@@ -109,8 +106,9 @@ def app_root(owner):
 
 
 def located(model, script):
-    """(app folder, path in it) of a model's, prompt's or extension's Meta.script; raises ValueError naming the
-    model and the path. The path is relative to the module's folder and may not leave the app package."""
+    """(app folder, path in it) of a Meta.script; raises ValueError naming the model and the path.
+
+    The path is relative to the module's folder and may not leave the app package."""
     where = f'{model.__name__}.Meta.script'
     path = PurePosixPath(script) if type(script) is str else None
     if path is None or path.suffix != '.js' or path.is_absolute() or any(part == '' or part != '..' and part.startswith('.') for part in path.parts):
@@ -143,8 +141,9 @@ def fingerprint(folder):
 
 
 def script_response(registry, path):
-    """GET /assets/scripts/<hash>/<path>: a .js file of an app's script folder, or None (404). <path> is relative
-    to the app package; .., dot-folders and links that leave the app are refused."""
+    """GET /assets/scripts/<hash>/<path>: a .js file of an app, or None (404).
+
+    Refuses .., dot-folders and links that leave the app."""
     from .serving import TYPES, _file, page
     digest, _, rest = path.removeprefix(PREFIX).partition('/')
     folder = getattr(registry, 'script_roots', {}).get(digest) or PROMPT_ROOTS.get(digest)

@@ -1,18 +1,13 @@
-"""The database adapter boundary (docs/operations/database-adapters.md).
+"""The database adapter boundary. See docs/operations/database-adapters.md.
 
-Evlet runs on SQLite (evlet/sqlite.py). Everything that depends on the database sits behind the methods
-below, so another database can be added in one place: a Database subclass that opens its connections
-(evlet/database.py) and a connection class that implements this interface. Framework code outside the
-database layer calls these methods on the connection it was given and never asks which database it is.
-
-The interface is provisional: it may change in a minor release, with a CHANGELOG note.
+Everything database-specific sits behind these methods, so another database needs one Database subclass and one
+connection class. The interface is provisional and may change in a minor release.
 """
 
 from dataclasses import dataclass
 import sqlite3
 
-# The error types framework code catches. They are the standard DB-API classes from Python's sqlite3 module;
-# another adapter raises them, or subclasses of them, for its driver's errors at the connection boundary.
+# The error types framework code catches: the DB-API classes of sqlite3. Other adapters raise these or subclasses.
 DatabaseError = sqlite3.Error
 IntegrityError = sqlite3.IntegrityError
 OperationalError = sqlite3.OperationalError
@@ -20,13 +15,11 @@ OperationalError = sqlite3.OperationalError
 
 @dataclass(frozen=True)
 class Column:
-    """One column of a table. `type` is Evlet's column type (TEXT, INTEGER, REAL or BLOB, from Field.columns),
-    `references` the table a foreign key points at (its "id"), or None.
+    """One column of a table. `type` is TEXT, INTEGER, REAL or BLOB; `references` is the table a foreign key
+    points at (its "id"), or None.
 
-    Framework tables (TableDefinition) may also give a `default` (an int or str the database fills in when an
-    insert leaves the column out), `on_delete` for a reference ('cascade' removes the row with the row it
-    points at, 'set null' empties the column) and `referenced_column` for a reference to a key other than "id".
-    Model columns use none of them."""
+    Framework tables may also set `default`, `on_delete` ('cascade' or 'set null') and `referenced_column` (a key
+    other than "id"). Model columns use none of them."""
     name: str
     type: str
     required: bool = False
@@ -60,9 +53,9 @@ class TableShape:
 class TableDefinition:
     """A framework table (evlet_*), created when missing with connection.ensure_table(definition).
 
-    numbered: the table starts with an integer "id" the database numbers and never reuses. A column with
-    primary=True is the primary key; primary_key names a key of several columns instead. unique lists
-    groups of columns that must be unique together. checks are query builder conditions every row meets."""
+    numbered: an integer "id" the database numbers and never reuses. primary_key names a key of several columns
+    (else the column with primary=True). unique lists column groups unique together; checks are query builder
+    conditions every row meets."""
     name: str
     columns: tuple
     numbered: bool = False
@@ -110,12 +103,10 @@ class Result:
 
 
 class Connection:
-    """What every Evlet connection provides: run(statement) for query builder statements, the schema methods
-    migrations use, ids, locks and error reading, plus commit(), rollback() and in_transaction. Rows read by
-    index and by column name.
+    """What every Evlet connection provides: run(statement), the schema methods migrations use, ids, locks,
+    error reading, commit(), rollback() and in_transaction. Rows read by index and by column name.
 
-    Framework code outside the dialect never writes SQL text; it builds statements with evlet/qb.py
-    (tests/test_query_builder_boundary.py checks this)."""
+    Code outside the dialect builds statements with evlet/qb.py, never SQL text."""
 
     # Running statements
 
@@ -154,8 +145,8 @@ class Connection:
     # Changing the schema
 
     def ensure_table(self, definition):
-        """Create a framework table from its TableDefinition when it does not exist yet. An existing table is
-        left as it is: a change to a framework table is a framework step (evlet/framework.py)."""
+        """Create a framework table when it is missing. An existing one is left alone; changes are framework
+        steps (evlet/framework.py)."""
         raise NotImplementedError
 
     def ensure_index(self, name, table, columns, *, unique=False):

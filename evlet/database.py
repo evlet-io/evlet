@@ -1,7 +1,6 @@
 """The SQLite database and the record API (Session) with explicit transaction boundaries.
 
-The database adapter boundary is described in docs/operations/database-adapters.md: a Database subclass that opens
-connections and runs transactions, and a connection class that implements evlet.adapter.Connection."""
+See docs/operations/database-adapters.md for the adapter boundary."""
 
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -44,9 +43,9 @@ CONSTRAINT = 'A unique value or linked record constraint was violated'
 
 
 class Deadline:
-    """A time limit for the database work of one request: statements still running after it are interrupted
-    (SQLite's progress handler) and raise the adapter's OperationalError. cancel() moves it closer, for a
-    client that went away or a server that is stopping (docs/operations/performance.md)."""
+    """A time limit for one request's database work; statements past it are interrupted with OperationalError.
+
+    cancel() moves it closer, for a client that went away or a stopping server."""
 
     def __init__(self, seconds):
         self.at = time.monotonic() + seconds
@@ -63,10 +62,8 @@ DEADLINE = ContextVar('evlet_deadline', default=None)
 
 
 def conflict(registry, failure):
-    """The Evlet error for a database integrity failure (an adapter.IntegrityFailure, from the connection's
-    integrity_failure): ValidationError naming the fields of a unique Meta.indexes entry (evlet/indexes.py),
-    ConflictError for a write an append-only table refuses (evlet/ledger.py) or an id change
-    (evlet/identity.py), and ConflictError for any other unique or foreign key."""
+    """The Evlet error for an integrity failure: ValidationError naming the fields of a unique Meta.indexes
+    entry, else ConflictError (append-only refusals, id changes, other unique or foreign keys)."""
     from .indexes import violated
     text = failure.message
     if text.endswith(' ' + ledger.APPEND_ONLY):
@@ -78,8 +75,9 @@ def conflict(registry, failure):
 
 @contextmanager
 def using(database):
-    """Make a database's Layer (its instance fields and added options) active. Nested uses of the same
-    database keep the Layer the outer use took, so one request sees one set of fields throughout."""
+    """Make a database's Layer (instance fields and added options) active.
+
+    Nested uses keep the outer Layer, so one request sees one set of fields throughout."""
     current = ACTIVE.get()
     if current is not None and current[0] is database:
         yield
@@ -91,7 +89,7 @@ def using(database):
         ACTIVE.reset(token)
 
 
-# What a PostgreSQL setup is told: 0.4.5 runs on SQLite only.
+# What a PostgreSQL setup is told.
 POSTGRESQL_REMOVED = ('PostgreSQL support was removed in Evlet 0.4.5; Evlet 0.4.4 is the last version that supports it. '
                       'Pin evlet==0.4.4 to keep running on PostgreSQL, or move the data into a SQLite instance '
                       '(CHANGELOG.md, "Upgrading to 0.4.5").')
@@ -169,9 +167,8 @@ class Database:
             raise
         return connection
 
-    # Reuse a pool independent of thread identities, as large as the default HTTP read lane (at most 8 workers,
-    # evlet/runtime.py), so concurrent requests reuse open connections and their page cache instead of opening
-    # four files each time. writes.IDLE_LIMIT bounds all tenants of the process together.
+    # A pool as large as the HTTP read lane, not tied to threads, so requests reuse open connections and their
+    # page cache. writes.IDLE_LIMIT bounds all tenants of the process together.
     _IDLE = 8
 
     def _identity(self):
@@ -222,8 +219,9 @@ class Database:
             connection.close()
 
     def _claim(self, connection, store):
-        """Begin a write transaction holding the write lock of one file only. BEGIN IMMEDIATE would lock every
-        attached file, so the transaction begins deferred and makes a no-op write to the file it writes."""
+        """Begin a write transaction holding one file's write lock only.
+
+        BEGIN IMMEDIATE would lock every attached file, so it begins deferred and makes a no-op write instead."""
         if store is not None:
             connection.execute('BEGIN')
             connection.execute(f'DELETE FROM {store}.evlet_turn WHERE 0')
@@ -247,8 +245,7 @@ class Database:
             connection.execute('BEGIN IMMEDIATE')
 
     def activated(self):
-        """Make this database's instance fields and added options active for code outside a transaction,
-        such as a thread started inside a request or records built before writing them."""
+        """Make this database's instance fields and added options active outside a transaction."""
         return using(self)
 
     def owns(self, session):
@@ -260,8 +257,9 @@ class Database:
 
     @contextmanager
     def schema_transaction(self):
-        """A connection inside one transaction that holds every write lock, for initialize() and migrate().
-        The database's folder and main file are created when missing."""
+        """A connection in one transaction holding every write lock, for initialize() and migrate().
+
+        Creates the folder and main file when missing."""
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self._connection() as connection:
             connection.execute('PRAGMA journal_mode = WAL')
@@ -286,13 +284,13 @@ class Database:
             connection.close()
 
     def upgrade_storage(self):
-        """Move each side table still in the main file into its own file (framework step 0010_split_files), before
-        the framework steps' transaction, since a file cannot be attached inside a transaction."""
+        """Move side tables still in the main file into their own files (step 0010_split_files).
+
+        Runs before the steps' transaction, since a file cannot be attached inside a transaction."""
         writes.split_files(self)
 
     def backup(self):
-        """A consistent copy of the database in backups/ next to it, named by the time; returns its file name.
-        Controls calls it before it changes instance fields."""
+        """A consistent copy of the database in backups/ next to it, named by the time; returns its file name."""
         from datetime import datetime, timezone
         folder = self.path.parent / 'backups'
         folder.mkdir(mode=0o700, exist_ok=True)
@@ -310,8 +308,7 @@ class Database:
                        allow_maintenance=allow_maintenance)
 
     def plan(self, migrations):
-        """What migrate(migrations) would do, without writing: a MigrationPlan whose text() lists the pending
-        migrations and any difference between them and the models."""
+        """What migrate(migrations) would do, without writing, as a MigrationPlan."""
         from .migrations import plan
         return plan(self, migrations)
 
@@ -319,9 +316,8 @@ class Database:
     def transaction(self, *, store=None):
         """A write transaction on the main file, or with store='sessions', 'logs' or 'eva' on that file only.
 
-        A writer first takes its turn on the file (evlet/writes.py): requests before job steps, first come first
-        served, and a job step never waits long. A main transaction that touches a side table takes that file's
-        turn as well. A store transaction reads every file but changes only its own."""
+        A writer first takes its turn on the file (evlet/writes.py), requests before job steps. A store transaction
+        reads every file but changes only its own."""
         if store is not None and store not in writes.STORES:
             raise ValueError('Use store=' + ', '.join(repr(name) for name in writes.STORES))
         turns = writes.Turns(self, store)
@@ -356,8 +352,8 @@ class Database:
     def read_transaction(self):
         """A read transaction over every file, for read-only work such as reports, exports, previews and prints.
 
-        It takes no write turn and no write lock, so a long read never holds up a save: SQLite's WAL readers see
-        one consistent snapshot from the first read while writers commit alongside. Writes are refused."""
+        Takes no write turn or lock, so a long read never holds up a save; WAL gives it one snapshot. Writes are
+        refused."""
         with self._connection() as connection:
             connection.execute('PRAGMA query_only = ON')
             try:
@@ -402,8 +398,7 @@ class Database:
             return Session(connection, self.registry).count(model, filters=filters, search=search, cap=cap)
 
     def aggregate(self, model, *, measures, group_by=(), filters=None, limit=None, after=None):
-        """Exact aggregates over all records; see docs/guides/measures.md. With `limit` (and `after`), one page of
-        groups in a stable order, for trusted code that walks any number of groups."""
+        """Exact aggregates over all records (docs/guides/measures.md). With `limit` and `after`, one page of groups."""
         from .measures import aggregate
         with self._connection() as connection:
             return aggregate(Session(connection, self.registry), model, measures, group_by, filters, limit, after)
@@ -439,9 +434,7 @@ class Database:
 
 
 def page_total(limit, offset, shown):
-    """The exact filtered total when one page already tells it: a page with fewer rows than its limit is the
-    last one (an empty first page means none), so the second scan a count would make is skipped. None when a
-    count is needed."""
+    """The exact total when the page tells it (fewer rows than its limit), so no count scan is needed; else None."""
     if type(limit) is int and type(offset) is int and shown < limit and (shown or offset == 0):
         return offset + shown
     return None
@@ -491,10 +484,10 @@ def storage_columns(model, values, names):
 
 
 def insert(connection, table, names, values, *, id_title=False, actor=None):
-    """Insert one row under a new record id and return the id. A taken id (a collision of the 21 random
-    bits within one millisecond) inserts nothing, so another id is drawn; other constraints still raise.
-    With id_title, a standard title with nothing else to show takes the text id (evlet/naming.py), in the
-    same statement. The row's created and modified times and `actor` (evlet/audit.py) go in the same statement."""
+    """Insert one row under a new record id and return the id.
+
+    A taken id (21 random bits colliding within a millisecond) inserts nothing, so another is drawn. With id_title,
+    an empty standard title takes the text id, in the same statement as the record times and `actor`."""
     position = names.index('title') if id_title and values[names.index('title')] is None else None
     stamp_names, stamp_values = audit.created(actor)
     names, values = [*names, *stamp_names], [*values, *stamp_values]
@@ -528,8 +521,7 @@ def _insert(connection, table, names, values, title_position=None):
 class ReadSession:
     """The transaction session, read only: what derive() and before_close() get as self.context.session.
 
-    It reads inside the write's transaction, so it sees that transaction's uncommitted rows, with no
-    permissions applied (trusted code). It has no write methods and no connection."""
+    It sees the transaction's uncommitted rows, with no permissions applied. It has no write methods."""
     __slots__ = ('_session',)
 
     def __init__(self, session):
@@ -563,8 +555,7 @@ class ReadSession:
 
 
 def run_after_commit(session):
-    """Call what the committed transaction asked for, such as waking the job worker. A failure is logged:
-    the transaction has committed, so it cannot fail any more."""
+    """Call what the committed transaction asked for, such as waking the job worker; failures are only logged."""
     for callback in session._after_commit:
         try:
             callback()
@@ -575,8 +566,7 @@ def run_after_commit(session):
 
 class Session:
     """Available inside Database.transaction(); do not retain it afterwards."""
-    # The application's business, when an application opened this transaction: it settles writes to models that
-    # declare derive() (documents.settle_saved). A bare Database has none.
+    # The application's business, which settles writes to models that declare derive(); None on a bare Database.
     _business = None
 
     def __init__(self, connection, registry, timezone='UTC'):
@@ -596,8 +586,8 @@ class Session:
 
     @contextmanager
     def maintenance(self):
-        """Audited repairs only: raw writes to finite-v1 documents skip settlement, so the
-        caller must restore calculated invariants (for example by resaving through Context)."""
+        """Audited repairs only: raw writes skip settlement, so the caller must restore calculated values
+        (for example by resaving through Context)."""
         previous, self._maintenance = self._maintenance, True
         try:
             yield self
@@ -606,7 +596,8 @@ class Session:
 
     def unlocked_periods(self, reason):
         """For migrations and data repairs only: write records dated in closed periods inside this block.
-        The reason is required; it is logged and written to the audit log. See evlet/periods.py."""
+
+        The reason is required and goes to the audit log."""
         return periods.unlocked(self, reason)
 
     def _guard(self, model):
@@ -706,8 +697,7 @@ class Session:
         return self.get(model, current.id)
 
     def _derived_owner(self, model):
-        """The document model whose derive() a write to `model` (the document or one of its Table rows) affects,
-        or None: no derive(), or a raw repair inside maintenance()."""
+        """The document model whose derive() a write to `model` (or its Table rows) affects, or None."""
         if self._maintenance:
             return None
         root = self.registry.root_of(model)
@@ -716,9 +706,8 @@ class Session:
     def _children(self, model, values):
         """`children=` of a create or update: the document's Table rows, written with it and settled once.
 
-        As on the HTTP API, each Table is a full list of rows (rows with an `id` are kept and changed, the rest
-        are removed) or a change set {create, update, delete, order}. Only a document that declares derive()
-        takes them, since it is the one the session settles."""
+        As on the HTTP API, each Table is a full list of rows or a change set {create, update, delete, order}.
+        Only a document that declares derive() takes them."""
         if 'children' not in values or 'children' in model.__declared_fields__:
             return None
         children = values.pop('children')
@@ -731,9 +720,9 @@ class Session:
 
     @contextmanager
     def _settling(self, model, owner, record_id, children=None):
-        """A trusted write to a document that declares derive(), or to one of its rows: the raw write, then the
-        saved document settles like any other write (derive, clean, calculate, validate) and what changed is
-        stored. All or nothing, even when trusted code catches the failure: a savepoint covers both."""
+        """A trusted write to a derive() document or its rows: the raw write, then the document settles.
+
+        A savepoint covers both, so it is all or nothing even when trusted code catches the failure."""
         from .documents import owner_of, settle_saved
         if self._business is None:
             raise ValueError(f'{owner.__name__} declares derive(), so writes settle through the application; write it in a '
@@ -765,8 +754,9 @@ class Session:
                     raise ValidationError({name: 'The referenced record does not exist'})
 
     def add_standard_columns(self, model):
-        """For a data migration that fills names: give the model's table the standard name and title
-        columns now instead of in framework step 0003, which runs after app migrations. Idempotent."""
+        """For a data migration that fills names: add the standard name and title columns now. Idempotent.
+
+        Framework step 0003 would add them only after app migrations."""
         from .naming import add_columns
         add_columns(self.connection, self.registry.name_for(model), model)
         audit.add_columns(self.connection, self.registry.name_for(model))
@@ -798,9 +788,8 @@ class Session:
     def insert_many(self, model, rows):
         """Insert rows of a ledger model with one prepared statement and return their ids, in order.
 
-        Each row is a dict of field values, validated like a create. A row may also give an `id` that
-        tx.reserve_ids returned in this transaction, so rows of one batch can link to each other. Timestamps
-        are filled, closed periods are checked, and a model with an Activity gets one `created` entry per row."""
+        Each row is a dict of field values, validated like a create, and may give an `id` from tx.reserve_ids so
+        rows of one batch can link. Timestamps, closed periods and Activity entries apply."""
         model = self._ledger(model, 'insert_many')
         if isinstance(rows, (str, bytes, dict)):
             raise ValidationError({'rows': 'Use a list of rows, each a dict of field values'})
@@ -852,11 +841,8 @@ class Session:
         return ids
 
     def reserve_ids(self, model, count):
-        """Reserve `count` new ids of a ledger model and return them in increasing order, so rows inserted in
-        this transaction can name each other (or themselves) before insert_many stores them with those ids.
-
-        Rows inserted later without an id never take a reserved one. On SQLite the ids follow the table's last
-        id, under the write transaction, and a rollback returns them."""
+        """Reserve `count` new ids of a ledger model, in increasing order, so rows can name each other before
+        insert_many stores them. Rows without an id never take a reserved one; a rollback returns them."""
         model = self._ledger(model, 'reserve_ids')
         if type(count) is not int or not 1 <= count <= RESERVE_LIMIT:
             raise ValidationError({'count': f'Use an integer between 1 and {RESERVE_LIMIT}'})
@@ -915,10 +901,9 @@ class Session:
         """Hold named locks until this transaction commits or rolls back, such as
         `tx.lock(("stock", item_id, warehouse_id))`. Each key is a nonempty tuple of text and integer parts.
 
-        Take every lock the transaction needs in one call, at its start. The keys are taken in a fixed order,
-        so callers cannot deadlock each other; with a `timeout` in seconds, a longer wait raises LockTimeout and
-        the transaction rolls back. On SQLite a write transaction already holds the file's only write lock, so
-        the call only checks the keys."""
+        Take every lock in one call, at the start. Keys are taken in a fixed order, so callers cannot deadlock;
+        with a `timeout` in seconds, a longer wait raises LockTimeout. On SQLite the write transaction already
+        holds the only write lock, so this only checks the keys."""
         if not keys:
             raise ValueError('tx.lock needs at least one key, such as ("stock", item_id, warehouse_id)')
         numbers = sorted({ledger.lock_hash(key) for key in keys})
@@ -933,11 +918,10 @@ class Session:
         return None if record_id is None else self.get(field.target, record_id)
 
     def aggregate(self, model, *, measures, group_by=(), filters=None, limit=None, after=None):
-        """Exact aggregates inside this transaction, so they see its uncommitted writes; the same arguments
-        and result as Database.aggregate (docs/guides/measures.md). Trusted: no permissions apply.
+        """Exact aggregates inside this transaction, seeing its uncommitted writes; as Database.aggregate, trusted.
 
-        Without `limit`, more than 500 groups is an error. With `limit` (1 to 10,000), one page of groups
-        ordered by their keys, empty values first; pass the page's last group as `after` for the next page."""
+        Without `limit`, more than 500 groups is an error. With `limit` (1 to 10,000), one page of groups ordered
+        by key; pass the page's last group as `after` for the next."""
         from .measures import aggregate
         return aggregate(self, model, measures, group_by, filters, limit, after)
 
