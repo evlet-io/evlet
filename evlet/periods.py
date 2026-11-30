@@ -1,13 +1,6 @@
-"""Period locks: Meta.period names the stored date that places a record in a period, and a lock date closes
-every period on or before it, for every writer. See docs/guides/closed-periods.md.
+"""Period locks: a lock date closes every period on or before it, for every writer (docs/guides/closed-periods.md).
 
-    class Meta:
-        period = "posting_date"       # a stored Date or DateTime field
-        period_scope = "company"      # optional: a stored Link whose records can each have their own lock
-
-Locks live in evlet_period_locks, beside the other Controls tables: scope "" is the instance lock and
-"<model>:<id>" the lock of one scope record. The lock that applies is the later of the two. Only trusted
-Python may write a closed period, inside `session.unlocked_periods(reason)`, which is logged and audited.
+Scope "" in evlet_period_locks is the instance lock, "<model>:<id>" one scope record's; the later one applies.
 """
 
 from contextlib import contextmanager
@@ -118,8 +111,7 @@ def check(session, model, before=None, after=None):
 
 @contextmanager
 def unlocked(session, reason):
-    """Let trusted Python write closed periods for a migration or a data repair. The reason is logged and,
-    with Controls, written to the audit log in the same transaction. No HTTP route reaches this."""
+    """Let trusted Python write closed periods. The reason is logged and audited; no HTTP route reaches this."""
     if not isinstance(reason, str) or not reason.strip():
         raise ValueError('Give the reason for writing a closed period')
     logger.warning('Period locks bypassed: %s', reason.strip())
@@ -134,8 +126,7 @@ def unlocked(session, reason):
 
 
 def save_lock(connection, scope, value, actor, reason=None):
-    """Save (value is a date) or clear (None) one lock and write its audit row; returns the earlier date.
-    The Periods page and set_lock() both write through it. A reason is added to the audit detail."""
+    """Save (a date) or clear (None) one lock with its audit row; returns the earlier date."""
     from .controls import audit
     import time as clock
     row = connection.run(qb.select('evlet_period_locks', 'lock_date').where(scope=scope)).one()
@@ -155,7 +146,7 @@ def save_lock(connection, scope, value, actor, reason=None):
     return before
 
 
-# ---------- the public API: evlet.periods.lock_date and evlet.periods.set_lock ----------
+# ---------- public API ----------
 
 def scope_of(context, model, scope_id):
     """(session, lock key) for a model with Meta.period and an optional record of its Meta.period_scope target."""
@@ -183,10 +174,9 @@ def scope_of(context, model, scope_id):
 
 
 def lock_date(context, model, scope_id=None):
-    """The lock date that applies to records of `model` (a model with Meta.period) in one scope: the later of the
-    instance lock and the lock of the scope record `scope_id` (a record of its Meta.period_scope Link's target).
-    scope_id=None reads the instance lock alone. None when no period is closed. `context` is a document context
-    (business.context(user), self.context) or a transaction session. Reading a lock needs no permission."""
+    """The lock date for `model` in one scope: the later of the instance lock and scope_id's lock, or None.
+
+    scope_id=None reads the instance lock alone. context is a document context or a transaction session."""
     session, key = scope_of(context, model, scope_id)
     locks = saved(session)
     dates = [locks.get('')] + ([locks.get(key)] if key else [])
@@ -194,13 +184,10 @@ def lock_date(context, model, scope_id=None):
 
 
 def set_lock(context, model, scope_id, date, reason=None):
-    """Close every period of `model` on or before `date` for one scope (scope_id None: every record), or open them
-    all with date=None. Trusted code only (an action, a job, a script); a caller served over HTTP is refused. It
-    writes the same lock and audit row as Controls, Periods, with the reason, in the context's transaction. Moving
-    a lock earlier or clearing it reopens closed periods, which only an admin may do, as on the page. Returns the
-    scope's earlier lock date (None when it had none).
+    """Close every period of `model` on or before `date` for one scope (scope_id None: all), or open them with None.
 
-    The 0.4.21 internal form set_lock(connection, scope_key, date, actor) still works, with a DeprecationWarning."""
+    Trusted code only; an HTTP caller is refused. Reopening needs an admin. Returns the scope's earlier lock date.
+    The old form set_lock(connection, scope_key, date, actor) warns."""
     if hasattr(context, 'run') and not hasattr(context, 'connection') and not hasattr(context, '_tx'):
         import warnings
         warnings.warn('set_lock(connection, scope, date, actor) is deprecated: call '

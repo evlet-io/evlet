@@ -1,17 +1,7 @@
 """Logic-less templates for site pages (docs/guides/sites.md#templates).
 
-    {{title}}                  the value of title, HTML-escaped; {{author.name}} reads into a nested object
-    {{.}}                      the current item itself (inside {{#each}} over plain values)
-    {{#each posts}}...{{/each}}   once per item of a list, with the item's fields in reach first
-    {{#if summary}}...{{else}}...{{/if}}   a part shown when a value is there (not empty, zero, false or null)
-    {{#each tags}}...{{else}}No tags{{/each}}   {{else}} also shows when a list is empty
-    {{> header}}               a partial: another template, with the same data in reach
-    {{! a comment }}           left out of the output
-
-There is nothing else: no expressions, no calls, no attribute access, no raw output. A name only ever reads
-keys of the JSON-like data given (dicts, lists and plain values), never attributes of Python objects, so a
-template cannot run anything whoever wrote it. Templates, nesting, partials, loops and output are bounded;
-going over a bound raises TemplateError, as does any tag the grammar doesn't have.
+Names read only keys of JSON-like data, never Python attributes, so a template cannot run code.
+Unknown tags and every exceeded bound raise TemplateError.
 """
 
 import html

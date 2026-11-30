@@ -38,9 +38,8 @@ def _note(instance, trusted=()):
             f'# in instances/{instance}/config.py, then restart Evlet:\n#     {line},\n\n')
 
 
-# Caddy's global options: refuse a request whose Host differs from the TLS server name (SNI), so a visitor
-# can't reach one host's site through another host's certificate. They must open the Caddyfile, which is why
-# evlet setup --apply installs them as their own file and imports it on the Caddyfile's first line.
+# Refuse a Host that differs from the TLS server name, so one host's certificate can't serve another's site.
+# Global options must come first in the Caddyfile, so evlet setup --apply imports them on its first line.
 GLOBAL_OPTIONS = '''{
 \tservers :443 {
 \t\tstrict_sni_host on
@@ -133,11 +132,7 @@ def _caddy_path(pattern, path):
 
 
 def caddy_refuses(text, paths):
-    """The paths a Caddy file answers with 404 before Evlet sees them, on any of its sites.
-
-    It reads the matchers evlet proxy writes now and wrote before (path, not path and path_regexp,
-    on one line or in a block) used by respond @name 404, so start-up can warn about an outdated file.
-    """
+    """The paths a Caddy file answers with 404 before Evlet sees them, so start-up can warn about an outdated file."""
     matchers, refusing, block = {}, set(), None
     for raw in text.splitlines():
         line = raw.split('#', 1)[0].strip()
@@ -182,9 +177,7 @@ def server_addresses():
 def check(routes, addresses=None, resolve=socket.getaddrinfo, hosts=None):
     """One line per host saying where its A/AAAA records point, then any warnings, and whether setup may go on.
 
-    It checks the route table's hosts, or only hosts when given (evlet host add checks a host before adding it).
-    It stops (False) only for a host with no record, or with only private records while this server has a public address.
-    Each host is checked by evlet.hosts.dns_status, which the host check job uses too."""
+    False only for a host with no record, or only private records while this server has a public address."""
     from ..hosts import dns_status
     hosts = tuple(hosts) if hosts is not None else _hosts(routes)
     addresses = addresses or server_addresses()
@@ -210,10 +203,9 @@ def write(path, text):
 
 
 def systemd_unit(root, instance, port=8000, user='evlet'):
-    """A systemd unit that runs evlet serve on loopback, so the proxy is the only public listener. Review before installing it.
+    """A systemd unit that runs evlet serve --jobs on loopback, so the proxy is the only public listener.
 
-    It runs the web requests and the job queue in one process (--jobs), so job steps take their turn in the same
-    write queue as people's saves. Secrets go in /etc/evlet/<instance>.env, which the unit reads when it exists."""
+    Secrets go in /etc/evlet/<instance>.env, read when it exists. Review before installing it."""
     import re
     from .setup import python_in
     root = Path(root)

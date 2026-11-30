@@ -25,10 +25,8 @@ def _instance(root, name):
 def backup(root, name, directory=None, *, with_files=False):
     """Write the instance's four SQLite files as one set into data/backups (or directory). Returns their paths.
 
-    with_files=True also writes `<time>-files.tar.gz`, the instance's files/ folder (uploaded attachments) and its
-    sites/ folder, as the last path. Without it, an instance with sites gets `<time>-sites.tar.gz`, its sites/ folder
-    alone: the database names their current releases (docs/guides/sites.md). secret.key is never included: keep it apart
-    from the database copies (docs/operations/backups.md)."""
+    with_files=True adds `<time>-files.tar.gz` (files/ and sites/); otherwise sites/ alone goes into
+    `<time>-sites.tar.gz`. secret.key is never included (docs/operations/backups.md)."""
     path, data = _instance(root, name)
     main = data / 'database.sqlite3'
     if not main.is_file():
@@ -67,8 +65,8 @@ def _files_archive(path, folders, archive):
 
 
 def _safety_copy(main, backups):
-    """Back up the live set before a restore replaces it. A damaged or incomplete live set, which is often why
-    someone restores, cannot pass the backup checks, so its files are kept as they are instead."""
+    """Back up the live set before a restore replaces it. A damaged live set fails the backup checks, so its
+    files are copied as they are instead."""
     backups.mkdir(mode=0o700, exist_ok=True)
     stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
     try:
@@ -86,9 +84,8 @@ def _safety_copy(main, backups):
 def restore(root, name, source):
     """Replace the instance's SQLite files with a backup set, with the server stopped.
 
-    source is the main file of a set written by evlet backup or evlet migrate. An older single-file backup
-    restores too: its sessions, logs and Eva are in that file, so the side files are cleared and the next
-    evlet migrate moves them out. The current files are backed up first. Returns (safety backup, split pending)."""
+    source is the main file of a set. A single-file backup clears the side files; the next evlet migrate
+    splits it again. The current files are backed up first. Returns (safety backup, split pending)."""
     path, data = _instance(root, name)
     source = Path(source)
     members, single = backup_members(source)

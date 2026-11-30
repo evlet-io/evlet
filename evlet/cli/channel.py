@@ -1,8 +1,6 @@
-"""The endpoint's side of the management channel (evlet/manage.py, docs/operations/project-endpoint.md#the-management-channel).
+"""Endpoint side of the management channel (docs/operations/project-endpoint.md#the-management-channel).
 
-Each instance gets its own token. The endpoint keeps it in `.evlet/control/<instance>.token` and the instance only its
-SHA-256 in `instances/<instance>/control.key`, both 0600 and written atomically. The instance reads control.key on
-each call, so a token made while it runs works at once. Calls go to 127.0.0.1 and the instance's own port.
+The endpoint keeps each instance's token; the instance keeps only its SHA-256 in control.key, read on each call.
 """
 
 import json

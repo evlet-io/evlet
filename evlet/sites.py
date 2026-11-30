@@ -1,26 +1,7 @@
 """Instance sites: public websites an instance keeps itself, with no app package (docs/guides/sites.md).
 
-A site is a row of evlet_sites (its routing, CSP origins, public API scopes, current release and limits) and
-a folder, instances/<name>/sites/<site>/:
-
-    draft/                     files written before publishing (write_file, delete_file); draft/_site/ holds
-                               the collections, templates and partials (evlet.site_pages)
-    releases/<release>/files/  one published copy of the draft and the pages its collections generated, never
-                               changed again
-    releases/<release>/source/ the draft's _site/ as published, never served
-    releases/<release>/release.json
-
-Publishing copies the draft into a new release folder, then switches the site's current_release column in the
-same transaction that bumps the hosts version row, so every process serves the new release within a second.
-That column is the only pointer: a release folder is complete before it is named, and no symbolic link is
-used anywhere. Rollback switches the column back. The newest KEEP releases are kept, and the current one always.
-
-A site is served only on a host from data whose target is its name (evlet.hosts), with status active: the
-primary host and every other host never serve it. Each change is audited under Sites.
-
-When a record of a model the current release's collections read changes, the evlet_site_render job renders the
-release again (rerender) into a new one, DEBOUNCE seconds later. The /api/_sites routes (route) and the site
-tools (evlet.tools) need "Manage sites" (manages_sites).
+A draft folder plus immutable release folders; the current_release column is the only pointer, switched with
+the hosts version row. A site is served only on an active host from data that names it.
 """
 
 from datetime import datetime, timezone
@@ -111,8 +92,7 @@ def _digest(content):
 
 
 class SiteStore:
-    """The files of one site: a draft folder and immutable release folders. Paths go through check_path; links,
-    dotfiles and other types are refused, and the site's limits apply to every write."""
+    """The files of one site: a draft folder and immutable release folders. Links, dotfiles and other types are refused."""
 
     def __init__(self, folder, *, max_file_bytes=MAX_FILE_BYTES, max_site_bytes=MAX_SITE_BYTES, max_files=MAX_FILES):
         self.folder = Path(folder)
@@ -147,8 +127,7 @@ class SiteStore:
         return target
 
     def _walk(self, root):
-        """(path, Path) of the regular files under root. Raises ValueError on a link, a dotfile, or a file whose
-        path or type a site may not hold; a draft write that did not finish (.tmp-...) is skipped."""
+        """(path, Path) of the regular files under root; unfinished .tmp- writes are skipped. ValueError on anything else."""
         if not root.is_dir():
             return
         self._no_link(root, self.folder)
@@ -201,8 +180,7 @@ class SiteStore:
         return self.write_many({path: content})[path]
 
     def write_many(self, contents):
-        """Write draft files ({path: text or bytes}), each atomically, after checking every path and the limits for
-        all of them; nothing is written when one is refused. Returns {path: (size, sha256)}."""
+        """Write draft files ({path: text or bytes}) atomically; nothing is written when one is refused. Returns {path: (size, sha256)}."""
         if not isinstance(contents, dict) or not contents:
             raise ValueError('Give the files to write as {path: content}')
         encoded = {}
@@ -300,12 +278,9 @@ class SiteStore:
         return found
 
     def snapshot(self, *, actor, note='', render=None, base=None):
-        """Copy the draft (or the release base) into a new, complete release folder and return its record. Nothing
-        points at it yet. Files in _site/ go to the release's sources, never served; render(read) returns the
-        generated files ({path: bytes}) and what the collections wrote, from read(path) -> bytes or None.
+        """Copy the draft (or base) into a new, complete release folder and return its record; nothing points at it yet.
 
-        With base, the release is the base's own files and sources with its pages rendered again, and None is
-        returned when they render exactly as the base has them."""
+        render(read) returns the generated files. With base, None when the pages render exactly as the base has them."""
         from .site_pages import is_source
         sources = self._sources(base)
 
@@ -508,8 +483,7 @@ def _hosts(connection):
 
 
 def list_sites(business):
-    """Every site, by name: its settings, current release, limits, the hosts from data naming it and the
-    ones serving it now."""
+    """Every site, by name: settings, current release, limits, and the hosts naming and serving it."""
     live = _live(business)
     live.refresh(force=True)
     with business.database._connection() as connection:
@@ -528,8 +502,7 @@ def get_site(business, name):
 
 def create_site(business, name, *, actor, routing='app', connect=(), api=(), max_file_bytes=None, max_site_bytes=None,
                 max_files=None):
-    """Add a site with an empty draft and no release. A host serves it once evlet.hosts.add_host names it and
-    its DNS check passes; until it is published that host answers 404. Returns the site."""
+    """Add a site with an empty draft and no release; its host answers 404 until it is published. Returns the site."""
     live = _live(business)
     _check_name(name)
     values = {'max_file_bytes': MAX_FILE_BYTES, 'max_site_bytes': MAX_SITE_BYTES, 'max_files': MAX_FILES}
@@ -604,8 +577,7 @@ def write_file(business, site, path, content, *, actor):
 
 
 def write_files(business, site, contents, *, actor):
-    """Write several draft files ({path: text or bytes}) after checking all of them against the paths, types and
-    limits; nothing is written when one is refused. Returns [{path, size, sha256}]."""
+    """Write several draft files ({path: text or bytes}); nothing is written when one is refused. Returns [{path, size, sha256}]."""
     live, row, store = _store_of(business, site)
     written = store.write_many(contents)
     with business.database.transaction() as tx:
@@ -631,8 +603,7 @@ def list_releases(business, site):
 
 
 def _switch(business, live, name, release, actor, detail, *, current=False):
-    """Point the site at release. current: switch only while the site still serves that release (a render job
-    must not undo a publish or rollback that happened while it rendered)."""
+    """Point the site at release. current: switch only while it still serves that release, so a render can't undo a publish."""
     with business.database.transaction() as tx:
         row = _site(tx.connection, name)
         if current is not False and row['current_release'] != current:
@@ -656,8 +627,7 @@ def _renderer(business, row):
 
 
 def publish(business, site, *, actor, note=''):
-    """Copy the draft into a new release, render its collections into it, and serve it: every process switches
-    within a second. Keeps the newest KEEP releases. Returns the release."""
+    """Copy the draft into a new release, render its collections and serve it. Keeps the newest KEEP. Returns the release."""
     live, row, store = _store_of(business, site)
     if not isinstance(note, str) or len(note) > 500:
         raise ValueError('A release note is text of at most 500 characters')
@@ -668,9 +638,9 @@ def publish(business, site, *, actor, note=''):
 
 
 def rerender(business, site, *, actor=RENDER_ACTOR):
-    """Render the collections of the site's current release again, from that release's own files and templates
-    (never the draft), into a new release that is served at once. Returns it, or None when nothing changed (or
-    the site has no release or no collections). The render job calls it after a model it reads changed."""
+    """Render the current release's collections again from its own files (never the draft) into a new served release.
+
+    Returns it, or None when nothing changed or there is nothing to render."""
     live, row, store = _store_of(business, site)
     current = row['current_release']
     if current is None or not store.release_files(current).is_dir():
@@ -712,8 +682,7 @@ def rollback(business, site, release=None, *, actor):
 # ---------- rendering again when records change ----------
 
 def watching(sites):
-    """{model API name: (site, ...)} of the collections each site's current release declares, from the live
-    route table's sites ({name: (Frontend, files folder)}). Read from disk when the hosts version moves."""
+    """{model API name: (site, ...)} of the collections each site's current release declares; read when the hosts version moves."""
     found = {}
     for name, (_, files) in sorted(sites.items()):
         if files is None:
@@ -733,8 +702,7 @@ def watching(sites):
 
 
 def changed(business, tx, model):
-    """Queue the render job of each site whose current release reads model, DEBOUNCE seconds from now, unless
-    one is already waiting: a burst of changes renders once. Called with every record event (Business.changed)."""
+    """Queue the render job of each site whose current release reads model, DEBOUNCE seconds out, unless one is waiting."""
     live = getattr(business, 'live_routes', None)
     if live is None or business.jobs is None or not live.site_watches:
         return
@@ -749,8 +717,7 @@ def changed(business, tx, model):
 
 
 def render_job(business):
-    """The evlet_site_render task: render one site's collections again (an external task: no transaction is held
-    while it reads records and writes files)."""
+    """The evlet_site_render task: render one site's collections again, holding no transaction."""
     def run(context, payload):
         try:
             record = rerender(business, payload['site'])
@@ -772,8 +739,7 @@ def register_task(business):
 # ---------- who manages sites ----------
 
 def manages_sites(business, user):
-    """Whether user may manage the instance's sites: admin, or a desk role with "Manage sites" on (Controls,
-    Roles). It holds for the person's own sessions, their API keys and the AI assistants acting for them."""
+    """Whether user may manage the instance's sites: admin, or a desk role with "Manage sites"."""
     controls = getattr(business, 'controls', None)
     if controls is None or user is None or not user.id:
         return False

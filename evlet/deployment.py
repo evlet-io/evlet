@@ -4,9 +4,7 @@
 def render_deployment(catalog, *, separate_worker=False):
     """Render reference files for the catalog's verified active hosts.
 
-    The units start the example tenant app (`examples.playground.tenants`, and with
-    separate_worker=True `examples.playground.worker`) from a source checkout in /opt/evlet. An
-    installed project must adapt the ExecStart commands and paths before use.
+    The units start the Playground tenant app from /opt/evlet; adapt ExecStart and paths before use.
     """
     if catalog.development:
         raise ValueError('Deployment requires a production catalog')
@@ -21,11 +19,8 @@ def render_deployment(catalog, *, separate_worker=False):
 def deployment_files(hosts, *, separate_worker=False):
     """Return a Caddyfile and systemd units for the example tenant app; review before use.
 
-    The API unit runs the tenants' jobs in its own process (EVLET_TENANT_JOBS=1, TenantApplication(jobs=...)),
-    so job steps take the same write queue as requests, as evlet serve --jobs does for one instance.
-    separate_worker=True renders the older layout instead: the API without jobs plus evlet-worker.service, a
-    second process writing the same SQLite files outside that queue, so long job steps slow people's saves
-    (docs/operations/tenancy.md)."""
+    The API unit runs tenant jobs in-process so they share the write queue. separate_worker=True adds
+    evlet-worker.service, which writes outside that queue (docs/operations/tenancy.md)."""
     from .tenancy import hostname
     from .ui.serving import CSP
     hosts = sorted({hostname(host) for host in hosts})

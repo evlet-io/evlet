@@ -1,19 +1,7 @@
 """Caddy through its admin API, for a project with an endpoint (docs/operations/project-endpoint.md#caddy).
 
-The endpoint keeps two objects in Caddy's running config and touches nothing else:
-
-- a route with `"@id": "evlet-<project id>"`, first in the routes of Caddy's HTTPS server, that sends each host of
-  each instance to that instance's port on 127.0.0.1, with the same refusals as the `evlet proxy` Caddy file;
-- a TLS automation policy with `"@id": "evlet-<project id>-tls"`, first in the policies, that gets their
-  certificates on demand, so Caddy asks the endpoint's `/_/tls-allowed` before it requests one.
-
-Each instance says which hosts it serves at `GET /_/manage/hosts/served` (its management channel, with its token),
-from the same route table that answers its own `/_/tls-allowed`: the primary host, the sub-hosts of routes.py and the active hosts from data. That table is the
-one source of truth; the endpoint keeps no copy of it, only the last list each running instance gave.
-
-Caddy applies each load atomically and keeps the last good config when it refuses one, so one bad host never stops
-it. A load Caddy refuses, or an admin API that does not answer, is logged and retried with backoff; the endpoint keeps
-running and project_status shows the error. A project without an endpoint never talks to the admin API.
+The endpoint owns one route and one on-demand TLS policy in Caddy's running config and touches nothing else.
+Failed loads are logged and retried with backoff; Caddy keeps its last good config.
 """
 
 import json
@@ -36,9 +24,9 @@ HSTS = 'max-age=31536000'
 
 
 def admin_address(settings):
-    """The admin API URL the endpoint pushes to, or None for no Caddy: endpoint.json `caddy_admin`, which is a
-    loopback http URL, or null to turn the push off. Left out, it is localhost:2019 when the endpoint has a public
-    host and None in development."""
+    """The admin API URL to push to, or None: endpoint.json `caddy_admin` (a loopback URL, or null for off).
+
+    Unset, it is localhost:2019 with a public host and None in development."""
     value = settings.get('caddy_admin', DEFAULT_ADMIN if settings.get('host') else None)
     if value is None or value is False:
         return None
@@ -103,8 +91,7 @@ class Admin:
         self.opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
     def call(self, method, path, value=None, missing=False):
-        """(status, decoded body). Raises AdminError when Caddy does not answer or refuses with an error; with
-        missing, a 4xx (a path whose parent is missing) answers (status, None) instead."""
+        """(status, decoded body). Raises AdminError on no answer or an error; with missing, a 4xx gives (status, None)."""
         data = None if value is None else json.dumps(value).encode()
         request = urllib.request.Request(self.address + path, data=data, method=method,
                                          headers={'Content-Type': 'application/json'} if data is not None else {})
@@ -163,9 +150,9 @@ class Admin:
 
 
 def push(admin, project_id, route, policy, previous=None):
-    """Make Caddy hold route and policy under their ids, or neither when route is None. previous is the policy
-    pushed last: a host that leaves stays on demand until the route without it is loaded, so Caddy never manages it
-    outside the ask."""
+    """Make Caddy hold route and policy under their ids, or neither when route is None.
+
+    previous is the last policy: a leaving host stays in it until the new route is loaded."""
     route_id, policy_id = ids(project_id)
     if route is None:
         for object_id in (route_id, policy_id):
@@ -204,8 +191,7 @@ def _local(port, path, timeout=2.0):
 
 
 def served_hosts(root, name, port):
-    """The instance's hosts from its management channel (GET /_/manage/hosts/served, with its token), or None when it
-    does not answer."""
+    """The instance's hosts from GET /_/manage/hosts/served, or None when it does not answer."""
     from .channel import ChannelError, call
     try:
         value = call(root, name, port, 'GET', 'hosts/served', timeout=2.0)
@@ -258,8 +244,7 @@ class CaddySync:
             self.stopping.wait(self.poll)
 
     def collect(self):
-        """{name: (port, hosts)}: a running instance is asked; one that restarts keeps its last list; a stopped one
-        has none, so Caddy stops routing to it."""
+        """{name: (port, hosts)}: running instances are asked, restarting ones keep their last list, stopped ones have none."""
         for name, child in list(self.supervisor.children.items()):
             if not child.wanted:
                 self.known.pop(name, None)
@@ -303,8 +288,7 @@ class CaddySync:
 # ---------- the one TLS ask ----------
 
 def allowed(supervisor, own_host, domain):
-    """Whether Caddy may get a certificate for domain: the endpoint's own host, or a host a running instance serves
-    now, asked at that instance's /_/tls-allowed, so the answer is always its route table's."""
+    """Whether Caddy may get a certificate for domain: the endpoint's host, or one a running instance's /_/tls-allowed accepts."""
     if not domain:
         return False
     if own_host and domain == own_host:
@@ -315,8 +299,7 @@ def allowed(supervisor, own_host, domain):
 # ---------- the one-time base config ----------
 
 def base_config(endpoint_port, admin=DEFAULT_ADMIN):
-    """The Caddyfile global options an endpoint needs once: the admin API on loopback, the one on-demand TLS ask,
-    and strict SNI, as in the `evlet proxy` files."""
+    """Caddyfile global options for an endpoint: loopback admin API, the on-demand TLS ask and strict SNI."""
     listen = urllib.parse.urlsplit(admin).netloc
     return f'''# Evlet project endpoint: Caddy's global options, set once. The endpoint adds the instances' hosts itself
 # through the admin API; this file never changes when a host or an instance does.
@@ -333,8 +316,9 @@ def base_config(endpoint_port, admin=DEFAULT_ADMIN):
 
 
 def global_options(root):
-    """The text of deploy/evlet-global.caddy: today's strict SNI block, or with an endpoint that pushes to Caddy,
-    the base config above, which holds the same block. One file, so the Caddyfile never gets two global blocks."""
+    """The text of deploy/evlet-global.caddy: the strict SNI block, or the endpoint base config that holds it.
+
+    One file, so the Caddyfile never gets two global blocks."""
     from .endpoint import read_settings
     from .oplog import exists
     from .proxy import GLOBAL_OPTIONS
