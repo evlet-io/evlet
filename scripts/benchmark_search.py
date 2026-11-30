@@ -14,8 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / 'tests')]
 from evlet import Database, Model, Registry, Rule, Text  # noqa: E402
-from test_business import client  # noqa: E402
-from test_rules_types import start  # noqa: E402
+from support import client, start  # noqa: E402
 
 
 class Product(Model):

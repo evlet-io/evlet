@@ -79,3 +79,15 @@ def copy_storage(source, target):
     for path in source.iterdir():
         if path.is_file():
             shutil.copyfile(path, target / path.name)
+
+
+ORIGIN = 'http://127.0.0.1:8000'
+
+
+def start(database, **options):
+    """An initialized application on database, with an admin account made through first-run setup."""
+    from evlet import Application, LocalAuth
+    app = Application(database, auth=LocalAuth(database, origins=(ORIGIN,), secure_cookies=False, allow_setup=True), **options)
+    app.initialize()
+    assert http(app, 'POST', '/api/auth/setup', {'username': 'admin', 'password': PASSWORD})[0] == 201
+    return app
