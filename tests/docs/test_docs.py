@@ -143,3 +143,33 @@ def test_offline_docs_serve_the_public_pages():
     assert '<a' not in render_markdown('[up](../../AGENTS.md)', 'guides/eva.md', documents)
     unsafe = render_markdown('<script>alert(1)</script>\n[x](javascript:alert)\n```python\nx = 1\n```')
     assert '<script>' not in unsafe and 'href="javascript:' not in unsafe
+
+
+def test_the_docs_server_answers_pages_llms_txt_and_404():
+    from http.server import ThreadingHTTPServer
+    import threading
+    from urllib.error import HTTPError
+    from urllib.request import urlopen
+    from evlet.cli.docs import documentation, handler
+    server = ThreadingHTTPServer(('127.0.0.1', 0), handler(documentation()))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = f'http://127.0.0.1:{server.server_address[1]}'
+    try:
+        with urlopen(base + '/') as page:
+            assert page.headers['Content-Type'].startswith('text/html')
+            assert "frame-ancestors 'none'" in page.headers['Content-Security-Policy']
+            assert page.headers['X-Content-Type-Options'] == 'nosniff'
+        with urlopen(base + '/reference/cli.md') as page:
+            assert b'evlet setup' in page.read()
+        with urlopen(base + '/llms.txt') as page:
+            assert page.headers['Content-Type'].startswith('text/plain') and page.read().startswith(b'# Evlet')
+        for missing in ('/internal/testing.md', '/../pyproject.toml', '/nope.md'):
+            try:
+                urlopen(base + missing)
+            except HTTPError as error:
+                assert error.code == 404
+            else:
+                raise AssertionError(f'{missing} was served')
+    finally:
+        server.shutdown()
+        server.server_close()
