@@ -4,6 +4,14 @@ Evlet is pre-1.0 and not production ready. From 0.3, a public name or argument t
 removed or changed keeps working with a `DeprecationWarning` for at least one minor release
 first ([docs/api-stability.md](docs/api-stability.md)). The notes below say what to change.
 
+## Unreleased
+
+- **A smaller project portal page.** The portal loads only the components it uses: 182 KB instead of 459 KB of
+  scripts and styles (47 KB instead of 136 KB gzipped). The desk loads the same code in two script files instead
+  of four (7 KB less with brotli); every page looks and behaves as before.
+- The PWA icons are re-encoded losslessly (the same pixels, 17 KB smaller in all), and four CSS selectors that no
+  screen produces are gone. No app changes.
+
 ## 0.4.23 (30-11-2026)
 
 ### Upgrading to 0.4.23
