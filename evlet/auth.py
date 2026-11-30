@@ -293,10 +293,14 @@ def _encode(password, minimum=15):
         raise ValidationError({'password': 'Use valid Unicode text'})
 
 
+# scrypt work factor. Tests lower it in their own process only; never change it in an app.
+SCRYPT_COST = 2**17
+
+
 def _scrypt(encoded, salt):
     """Callers hold a hashing slot."""
     digest = hashlib.scrypt(encoded, salt=bytes.fromhex(salt),
-                            n=2**17, r=8, p=1, maxmem=256 * 1024 * 1024).hex()
+                            n=SCRYPT_COST, r=8, p=1, maxmem=256 * 1024 * 1024).hex()
     return f'scrypt:{salt}:{digest}'
 
 

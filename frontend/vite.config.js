@@ -42,5 +42,6 @@ export default defineConfig({
   plugins: [workerAssets()],
   server: { port: 5173, proxy }, preview: { port: 4173, proxy },
   build: { target: 'es2022', sourcemap: false, rollupOptions: { input: { index: resolve(import.meta.dirname, 'index.html'), project: resolve(import.meta.dirname, 'project.html') } } },
-  test: { environment: 'jsdom', include: ['src/**/*.test.ts', 'scripts/*.test.mjs'], setupFiles: ['./src/evlet/tests/setup.ts'], maxWorkers: 2 },
+  // One jsdom per worker, shared by the files it runs (isolate: false); setup.ts resets the page after each test.
+  test: { environment: 'jsdom', include: ['src/**/*.test.ts', 'scripts/*.test.mjs'], setupFiles: ['./src/evlet/tests/setup.ts'], isolate: false, maxWorkers: 4 },
 })
