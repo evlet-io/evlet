@@ -849,6 +849,13 @@ light values on `:root`, dark values under `@media (prefers-color-scheme: dark)`
 `:root[data-theme="dark"]`, so an explicit choice wins in both directions and "system" needs
 no script. Each block also sets `color-scheme`, so scrollbars and native controls match.
 
+Controls adds its own theme on top (`controls/theme.css`, [controls.md](controls.md#layout-and-look)):
+token overrides on `:root.ev-controls`, the class Controls puts on `<html>` while it is shown, with
+the same three blocks. It changes the accent to a system teal, the greys, `--r-card`, the rail and
+strip sizes, and adds `--ctl-*` tokens for the graphite shell, status, table density and drafts.
+Components stay Evlet's; `theme.test.ts` checks its dark blocks match and its contrast, the shell's
+text on graphite included.
+
 | Token group | Use |
 |---|---|
 | `--bg`, `--bg-subtle`, `--bg-muted`, `--side-bg`, `--surface`, `--overlay` | Grounds, cards, popovers and the dialog scrim |

@@ -1,5 +1,9 @@
 # Controls on the Evlet CSS package: plan
 
+> Implemented in the Controls rebuild. The approved mockup (`controls.html`) and its screenshots were
+> reference only and are not shipped; `after/` holds a few screenshots of the result. What was built and
+> what differs from this plan is in docs/controls.md and the pull request.
+
 Mockup: `mockup/controls.html` (one file, open it offline). Before/after: `compare.html`.
 
 ## What changes

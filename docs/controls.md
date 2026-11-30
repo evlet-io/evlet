@@ -1,20 +1,77 @@
 # Controls
 
 `/controls` is the locked admin page of an instance. It is the framework frontend
-`evlet.controls`, not a generated model. This release has Overview, Users, Roles,
-Permissions, Security, Connectors, Email, MCP & AI, API keys, Apps, Models, Naming, Periods, Print designs, Currencies, Routing, Jobs, Overrides and the Audit log.
+`evlet.controls`, not a generated model. It is built from the Evlet stylesheet and components, with
+its own theme so it reads as the control panel of the system (see [Layout and look](#layout-and-look)).
 
-The Overview lists what needs attention: an app waiting to be migrated or a server that still
+| Group | Sections (address under `/controls`) |
+|---|---|
+| | Overview (`/controls`), Needs attention (`attention`) |
+| People & access | Users (`users`), Roles & permissions (`roles`), Sign-in & security (`security`) |
+| Configuration | Settings (`settings`), Overrides (`overrides`), Apps & models: Apps, Models, Naming, Periods, Print designs and Currencies as tabs (`apps`, `models`, `naming`, `periods`, `prints`, `currencies`) |
+| Infrastructure | Hosts & routing (`routing`), Sites (`sites`), Proxy & TLS (`proxy`), Jobs (`jobs`), Backups (`backups`) |
+| AI & integrations | AI & MCP: Eva, MCP and Usage as tabs (`eva`, `mcp`, `usage`), Connectors & email as tabs (`connectors`, `email`), API keys (`keys`) |
+| Audit & logs | Audit log (`audit`), Tool log (`log`) |
+| System | System (`system`) |
+
+`/controls/permissions` from earlier releases opens Roles & permissions on the same role
+(`?role=`).
+
+Needs attention (its own page; the Overview shows the first five) lists what is wrong now: an app waiting to be migrated or a server that still
 runs the old version, overrides that no longer apply (and what fails closed meanwhile), skipped
 naming series, connectors and email accounts whose last test failed, screen extensions that no longer fit a form layout, failed jobs, and roles that
 must use two-step sign-in but can't because the `cryptography` package is
 missing or the secret key file is refused. An application without a secret key (not an instance)
 has no two-step sign-in, and nothing is listed for it.
 
-Its Instance card shows the instance's name, primary host, Evlet version and, for an instance of a
-project, its **Instance id** and **Project id** ([cli.md](cli.md#project-and-instance-ids)). An
-application built in Python has an instance id too, made when its database is first set up. The ids
-are in the Controls state only, which signed-out visitors and sub-hosts never get.
+Each item links to the section that fixes it and leaves the list once it is fixed; the rail counts
+the items on that section, and the system strip shows the total.
+
+The Overview's Instance card and the System page show the instance's name, primary host, Evlet
+version and, for an instance of a project, its **Instance id** and **Project id**
+([cli.md](cli.md#project-and-instance-ids)) and the project's mode, Development or Production
+(`project.json`). An application built in Python has an instance id too, made when its database is
+first set up. The ids and the mode are in the Controls state only, which signed-out visitors and
+sub-hosts never get.
+
+## Layout and look
+
+- **System strip** (graphite, in both themes): the instance name and primary host, a Production or
+  Development badge for an instance of a project, the instance and project ids with copy buttons,
+  the Evlet version and config version, the Needs attention count (a link to that page), **Jump to**
+  (Ctrl or Cmd K: every section and tab, filtered as you type), the light or dark theme (saved as the
+  person's Settings preference) and **Back to app**.
+- **Section rail** (graphite): the groups above, with counts: active users and saved overrides in
+  grey, things to fix in amber. Below 760 px wide it is a menu behind the strip's menu button.
+- **Change bar**: drafts of overrides (permissions, settings, models) wait in one change set. Review
+  shows each change as a diff, Discard drops them, Save changes (or Ctrl or Cmd S) sends them in one
+  request. Leaving the page with drafts asks first.
+- **Theme**: token overrides on `<html class="ev-controls">` (`controls/theme.css`): a teal system
+  accent, cooler greys, square cards, 36 px table rows and monospace for ids, keys, hosts and
+  releases. Dialogs, tables, tabs, buttons and fields are Evlet's own; dialogs keep focus inside and
+  close with Escape.
+- **Custom parts**: the permissions matrix (models × read, create, update, delete and actions, with
+  greyed boxes the app files do not allow, marked cells for unsaved changes and arrow-key
+  navigation between boxes), the print designer, the naming tester and the Models field editor.
+
+## Settings, System, Backups and Proxy & TLS
+
+- **Settings** lists every setting Controls can change, with the app files' value and the one in
+  use as a diff, its source (Default, App, Override or Draft) and a link to the section that edits
+  it. Reset puts the file value in the change bar.
+- **System** (read only, `GET /api/_controls/system`) shows the runtime (Python, Evlet, when the
+  server started, your address as Controls sees it), the framework migration steps with when and by
+  which Evlet each was applied (a waiting step shows `evlet migrate <instance> --plan --trust`), the
+  latest backups and the server-shell commands. It never runs them: migrating, backing up and
+  restoring change the instance and stay server-shell commands ([cli.md](cli.md)).
+- **Backups** (read only) lists the backup sets in `instances/<name>/data/backups` (time, size and
+  whether sites or uploaded files are kept with it) and copies each one's `evlet restore` command.
+  An application built in Python has no instance folder and says so.
+- **Proxy & TLS** (read only) checks each host's DNS and certificate on demand and shows the Caddy or
+  nginx config `evlet proxy` would write. Evlet never writes or reloads the proxy from the browser.
+- **Sites** lists the instance's sites and releases ([sites.md](sites.md)) over the site routes,
+  which need **Manage sites**. Publish draft (with a release note) and Roll back ask first; both
+  are audited. Without Manage sites the page says how to get it.
 
 ## Access
 
@@ -176,7 +233,7 @@ that users still have can't be deleted; deleting one removes its permission over
 ### Manage sites
 
 **Manage sites** is a role flag like "Customize workspaces": admin always has it, portal roles
-never do, and only admins turn it on or off for a desk role (Roles page, `PATCH
+never do, and only admins turn it on or off for a desk role (Roles & permissions, `PATCH
 /api/_controls/roles/<id>` `{"manage_sites": true}`, audited under Roles; the column `evlet_roles.manage_sites` comes with the framework migration `0022_manage_sites`). It gives the instance's
 sites ([sites.md](sites.md#site-tools-and-manage-sites)): the `/api/_sites` routes and the site
 tools of the instance MCP and Eva (`site_list`, `site_files_list`, `site_file_read`,
@@ -211,7 +268,7 @@ writable fields must stay within the file rule. Stricter only applies to the fie
 app files. An instance field (`x_`, added by Controls) follows the record for every signed-in
 staff role, that is every desk role: each one that reads the model reads it, and each one that
 creates or updates the model writes it, also when the app rule lists `read_fields` or
-`write_fields`. The file value on the Permissions page includes it, so an override can hide it
+`write_fields`. The file value on Roles & permissions includes it, so an override can hide it
 from a role or make it read only, like any field. Adding a field also adds it to the field lists
 of existing desk-role overrides, so it stays hidden from staff only where an admin unticks it.
 Portal roles (customers) and public endpoints never get an instance field by default: an admin
@@ -498,10 +555,10 @@ runs the version it started with, the page says to restart it.
 
 ## Routing
 
-Read only. The route table (`RouteTable.rows()`) with each row's sign-in realm, source and
+Hosts & routing, read only. The route table (`RouteTable.rows()`) with each row's sign-in realm, source and
 locked state, and the hosts: the primary host, each sub-host and the sign-in realm it serves
 (`RouteTable.realm`). Proxy config and the host check (DNS, the same report as
-`evlet proxy --check`, and the certificate of each host that points here) use `evlet proxy`.
+`evlet proxy --check`, and the certificate of each host that points here) are on Proxy & TLS and use `evlet proxy`.
 Both need a primary host (`routes.py` or `Instance.domain`); without one the page shows why.
 Each person can check hosts once every 10 seconds, and each DNS lookup gives up after 5 seconds.
 Change routes in the instance's `routes.py`.
@@ -591,7 +648,7 @@ Site overrides of the app's workspaces ([ui.md](ui.md#workspaces)). They are sto
 Reset to the declared workspace, Removed, with the value before and after). They have their own
 routes and are not part of `POST /api/_controls/overrides`, the Overrides page or Export as code.
 
-**Who.** Admins, and desk roles with **Customize workspaces** on (Roles page, `PATCH
+**Who.** Admins, and desk roles with **Customize workspaces** on (Roles & permissions, `PATCH
 /api/_controls/roles/<id>` `{"customize_workspaces": true}`). Only admins turn it on or off; admin
 always has it and portal roles never do. It works like "Opens Controls" but is separate from it: a
 role with only Customize workspaces reaches the workspace routes and nothing else in Controls, and

@@ -4,6 +4,32 @@ Evlet is pre-1.0 and not production ready. From 0.3, a public name or argument t
 removed or changed keeps working with a `DeprecationWarning` for at least one minor release
 first ([docs/api-stability.md](docs/api-stability.md)). The notes below say what to change.
 
+## Unreleased
+
+### Controls
+
+- Controls is rebuilt on the Evlet stylesheet and components, with its own theme
+  (`controls/theme.css`: token overrides on `<html class="ev-controls">`): a teal system accent, cooler
+  greys, square cards, a graphite system strip and section rail in light and dark, 36 px table rows and
+  monospace for ids, keys, hosts and releases ([docs/controls.md](docs/controls.md#layout-and-look)).
+- The **system strip** names the instance and host, the project's Production or Development mode, the
+  instance and project ids (with copy), the Evlet and config versions and the Needs attention count, and
+  has **Jump to** (Ctrl or Cmd K), the theme and Back to app. The **section rail** groups People & access,
+  Configuration, Infrastructure, AI & integrations, Audit & logs and System, with counts, and is a menu at
+  phone width. The overlapping initials at its foot are fixed.
+- **Roles & permissions** is one page: role tabs with user counts, the role's flags and the permissions
+  matrix, which gains an Actions column, marks each changed cell and moves between boxes with the arrow
+  keys. `/controls/permissions` opens it on the same role.
+- The change bar sits on the graphite shell; Review shows each change as a diff, and Ctrl or Cmd S saves.
+- New pages: **Needs attention**, **Settings** (every setting, its file value and the one in use, with
+  reset), **Sites** (releases, publish and roll back over `/api/_sites`, which need Manage sites),
+  **Proxy & TLS** (DNS, certificates and the proxy config, read only), **Backups** and **System** (read
+  only, with the server-shell commands). Apps & models, AI & MCP and Connectors & email show their
+  pages as tabs.
+- `GET /api/_controls/system` (new, read only) lists the runtime, the framework migration steps and the
+  backup sets in `data/backups`. Backing up, migrating and restoring stay server-shell commands; there is
+  no route that runs them. The Controls state adds `instance.mode` from `project.json`.
+
 ## 0.4.23 (30-11-2026)
 
 ### Upgrading to 0.4.23
