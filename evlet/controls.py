@@ -1289,7 +1289,9 @@ class Controls:
                          'host': self.routes.primary or host_name(dict(scope.get('headers', [])).get(b'host', b'')) or 'localhost', 'evlet': version, 'version': self.version,
                          'slug': self.system.instance_name(), 'managed': self.system.path is not None,
                          # Admins on a Controls host only, like the rest of this state; never on a public page.
-                         'id': identity['id'] if identity else None, 'project': self.system.project_id()},
+                         'id': identity['id'] if identity else None, 'project': self.system.project_id(),
+                         # The project's mode (project.json), or None outside a project.
+                         'mode': self.system.project_mode()},
             'me': user.public(), 'apps': apps, 'models': models, 'roles': self.role_list(), 'jobs': {'failed': failed},
             'routes': [{'host': row.host, 'path': row.path, 'serves': row.serves, 'realm': row.realm, 'source': row.source, 'locked': row.locked} for row in self.routes.rows()],
             'scopes': {key or '': label for key, label in LABELS.items()} | {key: key.replace('_', ' ').capitalize() for key in self.scopes},
@@ -1483,6 +1485,8 @@ class Controls:
             return 200, export(self, params(scope, 'kind', 'key')), []
         if path == '/audit' and method == 'GET':
             return 200, self.system.audit(params(scope, 'area', 'q', 'before')), []
+        if path == '/system' and method == 'GET':
+            return 200, self.system.overview(), []
         if path == '/routing' and method == 'GET':
             return 200, self.system.routing(), []
         if path == '/routing/check' and method == 'POST':
