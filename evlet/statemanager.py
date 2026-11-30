@@ -1,20 +1,7 @@
 """The state manager: a document's states, the rules that move it between them, and its hooks.
 
-    docstate = State(
-        State.Step("draft", "Draft"),
-        State.Step("issued", "Issued", color="green", lock=True),
-        State.Step("void", "Void", color="rose", lock=True, final=True),
-        rules=(State.Move("draft", "issued", "Issue"), State.Move("issued", "void", "Void", remark="required")),
-    )
-
-`State.Move`, `State.Level` and `State.Remark` are this module's Rule (a move), Level and Remark; evlet.Rule is
-the permission rule. State.Move was named State.Rule before 0.4.x, which still works and warns.
-
-Nothing moves without a rule. A rule is checked on the saved record, in the move's transaction: who may
-use it (`by`), when it is offered (`when`) and the remark it takes. Five hooks run code on a document:
-`@validate` on every save, `@state(...)` on entering a state, `@state.exit(...)` on leaving one, and
-`@release` / `@release.exit` on every move into / out of the released set (the release=True steps), where
-apps post and reverse. See docs/guides/states-and-moves.md.
+Nothing moves without a rule, checked on the saved record in the move's transaction.
+See docs/guides/states-and-moves.md and docs/guides/hooks-and-releases.md.
 """
 
 import inspect
@@ -23,7 +10,7 @@ from types import MappingProxyType
 from .auth import AccessError, allow, has_role, record_in
 from .fields import MISSING
 from .models import build_step
-# The declarations live in core, where models and sequences import them; evlet.statemanager.State still works.
+# The declarations live in core, where models and sequences import them.
 from .declarations import KEY, REMARK_LENGTH, Level, Remark, Rule, State, Step, _key, check_rules  # noqa: F401
 
 # Hooks
@@ -108,8 +95,7 @@ def configure(model):
 
 
 def check_item(item, extra=()):
-    """Run the @validate hooks of one draft (a document, a Table row or a form) with it read only, as the last
-    check of a settle, then `extra` checks (those an evlet.Extend adds); returns its errors. Assigning raises."""
+    """Run the @validate hooks, then `extra` checks, on a read-only draft as the last check of a settle; returns its errors."""
     from .models import ValidationError
     names = [name for kind, _, name in getattr(item._definition, '__hooks__', ()) if kind == 'validate']
     checks = [getattr(item._definition, name) for name in names] + list(extra)
@@ -165,8 +151,7 @@ def bind(draft, before):
 # Rules on a registry
 
 def rules_of(owner, model):
-    """The rules in force for a model (`owner` is a context or the business): its code rules, or the instance's set
-    when it has overrides (load_overrides)."""
+    """The rules in force for a model: its code rules, or the instance's overrides when it has any."""
     found = getattr(getattr(owner, '_business', owner), 'state_overrides', {}).get(model)
     return found['rules'] if found else model.__declared_fields__[model.__state__].rules
 
@@ -179,8 +164,7 @@ def guards_of(owner, model):
 
 
 def conditions(model):
-    """Every finite condition of a model's rules, keyed for the guard compiler: "rule:<key>", "rule:<key>:remark"
-    and "rule:<key>:level:<index>". Action guards are keyed by method name, so the two never meet."""
+    """Every finite condition of a model's rules, keyed "rule:<key>", "rule:<key>:remark" or "rule:<key>:level:<i>"."""
     field = model.__declared_fields__[model.__state__]
     result = {}
     for rule in field.rules:
@@ -233,10 +217,9 @@ def state_shown(context, model):
 
 
 def check_state_lock(context, draft, before):
-    """Refuse an ordinary write that changes a record in a locked state or any of its Table rows.
+    """Refuse an ordinary write that changes a locked record or its Table rows, except versioned=False fields.
 
-    Fields declared versioned=False may still change. Adding, removing or reordering rows at any depth is
-    a change. Values are compared as the caller submitted them, before calculations."""
+    Values are compared as submitted, before calculations."""
     from .models import ValidationError
     from .permissions import CALLER
     state_name = locked_state(draft._definition, before._values)
@@ -337,11 +320,9 @@ def remark_required(context, guards, model, rule):
 
 
 def begin_move(context, model, draft, before, key, remark):
-    """Check a move on the saved record and return (rule, remark, level); the pipeline sets the new state after
-    the @state.exit hooks. `level` is the approval level this move approves (an index), or None.
+    """Check a move on the saved record and return (rule, remark, level). `level` is the approved level or None.
 
-    A role that cannot read the State gets one answer for every refused move, so it cannot learn which
-    states and rules exist."""
+    A role that cannot read the State gets one answer for every refusal, so it cannot learn the states."""
     if model.__state__ is None:
         raise AccessError(404, 'This record has no moves')
     if state_shown(context, model):
@@ -378,8 +359,7 @@ def checked_move(context, model, draft, before, key, remark):
 
 
 def moved(context, model, record, previous, rule, remark, level, before, after, released=None):
-    """The Activity's `moved` entry, with the rule key, the remark, the level it approved, the levels that apply
-    in the new state (see entering) and anything else the move changed."""
+    """The Activity's `moved` entry: rule key, remark, approved level, levels of the new state and other changes."""
     from . import activity
     context.__dict__.get('_stays', {}).pop(record.id, None)
     if activity.keeps_activity(context, model):
@@ -398,8 +378,7 @@ STAY = 200  # Approvals one stay in a state may hold before its entry is out of 
 
 
 def entering(context, model, record):
-    """{"levels": {rule key: [level indexes that apply]}} for the approval rules out of the record's (new) state,
-    decided on the saved record as it enters the state; {} when no approval rule leaves it."""
+    """{"levels": {rule key: [level indexes]}} for the approval rules out of the new state, decided on entry; or {}."""
     from .guards import Guards
     if model.__state__ is None:
         return {}
@@ -421,11 +400,9 @@ def entering(context, model, record):
 
 
 def stay(context, model, record):
-    """(approvals, levels) of the record's stay in its state: the `approved` entries since the entry that brought
-    it there (approvals expire when it leaves) and the levels that entry logged; one statement per record.
+    """(approvals, levels) of the record's stay in its state, in one statement.
 
-    A change to versioned content during the stay (an edit, an action, a restore, a Recompute) ends it too: the
-    approvals before it no longer count, and the levels are decided again from the current values (None)."""
+    A change to versioned content ends the stay: earlier approvals stop counting and levels are None."""
     import json
     from . import qb
     cache = context.__dict__.setdefault('_stays', {})
@@ -479,9 +456,9 @@ def may_approve(context, model, record, rule, index, approvals):
 
 
 def who_may(context, model, record, rule, guards=None):
-    """False when this user may not use the rule on the saved record now; otherwise the approval level it approves
-    (an index) or None. An approval with no level that applies is an ordinary move for those who may change the
-    record. A reject rule is for the approvers of the level waiting on an approval rule out of the same state."""
+    """False when this user may not use the rule now; otherwise the approval level it approves, or None.
+
+    An approval with no applicable level is an ordinary move. A reject rule is for the waiting level's approvers."""
     from .permissions import CALLER
     if rule.system:
         # Only trusted app code (a job, an action or a hook) uses a rule with by=(); a caller never does.
@@ -573,9 +550,8 @@ class _StateOnly:
 
 
 def move_asks(business, model, rule):
-    """The fields a move may carry values for: `ask=` and the root fields whose applies_when or
-    required_when reads the State and becomes true (or depends on other values) in the target state while
-    it is false in a source state. Decided once per rule, in field order."""
+    """The fields a move may carry values for: `ask=`, and fields whose applies_when or required_when turns on
+    in the target state. Decided once per rule, in field order."""
     cache = business.__dict__.setdefault('_move_asks', {})
     key = (model, rule)
     if key not in cache:
@@ -613,10 +589,7 @@ def writable_asks(business, user, model, rule):
 
 
 def check_move_values(context, model, rule, values):
-    """Refuse values the checked move does not ask this role for, before any of them is applied.
-
-    A key that names no field this role can read (unknown or hidden) gets one form error, so the answer
-    never confirms a hidden field."""
+    """Refuse values the move does not ask this role for. Unknown and hidden keys get the same error."""
     from .models import ValidationError
     business = context._business
     wanted, readable = set(writable_asks(business, context.user, model, rule)), business.policy.fields(context.user, model)
@@ -654,8 +627,9 @@ def state_schema(business, user, model):
 
 
 def moves_available(business, context, model, record, guards_now, updatable, locks):
-    """`_moves` and `_locked` for a detail: rules out of the current state, with a plain-English reason when
-    one is blocked. `primary` marks a rule declared primary=True; without one, screens use the first allowed. Listed for every role that can read the State; reasons over unreadable inputs are generic."""
+    """`_moves` and `_locked` for a detail: rules out of the current state, with a reason when one is blocked.
+
+    Reasons over unreadable inputs are generic."""
     from . import periods
     from .guards import blocked_reason, readable, saved_locks
     policy, user = business.policy, context.user
@@ -708,8 +682,8 @@ def moves_available(business, context, model, record, guards_now, updatable, loc
 
 def releases_table():
     from .adapter import Column, TableDefinition
-    # A release row (snapshot 0) keeps number, state, hash, actor, time and {approvals, remark}; a snapshot row
-    # (snapshot 1) is appended once, before the document first diverges from that release. Nothing is updated.
+    # A release row (snapshot 0), and a snapshot row (snapshot 1) appended once before the document first diverges.
+    # Rows are never updated.
     return TableDefinition('evlet_releases', (
         Column('model', 'TEXT', required=True), Column('record_id', 'INTEGER', required=True), Column('number', 'INTEGER', required=True),
         Column('snapshot', 'INTEGER', required=True), Column('at', 'TEXT', required=True), Column('actor', 'TEXT', required=True),
@@ -728,8 +702,7 @@ def releasing(model):
 
 
 def tree(item, clean=False):
-    """A saved document tree (a Draft, or a record with `_rows`) as JSON values: every stored field, at every depth.
-    clean=True cleans each value first, for a draft that has not settled yet."""
+    """A saved document tree as JSON values, every stored field at every depth. clean=True cleans each value first."""
     definition = item._definition if hasattr(item, '_definition') else type(item)
     result = {'id': str(item.id)}
     for name, field in definition.__fields__.items():
@@ -764,8 +737,7 @@ def digest(model, data, registry):
 
 
 def latest(connection, name, record_id):
-    """The latest release of a record ({number, hash, state, snapshotted}) or None, in one statement. Once it has its
-    snapshot, the hash is the snapshot's: the content the record had when it first diverged."""
+    """The latest release ({number, hash, state, snapshotted}) or None. With a snapshot, the hash is the snapshot's."""
     from . import qb
     row = connection.run(qb.select('evlet_releases', 'number', 'snapshot', 'hash', 'state').where(model=name, record_id=record_id)
                          .order_by('-number', '-snapshot').limit(1)).one()
@@ -781,8 +753,9 @@ def store(connection, registry, model, record_id, number, *, snapshot, state, da
 
 
 def keep(connection, registry, model, record_id, data, actor):
-    """Save the snapshot of the latest release, once, before the record first diverges from it. A hash that differs
-    from the release's means the row changed outside the engine: the snapshot is kept, marked drifted, and logged."""
+    """Save the latest release's snapshot once, before the record first diverges.
+
+    A hash mismatch means the row changed outside the engine: the snapshot is marked drifted and logged."""
     import logging
     from . import activity
     if not releasing(model):
@@ -812,9 +785,9 @@ def diverge(context, model, before, draft, leaving=False):
 
 
 def prepare_release(context, model, draft):
-    """Before the write of a move into the released set: run @release with self.release.number and .previous.
-    The number is a new one when the versioned content changed since the last version (or there is none), and the
-    last version's again when it did not. Returns the last version ({number, hash, ...}) or None."""
+    """Run @release before a move into the released set. Returns the last version or None.
+
+    The number is new only when versioned content changed since the last version."""
     import json
     from types import SimpleNamespace
     from . import qb
@@ -865,8 +838,7 @@ def saved(context, model, record_id):
 
 
 def version_of(context, model, record):
-    """`_version` for a detail: {number, released, state}; number is None before the first release. Two indexed
-    reads: the latest release and whether the activity changed versioned content since."""
+    """`_version` for a detail: {number, released, state}; number is None before the first release."""
     from . import qb
     name = context._business.registry.name_for(model)
     last = latest(context._tx.connection, name, record.id)
@@ -890,8 +862,7 @@ def touches_versioned(model, data):
 
 
 def changes_base(connection, registry, model, record_id, data):
-    """`base` of an activity entry: the latest release's number when the entry changes versioned content, else None.
-    "Changes after v2" are the entries with base 2."""
+    """`base` of an activity entry: the latest release's number when it changes versioned content, else None."""
     if not releasing(model) or not touches_versioned(model, data):
         return None
     last = latest(connection, registry.name_for(model), record_id)
@@ -1050,8 +1021,7 @@ def dependents(context, model, record_id):
 
 
 def restorable(model, data, current, registry):
-    """(values, dropped): the release's source values for a write (Table rows as full lists) and the fields it held
-    that the model no longer has. A field added since takes its default; versioned=False fields are left out."""
+    """(values, dropped): a release's values for a write, and its fields the model no longer has."""
     from .calc import is_finite
     from .naming import standard
     values, dropped = {}, sorted(key for key in data if key not in ('id', 'children') and key not in model.__fields__)
@@ -1072,8 +1042,7 @@ def restorable(model, data, current, registry):
 
 
 def recreate(context, model, data, current):
-    """Insert the Table rows the release held that were deleted since, under their original ids, with the checks of
-    a normal create: the row model's create permission, the fields this role may write, and readable Links."""
+    """Insert release rows deleted since, under their original ids, with a normal create's checks."""
     from . import qb
     from .audit import created
     from .database import storage_columns
@@ -1139,8 +1108,7 @@ def restore(context, model, record_id, number, remark):
 
 
 
-# Runtime rules: an instance changes labels and colours, changes or turns off code rules by key, and adds rules,
-# as evlet_overrides kinds "state" (key "Model.step") and "rule" (key "Model.rule_key"). States stay the model's.
+# Runtime rules: evlet_overrides kinds "state" ("Model.step") and "rule" ("Model.rule_key"). States stay the model's.
 
 def override_target(registry, key):
     """(model, name) of an override key "Model.name", for a model with a State."""
@@ -1218,8 +1186,7 @@ def runtime_rule(business, model, key, value, base, guards):
 
 
 def compile_overrides(business, model, items, problems=None):
-    """{steps, rules, guards} of one model's overrides [(kind, name, value)]. With `problems` an override that does
-    not fit is ignored and reported (an orphan, after an upgrade); without, it raises (a save is refused)."""
+    """{steps, rules, guards} of one model's overrides. With `problems` a misfit is reported and ignored, else it raises."""
     from .fields import COLORS
     field = model.__declared_fields__[model.__state__]
     steps = {key: step.public() for key, step in field.steps.items()}
@@ -1277,8 +1244,7 @@ def load_overrides(business, rows, problems):
 
 
 def check_overrides(business, connection, changes):
-    """The save-time check of a batch of state and rule changes [(kind, key, value)]: each model's whole rule set,
-    with what is stored and every change of the batch (None deletes), must hold. Raises ValueError."""
+    """Check a batch of state and rule changes against each model's whole rule set. Raises ValueError."""
     import json
     from . import qb
     pending = {}

@@ -1,12 +1,6 @@
-"""The project endpoint: an Application over project.db that runs the project's instances (docs/operations/project-endpoint.md).
+"""The project endpoint: an Application over project.db that runs the project's instances.
 
-`evlet setup --endpoint` makes .evlet/project.sqlite3 (project.db) with the owner account, and `evlet endpoint`
-serves it: the portal at /, the framework's sign-in, Settings (two-step sign-in), OAuth and the MCP endpoint at /_/mcp,
-the operate tools as @api(tool=True) services, and the supervisor that runs each instance as a child process. project.db
-holds credentials and logs only; instances, apps and hosts are read from the files that hold them.
-
-Development binds 127.0.0.1:7999 and prints a one-time sign-in link; two-step sign-in is optional. Production serves
-`--endpoint-host` behind Caddy over HTTPS with password and two-step sign-in, and Docs off.
+project.db holds credentials and logs only. See docs/operations/project-endpoint.md.
 """
 
 import asyncio
@@ -32,8 +26,7 @@ OWNER = 'admin'  # The owner is the framework's built-in Administrator of projec
 def read_settings(root):
     """{'port', 'host', 'instances': {name: port}, 'never_ask': [tool names]}; host is None in development.
 
-    never_ask lists project tools whose calls run without the owner's approval; it is edited on the server only, and
-    the tools that always ask (project_tools.ALWAYS_ASK in production) ignore it."""
+    never_ask is edited on the server only; project_tools.ALWAYS_ASK ignores it in production."""
     path = Path(root) / SETTINGS
     try:
         value = json.loads(path.read_text(encoding='utf-8'))
@@ -65,8 +58,7 @@ def instance_names(root):
 
 
 def instance_ports(root):
-    """The port of each instance, kept in endpoint.json: the port of its evlet setup --host unit when it has one,
-    else the next free port from 8000. New instances get theirs here and keep it."""
+    """The port of each instance, kept in endpoint.json: its systemd unit's port, else the next free one from 8000."""
     from .restart import unit_options
     settings = read_settings(root)
     ports = {name: port for name, port in settings['instances'].items() if name in instance_names(root)}
@@ -182,8 +174,7 @@ def create(root, *, host=None, port=None):
 
 
 def allow_assistants(root):
-    """The owner may connect MCP clients, and they may call the tools that change something (each still waits for
-    the owner's approval): the Controls switches an instance's admin would set, set once for the endpoint."""
+    """Let the owner connect MCP clients and call changing tools (each still waits for approval)."""
     from .. import qb
     from ..writes import shell_transaction
     with shell_transaction(database_path(root)) as connection:
@@ -218,8 +209,7 @@ CONTROL_PATHS = {('POST', '/_/project/restart'): 'instance_restart', ('POST', '/
 
 
 def control_token(root):
-    """The token with which the server shell asks the running endpoint to restart or upgrade (evlet restart, evlet
-    upgrade): made on first use, 0600, readable only by the account that runs the project."""
+    """The token evlet restart and evlet upgrade send to the running endpoint. Made on first use, mode 0600."""
     from .channel import _write
     path = Path(root) / CONTROL
     try:
@@ -232,9 +222,9 @@ def control_token(root):
 
 
 class Endpoint:
-    """ASGI: the portal page at /, the project's one TLS ask at /_/tls-allowed, the shell's control routes, everything
-    else by the Application. Starts the supervisor (and the Caddy push, when there is one) once the Application has
-    started, and stops them before the Application shuts down."""
+    """ASGI: the portal at /, the TLS ask, the shell's control routes, everything else by the Application.
+
+    The supervisor starts after the Application and stops before it."""
 
     def __init__(self, app, supervisor, caddy=None, host=None, runtime=None):
         from ..app import TLS_CHECK
@@ -274,9 +264,9 @@ class Endpoint:
         await self.app(scope, receive, send)
 
     async def control(self, scope, receive, send):
-        """The shell's routes: loopback only, not through a proxy, with the control token; 404 otherwise, like the
-        instances' management channel. POST /_/project/restart {instance}, POST /_/project/upgrade {to}, and
-        GET /_/project/operation?id=N to follow one."""
+        """POST /_/project/restart, POST /_/project/upgrade, GET /_/project/operation?id=N.
+
+        Loopback only, not through a proxy, with the control token; 404 otherwise."""
         import hmac
         import ipaddress
         from urllib.parse import parse_qs
@@ -336,8 +326,7 @@ class Endpoint:
         await send({'type': 'http.response.body', 'body': b'' if scope['method'] == 'HEAD' else body})
 
     async def tls_allowed(self, scope, send):
-        """The project's one on-demand TLS ask: 200 for the endpoint's host and for every host an instance serves now
-        (asked at that instance's own /_/tls-allowed), 404 otherwise. Loopback only, as on an instance."""
+        """On-demand TLS ask: 200 for the endpoint's host and hosts an instance serves now, else 404. Loopback only."""
         import ipaddress
         from urllib.parse import parse_qs
         from . import caddy
@@ -400,8 +389,9 @@ def serve(root, *, link=True):
 
 
 def shell_operation(root, route, body, out=print, *, poll=0.5):
-    """evlet restart / evlet upgrade while the endpoint runs: ask it to run the operation, print its output as it
-    comes and return whether it ended ok. None when the endpoint does not answer (the CLI then uses systemd)."""
+    """Ask the running endpoint to restart or upgrade and stream its output.
+
+    Returns whether it ended ok, or None when the endpoint does not answer (the CLI then uses systemd)."""
     import time
     import urllib.error
     import urllib.request
@@ -443,8 +433,7 @@ def shell_operation(root, route, body, out=print, *, poll=0.5):
 # ---------- production: the Caddy site and the one systemd unit ----------
 
 def service_files(root, account):
-    """The endpoint's systemd unit and Caddy site, for production. The unit runs evlet endpoint, which runs every
-    instance; it is the project's only unit."""
+    """The endpoint's systemd unit and Caddy site for production. It is the project's only unit."""
     from .setup import python_in
     root = Path(root)
     settings = read_settings(root)

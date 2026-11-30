@@ -1,17 +1,6 @@
-"""Activity: one append-only history per record.
+"""Activity: one append-only history per record (docs/guides/activity.md).
 
-    class Meta:
-        activity = Activity(tamper_evident=True)
-
-A model with a State keeps its Activity by default; `Activity()` turns it on for any root model and
-`activity = None` turns it off. Entries live in `evlet_activity(id, model, record_id, kind, actor,
-at, data, prev_hash, hash)`. The engine writes its entries in the transaction and savepoint of the
-change they describe, so a failed operation leaves none. People add notes, logged messages, calls
-and follow ups through `POST /api/{model}/{id}/activity`. Nothing is ever edited or deleted: no
-route or function changes an entry, and database triggers refuse UPDATE and DELETE on the table.
-
-With `tamper_evident=True` each entry stores the SHA-256 hash of its canonical JSON and the hash of
-the record's previous entry, and `evlet activity verify <instance>` reports breaks in those chains.
+Entries are written in the transaction of the change they describe; triggers refuse UPDATE and DELETE.
 """
 
 from dataclasses import dataclass
@@ -35,18 +24,16 @@ TABLE = TableDefinition('evlet_activity', (
     Column('model', 'TEXT', required=True), Column('record_id', 'INTEGER', required=True), Column('kind', 'TEXT', required=True),
     Column('actor', 'TEXT', required=True), Column('at', 'TEXT', required=True), Column('data', 'TEXT', required=True),
     Column('prev_hash', 'TEXT'), Column('hash', 'TEXT'),
-    # The state manager's scalars (evlet/statemanager.py): the rule key, the remark, the approval level, the
-    # release the entry builds on and the rule set version. Columns, so lists can filter on them.
+    # State manager scalars: rule key, remark, approval level, base release, rule set version.
+    # Stored as columns so lists can filter on them.
     *SCALAR_COLUMNS), numbered=True)
 # Models that have declared tamper_evident=True; verify() treats their unhashed entries as breaks.
 HASHED = TableDefinition('evlet_activity_hashed', (Column('model', 'TEXT', primary=True),))
 APPEND_ONLY = 'Activity is append only'
-# Names before framework step 0016_activity renamed them (evlet/framework.py). Only the steps before it, which
-# run on a database that still has them, and step 0016 itself read these.
+# Table names before framework step 0016_activity; read only by that step and the ones before it.
 LEGACY_TABLE, LEGACY_HASHED, LEGACY_INDEX = 'evlet_journal', 'evlet_journal_hashed', 'evlet_journal_record'
-# Kinds the engine writes; `recomputed` is written by a Recompute migration that changed a record's stored results.
-# Entries of kinds earlier releases wrote (voided, revised, unposted, reposted, confirmed, cancelled, reopened,
-# effects) stay readable.
+# Kinds the engine writes; `recomputed` comes from a Recompute migration.
+# Older kinds (voided, revised, unposted, reposted, confirmed, cancelled, reopened, effects) stay readable.
 ENGINE_KINDS = ('created', 'changed', 'moved', 'approved', 'rejected', 'released', 'restored', 'snapshot', 'number', 'file',
                 'deleted', 'effects', 'recomputed')
 # Kinds about the State: shown as `changed` to a reader who cannot read it.
@@ -82,11 +69,7 @@ def declares_activity(value):
 
 @build_step('activities')
 def compile_activities(models, child_models):
-    """{model: Activity} for root models that keep one: declared with Meta.activity, or by default those
-    with a State.
-
-    Table rows are recorded in their document's Activity, so a Meta.activity on a row model is an error.
-    """
+    """{model: Activity} for root models that keep one. Meta.activity on a row model is an error."""
     result = {}
     for model in models:
         meta = getattr(model, 'Meta', None)
@@ -106,11 +89,7 @@ def compile_activities(models, child_models):
 
 
 def ensure_table(connection, *, hashed=()):
-    """Create the table and its index, make it append-only (UPDATE, DELETE and an insert that replaces an
-    entry are refused), and record the tamper-evident models `hashed`.
-
-    Every statement is idempotent, so a database created by an earlier release gets new guards on start.
-    """
+    """Create the table, its index and append-only triggers, and record the tamper-evident models. Idempotent."""
     connection.ensure_table(TABLE)
     connection.ensure_index('evlet_activity_record', 'evlet_activity', ('model', 'record_id', 'id'))
     connection.ensure_table(HASHED)
@@ -120,17 +99,14 @@ def ensure_table(connection, *, hashed=()):
 
 
 def stored_table(connection):
-    """The table that holds the entries: evlet_activity, or evlet_journal on a database that framework step
-    0016_activity has not renamed yet (only the framework steps before it run on such a database)."""
+    """evlet_activity, or evlet_journal before framework step 0016_activity has run."""
     return LEGACY_TABLE if connection.table_exists(LEGACY_TABLE) else TABLE.name
 
 
 def rename_legacy(connection):
-    """Rename evlet_journal and evlet_journal_hashed to evlet_activity and evlet_activity_hashed, keeping every row,
-    and make the index and the append-only triggers again under the new names. Idempotent.
+    """Rename the evlet_journal tables to evlet_activity and remake the index and triggers. Idempotent.
 
-    Framework step 0016_activity runs it, and migrate() too before any app migration, since app migrations
-    (Recompute, ledger rows written in RunData) can write entries and run before the framework steps."""
+    migrate() also runs it before app migrations, which can write entries before the framework steps run."""
     from .migrations import SchemaError
     if connection.table_exists(LEGACY_TABLE):
         if connection.table_exists(TABLE.name):
@@ -138,7 +114,7 @@ def rename_legacy(connection):
             if connection.run(qb.select(TABLE.name, qb.count())).value():
                 raise SchemaError(f'Both {LEGACY_TABLE} and {TABLE.name} hold entries; restore the backup taken before the upgrade')
             connection.drop_table(TABLE.name)
-        # The triggers and the index keep their names through a rename, so they are made again under the new ones.
+        # A rename keeps the old trigger and index names.
         connection.drop_append_only(LEGACY_TABLE)
         if any(index.name == LEGACY_INDEX for index in connection.inspect(LEGACY_TABLE).indexes):
             connection.drop_index(LEGACY_INDEX)
@@ -161,10 +137,9 @@ def canonical(value):
 
 
 def entry_hash(model, record_id, kind, actor, at, data, prev_hash, scalars=None):
-    """SHA-256 of the canonical JSON of an entry: [model, record_id, kind, actor, at, data, prev_hash], plus
-    the state manager's scalars when the entry has any, so entries written before them verify as they were.
+    """SHA-256 of [model, record_id, kind, actor, at, data, prev_hash] as canonical JSON.
 
-    `data` is the stored JSON text, itself canonical (sorted keys, no spaces)."""
+    State manager scalars are added only when present, so older entries still verify. `data` is already canonical."""
     scalars = {key: value for key, value in (scalars or {}).items() if value is not None}
     return hashlib.sha256(canonical([model, record_id, kind, actor, at, data, prev_hash, *([scalars] if scalars else [])])
                           .encode('utf-8')).hexdigest()
@@ -195,8 +170,8 @@ def via(tx, user):
 
 def append(business, tx, user, model, record_id, kind, data, **scalars):
     """Write one entry in this transaction and return its id. Callers have checked permissions.
-    An AI assistant's write keeps the person as the actor and names the assistant in data["via"].
-    `scalars` are the state manager's columns (SCALARS); the rule set version is added to entries with a rule."""
+
+    An AI assistant's write keeps the person as actor and names the assistant in data["via"]."""
     through = via(tx, user)
     if through is not None:
         data = {**data, 'via': through}
@@ -240,8 +215,7 @@ def insert(connection, registry, model, record_id, kind, actor, data, **scalars)
     at, text = now(), canonical(data)
     prev_hash = digest = None
     if registry.activities[model].tamper_evident:
-        # Writers are serialized (one write transaction at a time), so the
-        # previous entry cannot change before this one commits.
+        # Writes are serialized, so the previous entry cannot change before this one commits.
         row = connection.run(qb.select('evlet_activity', 'hash').where(model=name, record_id=record_id).order_by('-id').limit(1)).one()
         prev_hash = None if row is None else row[0]
         digest = entry_hash(name, record_id, kind, actor, at, text, prev_hash, scalars)
@@ -456,17 +430,13 @@ def completed(tx, name, record_id):
 
 
 def post(context, model, record_id, kind, **values):
-    """Add a user entry with the checks of POST /api/{model}/{id}/activity; returns it as the caller sees it.
-
-    The model must keep an Activity (404), the caller must read the record within its row scope (403 or 404)
-    and hold the `activity` operation (403). A follow up is completed once (409)."""
+    """Add a user entry with the checks of POST /api/{model}/{id}/activity; returns it as the caller sees it."""
     if context.readonly:
         raise AccessError(403, 'This context is read only')
     model = context._model(model)
     from .documents import known_id
     record_id = known_id(record_id)
-    # Like other document operations: refused inside an operation on the same record, and all or
-    # nothing in its own savepoint even when trusted code catches a failure.
+    # Refused inside an operation on the same record; all or nothing in its own savepoint.
     key = (model, record_id)
     if key in context._active or len(context._active) >= 16:
         raise ValidationError({'_form': 'Recursive document change detected'})
@@ -527,14 +497,13 @@ def shown_value(business, user, field, value, visibility):
     if value is None:
         return None, False
     if isinstance(field, Link) and field.ledger_target:
-        # A ledger row id is a plain integer with no text form and no record to read behind it,
-        # shown as record responses show it (permissions.serialize).
+        # A ledger row id is a plain integer with no text form; shown as permissions.serialize shows it.
         return int(value), False
     if isinstance(field, Link):
         target = field.target
         if policy.rule(user, target).scope is not None and not visibility(target, RecordId(value)):
             return None, True
-        # Older entries kept Link values as numbers; every entry shows the text id.
+        # Older entries stored Link values as numbers; show the text id.
         return text_id(value), False
     elif isinstance(field, Reference):
         target = business.registry.models.get(value.get('model')) if isinstance(value, dict) else None
@@ -634,14 +603,13 @@ def present(business, user, model, row, visibility, done):
         elif kind == 'revised':
             shown['copy'] = text_id(data['copy'])
         elif kind == 'effects':
-            shown = {}  # Written by Effect, removed in 0.4.11: the entry stays, its targets are not shown.
+            shown = {}  # Entries from the removed Effect: kept, targets hidden.
     elif kind == 'number':
         shown = data if data['field'] in readable else {}
         if data['field'] not in readable:
             kind, partial = 'changed', True
     elif kind == 'message' and 'field' in data:
-        # A message a personal mailbox matched by one of the record's Email fields: the address is that
-        # field's value, so a reader who can't read the field doesn't see it.
+        # The address is an Email field's value, so hide it from readers who cannot read that field.
         shown = {key: value for key, value in data.items() if key != 'field'}
         if data['field'] not in readable:
             shown['party'], partial = None, True
@@ -771,12 +739,10 @@ def hashed_models(connection):
 
 
 def verify_connection(connection, *, hashed=(), batch=1000):
-    """(entries checked, breaks) for every hash chain, read on this connection (in one snapshot).
+    """(entries checked, breaks) for every hash chain, read in one snapshot.
 
-    A break is (entry id, model, record id, message). Per record, an entry with a hash must name the
-    previous entry's hash and match its own content. An entry without a hash is a break when its model
-    is in `hashed` (tamper evident) or when an earlier entry of the record has one. Other unhashed
-    entries are skipped.
+    A break is (entry id, model, record id, message). An unhashed entry is a break when its model is
+    tamper evident or an earlier entry of the record has a hash.
     """
     hashed = set(hashed)
     last, breaks, checked, after = {}, [], 0, 0
@@ -806,8 +772,7 @@ def verify_connection(connection, *, hashed=(), batch=1000):
 
 
 def verify(database):
-    """verify_connection() over a database in one read snapshot. Tamper-evident
-    models are those its registry declares plus those recorded in the database."""
+    """verify_connection() over a database. Tamper-evident models come from the registry and the database."""
     declared = {database.registry.name_for(model) for model, activity in getattr(database.registry, 'activities', {}).items()
                 if activity.tamper_evident}
     with database._connection() as connection:

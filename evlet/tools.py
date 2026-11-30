@@ -1,16 +1,6 @@
-"""The Tool Engine: one set of tools for Eva, MCP clients and the API.
+"""The Tool Engine: one set of tools for Eva, MCP clients and the API (docs/reference/tools.md).
 
-Each tool is a call to an existing authenticated route, made in process through Business.dispatch as
-the person the caller acts for. Account, tenant, row, field and action checks are the browser's, and
-they run again on every call, so a tool listed earlier grants nothing. The engine adds what the routes
-don't have: one definition per tool (MCP and Eva schemas come from it), argument checks, approvals for
-changes that need a click, and one log of every call (`evlet_tool_calls`).
-
-    tools = business.tools
-    tools.listing(user)                      # what this person (and origin) may call now
-    tools.execute(user, 'list_records', {'model': 'invoice'}, scope)
-
-Origins: eva and schedule (Eva), mcp (remote clients and `evlet mcp`), api (sessions and API keys).
+Each tool calls an existing authenticated route in process, as the person, so every check runs again per call.
 """
 
 from dataclasses import dataclass, field
@@ -41,7 +31,7 @@ ORIGINS = ('eva', 'schedule', 'mcp', 'api')
 GROUPS = ('create', 'update', 'confirm', 'action', 'destructive')
 OUTCOMES = ('ok', 'denied', 'failed', 'approval')
 KEEP_CALLS, KEEP_APPROVALS, APPROVAL_SECONDS = 90 * 86400, 30 * 86400, 86400
-# The call log. Framework step 0002_tool_calls creates it too, before moving the old MCP log in.
+# The call log. Framework step 0002_tool_calls also creates it.
 CALLS = TableDefinition('evlet_tool_calls', (
     Column('at', 'INTEGER', required=True), Column('user_id', 'INTEGER', required=True), Column('origin', 'TEXT', required=True),
     Column('client', 'TEXT'), Column('client_id', 'INTEGER'), Column('key_id', 'INTEGER'), Column('run_id', 'INTEGER'),
@@ -80,8 +70,7 @@ class Tool:
     group: str | None = None  # a GROUPS entry; change_state decides per move
     origins: tuple = ORIGINS
     label: str = ''  # what the activity row says while it runs, such as "Reading records"
-    # The result carries stored data (records, activities, reports, files, results of app code). Once an Eva
-    # conversation has seen such a result, every change it makes asks first (Tools.read_content).
+    # The result carries stored data. Once an Eva conversation has seen one, every change asks first.
     content: bool = False
 
     def schema(self):
@@ -235,7 +224,7 @@ def log_inputs(values):
 
 
 def saved_inputs(value):
-    """Old releases cut serialized JSON; one damaged historical row must not hide the log."""
+    """Read a logged JSON value; a damaged old row must not hide the log."""
     if not value:
         return None
     try:
@@ -419,7 +408,7 @@ class Tools:
         record_id = values.get('id') if isinstance(values, dict) and type(values.get('id')) is int else None
         model = values.get('model') if isinstance(values, dict) and isinstance(values.get('model'), str) else None
         try:
-            # Even malformed/disabled/unknown MCP requests spend a slot before rejection logging.
+            # Malformed, disabled and unknown MCP requests still spend a rate slot.
             logged = tool or Tool(str(name)[:200], '', {}, ())
             call_id = self.admit(user, origin, client, client_id, run_id, logged, values)
             if tool is None or origin not in tool.origins:
@@ -500,8 +489,7 @@ class Tools:
             error=None if error is None else str(error)[:500]).returning_id()).id
 
     def log(self, user, origin, client, client_id, run_id, tool, values, outcome, started, error=None, model=None, record_id=None):
-        """Log a finished call in its own short write to the logs file, so it never waits on a long write to records.
-        The rate of MCP calls and the order of the log read these rows, so they are not batched."""
+        """Log a finished call in its own short write to the logs file. Not batched: the MCP rate reads these rows."""
         with self.database.transaction(store='logs') as tx:
             self.insert(tx.connection, int(time.time()), user, origin, client, client_id, run_id, tool, values, outcome, error, model, record_id,
                         int((time.monotonic() - started) * 1000))
@@ -643,8 +631,7 @@ class Tools:
                              lambda: request('POST', f'/api/_sites/{site}/rollback', body)[0])
 
     def opens_prompt(self, model, action):
-        """Whether running this action only opens a prompt: its body is `return SomePrompt` (prompts.opens_prompt), or
-        it takes inputs=, which run_action leaves out, so its form opens."""
+        """Whether running this action only opens a prompt (`return SomePrompt`, or it takes inputs=)."""
         from .prompts import opens_prompt
         model = self.business.registry.models.get(model)
         method = getattr(model, action, None) if model is not None else None
@@ -652,8 +639,7 @@ class Tools:
         return declaration is not None and (bool(declaration.get('inputs')) or opens_prompt(method))
 
     def change_state(self, user, origin, tool, values, run_id, client, request, path, record, revision, summary):
-        """A move through POST .../moves/{rule}. A move into a final state is in the destructive group, so it
-        always asks; other moves are in the confirm group."""
+        """A move through POST .../moves/{rule}. A move into a final state is destructive, so it always asks."""
         headers = [(b'if-match', revision)] if revision else []
         entry = self.model_entry(user, values['model'])
         state = entry.get('state') or {}
@@ -698,8 +684,7 @@ class Tools:
     def needs_approval(self, origin, group, read_content=False):
         """Whether a change in this group waits for a click: Eva's settings, Evlet approvals for MCP, never for the API.
 
-        read_content: this Eva conversation has seen stored data, which could carry text written to steer Eva,
-        so every change asks whatever the confirm settings say."""
+        read_content: stored data could carry text written to steer Eva, so every change asks."""
         if group is None or origin == 'api':
             return False
         if group == 'destructive':
@@ -731,8 +716,7 @@ class Tools:
         now = int(time.time())
         waiting = None
         with self.database.transaction() as tx:
-            # Eva approvals belong to this run; cancelling it must not leave a reusable write grant
-            # for a later run with identical arguments. Remote-client approvals retain their contract.
+            # Eva approvals belong to this run, so a cancelled run leaves no reusable grant.
             run_filter = qb.eq('run_id', run_id) if origin == 'eva' else qb.TRUE
             row = tx.connection.run(qb.select('evlet_tool_approvals').where(qb.in_('status', ('pending', 'approved')), qb.gt('expires_at', now),
                                                                             run_filter, digest=digest, user_id=user.id).order_by('-id').limit(1)).one()
@@ -754,9 +738,9 @@ class Tools:
         return go()
 
     def read_content(self, run_id):
-        """Whether an Eva conversation has seen stored data: a content tool call that worked in this run or an
-        earlier run of the same conversation. Earlier results stay in what the model reads, so they count too.
-        A finished call has its duration, so the call asking now never counts itself."""
+        """Whether this Eva conversation has seen stored data, in this run or an earlier one.
+
+        Only finished calls count, so the asking call never counts itself."""
         if run_id is None:
             return False
         conversation = qb.select(qb.table('evlet_eva_runs', 'current'), 'current.conversation_id').where(qb.eq('current.id', run_id))
@@ -766,8 +750,7 @@ class Tools:
                 events = qb.select('evlet_eva_events', 'data').where(qb.in_('run_id', runs))
                 if connection.run(events.where(type='content.read').limit(1)).one() is not None:
                     return True
-                # Upgrade compatibility: completed content events live with the conversation, unlike logs.
-                # Only text deltas are discarded on completion; historical tool activity remains stored.
+                # Content events stay with the conversation; only text deltas are discarded on completion.
                 for event in connection.run(events.where(type='tool.completed')):
                     try:
                         if json.loads(event['data']).get('tool') in CONTENT:

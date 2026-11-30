@@ -57,9 +57,7 @@ def _choose(connection, username):
 
 
 def issue(database, user=None, *, minutes=MINUTES):
-    """Store the hash of a new single-use token for user (the Administrator by default) and return (token, username).
-
-    The token itself is never stored."""
+    """Store the hash of a new single-use token for user and return (token, username). The token is never stored."""
     token, username, _ = _issue(database, user, minutes)
     return token, username
 
@@ -132,8 +130,7 @@ def sign_in(business, scope):
 
 
 def announce(application, user=None):
-    """Print a fresh link for a started development application; problems are printed, not raised.
-    When the account has no password yet (the Administrator on a new instance), the link leads to setting one."""
+    """Print a fresh link for a started development application; problems are printed, not raised."""
     try:
         token, username, first = _issue(application.database, user)
         url = link(local_origin(application.business.auth), token)
@@ -147,10 +144,9 @@ def announce(application, user=None):
 
 
 class DevSignIn:
-    """Serve one-time sign-in links at /_dev/signin. Wrap development applications only, never one you serve.
+    """Serve one-time sign-in links at /_dev/signin. Development applications only.
 
-    Other requests and the lifespan pass through unchanged. With announce=True a link is printed once startup completes,
-    for user or, by default, the built-in Administrator."""
+    With announce=True a link is printed once startup completes."""
 
     def __init__(self, app, *, announce=False, user=None, create_admin=None):
         if create_admin is not None:

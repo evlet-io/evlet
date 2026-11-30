@@ -53,10 +53,9 @@ def environment_version(root):
 
 
 def environment_source(root):
-    """Where the project's .venv installed Evlet from, when it is source rather than a release: (place, editable).
+    """(place, editable) when the project's .venv installed Evlet from source, else None.
 
-    pip records a source install in the dist-info's direct_url.json: a local directory (editable or not) or a
-    version-control URL. A release from an index has no such record, or one for an archive; both give None.
+    Read from the dist-info's direct_url.json; an index release or an archive gives None.
     """
     infos = []
     for pattern in ('lib/python*/site-packages/evlet-*.dist-info', 'Lib/site-packages/evlet-*.dist-info'):
@@ -99,7 +98,7 @@ def delegate(root, arguments):
     """Replace this process, retaining its arguments, exit status and signals."""
     marker = root / '.venv' / 'evlet-project.json'
     if not marker.is_file():
-        return  # Legacy projects retain their selected interpreter.
+        return  # Older projects keep their selected interpreter.
     executable = python_in(root)
     if Path(sys.prefix).resolve() == (root / '.venv').resolve():
         return
@@ -127,7 +126,7 @@ def setup(directory, *, framework=None):
         atomic_json(target / 'project.json', project_record())  # a new folder: no lock needed
         create_environment(target, framework)
     except BaseException:
-        # target was exclusively created by this call; never remove an existing project.
+        # This call created target exclusively; never remove an existing project.
         shutil.rmtree(target)
         raise
     return target

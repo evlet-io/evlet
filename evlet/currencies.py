@@ -1,16 +1,8 @@
-"""Each currency code on this site: how many decimal places its amounts have, and how it is shown: its symbol
-(text or a small image), before or after the amount, with or without a space (docs/guides/currencies.md#currencies-in-controls).
+"""Currency decimals and display per site (docs/guides/currencies.md#currencies-in-controls).
 
-The setting `display.currencies` holds only the codes an admin changed or added. Every other code has its ISO 4217
-minor units (AED 2, KWD 3, JPY 0; a code ISO does not list has 2) and shows as it always has: the ISO code, a space,
-then the amount ("AED 25,200.00"). Amounts are never converted.
-
-Amounts are stored exactly at MONEY_SCALE (6) decimal places whatever their currency, so changing a currency's
-decimals never rewrites stored values: raising them is free, and lowering them is refused while a stored amount in
-that currency has more digits (round_stored rounds them first, as an explicit step).
-
-An image symbol is a PNG or WebP of at most 32 KB and 128 x 128 pixels, checked by its bytes, kept in the setting as
-a data: URI like the images of a stored print design. SVG is refused: it can carry script.
+`display.currencies` holds only changed codes; others use ISO 4217 minor units (unknown codes 2).
+Amounts are stored at MONEY_SCALE (6) places, so changing decimals never rewrites them.
+SVG symbols are refused: they can carry script.
 """
 
 import base64
@@ -32,7 +24,7 @@ MAX_PIXELS = 128
 MAX_SYMBOL = 8
 POSITIONS = ('prefix', 'suffix')
 FIELDS = {'symbol', 'image', 'position', 'space', 'tint', 'decimals'}
-# Every Currency amount is stored as an integer count of millionths, whatever its currency (docs/concepts/models.md).
+# Every Currency amount is stored as an integer count of millionths, whatever its currency.
 MONEY_SCALE = 6
 MAX_DECIMALS = 6
 DEFAULT_DECIMALS = 2
@@ -64,7 +56,7 @@ def image_size(content):
 
 
 def _png_size(content):
-    # Every chunk must be whole with a correct checksum, IHDR first and IEND last, so a file that only starts like a PNG is refused.
+    # Check every chunk, so a file that only starts like a PNG is refused.
     position, size, seen_data = 8, None, False
     while position < len(content):
         if position + 12 > len(content):
@@ -172,8 +164,7 @@ def changed_codes(before, after):
 
 
 def decimals_table(displays):
-    """{code: decimals} for every code whose decimals are not 2: the ISO list with the site's changes and additions.
-    /api/schema sends it as `currency_decimals`; a code not in it has 2."""
+    """{code: decimals} for every code whose decimals are not 2, with the site's changes. Sent in /api/schema."""
     table = dict(ISO_DECIMALS)
     for code, entry in (displays or {}).items():
         if isinstance(entry, dict) and 'decimals' in entry:
@@ -191,9 +182,9 @@ def _site():
 
 
 def currency_decimals(code, displays=None):
-    """How many decimal places amounts in `code` have on this site: the admin's setting in Controls, Currencies,
-    else ISO 4217 (AED 2, KWD 3, JPY 0), else 2. Read inside a request, job, action or transaction it uses that
-    site's setting; elsewhere, pass the setting as `displays` or get the ISO value. A missing or invalid code has 2."""
+    """Decimal places of `code` on this site: the Controls setting, else ISO 4217, else 2.
+
+    Outside a request, job or transaction, pass the setting as `displays` or get the ISO value."""
     if not isinstance(code, str) or not CODE.fullmatch(code):
         return DEFAULT_DECIMALS
     entry = ((_site() if displays is None else displays) or {}).get(code)
@@ -225,9 +216,9 @@ def places(value):
 
 
 def field_code(session, model, field, values):
-    """The code a Currency field's amount is in, for one record's values (a dict of cleaned values): a fixed code,
-    a field of the record, a field of the record a Link points at (read in this transaction) or an app setting.
-    None when it has no currency source or the source is empty."""
+    """The currency code of a Currency field for one record's cleaned values, or None.
+
+    The source is a fixed code, a field, a field behind a Link, or an app setting."""
     source = field.currency_source() if hasattr(field, 'currency_source') else None
     if source is None:
         return None
@@ -247,8 +238,9 @@ def field_code(session, model, field, values):
 
 
 def check_amounts(session, model, values):
-    """Refuse a write whose Currency amounts carry more decimal places than their currency has on this site
-    (a code-less amount has 2). Calculations round to these places first, so only typed values are refused."""
+    """Refuse Currency amounts with more decimal places than their currency allows (2 without a code).
+
+    Calculations round first, so only typed values are refused."""
     from .models import ValidationError
     errors = {}
     for name, field in model.__declared_fields__.items():
@@ -274,10 +266,9 @@ def lowered(before, after):
 
 
 def _scopes(registry, code, setting):
-    """(model name, model, column, condition) of every stored Currency column whose amounts can be in `code`:
-    a fixed code, a field of the record, a field behind a Link, or an app setting (`setting(app, key)` reads it).
-    The condition picks the rows in `code`. Amounts without a currency source have 2 places whatever the code,
-    so they are not in any."""
+    """(model name, model, column, condition) of every stored Currency column that can hold amounts in `code`.
+
+    Columns without a currency source are left out; they always have 2 places."""
     for name, model in registry.models.items():
         for column, field in model.__declared_fields__.items():
             if getattr(field, 'kind', None) != 'currency' or not field.stored:
@@ -304,8 +295,7 @@ def _excess(column, factor):
 
 
 def stored_excess(connection, registry, code, decimals, setting=None):
-    """(count, first) of the stored amounts in `code` with more than `decimals` places: count over every column,
-    first as 'Model #id field' or None. Exact integer arithmetic on the stored millionths."""
+    """(count, first) of stored amounts in `code` with more than `decimals` places; first is 'Model #id field' or None."""
     from .identity import RecordId
     factor, count, first = 10 ** (MONEY_SCALE - decimals), 0, None
     for name, model, column, scope in _scopes(registry, code, setting):
@@ -317,12 +307,10 @@ def stored_excess(connection, registry, code, decimals, setting=None):
 
 
 def round_stored_money(application, code, decimals, *, actor='cli'):
-    """Trusted code, an explicit step: round every stored amount in `code` to `decimals` places (half up, as Currency
-    fields round) in one audited transaction, then set the currency's decimals as an admin does in Controls. Returns
-    how many amounts changed. Safe to repeat: rounded amounts already fit, so a second run changes nothing. Rows of append-only ledgers are never changed, so one that would change refuses the step.
+    """Trusted code: round every stored amount in `code` to `decimals` places (half up), then set the decimals.
 
-    Rounding changes stored totals: a document total no longer equals the sum of its rounded lines until it is
-    recalculated. Revisions and the Activity keep the values they recorded."""
+    One audited transaction; returns how many amounts changed. Safe to repeat. Refused when an append-only
+    ledger row would change. Document totals are not recalculated."""
     from .auth import User
     if type(decimals) is not int or not 0 <= decimals <= MAX_DECIMALS:
         raise ValueError(f'decimals is a whole number from 0 to {MAX_DECIMALS}')
@@ -352,17 +340,15 @@ def round_stored_money(application, code, decimals, *, actor='cli'):
 
 
 def currency_unit(code, displays=None):
-    """The smallest amount in `code` as a Decimal: Decimal("0.01") for AED, Decimal("0.001") for KWD, Decimal("1") for
-    JPY. Use it to scale tolerances with the currency, for example `abs(difference) <= 5 * currency_unit(code)`."""
+    """The smallest amount in `code` as a Decimal: 0.01 for AED, 0.001 for KWD, 1 for JPY."""
     return Decimal(1).scaleb(-currency_decimals(code, displays))
 
 
 def set_currency_decimals(application, decimals, *, actor='cli'):
-    """Trusted code: set the decimal places of the codes in `decimals` ({code: places}), keeping every other code and
-    every symbol as it is, as an admin does in Controls, Currencies. This is how an app keeps its own currency list in
-    the framework's table. The same checks apply: lowering a code is refused (409) while stored amounts in it have more
-    places. Audited under `actor`; returns the saved setting. Call it outside a record transaction (an action, a job or
-    a script), since it saves Controls in its own."""
+    """Trusted code: set the decimal places of the codes in `decimals` ({code: places}), as Controls does.
+
+    Lowering is refused (409) while stored amounts have more places. Audited under `actor`; returns the
+    saved setting. Call it outside a record transaction: it opens its own."""
     from .auth import User
     if not isinstance(decimals, dict) or not decimals:
         raise ValueError('Send decimals as {code: places}, for example {"KWD": 3}')
@@ -375,8 +361,7 @@ def set_currency_decimals(application, decimals, *, actor='cli'):
 
 
 def round_money(value, code, rounding='half_up', displays=None):
-    """`value` (a Decimal, int or decimal string) rounded to the decimal places of `code`, as a Decimal.
-    Half up by default, as Currency fields round; pass rounding='half_even' to match a field declared so."""
+    """`value` rounded to the decimal places of `code`, as a Decimal. Half up unless rounding='half_even'."""
     if rounding not in ('half_up', 'half_even'):
         raise ValueError("rounding must be 'half_up' or 'half_even'")
     if isinstance(value, bool) or not isinstance(value, (Decimal, int, str)):
@@ -394,8 +379,7 @@ def display(displays, code):
 
 
 def money_html(displays, code, number):
-    """An amount with its symbol as print HTML: escaped text, or the image embedded as a data: URI so PDFs render it.
-    `number` is the formatted amount (already plain text); the symbol keeps its own direction."""
+    """An amount with its symbol as print HTML. Images are embedded as data: URIs so PDFs render them."""
     shown = display(displays, code)
     if shown['image']:
         symbol = f'<img class="evlet-currency" src="{escape(shown["image"])}" alt="{escape(code)}">'
@@ -408,11 +392,10 @@ def money_html(displays, code, number):
 
 
 def set_currency_display(application, value, *, actor='cli'):
-    """Trusted code: set how currency codes show on this site, as an admin does in Controls, Currencies.
+    """Trusted code: set how currency codes show on this site, as Controls does.
 
-    `value` maps ISO codes to {symbol, image, position, space, tint}; an image may be a data: URI, bytes or a
-    path to a PNG or WebP file. The same checks apply, the change is audited under `actor` and every process picks
-    it up. None resets every code to the default. Returns the saved value."""
+    `value` maps codes to {symbol, image, position, space, tint}; an image is a data: URI, bytes or a PNG/WebP
+    path. None resets every code. Audited under `actor`; returns the saved value."""
     from .auth import User
     if value is not None:
         value = {code: {**entry, 'image': _image_uri(entry['image'])} if isinstance(entry, dict) and 'image' in entry else entry

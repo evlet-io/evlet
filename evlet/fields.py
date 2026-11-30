@@ -16,7 +16,7 @@ _WARNED = set()
 
 
 def renamed_warning(old, new, stacklevel=3):
-    """Warn once per process that public name `old` is now `new` (docs/reference/api-stability.md, Renamed in 0.4.x)."""
+    """Warn once per process that public name `old` is now `new` (docs/reference/api-stability.md)."""
     if old not in _WARNED:
         _WARNED.add(old)
         import warnings
@@ -27,10 +27,9 @@ MISSING = object()
 
 
 class Layer:
-    """What one database adds to the shared model classes: instance fields ({model: {name: Field}}) and
-    options Controls added to choice fields ({field: (option, ...)}) and naming series overridden in Controls
-    ({model: NamingRules}). Classes and the registry from app code are never
-    changed; each Database holds its own Layer and makes it active while it is in use."""
+    """What one database adds to the shared model classes: instance fields, Controls choice options and naming rules.
+
+    App classes are never changed; each Database activates its own Layer while in use."""
 
     def __init__(self, fields=None, choices=None, naming=None):
         from types import MappingProxyType
@@ -51,9 +50,9 @@ def active_layer():
 
 
 class _CurrentUser:
-    """`default=CurrentUser` fills a Text field with the signed-in user's username, or an Integer field
-    with their account id, when a record is created without a value. Outside a signed-in write (an
-    action input, a migration backfill) it is no value."""
+    """`default=CurrentUser`: the signed-in user's username (Text) or account id (Integer) on create.
+
+    Outside a signed-in write it is no value."""
     def __call__(self):
         return None
 
@@ -97,9 +96,9 @@ _REFERENCE = re.compile(r'(parent\.)?[A-Za-z_][A-Za-z0-9_]*')
 
 
 def help_references(text):
-    """The fields a help text names: "per {uom}" -> ('uom',), "in {parent.currency}" -> ('parent.currency',).
-    {{ and }} are literal braces. A help text without references is plain text. Raises ValueError on a
-    stray brace or a reference that is not a field name (docs/reference/fields.md#reactive-help-text)."""
+    """The fields a help text names: "per {uom}" -> ('uom',). {{ and }} are literal braces.
+
+    Raises ValueError on a stray brace or a bad name (docs/reference/fields.md#reactive-help-text)."""
     found = []
     for match in _TEMPLATE.finditer(text):
         token = match.group(0)
@@ -116,9 +115,9 @@ def help_references(text):
 
 
 def check_help_references(model, field, fields, parent=None):
-    """A help text's references name fields of its model, and parent. ones fields of the record that owns its
-    Table (`parent` is that model; None when the model is checked on its own, which leaves parent. ones for the
-    Table check). Raises ValueError naming the model, field and missing name."""
+    """Check that help text references name fields of the model, and parent. ones fields of `parent`.
+
+    With parent None, parent. references are left for the Table check. Raises ValueError."""
     for name in help_references(field.help_text):
         if name.startswith('parent.') and parent is None:
             continue
@@ -163,8 +162,7 @@ def _finite_option(value, name):
 
 
 def check_visible_when(visible_when, *, required=False, required_when=None, hidden=False, visible_if=None):
-    """visible_when hides a value people may still need to enter, so it cannot be combined with what would ask
-    for that value while it is hidden. Use applies_when for a value that is required only when it shows."""
+    """Refuse visible_when with options that ask for the value while it is hidden. Use applies_when instead."""
     if visible_when is None:
         return
     if required or required_when is not None:
@@ -218,23 +216,19 @@ class Field:
             raise ValueError("Field help, tooltip, placeholder and suffix must be text; a suffix has at most 20 characters")
         if type(hidden) is not bool or type(read_only) is not bool:
             raise ValueError("hidden and read_only must be booleans")
-        # help_text shows under the input; tooltip behind a ? icon at its right end. {field} and {parent.field}
-        # in help_text are filled in the browser from the record's values (checked again when the model is built).
+        # help_text shows under the input, tooltip behind a ? icon. {field} and {parent.field} are filled in the browser.
         help_references(help_text)
         self.label, self.help_text, self.tooltip, self.placeholder, self.suffix = label, help_text, tooltip, placeholder, suffix
         self.hidden, self.read_only = hidden, read_only
-        # Whether the field shows when a list opens the record in its side panel. Display only: the full page
-        # and every permission check ignore it.
+        # Shown in the list's side panel. Display only; permissions ignore it.
         if type(panel) is not bool:
             raise ValueError("panel must be True or False")
         self.panel = panel
-        # Whether the browser's Duplicate copies this value into the new record. Display only: a create
-        # validates whatever it is sent, and permissions never read it.
+        # Copied by the browser's Duplicate. Display only; permissions ignore it.
         if type(copy) is not bool:
             raise ValueError("copy must be True or False")
         self.copy = copy
-        # Whether the field is one of the default columns of a list and of a Table's grid. Display only: the
-        # value still travels with each record (a currency source, say), and people can still pick it in Columns.
+        # A default column of lists and Table grids. Display only; the value still travels with each record.
         if type(column) is not bool:
             raise ValueError("column must be True or False")
         self.column = column
@@ -279,12 +273,11 @@ class Field:
             raise ValueError("versioned must be a boolean")
         if not versioned and (compute is not None or query is not None):
             raise ValueError("Calculated fields are read only; versioned=False applies to editable fields")
-        # versioned=False: where the document is in its process, not what it says. Editable in a locked
-        # state, outside releases and their hash, and kept by a restore.
+        # versioned=False: process state, not content. Editable when locked, outside releases, kept by a restore.
         self.versioned = versioned
         if compute is not None or query is not None:
             self.read_only = True
-        # remember=True: a new record's form suggests the value this person last saved in the field (docs/concepts/models.md).
+        # remember=True: a new record's form suggests the value this person last saved.
         if type(remember) is not bool:
             raise ValueError("remember must be True or False")
         if remember and (compute is not None or query is not None or fetch is not None or not stored or read_only
@@ -306,14 +299,12 @@ class Field:
     def __set__(self, instance, value):
         raise AttributeError("Records are snapshots; use Database.update() to save changes")
 
-    # Finite calculations: descriptors build expressions. Field-to-field equality stays
-    # identity-based so fields remain safe dictionary keys; compare two fields with F("a") == F("b").
+    # Field-to-field equality stays identity-based so fields are safe dict keys; use F("a") == F("b").
     __hash__ = object.__hash__
 
     def __eq__(self, other):
-        # Fields and MISSING compare by identity (dictionary and list safety). Comparing with any
-        # other value, including None, builds an expression so formulas never miscompile silently;
-        # plain code should use `field is None`.
+        # Comparing with any other value, None included, builds an expression so formulas never miscompile.
+        # Plain code should use `field is None`.
         if not isinstance(other, Field) and other is not MISSING and not _operand_like(other): return NotImplemented
         return self is other if isinstance(other, Field) or other is MISSING else _expr('eq', self, other)
 
@@ -425,8 +416,7 @@ class Integer(Field):
     def __init__(self, *, minimum=None, maximum=None, rounding=None, grouping=True, **kwargs):
         super().__init__(**kwargs)
         self.rounding = rounding_mode(rounding, self.default_rounding)
-        # grouping=False shows the number without thousands separators, such as a year (2023, not 2,023).
-        # Display only: it never changes storage or migrations.
+        # grouping=False: no thousands separators, such as for a year. Display only.
         if type(grouping) is not bool:
             raise ValueError("Integer grouping must be True or False")
         self.grouping = grouping
@@ -474,8 +464,7 @@ class Decimal(Field):
         if scale is not None and (type(scale) is not int or not 0 <= scale <= 9):
             raise ValueError("scale must be an integer between 0 and 9")
         self.scale = scale
-        # Display only: shown with at most this many decimal places and no trailing zeros (0.000000 as 0, 1.500000 as
-        # 1.5); stored and validated at `scale`. Not on Currency, whose places come from its currency.
+        # Display only: at most this many places, trailing zeros dropped. Stored at `scale`. Not on Currency.
         if display_scale is not None and (type(display_scale) is not int or not 0 <= display_scale <= (9 if scale is None else scale)
                                           or self.kind == 'currency'):
             raise ValueError("display_scale is a whole number from 0 to the field's scale, on a Decimal or Percent")
@@ -554,9 +543,9 @@ CURRENCY_SOURCE = re.compile(r"[A-Z]{3}|[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0
 
 
 class Currency(Decimal):
-    """An exact amount of money. Stored at a fixed 6 decimal places (MONEY_SCALE) whatever its currency; each
-    write is checked against the decimals of the currency it resolves to (evlet.currencies), and calculations
-    round to them. `scale` is the storage scale, not the number of decimals shown."""
+    """An exact amount of money, stored at MONEY_SCALE (6) places whatever its currency.
+
+    Writes are checked against the currency's decimals. `scale` is the storage scale, not the places shown."""
     kind = "currency"
     default_rounding = "half_up"
 
@@ -580,8 +569,7 @@ class Currency(Decimal):
         return _tidy(super().from_storage(value))
 
     def serialize(self, value):
-        # At least 2 places, more only when the amount carries them: "12.50", "1.250" stays "1.25", "0.12345".
-        # Amounts typed before amounts were stored at 6 places read and travel exactly as they did.
+        # At least 2 places, more only when the amount carries them: "12.50", "1.25", "0.12345".
         return None if value is None else format(_tidy(value), "f")
 
     def currency_source(self):
@@ -654,7 +642,7 @@ class DateTime(Field):
     kind = "datetime"
 
     def validate(self, value):
-        # Python 3.15 accepts an hour of 24 (end of day) and 3.12 does not; refuse it everywhere.
+        # Python 3.15 accepts hour 24 and 3.12 does not; refuse it everywhere.
         if isinstance(value, str) and not re.search(r"[T ]24", value):
             try:
                 value = datetime.fromisoformat(value)
@@ -977,10 +965,9 @@ class MultiSelect(Tags):
 
 class AnyLink(Field):
     """A link to a record of any registered model, stored as <name>_model and <name>_id; no SQL foreign key.
-    Named Reference before 0.4.x; that name still works and warns (docs/reference/api-stability.md).
 
     The value is {"model": "<storage name>", "id": "<text id>"}. Writes check that the record exists.
-    index=True creates one index over both columns, (<name>_model, <name>_id).
+    index=True creates one index over both columns. The old name Reference still works and warns.
     """
     kind = "reference"
 
@@ -1023,16 +1010,15 @@ class AnyLink(Field):
         return None if value is None else {"model": value[0], "id": RecordId(value[1])}
 
 
-# The framework's own modules still import the old name from here; apps get evlet.AnyLink.
+# Framework modules still import the old name; apps get evlet.AnyLink.
 Reference = AnyLink
 
 
 class RichText(LongText):
-    """Formatted text, stored as the canonical HTML the server's sanitiser writes (evlet/richtext.py)
-    in <name> and its plain-text extract in <name>_text, for search, filters and list cells.
+    """Formatted text: sanitised HTML in <name> and its plain text in <name>_text.
 
     max_length limits the plain text; the HTML may be ten times as long (at least 4,096 characters).
-    Every write is sanitised here, whatever route it came through: the browser is never trusted.
+    Every write is sanitised here: the browser is never trusted.
     """
     kind = "richtext"
 
@@ -1089,12 +1075,9 @@ class RichText(LongText):
 
 
 class Image(Field):
-    """One image per record, such as a photo or logo: a private image attachment of the record
-    (evlet/images.py), stored here as that attachment's id. PNG, JPEG, GIF and WebP only, decided by the
-    bytes; SVG is refused. JSON carries the id as text; the browser loads the image through the record's
-    permission-checked attachment route.
+    """One image per record, such as a photo or logo, stored as a private attachment's id.
 
-    Duplicate never copies it (copy=False): an image belongs to one record."""
+    PNG, JPEG, GIF and WebP only, checked by the bytes; SVG is refused. Duplicate never copies it."""
     kind = "image"
     sql_type = "INTEGER"
 

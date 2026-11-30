@@ -1,14 +1,7 @@
-"""The management channel: how the project endpoint reaches a running instance (docs/operations/project-endpoint.md#the-management-channel).
+"""The management channel: how the project endpoint reaches a running instance.
 
-`/_/manage/*` answers only a loopback caller that is not behind a proxy (no Forwarded or X-Forwarded-For header) and
-sends the instance's management token as `Authorization: Bearer ...`. Anything else gets 404, as /_/tls-allowed does,
-so the routes do not show from outside. The token is made by the endpoint; the instance keeps only its SHA-256 in
-`instances/<name>/control.key` (0600), read on each call. An instance without that file has no management channel.
-
-It serves health, version, apps.lock, the instance id, Controls overrides and app settings, hosts from data, the hosts
-it serves now (for the endpoint's Caddy routes) and site files. It never reads or writes records. Writes to Controls overrides, app settings and site files are refused (403)
-in production; host changes are allowed in both modes. Every write is audited on the instance with the actor
-`project`. The token authenticates these routes only: it is no session, API key or OAuth token anywhere else.
+Loopback only, not behind a proxy, with the management token; 404 otherwise. Never reads or writes records.
+See docs/operations/project-endpoint.md#the-management-channel.
 """
 
 import base64
@@ -114,9 +107,9 @@ class Manage:
         return {'hosts': list_hosts(business)}
 
     def do_get_hosts_served(self, business, body, query):
-        """The hosts this instance serves now, for the endpoint's Caddy routes (evlet/cli/caddy.py): the primary host,
-        the sub-hosts of routes.py and the active hosts from data, each with whether it is a sub-host and a public one.
-        The same route table answers /_/tls-allowed, so the two never disagree."""
+        """The hosts this instance serves now, for the endpoint's Caddy routes.
+
+        Uses the same route table as /_/tls-allowed, so the two never disagree."""
         if business.live_routes is not None:
             business.live_routes.refresh()  # one indexed read: a host made active a moment ago is listed now
         routes = business.routes
