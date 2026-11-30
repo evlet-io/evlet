@@ -223,8 +223,6 @@
 .ctl-req{color:var(--t-rose)}
 .ctl-pvsec h3{font-size:13px;margin:0 0 8px}
 .ctl-pvsec+.ctl-pvsec{margin-top:16px}
-.ctl-pvgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.ctl-pvgrid .full{grid-column:1/-1}
 .ctl-mock{display:block;height:32px;color:var(--fg-3);font-size:12.5px;line-height:30px}
 .ctl-mock.ro{background:var(--bg-muted)}
 .ctl-code{background:var(--bg-subtle);border:1px solid var(--border);border-radius:var(--r-lg);padding:14px;font-family:var(--mono);font-size:12px;line-height:1.6;overflow-x:auto;white-space:pre}
