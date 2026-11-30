@@ -26,6 +26,19 @@ def test_system_lists_every_framework_step_waiting_then_applied_and_no_backups_o
     assert admin('GET', '/api/_controls/state')[1]['instance']['mode'] is None
 
 
+def test_the_new_controls_pages_are_served_to_admins_only(secured):
+    from evlet.controls import PAGES
+    unbuilt = {'error': 'UI assets are not built. Run the frontend production build.'}
+    admin = client(secured)
+    for page in ('attention', 'settings', 'sites', 'proxy', 'backups', 'system'):
+        assert page in PAGES
+        status, payload, _ = admin('GET', f'/controls/{page}')
+        assert status == 200 or payload == unbuilt, page
+        for role in ('editor', 'viewer'):
+            assert client(secured, role)('GET', f'/controls/{page}')[0] == 404, (role, page)
+    assert admin('GET', '/controls/nowhere')[0] == 404
+
+
 def test_system_is_404_for_roles_that_do_not_open_controls_and_has_no_write_route(secured):
     for role in ('editor', 'viewer'):
         assert client(secured, role)('GET', '/api/_controls/system')[:2] == (404, {'error': 'Route not found'})

@@ -110,7 +110,7 @@
 .ctl-setrow:last-child{border-bottom:0}
 .ctl-setrow .grow{flex:1;min-width:0}
 .ctl-setrow strong{display:flex;align-items:center;gap:8px;font-weight:600}
-.ctl-setrow p{margin:3px 0 0;color:var(--fg-3);font-size:12.5px;line-height:1.5}
+.ctl-setrow p{margin:3px 0 0;color:var(--fg-3);font-size:12.5px;line-height:1.5;overflow-wrap:anywhere}
 .ctl-setctl{display:flex;align-items:center;gap:8px;flex:none;color:var(--fg-2)}
 .ctl-addon{display:inline-flex;align-items:center;gap:6px;color:var(--fg-3)}
 .ctl-addon .input{width:84px}
@@ -197,7 +197,7 @@
 .ctl-ta{height:auto;padding:8px 10px;resize:vertical}
 .ctl-linkbtn{color:var(--accent);font-size:11.5px}
 
-@media (max-width:1100px){.ctl-split,.ctl-lwrap{grid-template-columns:1fr}.ctl-mlist{position:static;max-height:none}.ctl-grid.g4,.ctl-grid.g3{grid-template-columns:repeat(2,minmax(0,1fr))}.ctl-grid.main{grid-template-columns:1fr}}
+@media (max-width:1100px){.ctl-split,.ctl-lwrap{grid-template-columns:minmax(0,1fr)}.ctl-mlist{position:static;max-height:none}.ctl-grid.g4,.ctl-grid.g3{grid-template-columns:repeat(2,minmax(0,1fr))}.ctl-grid.main{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:760px){
   .ctl-page{padding:20px 16px 32px}
   .ctl-grid.g4,.ctl-grid.g3{grid-template-columns:1fr}

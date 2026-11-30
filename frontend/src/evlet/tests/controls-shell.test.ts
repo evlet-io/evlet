@@ -3,7 +3,7 @@
 // Needs attention pages, against a stub of the /api/_controls and /api/_sites routes.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mount } from '../dom';
-import { Controls, controlsRouter, navItem, NAV } from '../controls/app';
+import { Controls, controlsRouter, navItem, NAV, ROUTES } from '../controls/app';
 import { ControlsClient, type OverrideItem, type PermValue } from '../controls/client';
 import { server, type Sent } from './server';
 import { byText, click, lastToast, press, requests, stopAll, text, typeInto, until } from './screens-helpers';
@@ -172,6 +172,15 @@ describe('the Controls shell', () => {
     expect(text(first.querySelector('.where'))).toBe('Hosts & routing');
     expect(first.getAttribute('href')).toBe('/controls/routing');
     expect(host.querySelectorAll('.ctl-att')[1].getAttribute('href')).toBe('/controls/email');
+  });
+});
+
+describe('Controls addresses', () => {
+  it('match the pages the server serves (PAGES in evlet/controls.py), so a reload never gets a 404', () => {
+    const node = (globalThis as any).process;
+    const python = node.getBuiltinModule('node:fs').readFileSync(`${node.cwd()}/../evlet/controls.py`, 'utf8') as string;
+    const pages = [.../PAGES = \(([^)]*)\)/.exec(python)![1].matchAll(/'([a-z]+)'/g)].map(match => match[1]);
+    expect(Object.keys(ROUTES).sort()).toEqual(pages.sort());
   });
 });
 

@@ -243,3 +243,4 @@ table.ctl-matrix .rule:disabled{opacity:.6;cursor:default}
   .ev-controls .search-field .input{width:100%}
   .ctl-props{grid-template-columns:minmax(0,max-content) minmax(0,1fr) auto}
 }
+.modal .ctl-diff{font-family:var(--font);font-size:12.5px}

@@ -28,7 +28,8 @@ KINDS = ('perm', 'field', 'custom', 'layout', 'list', 'naming', 'setting', 'stat
 # Workspace overrides share the table but have their own routes (/api/_controls/workspaces), not POST /overrides.
 OVERRIDE_KINDS = ('perm', 'field', 'custom', 'layout', 'list', 'naming', 'setting', 'workspace', 'state', 'rule')
 WORKSPACE_ACCESS = 'Customizing workspaces needs an admin, or a role with "Customize workspaces" on.'
-PAGES = ('overview', 'users', 'roles', 'permissions', 'security', 'connectors', 'email', 'mcp', 'eva', 'usage', 'log', 'keys', 'models', 'naming', 'periods', 'prints', 'currencies', 'apps', 'routing', 'jobs', 'overrides', 'audit')
+PAGES = ('overview', 'attention', 'users', 'roles', 'permissions', 'security', 'settings', 'connectors', 'email', 'mcp', 'eva', 'usage', 'log', 'keys',
+         'models', 'naming', 'periods', 'prints', 'currencies', 'apps', 'routing', 'sites', 'proxy', 'jobs', 'backups', 'overrides', 'audit', 'system')
 SETTINGS = MappingProxyType({
     # Password minimum and two-step sign-in apply to everyone but admins, whose rules come only from config.py.
     'security.password_min': 15, 'security.session_hours': 12, 'security.lockout': 5,
