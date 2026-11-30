@@ -1,12 +1,6 @@
-// A create receipt lives for 24 hours on the server. Keep a conservative local window,
-// measured from before the first send, and never replace an uncertain request's key silently.
-//
-// Changed values keep the key. The server makes that safe: it looks the key up in the write
-// transaction, answers 409 when a record was already created under it with other values, and
-// creates at most one record per key. So a retry refused as invalid (422) can be corrected and
-// sent again; if the lost first request did commit, the corrected one gets 409 instead of a duplicate.
-// The receipt keeps the body first sent under the key (`original`) beside the latest, so after that
-// 409 the original can be sent again: the server replays the record it created (model/record.ts).
+// Create receipt keys. The server keeps a receipt 24 hours; the local window is shorter and starts before
+// the first send. A retry with changed values keeps the key: the server creates at most one record per key and
+// answers 409 for other values, so `original` keeps the first body to replay the record it created.
 import { ApiError } from '../api';
 
 export const CREATE_RETRY_MS = 23 * 60 * 60 * 1000;

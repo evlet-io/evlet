@@ -1,10 +1,8 @@
 // Evlet's reactive core: cells hold values, derives compute from them, effects act on them.
 //
-// Push-pull: a write pushes a "stale" mark down the graph (DIRTY on direct readers, CHECK
-// further down). Nothing is computed until something reads it. Reading a CHECK node first
-// brings its sources up to date in dependency order, so a derive never sees a half-updated
-// graph (no glitches) and runs at most once per change. Effects are queued by the push and
-// run after the outermost batch or write, each pulling only what it reads.
+// Push-pull: a write marks direct readers DIRTY and further ones CHECK; nothing computes until read.
+// Reading a CHECK node updates its sources first, so a derive never sees a half-updated graph and runs
+// at most once per change. Effects run after the outermost batch or write.
 
 const CLEAN = 0, CHECK = 1, DIRTY = 2;
 type State = typeof CLEAN | typeof CHECK | typeof DIRTY;
@@ -19,7 +17,7 @@ export interface Options<T> {
 export type ErrorHandler = (error: unknown, source: string) => void;
 export interface Readable<T> { get(): T; peek(): T; readonly name: string }
 
-// Turn on checks that cost a little at runtime (writes during a derive). Vite sets DEV.
+// Extra runtime checks (writes during a derive). Vite sets DEV.
 let dev = (import.meta as any).env?.DEV ?? true;
 export function setDev(value: boolean) { dev = value; }
 
@@ -101,8 +99,7 @@ class Computation<T> extends Source<T> {
   disposed = false;
   rerun = false;
   ran = false;
-  // A derive created outside any scope holds no subscriptions while nothing reads it: it keeps
-  // its sources and their versions here and checks them when read.
+  // An unscoped derive nobody reads holds no subscriptions: it keeps its sources' versions here.
   readonly unowned: boolean;
   cold: { sources: Source<any>[]; versions: number[] } | null = null;
   constructor(public fn: (previous: T) => T, value: T, name: string, equals: Equals<T>, public effect: boolean) {

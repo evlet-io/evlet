@@ -1,10 +1,6 @@
-// Keeping unsaved changes when someone leaves a record (docs/concepts/generated-ui.md, Unsaved changes). Leaving never
-// saves the record: a saved record's edits go to the person's own server entry
-// (PUT /api/_unsaved/<model>/<id>), and an unsaved new record stays in this browser only, so nothing
-// is created and no number is used until Save.
-//
-// The browser store is `evlet.unsaved.<instance>.<user>` in localStorage, one entry per model. Every
-// access is guarded: without storage the edit stays only in the open tab.
+// Keeping unsaved changes when someone leaves a record (docs/internal/unsaved-changes.md). Leaving never saves:
+// a saved record's edits go to the person's server entry, a new record's stay in this browser until Save.
+// localStorage access is guarded: without storage the edit stays only in the open tab.
 
 import { ApiError } from '../api';
 import { cell, effect, onCleanup } from '../reactive';
@@ -41,7 +37,7 @@ export class LocalUnsaved {
   constructor(readonly instance: string, readonly user: string, private readonly storage: Storage | null = safeStorage(), private readonly principal?: number) {
     this.prefix = `evlet.unsaved.${instance}.`;
     this.key = this.prefix + user;
-    // JSON delimiters keep dotted usernames/instance names distinct from each other and from legacy keys.
+    // JSON-quoted parts keep dotted user and instance names apart, and apart from the shared map's keys.
     this.receiptRoot = `evlet.create-receipt.v1:${JSON.stringify(instance)}:`;
     this.receiptPrefix = this.receiptRoot + JSON.stringify(user) + ':';
   }
@@ -74,7 +70,7 @@ export class LocalUnsaved {
     return this.receiptPrefix + JSON.stringify([attempt.principal, attempt.endpoint, model, attempt.key]);
   }
 
-  /** Each attempt owns a separate key, so stale writes to the shared legacy map cannot erase it. */
+  /** Each attempt owns a separate key, so stale writes to the shared map cannot erase it. */
   private receipts(limits: UnsavedLimits, expired: boolean | null = false): Array<[string, ReceiptEntry]> {
     if (!this.storage) return [];
     const found: Array<[string, ReceiptEntry]> = [], cutoff = now() - limits.browser_days * DAY;
@@ -111,8 +107,7 @@ export class LocalUnsaved {
         if (held.startedAt !== attempt.startedAt) return RECEIPT_PENDING;
       } else if (this.receipts(limits).length >= limits.browser_entries) return RECEIPT_FULL;
       this.storage.setItem(key, text);
-      // Another tab may already have discovered this published receipt. Retain it if
-      // concurrent inserts exceed the soft cap; refuse this dispatch and further growth.
+      // Another tab may already know this receipt: keep it past the soft cap, but refuse further growth.
       if (previous === null && this.receipts(limits).length > limits.browser_entries) {
         return RECEIPT_FULL;
       }
@@ -130,8 +125,7 @@ export class LocalUnsaved {
     const pending = this.receipts(limits).filter(([, value]) => value.model === model);
     if (pending.length) return pending[0][1].entry;
     if (!entry || typeof entry.saved_at !== 'number' || !entry.changes) return null;
-    // Only ordinary legacy drafts are authoritative here. Attempted entries are indexes;
-    // an orphan cannot recreate an acknowledged receipt or alias another ledger namespace.
+    // Only ordinary drafts count here; an entry with a create attempt is only an index.
     if (entry.createAttempt) return null;
     return entry.saved_at < now() - limits.browser_days * DAY ? null : entry;
   }
@@ -228,8 +222,7 @@ export class LocalUnsaved {
   }
 }
 
-/** Keep the receipt before sending. Unsupported/disabled storage permits current-tab creates
- * only when no earlier kept copy would be replaced or discarded without acknowledgement. */
+/** Keep the receipt before sending. Without storage, create only when no kept copy would be lost unacknowledged. */
 export function keepCreateAttempts(ctx: AppContext, model: ScreenModel, store: RecordStore) {
   store.onCreateAttempt = (attempt, previous) => {
     if (attempt === null) {
@@ -250,9 +243,7 @@ export function keepCreateAttempts(ctx: AppContext, model: ScreenModel, store: R
       throw new ApiError('This browser could not keep the create receipt. Create was not sent, and your earlier draft is unchanged. Restore it or choose Start fresh before retrying.', 0, 'response');
     return `${failure} ${warning}`;
   };
-  // A retry with corrected values opened the record its first attempt created (model/record.ts). The
-  // corrected values were not applied: they become this browser's ordinary new-record draft, which New
-  // offers to restore, once the create receipt they replace is gone.
+  // A retry opened the record its first attempt created: the unapplied values become a new-record draft.
   store.onOriginalReplayed = attempt => {
     if (!keepsUnsaved(ctx, model)) return 'browser draft keeping is off.';
     if (unfinishedStructure(store.root)) return 'they include row order or sections that cannot be kept.';
@@ -264,7 +255,7 @@ export function keepCreateAttempts(ctx: AppContext, model: ScreenModel, store: R
   };
 }
 
-/** The person's limits and entry count, from /api/_settings/me; defaults on a server without them. */
+/** The person's limits and entry count, from /api/_settings/me, else defaults. */
 export function unsavedInfo(ctx: Pick<AppContext, 'me'>): UnsavedInfo {
   return ctx.me.peek()?.unsaved ?? { limits: DEFAULT_LIMITS, count: 0, enabled: true };
 }
@@ -330,12 +321,10 @@ export async function keepChanges(ctx: AppContext, model: ScreenModel, store: Re
       return ctx.api.keepUnsaved(model.name, id, changes, revision, request.signal, known.etag);
     })(), WAIT_MS);
     if (!result.etag) return NO_DRAFT_VERSION;
-    // Only an acknowledged write advances this token. A timed-out request can still commit at
-    // the server; a retry keeps the old token, so it cannot overwrite a later acknowledged copy.
+    // Only an acknowledged write advances this token: a timed-out request may still commit.
     draftVersions.set(store, { base: revision, etag: result.etag });
     store.draftRevision = result.etag;
-    // A Save sent before this copy was written could not clear it: wait for that Save, and when it
-    // saved these edits, remove the copy this request wrote so it does not outlive the Save.
+    // A Save sent before this copy could not clear it: wait for it, then remove the copy if it saved these edits.
     if (store.saving.peek()) await store.settled();
     if (store.etag.peek() !== revision && !store.dirty.peek()) {
       try { await timeout(ctx.api.discardUnsaved(model.name, id, result.etag), WAIT_MS); }
@@ -353,8 +342,7 @@ export async function keepChanges(ctx: AppContext, model: ScreenModel, store: Re
   try { return await promise; } finally { if (pendingKeeps.get(store)?.promise === promise) pendingKeeps.delete(store); }
 }
 
-/** The existing draft transport does not represent row order or section edits. Never label a
- * partial capture as a durable copy of those changes. The normal record Save preserves them. */
+/** Kept drafts do not carry row order or section edits, so such changes are never reported as kept. */
 export function unfinishedStructure(row: Row): boolean {
   for (const table of row.tables.values()) {
     const rows = table.rows.peek(), kept = rows.filter(item => !item.isNew), before = table.saved.filter(item => kept.includes(item));
@@ -370,8 +358,7 @@ export interface DraftState { kind: 'idle' | 'pending' | 'keeping' | 'kept' | 'f
 export const KEEP_PAUSE_MS = 1500;
 const TYPING = 'Latest text is not kept yet. Finish the field to keep it.';
 
-/** Keep committed edits after a pause and on tab hide. The status never promises offline recovery
- * for server drafts, and an unfinished text field is explicitly not covered by the last copy. */
+/** Keep committed edits after a pause and on tab hide. Text still being typed is not in the copy. */
 export function keepWhenHidden(ctx: AppContext, model: ScreenModel, store: RecordStore, isNew: boolean, dirty: () => boolean) {
   const state = cell<DraftState>({ kind: 'idle', text: '' });
   let timer: ReturnType<typeof setTimeout> | null = null, alive = true, running = false, again = false;
@@ -386,8 +373,7 @@ export function keepWhenHidden(ctx: AppContext, model: ScreenModel, store: Recor
     cancelTimer();
     if (!alive || !keepsUnsaved(ctx, model) || !dirty() || store.saving.peek()) return;
     if (running) { again = true; return; }
-    // Committed edits are always kept, also while another field is being typed in; only the
-    // status says that text still in a field is not part of the kept copy.
+    // Committed edits are kept even while another field is being typed in.
     const version = store.editVersion.peek();
     if (version === keptVersion) { if (typing()) state.set({ kind: 'pending', text: TYPING }); return; }
     running = true;

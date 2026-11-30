@@ -1,9 +1,5 @@
-// A record's related records. The Related section's chips show how many records each relation holds: one read
-// counts them all (GET /api/{model}/{id}/related), once the section first scrolls into view. A relation's rows come a
-// page of five at a time, only when its list shows (the section is open, or a Related tab section is in view); a
-// page's total then replaces the count. Pages stay loaded while the record is open, so switching tabs does not ask
-// again. A save of the record reloads the counts and the pages already shown, since an action or a move may add or
-// remove related records.
+// A record's related records: one read counts every relation, then pages of five load when a relation's list
+// shows. A save reloads the counts and the pages shown, since a move or action may change them.
 
 import type { RecordData } from '../api';
 import { batch, cell, derive, effect, onCleanup, untrack, type Cell, type Readable } from '../reactive';
@@ -18,8 +14,7 @@ export interface RelatedPage {
   total: Cell<number | null>;
   offset: Cell<number>;
   problem: Cell<string>;
-  /** How many records the relation holds: the page's total once a page loaded, else the counted number; null while
-   * neither has come. */
+  /** How many records the relation holds: a page's total, else the count; null before either. */
   count: Readable<number | null>;
   /** Loads the first page unless a page was asked for already. */
   ensure(): void;
@@ -85,8 +80,7 @@ export function relatedPages(relations: RelationSchema[], fetch: Fetch, version:
 
 /** Runs `show` once `element` first scrolls into view; at once where IntersectionObserver is missing. */
 export function whenVisible(element: Element, show: () => void): void {
-  // A browser can retain a disconnected observer's delegate. Release the page callback as soon
-  // as it is consumed or its scope closes, and ignore notifications already queued at disposal.
+  // A browser can keep a disconnected observer's callback: drop ours once used or disposed.
   let pending: (() => void) | null = show;
   let observer: IntersectionObserver | null = null;
   const cancel = () => { pending = null; observer?.disconnect(); };

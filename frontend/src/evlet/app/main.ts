@@ -1,8 +1,4 @@
-// Entry of the production app (index.html). The Python server serves it for every UI route
-// with a config block saying where the app is mounted and where the API is; in development
-// Vite serves it and proxies /api to the backend. Controls (/controls) and the AI assistant
-// consent page (/_/oauth/authorize) load as their own chunks. The component Library
-// (evlet.html) is a development page and is not part of the build.
+// Entry of the production app (index.html). Controls and the AI consent page load as their own chunks.
 
 import '../ui/styles.css';
 import './screens.css';

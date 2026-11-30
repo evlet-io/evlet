@@ -1,9 +1,5 @@
-// Screen shortcuts on lists and record forms (docs/reference/ui-shell.md#keyboard-shortcuts): Mod+S saves,
-// Mod+Shift+D deletes (or discards a new record), Alt+N opens a new record and Alt+Shift+D
-// duplicates one. A screen binds the actions it has with useShortcuts(); one document listener
-// runs the action of the screen that holds the focus. A side panel's record holds it while the
-// focus is inside the panel; otherwise the list does. Nothing fires while a dialog is open: the
-// dialog has its own keys (ui/layers.ts).
+// Screen shortcuts on lists and records (docs/reference/ui-shell.md#keyboard-shortcuts). One document listener
+// runs the action of the screen holding the focus; nothing fires while a dialog is open.
 
 import { html } from '../dom';
 import { onCleanup } from '../reactive';
@@ -108,10 +104,7 @@ function platformKeys(keys: string): string {
   return isMac() ? mine : mine.replace(/⌘\s?/g, 'Ctrl ');
 }
 
-/**
- * The shortcut sheet ("?"): the current screen's shortcuts first, then those that work everywhere
- * (`everywhere`, from the shell), each in this platform's keys.
- */
+/** The shortcut sheet ("?"): the current screen's shortcuts, then those that work everywhere. */
 export function openShortcutSheet(everywhere: Array<[keys: string, what: string]>) {
   const here = screenShortcuts();
   const rows = (items: Array<[string, string]>) => items.map(([keys, what]) => html`<dt>${keys.split(/ (then|or) /).map(part => part === 'then' || part === 'or' ? ` ${part} ` : Key(part))}</dt><dd>${what}</dd>`);

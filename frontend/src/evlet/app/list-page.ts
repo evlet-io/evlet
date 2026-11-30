@@ -1,17 +1,7 @@
-// The generated list page of a model (docs/internal/ui-design/design.md section 6, List pages): page header,
-// tabs by one field's values (Meta.list_tabs), toolbar with search and filters, the model's measures, a DataTable with
-// the list fields (title pinned), sorting, paging and a bulk bar, or a board by State when Meta.board names it.
-//
-// Search, sort, page, view, tab and filters live in the address, so a link opens the same list.
-// With no tab there, the list opens on the model's default tab (Meta.list_tab); choosing another,
-// All included, puts it in the address. A tab the address names on arrival stays there, the default
-// one too, until another is chosen: a sidebar shortcut to that tab keeps matching its own address. Everything runs on the server: the browser never filters or sorts a partial list.
-// The filter builder (rows of field, condition and value, child tables included) is filters.ts.
-//
-// A record opens on its own page or in a side panel beside the narrowed list (Meta.open_in, or the
-// Controls list view). The panel's record is `?open=` in the list's address, so a link or a reload
-// opens the same list and record. The record panel and the filter panel are
-// never open together: opening one closes the other.
+// The generated list page of a model: tabs, search and filters (filters.ts), measures, a table or a State board.
+// Search, sort, page, view, tab, filters and the side panel's record (`?open=`) live in the address, so a link
+// opens the same list. The server filters and sorts; the browser never works on a partial list.
+// The record panel and the filter panel are never open together.
 
 import { each, html, match, when, type Child } from '../dom';
 import { ApiError, type RecordData } from '../api';
@@ -49,16 +39,14 @@ const phoneMedia = () => { try { return window.matchMedia?.(PHONE_LIST) ?? null;
 /** Bulk changes send at most this many requests at once. */
 const BULK_AT_ONCE = 4;
 
-/** The small icon before a record's first value in a list: a ban (cancelled), a lock (locked or final) or a pencil
- * (draft), muted; an empty slot of the same width for any other state. */
+/** The icon before a record's first value: a ban, a lock or a pencil by state; an empty slot otherwise. */
 export function StateIcon(look: ReturnType<typeof stateLook>): HTMLElement {
   const icon = look === 'cancelled' ? ['ban', 'Cancelled'] : look === 'locked' ? ['lock', 'Locked'] : look === 'draft' ? ['pencil', 'Draft'] : null;
   return (icon ? html`<span class="ev-state-ic" role="img" aria-label=${icon[1]}>${Icon(icon[0], { size: 'xs' })}</span>`
     : html`<span class="ev-state-ic" aria-hidden="true"></span>`) as HTMLElement;
 }
 
-/** The mark before a board card's title: a locked step that declares a colour shows as its small coloured pill
- * with a lock; every other step shows its StateIcon. */
+/** The mark before a board card's title: a coloured lock pill for a locked step with a colour, else its StateIcon. */
 export function StateMark(model: ScreenModel, value: unknown): HTMLElement {
   const color = lockedColor(model, value);
   if (!color) return StateIcon(stateLook(model, value));
@@ -154,8 +142,7 @@ export function ListPage(ctx: AppContext, name: string): HTMLElement {
   // The saved view's State is one more condition. Only equalities on distinct fields go as the shorter object form.
   const serverFilters = derive(() => compact([...filters.server.get(), ...(tabSpec && tab.get() !== 'all' ? [[tabSpec.field, 'eq', tab.get()]] : [])]));
   changes(() => filters.server.get(), () => page.set(1));
-  /** The list's own part of the address it last wrote (search, sort, page, view, tab, filters), to tell its own
-   * changes from a navigation to the same list with others, such as a sidebar shortcut. */
+  /** The list's part of the address it last wrote, to tell its own changes from a navigation to the same list. */
   let written = '';
   const ownPart = (query: Record<string, string>) => JSON.stringify(Object.entries(query).filter(([key]) => LIST_KEYS.includes(key) && key !== 'open').sort());
   const rewrite = cell(0, { name: `${name}.rewrite address` });
@@ -207,7 +194,7 @@ export function ListPage(ctx: AppContext, name: string): HTMLElement {
   });
   const refresh = () => reload.set(reload.peek() + 1);
 
-  // Model-level measures (Phase 9) follow the list's filters and its search box.
+  // Model-level measures follow the list's filters and its search box.
   const declared = (model.measures ?? []).filter(measure => !measure.per_record);
   const measures = cell<Record<string, unknown> | null>(null), measureCurrencies = cell<Record<string, string>>({});
   if (declared.length) effect(() => {
@@ -220,8 +207,7 @@ export function ListPage(ctx: AppContext, name: string): HTMLElement {
       if (active) batch(() => { measureCurrencies.set(result.currencies); measures.set(result.values); });
     }, () => { if (active) measures.set(null); });
   });
-  // Trend lines on the measure cards (a measure's trend=): one aggregate per measure, grouped by its trend field and
-  // grain, with the same filters and search as the strip. Asked a moment after the filters settle; a failure hides the line.
+  // Trend lines: one aggregate per measure, asked a moment after the filters settle; a failure hides the line.
   const trended = declared.slice(0, 4).filter(measure => measure.trend);
   const trends = cell<Record<string, number[]>>({}, { name: `${name}.trends` });
   let trendTicket = 0, trendTimer: ReturnType<typeof setTimeout> | undefined;
@@ -245,9 +231,7 @@ export function ListPage(ctx: AppContext, name: string): HTMLElement {
     }, 250);
   });
   onCleanup(() => clearTimeout(trendTimer));
-  // Board column totals by state, from one aggregate (Phase 9): a count and the board's declared
-  // sum measure, with the measure's own where. The aggregate route works without declared
-  // measures and follows the search box too.
+  // Board column totals by state from one aggregate: a count and the board's sum measure.
   const sumMeasure = declared.find(measure => measure.function === 'sum' && measure.field && !measure.where) ?? declared.find(measure => measure.function === 'sum' && measure.field);
   const valueField = sumMeasure?.field ? fieldOf(model, sumMeasure.field) : undefined;
   const countName = sumMeasure?.name === 'n' ? 'records' : 'n';
@@ -323,8 +307,7 @@ export function ListPage(ctx: AppContext, name: string): HTMLElement {
   filterButton.append(CountBadge({ count: () => filters.active.get().length, tone: 'filled', label: 'Active filters' }));
   effect(() => { filterButton.classList.toggle('has-filters', filters.active.get().length > 0); });
 
-  // With list tabs each tab carries its own count (the active one at least), so the title has none: a number there
-  // read as the total while it counted the open tab.
+  // With list tabs each tab carries its own count, so the title has none.
   const header = PageHeader({ icon, tint, title: model.plural, count: tabSpec ? undefined : () => total.get(), actions: [
     boarded ? SegmentedControl({ options: [{ value: 'list', label: 'List', icon: 'list' }, { value: 'board', label: 'Board', icon: 'kanban' }], value: view, label: 'View',
       onChange: next => batch(() => { view.set(next); selection.set(new Set()); }) }) : null,
@@ -360,8 +343,7 @@ export function ListPage(ctx: AppContext, name: string): HTMLElement {
   } : null;
   let arriving = false;
   changes(() => tab.get(), () => batch(() => { if (!arriving) named = null; page.set(1); selection.set(new Set()); }));
-  // A navigation to this list with another search, sort, page, view, tab or filters (a sidebar shortcut, a link)
-  // opens what it names, as a fresh visit would: the page is not built again for a change of query only.
+  // A navigation to this list with another query opens what it names, without rebuilding the page.
   changes(() => router.route.get(), () => {
     const route = router.route.peek();
     if (route?.name !== 'list' || route.params.model !== name || ownPart(route.query) === written) return;
@@ -414,9 +396,7 @@ export function ListPage(ctx: AppContext, name: string): HTMLElement {
   const plainClick = (event: MouseEvent) => event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
   const numbered = numberField(model);
   const showNumber = numbered && numbered.name !== model.title_field && fields.some(meta => meta.name === numbered.name) ? numbered : null;
-  // How the record's State reads (stateLook), as on its header. Its first cell starts with a small icon: a ban for a
-  // cancelled record (struck through and greyed too), a lock for a locked or final one, a pencil for a draft. With a
-  // State, every row keeps the icon's room, so the first column stays aligned.
+  // With a State, every row's first cell keeps room for the state icon, so the column stays aligned.
   const lookOf = (row: RecordData) => state ? stateLook(model, row[state.field]) : null;
   const isCancelled = (row: RecordData) => lookOf(row) === 'cancelled';
   const firstCell = (row: () => RecordData, content: Child) => html`<span class="ev-first">${state ? () => StateIcon(lookOf(row())) : null}<span class="ev-first-v">${content}</span></span>`;
@@ -496,8 +476,7 @@ export function ListPage(ctx: AppContext, name: string): HTMLElement {
       return false;
     }
   };
-  // With a State tab chosen, the board shows that one column, by design. Tabs by another field
-  // narrow the cards and keep every column.
+  // A State tab shows that one column; tabs by another field narrow the cards.
   const boardOnly = derive(() => state && tabSpec?.field === state.field ? tab.get() : 'all');
   const boardView = (only: string) => state ? Board<RecordData>({
     label: `${model.plural} by ${state.field}`, columns: stateKeys.filter(value => only === 'all' || value === only).map(value => ({ value, label: stepLabel(model, value), tint: stepOf(model, value)?.color ?? stateTint(value) }) as BoardColumn),
@@ -523,8 +502,7 @@ export function ListPage(ctx: AppContext, name: string): HTMLElement {
 
   const chosen = () => rows.peek().filter(row => selection.peek().has(row.id));
   const noun = (count: number) => count === 1 ? model.label.toLowerCase() : model.plural.toLowerCase();
-  // Bulk changes stop when the page is left, and act only on records that still show what the
-  // list showed: a record whose shown values changed since the list loaded is left as it is.
+  // Bulk changes stop when the page is left, and skip records whose shown values changed since the list loaded.
   const leaving = new AbortController();
   onCleanup(() => leaving.abort());
   const progress = cell('', { name: `${name}.bulk progress` });
@@ -668,8 +646,7 @@ export function ListPage(ctx: AppContext, name: string): HTMLElement {
   // The filter panel docks beside the list, inside the page: the list narrows, nothing covers it.
   const closeFilters = () => { filtering.set(false); queueMicrotask(() => filterButton.focus()); };
   const savedFilters = ctx.prefs.cell<SavedFilter[]>(`list.${name}.filters`, []);
-  // A record opening in the panel (a click, a link, Forward) closes the filter panel; the filters
-  // stay applied. Closing the record (Close, Escape, Back) opens the filter panel again if it was open.
+  // A record opening in the panel closes the filter panel; closing the record opens it again if it was open.
   changes(() => panelOpen.get(), () => {
     if (panelOpen.peek()) {
       if (filtering.peek()) { filtersBeforePanel = true; filtering.set(false); }

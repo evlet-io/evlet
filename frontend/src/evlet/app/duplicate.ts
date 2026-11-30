@@ -1,15 +1,7 @@
-// Duplicate a saved record (docs/reference/ui-record-page.md#duplicate): the values a new, unsaved record of the same model
-// starts with. The copy stays in memory, held for the next new-record screen of that model and taken
-// once, so nothing goes through the address and nothing is saved until the person creates it.
-//
-// Copied: the visible, stored fields this role may write, and the rows of every Table at every depth,
-// without their ids, so they are created new. Left out: the id, the name or number the server assigns
-// (the naming field, Sequence fields), the State, calculated and read-only fields, fields marked
-// unique (named in a note), and a row's link to its parent. Files and the Activity belong to the record.
-// A field whose initial value is read through a Link (`initial=F("item.description")`) is left out too, so the new
-// record reads it from the linked record as it is now, as the server's draft does when the copy opens.
-// Meta.duplicate = False (`duplicate: false` on a model) turns Duplicate off, and copy=False (`copy: false`
-// on a field or a Table) leaves it as a new record starts. Every such schema key is read here only, so a rename touches this file.
+// Duplicate a saved record (docs/reference/ui-record-page.md#duplicate): the values a new, unsaved copy starts with,
+// held in memory for the next new-record screen of that model and taken once.
+// Copies writable stored fields and every Table's rows without ids. Leaves out assigned numbers, the State,
+// calculated, read-only, unique and Link-fetched fields, and copy=False fields and Tables.
 
 import type { Row } from '../model/record';
 import type { FieldSchema } from '../model/schema';
@@ -40,8 +32,7 @@ function readsLink(node: unknown): boolean {
   return (node as { $expr?: unknown }).$expr === 'hop' || Object.values(node).some(readsLink);
 }
 
-/** Whether a field's value is copied: a visible, stored field the role may write and the server does not set, and
- * not one fetched from a linked record (it is fetched again). */
+/** Whether a field's value is copied: visible, stored, writable, not server set and not fetched through a Link. */
 function copied(meta: FieldSchema, calculated: boolean, skip: ReadonlySet<string>): boolean {
   return meta.name !== 'id' && !skip.has(meta.name) && meta.copy !== false && !meta.hidden && !meta.read_only && !calculated && !meta.compute
     && !readsLink(meta.initial)

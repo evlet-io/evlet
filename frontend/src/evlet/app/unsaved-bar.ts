@@ -1,7 +1,5 @@
-// The bar a record shows when the person left unsaved changes on it (docs/concepts/generated-ui.md, Unsaved changes):
-// "You have unsaved changes from 5 minutes ago. Restore / Discard". A new record offers its
-// unfinished draft from this browser with Restore / Start fresh. When someone saved the record in
-// the meantime, Restore first lists the fields both changed, to keep theirs or the saved value.
+// The bar offering to restore kept unsaved changes. When someone saved the record meanwhile, Restore first lists
+// the fields both changed.
 
 import { html, when } from '../dom';
 import { cell } from '../reactive';
@@ -93,8 +91,7 @@ export function UnsavedBar(ctx: AppContext, model: ScreenModel, store: RecordSto
   return html`<div class="ev-unsaved">${when(() => bar.get(), () => {
     const current = bar.peek()!;
     if (current.kind === 'note') return StateBanner({ tone: 'neutral', text: current.text, actions: [Button({ label: 'Dismiss', size: 'small', variant: 'ghost', onClick: () => bar.set(null) })] });
-    // Duplicate keeps its copied values. Review an older draft in a separate New page,
-    // where restoring it cannot mix the two sets of child rows.
+    // A duplicate keeps its copied values; an older draft opens in a separate New page so rows never mix.
     if (current.kind === 'local' && options.draft === false) return html`<a class="btn sm ghost"
       href=${ctx.router.href('create', { model: model.name })} target="_blank" rel="noopener external" aria-label="Review previous unfinished draft in a new tab">Review previous unfinished draft</a>`;
     if (current.kind === 'local') return StateBanner({ tone: 'info', icon: 'history',

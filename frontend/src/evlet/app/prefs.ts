@@ -1,11 +1,6 @@
-// Per-user preferences (docs/internal/ui-design/design.md section 10): sidebar, record side column, density, list or
-// board, column widths and quick access. Recent records and recent searches belong to the
-// signed-in session: they stay in memory and go when the user signs out.
-//
-// The theme, region and other Settings live on the server (settings.ts, ui/theme.ts). These layout
-// preferences live in browser storage under `evlet.<username>.`. Preferences never hold record data
-// (titles, values or searches). Every read and write is guarded: private windows and blocked
-// storage fall back to the defaults.
+// Per-user layout preferences in browser storage under `evlet.<username>.`; Settings live on the server.
+// They never hold record data: recent records and searches stay in memory for the session.
+// Blocked storage falls back to the defaults.
 
 import { cell, effect, getOwner, runWithOwner, scope, untrack, type Cell } from '../reactive';
 
@@ -19,7 +14,7 @@ export class Prefs {
   constructor(readonly user: string, private readonly storage: Storage | null = safeStorage()) {
     // Saving effects belong to the preferences, not to the page that first asked for a cell.
     this.stop = runWithOwner(null, () => scope(() => { this.root = getOwner(); }, { name: 'prefs' }));
-    // Earlier builds stored recent record titles, searches and the theme here; they are not kept any more.
+    // Remove record data and the theme an earlier build kept here.
     for (const name of ['recents', 'recentQ', 'theme']) try { this.storage?.removeItem(this.key(name)); } catch { /* blocked */ }
   }
 
@@ -60,8 +55,7 @@ export class Prefs {
     });
   }
 
-  /** Open and closed form sections of a model, by section title (true is open), for the record page and
-   * the side panel alike. Sections closed in a side panel before this key (`panel.<model>.closed`) carry over once. */
+  /** Open and closed form sections of a model by title (true is open). `panel.<model>.closed` carries over once. */
   formSections(model: string): Cell<Record<string, boolean>> {
     const name = `form.${model}.open`, fresh = !this.cells.has(name);
     const value = this.cell<Record<string, boolean>>(name, {});
@@ -80,8 +74,7 @@ export class Prefs {
   get density() { return this.cell<Density>('density', 'comfortable'); }
   /** This session's recent searches (memory only). */
   get recentSearches() { return this.memory<string[]>('recentQ', []); }
-  /** This session's recent records (memory only), newest first. `at` is when each was last opened
-   * (milliseconds); entries from earlier builds have none. */
+  /** This session's recent records (memory only), newest first; `at` is when each was last opened (ms). */
   get recentRecords() { return this.memory<RecentRecord[]>('recents', []); }
   /** Record info shows exact times instead of relative ones ("2 hours ago"). */
   get exactTimes() { return this.cell<boolean>('exactTimes', false); }

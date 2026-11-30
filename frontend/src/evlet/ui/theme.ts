@@ -1,11 +1,6 @@
-// Light, dark or the device's setting. styles.css holds the tokens: light on :root, dark under
-// prefers-color-scheme (unless the page says light) and under [data-theme="dark"]. "system" leaves
-// data-theme off, so the stylesheet follows the device and changes with it live, without script.
-//
-// The choice is a Settings preference kept on the server (docs/guides/settings.md). The server writes
-// data-theme on <html> when it serves a page, so the first paint is already right; applyTheme keeps
-// the page in step after that and leaves a small cookie hint (evlet_theme) so the sign-in page, which
-// has no signed-in user, opens in the same theme. The cookie holds only light, dark or system.
+// Light, dark or the device's setting. "system" leaves data-theme off, so styles.css follows the device.
+// The server writes data-theme on the first paint; applyTheme keeps it in step and sets the evlet_theme
+// cookie (only light, dark or system) so the sign-in page opens in the same theme.
 
 import { cell, type Cell } from '../reactive';
 

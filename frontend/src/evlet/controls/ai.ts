@@ -1,6 +1,5 @@
-// MCP: the workspace switches for outside AI assistants (drafts behind the change bar), the connected
-// clients (sign one out at once) and totals for the last 24 hours. The tools are the Tool Engine's,
-// the same ones Eva uses; every call is in the Tool log. Each person needs Allow MCP (Users).
+// MCP: switches for outside AI assistants (drafts behind the change bar), the connected clients and 24-hour totals.
+// Each person needs Allow MCP (Users).
 
 import { html, when, type Child } from '../dom';
 import { cell } from '../reactive';

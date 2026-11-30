@@ -1,8 +1,4 @@
-// The Docs landing page after sign-in. People who build or run the application (developers() below) get the
-// developer guide, with its topics, examples and the models of this workspace, plus the help topics; everyone else
-// gets the help topics only: their workspace, working with records and keyboard shortcuts. The Python page renderer and the
-// Projects demo are not rendered by this interface (docs/internal/architecture.md, decision 3), so their
-// topics point to the Python APIs instead of live demos.
+// The Docs page after sign-in: the developer guide plus help for developers() below, help topics for everyone else.
 
 import { html, type Child } from '../dom';
 import { Button, Icon, IconTile, SegmentedControl } from '../ui/base';
@@ -86,9 +82,8 @@ class Project(Model):
         return PlanProject                        # the button opens the form`;
 
 // ---------- State display ----------
-// Live examples of how a State shows, drawn with the record page's own pieces (stateBadgeLook, StageBar, LockBanner,
-// MovesButton and moveInputs in record-page.ts, openForm in prompts.ts) over small in-memory schemas, each next to the Python
-// that declares it. Nothing here calls the server. tests/test_docs_state_snippets.py runs every STATE_CODE snippet.
+// Live State examples drawn with the record page's own pieces over in-memory schemas, next to the Python that
+// declares them. No server calls. tests/web/test_docs_snippets.py runs every STATE_CODE snippet.
 
 const STATE_CODE = {
   deal: `from evlet import Currency, Model, State, Text
@@ -421,8 +416,7 @@ const HELP: Topic = { id: 'overview', title: 'Help', render: ctx => {
     ${themeSwitch(ctx)}</aside></div>`;
 } };
 
-/** Who sees the developer guide: people who can open Controls (administrators), everyone on a development server
- * (evlet dev, the Playground) and development builds. Everyone else sees Help. Display only: Docs holds no data. */
+/** Who sees the developer guide: people who can open Controls, and everyone on a development server or build. */
 export const developers = (ctx: AppContext) => Boolean(ctx.dev || ctx.me.peek()?.controls || ctx.me.peek()?.development);
 
 /** The Docs topics this person sees, the first one at /docs. */

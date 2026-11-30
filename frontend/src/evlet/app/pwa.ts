@@ -36,8 +36,7 @@ export function startPwa(config: RuntimeConfig = readConfig()): void {
     query?.addEventListener?.('change', event => standalone.set(event.matches || standalone.peek()));
   } catch { /* An old browser without display-mode simply shows the offer. */ }
   try { dismissed.set(safeStorage()?.getItem(DISMISSED) === 'dismissed'); } catch { /* Blocked storage shows the offer again. */ }
-  // The worker gives navigations an offline notice and is what browsers look for before offering to install. Its
-  // static-asset cache stays off until the device setting below turns it on.
+  // The worker serves the offline notice and enables install; its asset cache stays off until opted in.
   if ('serviceWorker' in navigator) void navigator.serviceWorker.register(WORKER, { scope: '/', updateViaCache: 'none' }).catch(() => {});
   try {
     if (safeStorage()?.getItem(OPT_IN) === 'yes') void (async () => {
@@ -83,8 +82,7 @@ async function setStaticCache(on: boolean): Promise<void> {
   } finally { busy.set(false); }
 }
 
-// register() resolves before a new worker has fetched its offline notice. Do not report it ready
-// if installation then fails; an existing active/waiting version remains usable without takeover.
+// register() resolves before a new worker has fetched its offline notice, so wait for it to install.
 async function installed(registration: ServiceWorkerRegistration): Promise<void> {
   if (registration.active || registration.waiting) return;
   const worker = registration.installing;
@@ -123,8 +121,7 @@ export function PwaSettings(): Node | null {
 
 export type InstallOfferKind = 'install' | 'ios' | null;
 
-/** Which install offer the shell shows: the browser's own prompt where it has one, a one-line Add to Home Screen
- * hint on iOS (which has none), and nothing once dismissed on this device or when Evlet already runs installed. */
+/** The install offer: the browser's prompt, an Add to Home Screen hint on iOS, or none once dismissed or installed. */
 export function installOffer(state: { prompt: boolean; standalone: boolean; dismissed: boolean; ios: boolean }): InstallOfferKind {
   if (state.standalone || state.dismissed) return null;
   if (state.prompt) return 'install';

@@ -1,8 +1,6 @@
 // Display formatting, with UAE defaults: money in AED, dates DD-MM-YYYY, time in GST (UTC+4).
-// Each person's region preferences (Settings, Appearance & region) change the date format, number
-// separators and time zone of every list and form through setRegion; screens never format on their own.
-// Money is exact: values are decimal strings (as the API sends them) or safe integers, and use
-// the calculation engine's arithmetic. Anything else shows a placeholder instead of a guess.
+// setRegion applies the person's region preferences everywhere. Money is exact: decimal strings or
+// safe integers only; anything else shows a placeholder.
 
 import { parse, quantize, text } from './finite';
 
@@ -39,8 +37,7 @@ export const decimalMark = () => separators()[1];
 
 /**
  * Typed number text in the person's format as a plain decimal: '1.234,5' -> '1234.5' with 1.234,56.
- * null when the text uses the other decimal mark, such as '12.50' with 1.234,56: a separator that
- * does not group thousands is never dropped.
+ * Null when a separator does not group thousands, such as '12.50' with 1.234,56.
  */
 export function plainNumber(text: string): string | null {
   const [thousands, decimal] = separators();
@@ -55,10 +52,8 @@ export function plainNumber(text: string): string | null {
 }
 
 /**
- * An exact decimal with thousands separators, rounded half up to `scale` places:
- * formatNumber('25200.5', 2) is '25,200.50'. Takes a decimal string or a safe integer; a
- * JavaScript fraction such as 0.1 + 0.2 is not exact and shows 'Invalid amount'.
- * Returns '' for empty values.
+ * An exact decimal with thousands separators, rounded half up: formatNumber('25200.5', 2) is '25,200.50'.
+ * A non-integer JavaScript number shows 'Invalid amount'; empty is ''.
  */
 export function formatNumber(value: string | number | null | undefined, scale = 2): string {
   if (value === null || value === undefined || value === '') return '';
@@ -82,9 +77,7 @@ export function formatTrimmed(value: string | number | null | undefined, places:
 }
 
 // ---------- currency display ----------
-// How each currency code is shown on this site (Controls, Currencies; /api/schema currency_display): a text
-// symbol or a small image, before or after the amount, with or without a space. Codes the site has not
-// changed show as they always have: 'AED 25,200.00'. The number itself is formatted as above either way.
+// How each code shows on this site (/api/schema currency_display); unchanged codes show as 'AED 25,200.00'.
 
 export interface CurrencyDisplay { symbol: string; image: string | null; position: 'prefix' | 'suffix'; space: boolean; tint?: boolean;
   /** Decimal places of the code's amounts (0 to 6), when an admin changed them; read through currencyDecimals. */
@@ -116,10 +109,8 @@ export function symbolText(code: string, display = currencyDisplay(code)) {
 }
 
 // ---------- currency decimals ----------
-// How many decimal places amounts in each code have on this site: ISO 4217 minor units (AED 2, KWD 3, JPY 0),
-// changed or added by an admin in Controls, Currencies. /api/schema sends every code that does not have 2 as
-// currency_decimals; a code not listed, or no code at all, has 2. Amounts are stored at 6 places whatever
-// their currency, so a field's schema scale is never the number of places shown.
+// Places per code: ISO 4217 minor units (AED 2, KWD 3, JPY 0) with the site's changes; unlisted codes have 2.
+// Amounts are stored at 6 places, so a field's schema scale is never the number of places shown.
 
 /** ISO 4217 minor units of the active codes that do not have 2 (as evlet.currencies.ISO_DECIMALS). */
 export const ISO_DECIMALS: Readonly<Record<string, number>> = Object.freeze({
@@ -170,9 +161,8 @@ function validDate(year: number, month: number, day: number) {
   return year >= 1 && date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
 
-// YYYY-MM-DD with an optional time and zone. A time with a zone (Z or +hh:mm) is converted to the
-// person's time zone (GST unless they chose another); a time without a zone is shown as it is.
-// The browser's own time zone is never used.
+// YYYY-MM-DD with an optional time and zone. A zoned time is shown in the person's zone, an unzoned one as
+// it is. The browser's own time zone is never used.
 const TIMESTAMP = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/;
 
 interface Parts { year: number; month: number; day: number; hour: number; minute: number }
@@ -253,8 +243,7 @@ export function todayIn(zone: string, now: Date = new Date()): string {
   return `${local.getUTCFullYear()}-${pad(local.getUTCMonth() + 1)}-${pad(local.getUTCDate())}`;
 }
 
-/** Today's date in the person's time zone (Settings, Appearance & region; GST by default): the day
- * date pickers, typed relative dates and the browser preview of today() use. */
+/** Today's date in the person's time zone (GST by default), as pickers and the today() preview use. */
 export function todayDate(now: Date = new Date()): string { return todayIn(region.zone, now); }
 
 /** Today's date in GST as YYYY-MM-DD, whatever the person's time zone. */

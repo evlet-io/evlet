@@ -1,10 +1,7 @@
 // Floating layers: Popover (with Menu and MenuButton), Modal, Drawer and Toast.
 //
-// Each layer renders in its own scope on document.body and is removed, with its effects and
-// listeners, when it closes. Esc closes the top layer; dialogs keep focus inside, focus their
-// first field (or, with no field, their main action) and give focus back to what opened them.
-// In a dialog the arrow keys move between the footer's actions, Mod+S runs the main action and
-// Mod+Shift+D cancels (docs/reference/ui-shell.md#keyboard-shortcuts). No browser dialogs are used.
+// Each layer renders in its own scope on document.body and is disposed when it closes. Esc closes the top layer;
+// dialogs trap focus and give it back (docs/reference/ui-shell.md#keyboard-shortcuts). No browser dialogs are used.
 
 import { html, type Child } from '../dom';
 import { cell, runWithOwner, scope } from '../reactive';
@@ -36,9 +33,8 @@ export interface PopoverOptions {
 }
 
 /**
- * Open a floating panel anchored to its button. Opening it again from the same anchor closes
- * it. Only one is open at a time. It flips above near the bottom edge and closes on outside
- * click, Esc or closePopover() (for example on route change). Returns close.
+ * Open a floating panel anchored to its button; the same anchor again closes it. One at a time. Closes on outside
+ * click, Esc or closePopover(). Returns close.
  */
 export function openPopover(anchor: HTMLElement, render: (close: () => void) => Child, options: PopoverOptions = {}): () => void {
   hideTip();
@@ -71,8 +67,7 @@ export function openPopover(anchor: HTMLElement, render: (close: () => void) => 
     event.stopPropagation();
     close(true);
   };
-  // Phones resize the window when the on-screen keyboard opens: keep the panel while the user
-  // types in it, and close it only when its button left the screen.
+  // The on-screen keyboard resizes the window: close only when the button left the screen.
   const resized = () => {
     const box = anchor.getBoundingClientRect();
     const gone = box.bottom < 0 || box.top > window.innerHeight || box.right < 0 || box.left > window.innerWidth;
@@ -148,10 +143,7 @@ export function MenuButton(props: ButtonProps & { items: MenuItem[] | (() => Men
   return button;
 }
 
-/**
- * A main button with a chevron beside it that opens a menu of the alternatives: "Resume" with Complete and
- * Cancel behind the chevron. The two halves read as one button; without alternatives there is no chevron.
- */
+/** A main button with a chevron that opens a menu of alternatives; no chevron without them. */
 export function SplitButton(props: { main: HTMLButtonElement; items: MenuItem[] | (() => MenuItem[]); menuLabel: string; variant?: ButtonProps['variant'] }): HTMLElement {
   const count = () => (typeof props.items === 'function' ? props.items() : props.items).length;
   props.main.classList.add('split-main');
@@ -232,9 +224,8 @@ function dialog(kind: 'modal' | 'drawer', options: ModalOptions): () => void {
     ?? (nodes.find(node => node instanceof HTMLElement && node.classList.contains('modal-wrap')) as HTMLElement).querySelector<HTMLElement>('[role="dialog"]')!;
   stack.push(close);
   layersOpen.set(stack.length);
-  // Focus the first field; a dialog without one (a confirm) focuses its main action, so Enter answers it; else the
-  // first control, else the dialog. On a touch device the dialog itself, so the on-screen keyboard does not open
-  // before the person picks a field.
+  // Focus the first field, else the main action, else the first control. On touch, the dialog itself, so the
+  // keyboard does not open.
   const body = panel.querySelector('.modal-b,.drawer-b')!;
   const first = !keyboardFirst() ? panel
     : body.querySelector<HTMLElement>('input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[contenteditable="true"]')
@@ -278,10 +269,7 @@ export function closeDialogs() { for (const close of [...stack].reverse()) close
 // ---------- toast ----------
 
 let toasts: HTMLElement | null = null;
-/**
- * Create the toast region. Call it when the app mounts: a live region that exists before its
- * first message is announced reliably. toast() creates it too if it is missing.
- */
+/** Create the toast region at mount: a live region that exists before its first message is announced reliably. */
 export function mountToasts(): HTMLElement {
   if (toasts?.isConnected) return toasts;
   toasts = html`<div class="toasts" role="region" aria-label="Notifications" aria-live="polite"></div>` as HTMLElement;
@@ -297,9 +285,8 @@ export interface ToastOptions {
 }
 
 /**
- * A short dark confirmation at the bottom of the screen: 2.8 s, or 5 s with Undo. Messages say
- * what happened in the past tense ("Moved to Discovery"). The timer pauses while the pointer is over
- * the toast or focus is in it (WCAG 2.2.1), and restarts when it leaves. Returns dismiss.
+ * A short confirmation: 2.8 s, or 5 s with Undo, in the past tense ("Moved to Discovery"). The timer pauses on
+ * hover or focus (WCAG 2.2.1). Returns dismiss.
  */
 export function toast(text: string, options: ToastOptions = {}): () => void {
   let done = false, timer: ReturnType<typeof setTimeout>;

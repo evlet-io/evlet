@@ -1,5 +1,4 @@
-// Presentation helpers shared by Controls and personal Settings. Keep this module independent of
-// either route shell so opening personal settings does not load the administrative screens.
+// Helpers shared by Controls and Settings. Independent of both, so Settings does not load the Controls chunk.
 import { html, when, type Child } from '../dom';
 import { ApiError } from '../api';
 import { Icon, IconButton } from './base';

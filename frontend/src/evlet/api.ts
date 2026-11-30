@@ -5,10 +5,8 @@
 //   const { data, etag } = await api.get('invoice', '01hc1sd9vc1ye');
 //   await api.update('invoice', '01hc1sd9vc1ye', { remarks: 'Paid by cheque' }, etag);
 //
-// Conventions follow evlet/auth.py and evlet/business.py: the session cookie is sent by the
-// browser, every write carries X-Evlet-Request and X-CSRF-Token, and record writes send the
-// ETag from the last read as If-Match. Errors come back as {error, fields?}. Record ids are
-// 13-character text ids (ids.ts), never numbers.
+// Every write carries X-Evlet-Request and X-CSRF-Token; record writes send the last ETag as If-Match.
+// Errors come back as {error, fields?}. Record ids are 13-character text ids (ids.ts), never numbers.
 
 import { isRecordId, recordId } from './ids';
 
@@ -31,9 +29,8 @@ export class ApiError extends Error {
 export class ValidationError extends ApiError {}
 
 /**
- * The record changed or the write had no current revision: 409 (changed since read, or a
- * newer calculation plan), 412 (precondition failed) or 428 (If-Match required). Reload first.
- * A move or action the record does not allow now is also a 409; its message says why.
+ * 409 (changed since read, or a move or action not allowed now), 412 (precondition failed) or
+ * 428 (If-Match required). Reload first.
  */
 export class ConflictError extends ApiError {}
 
@@ -66,7 +63,6 @@ export interface ClientOptions {
   onSessionEnded?: () => void;
 }
 
-// Shapes from the Python routes.
 export interface User { id: number; username: string; role: string }
 export interface Session { user: User | null; csrf?: string; setup?: boolean; tenant?: unknown; application?: { name?: string; playground?: boolean; docs?: string | null };
   /** Security(admin_sign_in=True) in config.py: the username the sign-in page starts with. */
@@ -106,8 +102,8 @@ function recordPath(model: string, id: string) {
   return `${modelPath(model)}/${text}`;
 }
 
-// One signal that aborts when any of the given signals aborts, and a release that drops
-// the listeners it added (the page signal lives longer than any request).
+// A signal that aborts when any given signal does, and a release for its listeners
+// (the page signal outlives any request).
 function anySignal(signals: Array<AbortSignal | undefined>): { signal: AbortSignal | undefined; release: () => void } {
   const list = signals.filter((signal): signal is AbortSignal => Boolean(signal));
   if (list.length < 2) return { signal: list[0], release: () => {} };
@@ -121,8 +117,7 @@ function anySignal(signals: Array<AbortSignal | undefined>): { signal: AbortSign
   return { signal: controller.signal, release: () => { for (const [signal, abort] of listeners) signal.removeEventListener('abort', abort); } };
 }
 
-// The error for a failed response. The class depends only on the status, so a 409 from a
-// proxy with an HTML body is still a ConflictError.
+// The class depends only on the status, so a 409 from a proxy with an HTML body is still a ConflictError.
 function failure(status: number, data: any): ApiError {
   const message = typeof data?.error === 'string' ? data.error : status === 422 ? 'Some values are not valid.'
     : status === 409 || status === 412 || status === 428 ? 'This record changed since you opened it. Reload it before saving.' : 'The request failed.';
@@ -165,8 +160,7 @@ export class ApiClient {
       headers['X-Evlet-Request'] = '1';
       if (this.csrf) headers['X-CSRF-Token'] = this.csrf;
     }
-    // The server takes writes only as JSON (evlet/app.py answers 415 otherwise), so a write
-    // without a body (sign-out, mailbox sync) sends an empty object.
+    // The server takes writes only as JSON (415 otherwise), so a bodyless write sends {}.
     const body = options.body === undefined && ['POST', 'PATCH', 'PUT'].includes(method) ? {} : options.body;
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     if (options.ifMatch) headers['If-Match'] = options.ifMatch;
@@ -247,9 +241,8 @@ export class ApiClient {
   }
 
   /**
-   * Options to choose from (GET /api/<model>/search): ranked by the typed text when the model declares
-   * Meta.search_fields, with each option's title and subtext. `link` (`<model>.<field>`) and `values` (the
-   * form values its filters and option read, by path) search for that Link: its filters apply on the server.
+   * Options to choose from (GET /api/<model>/search). `link` (`<model>.<field>`) and `values` (form values by
+   * path) search for that Link, with its filters applied on the server.
    */
   async search(model: string, query: SearchQuery = {}): Promise<SearchOption[]> {
     const { data } = await this.request<{ items: SearchOption[] }>('GET', `${modelPath(model)}/search`, { query: {
@@ -310,9 +303,8 @@ export class ApiClient {
   }
 
   /**
-   * Move a record by a State rule (POST /api/{model}/{id}/moves/{key}). `values` hold the remark and the fields
-   * the move asks for (`remark` and `asks` in `_moves`); the server answers with the record and its new `_moves`,
-   * 422 with field errors, or 409 when the move is not available.
+   * Move a record by a State rule (POST /api/{model}/{id}/moves/{key}). `values` holds the remark and asked
+   * fields. Answers the record with its new `_moves`, 422 with field errors, or 409 when the move is not available.
    */
   async move(model: string, id: string, key: string, etag: string | null, values: Record<string, unknown> = {}) {
     if (!SEGMENT.test(key)) throw new ApiError(`Unknown move ${key}`, 0, 'response');

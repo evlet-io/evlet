@@ -1,6 +1,5 @@
-// Controls, Jobs: Unsaved changes (docs/guides/controls-models.md#unsaved-changes). Counts and sizes of what people
-// left unsaved on records, never what they changed; the limits go through the change bar; clearing
-// old entries saves at once and is audited.
+// Controls, Jobs: Unsaved changes (docs/guides/controls-models.md#unsaved-changes). Counts and sizes only, never
+// contents; limits go through the change bar, clearing saves at once.
 
 import { html, when } from '../dom';
 import { cell } from '../reactive';

@@ -1,7 +1,5 @@
-// Import (CSV) on a list whose model declares Meta.importable (docs/guides/import-csv.md#csv-import). The person picks
-// a file, maps its columns to fields (a saved mapping and matching names fill it in), optionally names a key
-// column that groups rows into one record with its Table rows, checks the file (a dry run that writes nothing),
-// then imports it: every record is created in one transaction, or none. Failed rows come back as an error CSV.
+// Import (CSV) for Meta.importable models (docs/guides/import-csv.md#csv-import): map columns, check (a dry run),
+// then import in one transaction, all or none. Failed rows come back as an error CSV.
 
 import { html } from '../dom';
 import { batch, cell } from '../reactive';
