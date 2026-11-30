@@ -1,4 +1,4 @@
-"""Ledger models (Meta.ledger = True) and named transaction locks (Session.lock). See docs/ledger.md.
+"""Ledger models (Meta.ledger = True) and named transaction locks (Session.lock). See docs/guides/ledger.md.
 
 A ledger model is a lean table that trusted Python writes: an integer `id` the database assigns in
 insert order, then the declared columns, and nothing else (no standard name and title, no record

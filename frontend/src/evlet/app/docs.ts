@@ -1,7 +1,7 @@
 // The Docs landing page after sign-in. People who build or run the application (developers() below) get the
 // developer guide, with its topics, examples and the models of this workspace, plus the help topics; everyone else
 // gets the help topics only: their workspace, working with records and keyboard shortcuts. The Python page renderer and the
-// Projects demo are not rendered by this interface (docs/internal/handoff-plan.md, decision 3), so their
+// Projects demo are not rendered by this interface (docs/internal/architecture.md, decision 3), so their
 // topics point to the Python APIs instead of live demos.
 
 import { html, type Child } from '../dom';
@@ -343,7 +343,7 @@ const TOPICS: Topic[] = [
     ${section('1. Install Evlet and create a site', p('Use Python 3.12 or later in a virtual environment. One command creates a project, a Notes app and a site called acme, installs the app and starts evlet dev on 127.0.0.1. Read the trust prompt first.'),
       terminal('python -m venv .venv\nsource .venv/bin/activate\npython -m pip install --upgrade evlet\nevlet setup myproject --app notes --instance acme --dev'),
       p('The server prints a one-time sign-in link for a new administrator. The site keeps its data when you stop it; run the same command again to pick up where it stopped.'))}
-    ${section('2. Shape the model', p('The app lives in myproject/apps/notes. A model is a Python class; evlet dev reloads Python changes while you work. See docs/app-layout.md for where models, reports and migrations go.'), code(startCode))}
+    ${section('2. Shape the model', p('The app lives in myproject/apps/notes. A model is a Python class; evlet dev reloads Python changes while you work. See docs/reference/app-layout.md for where models, reports and migrations go.'), code(startCode))}
     ${section('The same steps one at a time', terminal('evlet setup myproject\ncd myproject\nevlet app notes\nevlet instance acme\nevlet install notes --instance acme\nevlet serve acme'),
       p('evlet serve tells you to set the administrator password with evlet users set-password acme admin; then open http://127.0.0.1:8000 and sign in. Sign-in opens the first list; Docs stays in the sidebar. Each site has its own SQLite database, accounts and files.'))}
     ${section('3. Shape the screens from the model', p('Every model gets a list, a board when it has a State, and a record view. Meta options choose the columns, sections, key fields and related records. See How screens are built.'))}
@@ -361,7 +361,7 @@ const TOPICS: Topic[] = [
     ${section('The model decides; the screen explains', p('Calculated values show their rule. Rules hide and clear fields, make them required, or lock them, and say why in place. The browser evaluates the same finite rules as the server, and the server checks every write again.'), code(rulesCode))}
     ${section('Moves and actions', p('A State changes only through its moves. A move that is not allowed stays visible, dims and says why. Actions with inputs open their form, a prompt, which checks its values before it runs. Server actions keep their normal role, record and field checks.'))}
     ${section('Saving', p('Values save one at a time when you leave them, with Undo. Lines are saved together with Save. If the record changed since you opened it, your draft stays and you can reload. Leaving a record before Save never saves it: your unsaved changes are kept for you to restore or discard when you come back, and a new record waits in this browser.'))}
-    ${section('Prompts', p('An action is the button; a Prompt is the form it opens; its submit() is the callback. A prompt has the fields, Tables, formulas and rules of a model and saves nothing by itself. It calculates in the browser as people type, and submit() runs on the server in one transaction, through a single-use ticket. See docs/prompts.md.'), code(promptCode))}
+    ${section('Prompts', p('An action is the button; a Prompt is the form it opens; its submit() is the callback. A prompt has the fields, Tables, formulas and rules of a model and saves nothing by itself. It calculates in the browser as people type, and submit() runs on the server in one transaction, through a single-use ticket. See docs/guides/prompts.md.'), code(promptCode))}
   </article>` },
   { id: 'states', title: 'State display', render: StateDisplay },
   { id: 'extensions', title: 'Customization', render: ctx => html`<article class="ev-doc-article">

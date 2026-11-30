@@ -1,6 +1,6 @@
 """Explicit, atomic schema changes with validated data and history.
 
-Every database-specific step goes through the connection (evlet/adapter.py, docs/database-adapters.md)."""
+Every database-specific step goes through the connection (evlet/adapter.py, docs/operations/database-adapters.md)."""
 
 from dataclasses import dataclass
 import copy

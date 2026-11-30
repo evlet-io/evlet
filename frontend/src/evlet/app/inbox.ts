@@ -1,5 +1,5 @@
 // The person's notification centre: a bell in the top bar with the unread count, kept live by the
-// server's event stream (docs/jobs-realtime.md) and a regular check when the stream is unavailable.
+// server's event stream (docs/guides/jobs.md) and a regular check when the stream is unavailable.
 // The bell opens a panel along the right edge, under the top bar; a click anywhere else, Esc or the
 // bell again slides it back. New items arrive as short popups at the top right while it is closed.
 // A click on an item marks it read; Go to, shown only when the person can open its record, opens it.

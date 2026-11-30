@@ -1,4 +1,4 @@
-// The navigation icons (docs/ui.md#navigation-icons): one icon per kind of shortcut, and one per main
+// The navigation icons (docs/guides/workspaces.md#navigation-icons): one icon per kind of shortcut, and one per main
 // element of the shell. A shortcut's icon comes from what it opens, never from the item, so every
 // list looks alike in the sidebar, the workspace editor and the Explorer. Every name is in ui/icon-data.ts.
 

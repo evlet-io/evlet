@@ -23,7 +23,7 @@ def plural_for(label):
 
 
 OPEN_IN = ('page', 'panel')
-# The options a model's Meta may declare; each is public (docs/api-stability.md).
+# The options a model's Meta may declare; each is public (docs/reference/model-meta.md).
 META_OPTIONS = frozenset(('label', 'plural', 'description', 'title_field', 'list_fields', 'search_fields', 'option', 'layout',
                           'calculation_language', 'numeric_profile', 'measures', 'key_fields', 'relations', 'attachments',
                           'activity', 'naming', 'mail', 'title', 'open_in', 'api', 'period', 'period_scope', 'autosave',
@@ -65,7 +65,7 @@ class Section:
 
     def __init__(self, title, fields=(), *, collapsible=True, collapsed=True, flow='rows', panel=True, description=None, custom=None, **unknown):
         self.title, self.fields, self.collapsible, self.collapsed, self.flow = title, fields, collapsible, collapsed, flow
-        # custom="method": the model script draws the section's content instead of fields (docs/model-scripts.md).
+        # custom="method": the model script draws the section's content instead of fields (docs/guides/model-scripts.md).
         self.panel, self.description, self.custom, self.unknown = panel, description, custom, unknown
 
     def __repr__(self):
@@ -125,7 +125,7 @@ class Main:
     __slots__ = ('fields', 'tables', 'title', 'custom', 'unknown')
 
     def __init__(self, fields=(), *tables, title=None, custom=None, **unknown):
-        # Main(custom="method"): a block the model script draws (docs/model-scripts.md).
+        # Main(custom="method"): a block the model script draws (docs/guides/model-scripts.md).
         self.fields, self.tables, self.title, self.custom, self.unknown = fields, tables, title, custom, unknown
 
     def __repr__(self):
@@ -382,10 +382,10 @@ def refuse_removed(name, meta):
     Meta.effects in 0.4.11), saying what to use."""
     if isinstance(meta, type) and 'effects' in vars(meta):
         raise ValueError(f'{name}.Meta.effects was removed: post rows in a @release hook through self.context.session '
-                         'and reverse them in @release.exit (docs/states-actions.md#hooks)')
+                         'and reverse them in @release.exit (docs/guides/hooks-and-releases.md#hooks)')
     if isinstance(meta, type) and hasattr(meta, 'journal'):
         raise ValueError(f'{name}.Meta.journal was renamed: use Meta.activity = Activity(...), or Meta.activity = None '
-                         'to turn it off (docs/activity.md)')
+                         'to turn it off (docs/guides/activity.md)')
     for removed in ('tabs', 'default_tab'):
         if isinstance(meta, type) and removed in vars(meta):
             raise ValueError(f'{name}.Meta.{removed} was removed: record pages have no tabs. Lay the page out with '
@@ -797,7 +797,7 @@ def currency_schema(field):
 
 def help_schema(field):
     """help_fields: the fields a reactive help text names ("per {uom}" -> ["uom"]). The browser fills them in from the
-    record's values as they change, and a Table row shows it as subtext under the cell (docs/model-engine.md)."""
+    record's values as they change, and a Table row shows it as subtext under the cell (docs/concepts/models.md)."""
     from ..fields import help_references
     try:
         names = help_references(field.help_text)
@@ -826,7 +826,7 @@ def field_schema(field):
               # A new record's form suggests this person's last saved value (GET /api/<model>/remembered).
               **({'remember': True} if getattr(field, 'remember', False) else {}),
               **({'sequence': field.schema()} if field.kind == 'sequence' else {}),
-              # The model script's hooks on this field and its fixed look (docs/model-scripts.md).
+              # The model script's hooks on this field and its fixed look (docs/guides/model-scripts.md).
               **({'script': dict(field.hooks)} if getattr(field, 'hooks', None) else {}),
               **({'look': field.look} if getattr(field, 'look', None) else {}),
               # The form paths a Link's Option reads (Ref in where=): the dropdown sends their values (evlet/search.py).

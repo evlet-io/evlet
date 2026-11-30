@@ -1,4 +1,4 @@
-"""The project files the develop tools may touch (docs/project-endpoint.md#develop-tools).
+"""The project files the develop tools may touch (docs/operations/project-endpoint.md#tiers).
 
 Only files inside apps/, and the config.py and routes.py of an instance. Never .venv, .evlet, an instance's data/,
 secret.key or control.key, and never a link: a path is relative, uses / between parts, names no part that starts

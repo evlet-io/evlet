@@ -4,7 +4,7 @@ A request waits up to the queue time for a slot in its lane, then gets 503; when
 already full (EVLET_HTTP_QUEUE times its limit) it gets 503 at once instead of waiting. Bodies are read
 before admission, so a slow client holds no slot. A cancelled ASGI waiter does not cancel its
 synchronous work: that work retains its slot until its actual completion. See
-docs/production-operations.md.
+docs/operations/production.md.
 """
 
 import asyncio

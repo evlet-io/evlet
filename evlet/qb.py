@@ -1,4 +1,4 @@
-"""The query builder: database-neutral statements that a dialect compiles to SQL (docs/database-adapters.md).
+"""The query builder: database-neutral statements that a dialect compiles to SQL (docs/operations/database-adapters.md).
 
 Framework code describes what it reads and writes with these plain objects and runs them with
 connection.run(statement). It never writes SQL text. The SQLite dialect (evlet/sqlite.py) is the one

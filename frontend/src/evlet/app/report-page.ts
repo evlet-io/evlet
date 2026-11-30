@@ -1,4 +1,4 @@
-// Reports (evlet.Report, docs/reports.md): the index of reports this role may run, and one report's
+// Reports (evlet.Report, docs/guides/reports.md): the index of reports this role may run, and one report's
 // view. Its filters are a transient form the server checks after each change (POST .../evaluate);
 // editing them never runs a report unless it is an autorun report. A run shows the filters it ran
 // with, one page of typed rows, totals (of every row, or of the page when the report gives none),

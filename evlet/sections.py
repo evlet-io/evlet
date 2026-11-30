@@ -2,7 +2,7 @@
 
 A section row has an id, a label and a place among the rows, and none of the row model's fields.
 It is stored in the framework table evlet_sections, never in the row table, so row queries, reports,
-sums, derive(), postings and validation see only real rows. See docs/model-engine.md#section-rows.
+sums, derive(), postings and validation see only real rows. See docs/guides/section-rows.md.
 """
 
 from decimal import Decimal

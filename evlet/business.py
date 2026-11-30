@@ -161,7 +161,7 @@ class Business:
         for model in self.attachments:
             self.registry.name_for(model)
             if is_ledger(model):
-                raise ValueError(f'{model.__name__} is a ledger model: it has no attachments (docs/ledger.md)')
+                raise ValueError(f'{model.__name__} is a ledger model: it has no attachments (docs/guides/ledger.md)')
         # Application(attachments=...) enables the default limits; Meta.attachments enables its own and wins.
         from .meaning import Attachments
         self.attachment_limits = {model: Attachments() for model in self.attachments}
@@ -297,7 +297,7 @@ class Business:
     def context(self, user, *, readonly=False, source=None, correlation_id=None):
         from .documents import Context
         # A read-only context reads one snapshot without the write turn, so reports, exports, previews and
-        # prints never hold up a save (docs/performance.md).
+        # prints never hold up a save (docs/operations/performance.md).
         opened = self.database.read_transaction() if readonly else self.database.transaction()
         with self.gate.shared(), opened as tx:
             yield Context(self, tx, user, readonly=readonly, source=source, correlation_id=correlation_id)
@@ -479,7 +479,7 @@ class Business:
                                   **dict(zip(('min_rows', 'max_rows'), row_bounds(self, child))),
                                   # Table(copy=False): Duplicate leaves these rows out of the new record (display only).
                                   **({'copy': False} if getattr(getattr(model, '__tables__', {}).get(child.name), 'copy', True) is False else {}),
-                                  # Table(totals=...): the owner's fields shown under the table, in order (docs/ui.md).
+                                  # Table(totals=...): the owner's fields shown under the table, in order (docs/concepts/generated-ui.md).
                                   **({'totals': list(totals)} if (totals := getattr(getattr(model, '__tables__', {}).get(child.name), 'totals', ())) else {}),
                                   # Table(sections=True): rows may include section rows {"id", "section"}; each shows the sums
                                   # of its rows for the fields the total line sums (computed by the client, never stored).
@@ -873,7 +873,7 @@ class Business:
                     raise AccessError(403, 'Your role cannot write to this activity')
                 return 200, {'items': mentionable(self, tx, user, model, path_id(parts[3]), query.get('q', [''])[0])}, []
         if len(parts) == 5 and parts[4] == 'journal':
-            # Renamed after 0.4.7 (docs/activity.md); the old path says where to go.
+            # Renamed after 0.4.7 (docs/guides/activity.md); the old path says where to go.
             raise AccessError(410, f'/api/{parts[2]}/{{id}}/journal was renamed: use /api/{parts[2]}/{{id}}/activity')
         if len(parts) == 5 and parts[4] == 'activity':
             if path_id(parts[3]) is None: raise AccessError(404, 'Record not found')

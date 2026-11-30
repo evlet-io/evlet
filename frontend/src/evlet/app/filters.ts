@@ -1,4 +1,4 @@
-// List filters (docs/ui.md, Filters): rows of field, condition and value, combined with AND, as
+// List filters (docs/concepts/generated-ui.md, Filters): rows of field, condition and value, combined with AND, as
 // in Frappe's list filter. The field picker searches the model's fields and then each child
 // table's ("Prices → Rate"). Rows on one child table form a group: one row of the table meets
 // all of them (any row), or no row does (no row). The server checks every field, condition and

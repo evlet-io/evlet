@@ -1,4 +1,4 @@
-"""Site collections: pages and JSON files generated from records at publish (docs/sites.md#collections).
+"""Site collections: pages and JSON files generated from records at publish (docs/guides/sites.md#collections).
 
 A site declares its collections in _site/collections.json in its draft. The _site/ folder holds the
 declaration, the templates and the partials; it is published with the release (releases/<id>/source/) and is

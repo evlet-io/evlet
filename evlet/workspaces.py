@@ -1,4 +1,4 @@
-"""Workspaces: an app's named sidebars, Workspace > NavSection > NavGroup > items (docs/ui.md#workspaces).
+"""Workspaces: an app's named sidebars, Workspace > NavSection > NavGroup > items (docs/guides/workspaces.md).
 
 A NavSection is a bold title that never collapses; under it a NavGroup is a parent with a coloured icon and its
 child items, and a Shortcut placed directly in a section is a parent that is a link. An optional Home sits above

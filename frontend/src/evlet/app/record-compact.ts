@@ -1,4 +1,4 @@
-// The parts of a compact record page (docs/ui.md, Compact record page): the key cards, "more information" rows
+// The parts of a compact record page (docs/concepts/generated-ui.md, Compact record page): the key cards, "more information" rows
 // that open and close with a one-line summary while closed, and the summary texts. The record page puts them
 // together; nothing here knows a model.
 

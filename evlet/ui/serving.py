@@ -16,7 +16,7 @@ def content_policy(image_origins=None):
 
     image_origins None lets pages show images from any https: address (records may hold image URLs). A list of
     exact https origins ("https://cdn.example.com") allows only those besides the app itself and data:; an empty
-    list allows none. EVLET_IMAGE_ORIGINS sets this for the process (docs/routing.md)."""
+    list allows none. EVLET_IMAGE_ORIGINS sets this for the process (docs/concepts/routing.md)."""
     if image_origins is None:
         images = "https:"
     else:

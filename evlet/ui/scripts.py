@@ -1,4 +1,4 @@
-"""Model scripts: one JavaScript file per document, wired from the Python model (docs/model-scripts.md).
+"""Model scripts: one JavaScript file per document, wired from the Python model (docs/guides/model-scripts.md).
 
 Meta.script names a .js file relative to the folder of the module that declares the model; it may go up with ..
 as long as the file stays inside the app package. The browser loads it from /assets/scripts/<hash>/<path>, where

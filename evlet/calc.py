@@ -363,7 +363,7 @@ def today():
 
 
 def month_start():
-    """The first day of the current month, for a measure's where= only (measures.md)."""
+    """The first day of the current month, for a measure's where= only (docs/guides/measures.md)."""
     return Expr('month_start')
 
 
@@ -893,7 +893,7 @@ def derive_split(plan, derives):
     directly or through another entry, with the locks of those suggestions. The map names the formulas that
     do, which derive() may not read. A field whose only link to a derived value is its own applies_when or
     initial is not in it: derive() reads the caller's value, and the rule applies after it. Keys are "field" or
-    "table.field"; a derived name may also be "table", a derived Table (docs/model-engine.md#derived-values)."""
+    "table.field"; a derived name may also be "table", a derived Table (docs/guides/derived-values.md)."""
     def keys(field):
         path = list(field['path'])
         for scope, table, name in field['reads']:

@@ -11,7 +11,7 @@ from ..auth import LocalAuth
 class DevApp(Application):
     """Local development defaults for a script that serves models without a project: a SQLite file in .data/
     and loopback sign-in with first-admin setup. Supply database/auth explicitly for a deployed site.
-    Named App before 0.4.x; that name still works and warns (docs/api-stability.md)."""
+    Named App before 0.4.x; that name still works and warns (docs/reference/api-stability.md)."""
 
     def __init__(
         self, name, *, models=(), database=None, auth=None, **options

@@ -1,4 +1,4 @@
-"""evlet sites: the public sites an instance keeps itself (evlet.sites, docs/sites.md).
+"""evlet sites: the public sites an instance keeps itself (evlet.sites, docs/guides/sites.md).
 
 Each command opens the instance like evlet host --live does, so a running server serves a publish or a
 rollback within a second, without a restart.

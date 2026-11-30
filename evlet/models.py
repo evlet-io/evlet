@@ -57,7 +57,7 @@ class ValidationError(ValueError):
         super().__init__("; ".join(f"{key}: {value}" for key, value in errors.items()))
 
 
-# Record ids are made by the framework on every create path and never change (docs/model-engine.md#record-ids).
+# Record ids are made by the framework on every create path and never change (docs/reference/models.md#record-ids).
 ASSIGNED_ID = 'The id is assigned by Evlet when the record is created and never changes; leave it out'
 
 
@@ -81,7 +81,7 @@ def declared_hooks(cls, name, meta, fields, tables, row):
 
     derive(self) builds stored values that formulas cannot express. It runs on every write and preview of
     the document, after the formulas that do not read its values and before those that do; callers cannot
-    write what it sets (docs/model-engine.md#derived-values)."""
+    write what it sets (docs/guides/derived-values.md)."""
     import inspect
     from .calc import is_finite
     from .declarations import State
@@ -131,7 +131,7 @@ def declared_hooks(cls, name, meta, fields, tables, row):
     for removed in ('before_close', 'changed', 'check_lifecycle'):
         if inspect.isfunction(getattr(cls, removed, None)):
             raise ValueError(f'{name}.{removed}() was removed in 0.4.6; use @validate, @state(...), @state.exit(...) or '
-                             '@release (docs/states-actions.md#hooks)')
+                             '@release (docs/guides/hooks-and-releases.md#hooks)')
     if inspect.isfunction(vars(cls).get('validate')) and not hasattr(vars(cls)['validate'], '__evlet_hook__'):
         raise ValueError(f'{name}.validate() was removed in 0.4.6; decorate a check with @validate instead')
     return tuple(derives)
@@ -251,10 +251,10 @@ class ModelType(type):
         # The State field is always docstate, so lists, boards, rules and stored settings name it the same way.
         if states and states[0] != STATE_FIELD:
             raise ValueError(f'{name}.{states[0]} is a State: name the State field {STATE_FIELD} '
-                             '(rename it with a migration; docs/states-actions.md)')
+                             '(rename it with a migration; docs/guides/states-and-moves.md)')
         if STATE_FIELD in fields and not states:
             raise ValueError(f'{name}.{STATE_FIELD} is reserved for the State field: declare {STATE_FIELD} = State(...) '
-                             'or rename the field (docs/states-actions.md)')
+                             'or rename the field (docs/guides/states-and-moves.md)')
         if states and fields[STATE_FIELD].label is None:
             fields[STATE_FIELD].label = 'Status'
         # The State field's name; its value changes only through moves, so the model is a document.
@@ -262,7 +262,7 @@ class ModelType(type):
         for removed in ('confirmable', 'track_changes'):
             if namespace.get(removed):
                 raise ValueError(f'{name}: {removed} was removed in 0.4.6; declare a State with rules and a release step '
-                                 '(docs/states-actions.md)')
+                                 '(docs/guides/states-and-moves.md)')
         cls.__ledger__ = ledger
         # Meta.abstract = True: a base other models inherit; read from the class's own Meta only, never inherited.
         own_meta = namespace.get('Meta')
@@ -637,7 +637,7 @@ class Registry:
 
     def derive_split(self, model):
         """(the formulas that run before derive(): a finite plan, or legacy keys in order; {value: derived name it
-        reads}) for a document that declares derive(), cached per model (docs/model-engine.md#derived-values)."""
+        reads}) for a document that declares derive(), cached per model (docs/guides/derived-values.md)."""
         cache = self.__dict__.setdefault('_derive_splits', {})
         if model not in cache:
             from .calc import derive_split, derived_after

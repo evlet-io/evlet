@@ -1,4 +1,4 @@
-"""The project endpoint: an Application over project.db that runs the project's instances (docs/project-endpoint.md).
+"""The project endpoint: an Application over project.db that runs the project's instances (docs/operations/project-endpoint.md).
 
 `evlet setup --endpoint` makes .evlet/project.sqlite3 (project.db) with the owner account, and `evlet endpoint`
 serves it: the portal at /, the framework's sign-in, Settings (two-step sign-in), OAuth and the MCP endpoint at /_/mcp,
@@ -49,7 +49,7 @@ def read_settings(root):
         raise ValueError(f'{path}: never_ask must be a list of tool names')
     settings = {'port': value['port'], 'host': value.get('host'), 'instances': dict(value.get('instances', {})), 'never_ask': never}
     if 'caddy_admin' in value:
-        settings['caddy_admin'] = value['caddy_admin']  # docs/project-endpoint.md#caddy; checked by caddy.admin_address
+        settings['caddy_admin'] = value['caddy_admin']  # docs/operations/project-endpoint.md#caddy; checked by caddy.admin_address
     return settings
 
 
@@ -485,7 +485,7 @@ def install_steps(root, unit, site):
     deploy = Path(root) / 'deploy'
     unit_target = Path(sites.SYSTEMD_DIR) / f'{UNIT}.service'
     site_target = Path(sites.CADDY_DIR) / f'{UNIT}.caddy'
-    # Caddy's global options, once: the admin API on loopback and the one on-demand TLS ask (docs/project-endpoint.md#caddy).
+    # Caddy's global options, once: the admin API on loopback and the one on-demand TLS ask (docs/operations/project-endpoint.md#caddy).
     options_target, options = Path(sites.CADDY_DIR) / sites.GLOBAL_FILE, global_options(root)
     return [
         ('install', str(deploy / f'{UNIT}.service'), str(unit_target), unit),

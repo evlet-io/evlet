@@ -1,7 +1,7 @@
-/* Evlet UI styles, ported from docs/ui-design/reference/styles.css (the approved design): the
+/* Evlet UI styles, ported from docs/internal/ui-design/reference/styles.css (the approved design): the
    tokens for both themes, then component styles with the mockup's class names. Additions for the
    framework components are at the end. Import this file once per page. A few token values are
-   darker or lighter than the mockup so small text meets WCAG AA contrast; docs/ui-framework.md
+   darker or lighter than the mockup so small text meets WCAG AA contrast; docs/reference/ui-framework.md
    lists them under "Deviations from the mockup". */
 /* Fonts bundled from frontend/fonts (SIL OFL 1.1, license files beside them): IBM Plex Sans, regular 400, 500,
    600 and 700 and italic 400, in its Latin and Latin Extended subsets, copied from @fontsource/ibm-plex-sans 5.2.8

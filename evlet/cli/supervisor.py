@@ -1,4 +1,4 @@
-"""The endpoint's supervisor: each instance of the project as a child process (docs/project-endpoint.md#supervisor).
+"""The endpoint's supervisor: each instance of the project as a child process (docs/operations/project-endpoint.md#the-supervisor).
 
 A child is `evlet dev NAME --no-link` in development (it reloads app source) and `evlet serve NAME --jobs` in
 production, on 127.0.0.1 and the instance's own port. A child that exits without being asked is started again after

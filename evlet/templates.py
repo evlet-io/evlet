@@ -1,4 +1,4 @@
-"""Logic-less templates for site pages (docs/sites.md#templates).
+"""Logic-less templates for site pages (docs/guides/sites.md#templates).
 
     {{title}}                  the value of title, HTML-escaped; {{author.name}} reads into a nested object
     {{.}}                      the current item itself (inside {{#each}} over plain values)

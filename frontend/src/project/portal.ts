@@ -1,4 +1,4 @@
-// The project portal: the owner's page on the project endpoint (docs/project-endpoint.md#portal).
+// The project portal: the owner's page on the project endpoint (docs/operations/project-endpoint.md#the-portal).
 //
 // One static page that calls the project services (/api/_services/<tool>) the way MCP clients call them as tools.
 // It shows the project id and mode, the instances, the operation log with live output and the MCP address, and a

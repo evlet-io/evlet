@@ -1,5 +1,5 @@
 // Install metadata, the worker with its offline notice, the install offer, and a device-local, explicit opt-in
-// for public static assets only (docs/ui.md#installation-and-offline-notice).
+// for public static assets only (docs/reference/ui-shell.md#installation-and-offline-notice).
 import { html } from '../dom';
 import { cell, onCleanup } from '../reactive';
 import { Button, IconButton, StateBanner, Switch } from '../ui/base';

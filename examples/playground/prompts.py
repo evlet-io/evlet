@@ -1,4 +1,4 @@
-"""Prompts: forms an action or an @api function returns. They save nothing until submit() runs (docs/prompts.md)."""
+"""Prompts: forms an action or an @api function returns. They save nothing until submit() runs (docs/guides/prompts.md)."""
 
 from datetime import date
 
@@ -18,7 +18,7 @@ class PlanProject(Prompt):
         primary = 'Plan project'
         layout = (Main(('starts_on', 'hourly_rate', 'hours', 'budget')), Main('tasks'))
         focus = 'starts_on'
-        # A model script works in a prompt as on a record (docs/model-scripts.md): it marks a long task here.
+        # A model script works in a prompt as on a record (docs/guides/model-scripts.md): it marks a long task here.
         script = 'plan_project.js'
 
     starts_on = Date(required=True)

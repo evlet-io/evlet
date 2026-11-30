@@ -1,4 +1,4 @@
-"""Record search timings (docs/performance.md#record-search): fuzzy search over Meta.search_fields and the
+"""Record search timings (docs/internal/benchmarks.md#record-search): fuzzy search over Meta.search_fields and the
 plain list search, through GET /api/{model}/search on a disposable SQLite file. Usage:
 
     .venv/bin/python scripts/benchmark_search.py [records, default 100000]

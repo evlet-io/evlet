@@ -1,4 +1,4 @@
-// Duplicate a saved record (docs/ui.md#duplicate): the values a new, unsaved record of the same model
+// Duplicate a saved record (docs/reference/ui-record-page.md#duplicate): the values a new, unsaved record of the same model
 // starts with. The copy stays in memory, held for the next new-record screen of that model and taken
 // once, so nothing goes through the address and nothing is saved until the person creates it.
 //

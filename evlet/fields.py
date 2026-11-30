@@ -16,11 +16,11 @@ _WARNED = set()
 
 
 def renamed_warning(old, new, stacklevel=3):
-    """Warn once per process that public name `old` is now `new` (docs/api-stability.md, Renamed in 0.4.x)."""
+    """Warn once per process that public name `old` is now `new` (docs/reference/api-stability.md, Renamed in 0.4.x)."""
     if old not in _WARNED:
         _WARNED.add(old)
         import warnings
-        warnings.warn(f'{old} was renamed {new}; {old} keeps working until at least 0.5 (docs/api-stability.md)',
+        warnings.warn(f'{old} was renamed {new}; {old} keeps working until at least 0.5 (docs/reference/api-stability.md)',
                       DeprecationWarning, stacklevel=stacklevel)
 
 MISSING = object()
@@ -99,7 +99,7 @@ _REFERENCE = re.compile(r'(parent\.)?[A-Za-z_][A-Za-z0-9_]*')
 def help_references(text):
     """The fields a help text names: "per {uom}" -> ('uom',), "in {parent.currency}" -> ('parent.currency',).
     {{ and }} are literal braces. A help text without references is plain text. Raises ValueError on a
-    stray brace or a reference that is not a field name (docs/model-engine.md#reactive-help-text)."""
+    stray brace or a reference that is not a field name (docs/reference/fields.md#reactive-help-text)."""
     found = []
     for match in _TEMPLATE.finditer(text):
         token = match.group(0)
@@ -136,7 +136,7 @@ LOOKS = ('strong', 'muted', 'success', 'warning', 'danger')
 
 
 def script_method(value, where):
-    """A method name of the model's script (docs/model-scripts.md), checked; raises ValueError naming `where`."""
+    """A method name of the model's script (docs/guides/model-scripts.md), checked; raises ValueError naming `where`."""
     if type(value) is not str or not SCRIPT_METHOD.fullmatch(value) or value in SCRIPT_RESERVED:
         raise ValueError(f'{where} names a method of the model script, such as "customer_changed", not {value!r}')
     return value
@@ -205,7 +205,7 @@ class Field:
         self.name = ""
         if label is not None and (not isinstance(label, str) or not label):
             raise ValueError("label must be nonempty text")
-        # The model script's hooks on this field ({hook: method}); the browser calls them (docs/model-scripts.md).
+        # The model script's hooks on this field ({hook: method}); the browser calls them (docs/guides/model-scripts.md).
         self.hooks = {hook: script_method(value, f'{hook}=') for hook, value in (('on_change', on_change), ('control', control)) if value is not None}
         if isinstance(tooltip, Js):
             self.hooks['tooltip'], tooltip = tooltip.method, ""
@@ -238,7 +238,7 @@ class Field:
         if type(column) is not bool:
             raise ValueError("column must be True or False")
         self.column = column
-        # Set by the document's derive() on every write and preview (docs/model-engine.md#derived-values).
+        # Set by the document's derive() on every write and preview (docs/guides/derived-values.md).
         if type(derived) is not bool:
             raise ValueError("derived must be True or False")
         self.derived = derived
@@ -284,7 +284,7 @@ class Field:
         self.versioned = versioned
         if compute is not None or query is not None:
             self.read_only = True
-        # remember=True: a new record's form suggests the value this person last saved in the field (docs/model-engine.md).
+        # remember=True: a new record's form suggests the value this person last saved in the field (docs/concepts/models.md).
         if type(remember) is not bool:
             raise ValueError("remember must be True or False")
         if remember and (compute is not None or query is not None or fetch is not None or not stored or read_only
@@ -977,7 +977,7 @@ class MultiSelect(Tags):
 
 class AnyLink(Field):
     """A link to a record of any registered model, stored as <name>_model and <name>_id; no SQL foreign key.
-    Named Reference before 0.4.x; that name still works and warns (docs/api-stability.md).
+    Named Reference before 0.4.x; that name still works and warns (docs/reference/api-stability.md).
 
     The value is {"model": "<storage name>", "id": "<text id>"}. Writes check that the record exists.
     index=True creates one index over both columns, (<name>_model, <name>_id).

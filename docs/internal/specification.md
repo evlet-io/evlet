@@ -1,5 +1,6 @@
-# EVLET
-## Framework Vision, Architecture and Development Specification
+# Evlet specification
+
+Framework Vision, Architecture and Development Specification
 
 **Version:** 0.1
 
@@ -13,7 +14,7 @@
 
 ---
 
-# 1. Project Vision
+## 1. Project Vision
 
 Evlet is a lightweight, AI-native Python application framework for building modern business applications.
 
@@ -29,7 +30,7 @@ The developer should concentrate on business logic rather than repeatedly implem
 
 Evlet should be designed from the beginning for both human developers and AI coding agents.
 
-## Intended applications
+### Intended applications
 
 Evlet will eventually serve as the common foundation for products such as:
 
@@ -48,9 +49,9 @@ It must remain a general-purpose framework rather than becoming tightly coupled 
 
 ---
 
-# 2. Non-Negotiable Design Principles
+## 2. Non-Negotiable Design Principles
 
-## 2.1 Minimal dependencies
+### 2.1 Minimal dependencies
 
 Avoid external packages unless they provide substantial value.
 
@@ -72,7 +73,7 @@ Do not require:
 
 Optional adapters may support these technologies later when genuinely useful.
 
-## 2.2 Python is the source of truth
+### 2.2 Python is the source of truth
 
 Application definitions should live in ordinary Python files.
 
@@ -82,7 +83,7 @@ A developer should be able to understand an application's structure by reading i
 
 Python model definitions should provide enough information for Evlet to derive database structures, APIs, forms, lists, validation and other standard functionality.
 
-## 2.3 Convention over configuration
+### 2.3 Convention over configuration
 
 The framework should provide intelligent defaults.
 
@@ -92,7 +93,7 @@ For example, a field's type should inform its default form control, validation, 
 
 Explicit overrides must always remain possible.
 
-## 2.4 Code-first, not no-code
+### 2.4 Code-first, not no-code
 
 Evlet is not intended to be a visual no-code application builder.
 
@@ -100,7 +101,7 @@ It is a developer framework that makes writing business applications substantial
 
 Visual customization and configuration tools may eventually be added, but Python code remains authoritative.
 
-## 2.5 AI-native by design
+### 2.5 AI-native by design
 
 Evlet should be optimized for AI-assisted development, not merely have AI features added later.
 
@@ -110,19 +111,19 @@ Avoid requiring AI agents to understand thousands of lines of framework internal
 
 Keep the public API consistent, predictable and compact.
 
-## 2.6 Modular architecture
+### 2.6 Modular architecture
 
 The core must not depend unnecessarily on optional components.
 
 Database adapters, UI renderers, hosting adapters, background jobs, authentication providers and AI connectors should be independently replaceable.
 
-## 2.7 Simple installation
+### 2.7 Simple installation
 
 A fresh machine or cloud development environment should be able to install and run a basic Evlet application with minimal commands.
 
 A small application should not require a database server, cache server, process supervisor or other services merely to start.
 
-## 2.8 No unnecessary jargon
+### 2.8 No unnecessary jargon
 
 Framework APIs, documentation and generated business application interfaces should use clear, understandable terminology.
 
@@ -130,7 +131,7 @@ Avoid introducing abstractions solely for architectural elegance.
 
 ---
 
-# 3. Initial Technology Decisions
+## 3. Initial Technology Decisions
 
 | Layer | Initial choice | Direction |
 |---|---|---|
@@ -155,7 +156,7 @@ These are initial architectural choices. Additional dependencies should not be i
 
 ---
 
-# 4. Python Model System
+## 4. Python Model System
 
 The model system is the heart of Evlet.
 
@@ -181,7 +182,7 @@ This is an example of the intended developer experience, not a finalized API.
 
 The exact syntax must be designed carefully.
 
-## Expected automatic capabilities
+### Expected automatic capabilities
 
 From a model definition, Evlet should eventually derive:
 
@@ -203,7 +204,7 @@ From a model definition, Evlet should eventually derive:
 
 Developers should only need to override behavior when the defaults are insufficient.
 
-## Model requirements
+### Model requirements
 
 Support, progressively:
 
@@ -227,13 +228,13 @@ Begin with the smallest useful subset and expand through tests.
 
 ---
 
-# 5. Smart Defaults Engine
+## 5. Smart Defaults Engine
 
 A major Evlet differentiator is the automatic generation of useful application behavior.
 
 The framework should not require separate hand-written definitions for every form, list, API and search interface.
 
-## Forms
+### Forms
 
 Field definitions should automatically determine appropriate input components.
 
@@ -250,7 +251,7 @@ Fields should automatically respect required, read-only, hidden, default and val
 
 The generated form should be usable without additional configuration.
 
-## Lists
+### Lists
 
 Every model should have a sensible default list view.
 
@@ -258,7 +259,7 @@ The framework should choose appropriate columns, provide sorting, filtering, pag
 
 Large datasets must use server-side querying rather than loading entire tables into the browser.
 
-## APIs
+### APIs
 
 Standard model operations should be available through predictable APIs.
 
@@ -266,7 +267,7 @@ Custom Python methods should be exposed deliberately, not automatically expose a
 
 Validation, permissions and tenant isolation must apply consistently across API access and application UI access.
 
-## Search
+### Search
 
 Evlet should provide a standard search mechanism.
 
@@ -274,7 +275,7 @@ Basic search should work automatically for ordinary models.
 
 More advanced indexing and full-text search can be introduced through optional capabilities.
 
-## Permissions
+### Permissions
 
 Permissions must be enforced in the backend.
 
@@ -282,7 +283,7 @@ UI visibility is not a security boundary.
 
 The permission system should support sensible defaults and explicit role, model, record and field restrictions.
 
-## Overrides
+### Overrides
 
 Generated behavior should be customizable at several levels:
 
@@ -297,7 +298,7 @@ Overrides should not require modifying Evlet's core source.
 
 ---
 
-# 6. Compiler and Metadata Architecture
+## 6. Compiler and Metadata Architecture
 
 Evlet should use a compilation or definition-processing layer between Python application models and the frontend.
 
@@ -330,9 +331,9 @@ The exact metadata schema is still to be designed and should be versioned once e
 
 ---
 
-# 7. Frontend Architecture
+## 7. Frontend Architecture
 
-## Decision: Vue 3 + PrimeVue
+### Decision: Vue 3 + PrimeVue
 
 The first Evlet frontend will use Vue 3 and PrimeVue.
 
@@ -340,7 +341,7 @@ The user interface should rely on a complete external component library rather t
 
 PrimeVue was selected as a strong candidate because of its breadth of business application components, particularly data tables, forms, dialogs, menus and other enterprise controls.
 
-## Full customization
+### Full customization
 
 Evlet applications should support:
 
@@ -357,7 +358,7 @@ Evlet applications should support:
 
 The objective is to deliver distinctive application interfaces, not generic PrimeVue demos.
 
-## Renderer independence
+### Renderer independence
 
 **Application definitions must never depend directly on PrimeVue-specific APIs.**
 
@@ -369,7 +370,7 @@ This allows Evlet to replace PrimeVue with an internally developed component lib
 
 The framework should eventually support different renderer implementations if necessary.
 
-## Initial UI components
+### Initial UI components
 
 The first frontend should focus on:
 
@@ -385,7 +386,7 @@ The first frontend should focus on:
 
 Avoid building a large design system in the initial milestone.
 
-## UX philosophy
+### UX philosophy
 
 Evlet should enable interfaces that are:
 
@@ -401,9 +402,9 @@ Avoid excessive menus, unnecessary screens and cluttered dashboards.
 
 ---
 
-# 8. Database Architecture
+## 8. Database Architecture
 
-## SQLite first
+### SQLite first
 
 SQLite is the default database because it provides:
 
@@ -418,7 +419,7 @@ Enable appropriate SQLite features such as WAL mode where suitable.
 
 Use short transactions and carefully designed indexes.
 
-## Database abstraction
+### Database abstraction
 
 Evlet must not embed SQLite-specific assumptions throughout its model or application layers.
 
@@ -428,7 +429,7 @@ Do not build a large generic ORM unnecessarily.
 
 The abstraction should be as simple as possible while supporting the framework's actual needs.
 
-## PostgreSQL
+### PostgreSQL
 
 PostgreSQL should become the preferred option when workloads require:
 
@@ -438,13 +439,13 @@ PostgreSQL should become the preferred option when workloads require:
 - Large, heavily used ERP systems.
 - More demanding transaction processing.
 
-## MariaDB
+### MariaDB
 
 MariaDB support may be considered later, especially for compatibility or migration use cases.
 
 It is not required for the initial framework.
 
-## SQLite limitations
+### SQLite limitations
 
 SQLite supports multiple concurrent readers but serializes writes.
 
@@ -458,7 +459,7 @@ The database adapter must make it possible to move demanding applications to Pos
 
 ---
 
-# 9. Scalability Targets
+## 9. Scalability Targets
 
 Evlet should be designed to support a wide range of application sizes.
 
@@ -473,7 +474,7 @@ Illustrative targets include:
 
 These are design goals, not validated performance guarantees.
 
-## Representative benchmark scenario
+### Representative benchmark scenario
 
 Use a realistic ERP-like benchmark with:
 
@@ -488,7 +489,7 @@ Use a realistic ERP-like benchmark with:
 
 Benchmark SQLite and PostgreSQL using equivalent schemas and workloads when the PostgreSQL adapter is available.
 
-## Important performance metrics
+### Important performance metrics
 
 Measure:
 
@@ -509,7 +510,7 @@ For accounting workloads, design proper indexes and consider summary or balance 
 
 ---
 
-# 10. Multitenancy
+## 10. Multitenancy
 
 Hostname-based multitenancy is a central requirement.
 
@@ -519,7 +520,7 @@ Examples:
 - `company2.example.com`
 - `customer-owned-domain.com`
 
-## Preferred initial model
+### Preferred initial model
 
 Use a central tenant registry.
 
@@ -529,7 +530,7 @@ Associate each tenant with its database and configuration.
 
 Prefer separate SQLite database files per tenant for the initial single-node architecture.
 
-## Security requirements
+### Security requirements
 
 - Never trust an unverified Host header.
 - Prevent cross-tenant data access.
@@ -538,7 +539,7 @@ Prefer separate SQLite database files per tenant for the initial single-node arc
 - Keep tenant-specific files and configuration isolated.
 - Prevent accidental cross-tenant queries.
 
-## Future scalability
+### Future scalability
 
 Support the possibility of:
 
@@ -552,11 +553,11 @@ Do not implement complex distributed orchestration in milestone one.
 
 ---
 
-# 11. Deployment Architecture
+## 11. Deployment Architecture
 
 Evlet must support traditional servers and serverless environments.
 
-## Traditional VPS deployment
+### Traditional VPS deployment
 
 A small VPS should be able to run Evlet with minimal infrastructure.
 
@@ -574,7 +575,7 @@ Nginx and Apache should remain possible alternatives.
 
 Avoid requiring Docker.
 
-## DNS and certificates
+### DNS and certificates
 
 Support:
 
@@ -587,7 +588,7 @@ Support:
 
 Custom domain and certificate lifecycle management can be developed after the core is stable.
 
-## Serverless deployment
+### Serverless deployment
 
 Design portable adapters for environments such as:
 
@@ -602,7 +603,7 @@ Runtime and database adapters must account for platform differences.
 
 Avoid assuming a writable local filesystem or persistent process in serverless deployments.
 
-## Storage
+### Storage
 
 Use an abstract file-storage interface.
 
@@ -610,15 +611,15 @@ Initial local filesystem storage should eventually support object-storage adapte
 
 ---
 
-# 12. Background Jobs and Realtime
+## 12. Background Jobs and Realtime
 
-## No mandatory Redis
+### No mandatory Redis
 
 Redis must not be a required Evlet dependency.
 
 The framework should work without a separate cache or queue service.
 
-## Background jobs
+### Background jobs
 
 For single-node deployments, explore a durable SQLite-backed job mechanism.
 
@@ -636,7 +637,7 @@ Serverless environments should be able to use platform-native queue and scheduli
 
 Do not build a sophisticated distributed queue in the initial milestone.
 
-## Realtime
+### Realtime
 
 Preferred approach:
 
@@ -650,13 +651,13 @@ Avoid requiring a permanent socket connection for routine application functional
 
 ---
 
-# 13. AI-Native Development
+## 13. AI-Native Development
 
 AI friendliness is a foundational requirement.
 
 Evlet should minimize the tokens and context an AI coding agent needs to understand or modify an application.
 
-## AI-oriented design principles
+### AI-oriented design principles
 
 - Small, consistent public APIs.
 - Predictable file organization.
@@ -668,7 +669,7 @@ Evlet should minimize the tokens and context an AI coding agent needs to underst
 - Minimal configuration.
 - Short, task-oriented documentation.
 
-## AI integration
+### AI integration
 
 The framework should eventually expose an AI-friendly interface for:
 
@@ -685,7 +686,7 @@ Consider MCP and other LLM connector interfaces, but do not make a specific AI p
 
 All AI actions must obey ordinary application permissions and tenant boundaries.
 
-## AI-generated applications
+### AI-generated applications
 
 An AI agent should eventually be able to create a functional application from a compact specification.
 
@@ -695,15 +696,15 @@ The AI should only need to write code for behavior that cannot be inferred.
 
 ---
 
-# 14. Testing Philosophy
+## 14. Testing Philosophy
 
 Evlet is a framework, so testing must cover both the framework internals and real applications built using its public interfaces.
 
 Testing is mandatory from the beginning.
 
-## Testing layers
+### Testing layers
 
-### Core unit tests
+#### Core unit tests
 
 Test:
 
@@ -715,7 +716,7 @@ Test:
 - Relationships.
 - Error handling.
 
-### Database integration tests
+#### Database integration tests
 
 Test:
 
@@ -728,7 +729,7 @@ Test:
 - SQLite concurrency.
 - Data integrity.
 
-### API tests
+#### API tests
 
 Test:
 
@@ -739,7 +740,7 @@ Test:
 - Authorization.
 - Tenant isolation.
 
-### Frontend tests
+#### Frontend tests
 
 Test:
 
@@ -750,7 +751,7 @@ Test:
 - User interactions.
 - Loading and error states.
 
-### Application integration tests
+#### Application integration tests
 
 Build a small real application using Evlet's public APIs.
 
@@ -758,7 +759,7 @@ Use this to confirm that the framework is genuinely usable.
 
 ---
 
-# 15. Evlet Playground
+## 15. Evlet Playground
 
 Create a permanent example application inside the repository.
 
@@ -787,7 +788,7 @@ Do not build a complete ERP for the initial Playground.
 
 ---
 
-# 16. Performance Testing
+## 16. Performance Testing
 
 Maintain reproducible benchmark datasets.
 
@@ -820,15 +821,15 @@ All benchmark results should include hardware, database configuration, dataset c
 
 ---
 
-# 17. Development Workflow
+## 17. Development Workflow
 
-## Primary environment
+### Primary environment
 
 Use an isolated cloud task.
 
 Local development should remain supported but must not be required.
 
-## Source control
+### Source control
 
 Repository:
 
@@ -840,7 +841,7 @@ Use pull requests for review.
 
 Do not push experimental changes directly into the main branch.
 
-## Continuous integration
+### Continuous integration
 
 Use GitHub Actions to run:
 
@@ -852,7 +853,7 @@ Use GitHub Actions to run:
 
 Add appropriate test matrices as the framework evolves.
 
-## Agent instructions
+### Agent instructions
 
 Maintain an `AGENTS.md` file containing:
 
@@ -867,7 +868,7 @@ Maintain an `AGENTS.md` file containing:
 
 Contributors should read these instructions before making changes.
 
-## Definition of done
+### Definition of done
 
 A framework feature is complete only when:
 
@@ -880,7 +881,7 @@ A framework feature is complete only when:
 
 ---
 
-# 18. Suggested Repository Structure
+## 18. Suggested Repository Structure
 
 ```text
 evlet/
@@ -922,9 +923,9 @@ Only introduce directories when they have actual responsibilities.
 
 ---
 
-# 19. Development Roadmap
+## 19. Development Roadmap
 
-## Milestone 1: Executable foundation
+### Milestone 1: Executable foundation
 
 Goal: A minimal, working framework that can be installed and tested in an isolated cloud task.
 
@@ -950,7 +951,7 @@ Do not implement the entire smart-default engine yet.
 
 The milestone is successful when a fresh cloud environment can install Evlet, run tests and start the example application.
 
-## Milestone 2: Model engine
+### Milestone 2: Model engine
 
 Develop:
 
@@ -963,7 +964,7 @@ Develop:
 - Schema creation.
 - Initial migration system.
 
-## Milestone 3: Automatic application generation
+### Milestone 3: Automatic application generation
 
 Develop:
 
@@ -977,7 +978,7 @@ Develop:
 - Search.
 - PrimeVue renderer.
 
-## Milestone 4: Business application capabilities
+### Milestone 4: Business application capabilities
 
 Develop:
 
@@ -990,7 +991,7 @@ Develop:
 - Business transactions.
 - More advanced layouts.
 
-## Milestone 5: Multitenancy and deployment
+### Milestone 5: Multitenancy and deployment
 
 Develop:
 
@@ -1002,7 +1003,7 @@ Develop:
 - HTTPS automation.
 - File storage abstraction.
 
-## Milestone 6: Jobs, realtime and serverless
+### Milestone 6: Jobs, realtime and serverless
 
 Develop:
 
@@ -1014,7 +1015,7 @@ Develop:
 - Serverless adapters.
 - Object storage adapters.
 
-## Milestone 7: AI-native interfaces
+### Milestone 7: AI-native interfaces
 
 Develop:
 
@@ -1025,7 +1026,7 @@ Develop:
 - AI development tooling.
 - Documentation optimized for coding agents.
 
-## Milestone 8: Performance and hardening
+### Milestone 8: Performance and hardening
 
 Develop:
 
@@ -1041,7 +1042,7 @@ Milestones may overlap where necessary, but foundational correctness takes prior
 
 ---
 
-# 20. What Contributors Must Not Do
+## 20. What Contributors Must Not Do
 
 Do not:
 
@@ -1062,7 +1063,7 @@ Do not:
 
 ---
 
-# 21. Immediate Instructions
+## 21. Immediate Instructions
 
 The repository has been created privately at:
 
@@ -1104,7 +1105,7 @@ Do not merge automatically.
 
 ---
 
-# 22. Long-Term Success Criteria
+## 22. Long-Term Success Criteria
 
 Evlet should eventually enable a developer or AI coding agent to define a useful business application with a small amount of Python.
 
@@ -1119,3 +1120,4 @@ The frontend should remain customizable and replaceable.
 The framework should be easy to understand, install, extend, test and maintain.
 
 **Evlet's success is not measured by how many features its core contains. It is measured by how much useful application functionality it can deliver with how little complexity.**
+

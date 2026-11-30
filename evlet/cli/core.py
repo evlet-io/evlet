@@ -1,4 +1,4 @@
-"""The lifecycle core: what the evlet lifecycle commands do, without prompts or printing (docs/cli.md#lifecycle-core).
+"""The lifecycle core: what the evlet lifecycle commands do, without prompts or printing (docs/internal/architecture.md#lifecycle-core).
 
 Each function returns an Outcome and never reads stdin or writes stdout. A question goes to confirm(question),
 which returns True to go on; a command given neither yes=True nor confirm refuses, as the CLI does without a

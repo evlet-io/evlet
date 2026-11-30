@@ -1,4 +1,4 @@
-"""evlet backup and evlet restore: an instance's four SQLite files as one set (docs/cli.md)."""
+"""evlet backup and evlet restore: an instance's four SQLite files as one set (docs/reference/cli.md)."""
 
 from datetime import datetime, timezone
 from pathlib import Path
@@ -27,8 +27,8 @@ def backup(root, name, directory=None, *, with_files=False):
 
     with_files=True also writes `<time>-files.tar.gz`, the instance's files/ folder (uploaded attachments) and its
     sites/ folder, as the last path. Without it, an instance with sites gets `<time>-sites.tar.gz`, its sites/ folder
-    alone: the database names their current releases (docs/sites.md). secret.key is never included: keep it apart
-    from the database copies (docs/cli.md#back-up-and-restore)."""
+    alone: the database names their current releases (docs/guides/sites.md). secret.key is never included: keep it apart
+    from the database copies (docs/operations/backups.md)."""
     path, data = _instance(root, name)
     main = data / 'database.sqlite3'
     if not main.is_file():

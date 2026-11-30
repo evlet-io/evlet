@@ -1,6 +1,6 @@
 """The SQLite database and the record API (Session) with explicit transaction boundaries.
 
-The database adapter boundary is described in docs/database-adapters.md: a Database subclass that opens
+The database adapter boundary is described in docs/operations/database-adapters.md: a Database subclass that opens
 connections and runs transactions, and a connection class that implements evlet.adapter.Connection."""
 
 from contextlib import contextmanager
@@ -46,7 +46,7 @@ CONSTRAINT = 'A unique value or linked record constraint was violated'
 class Deadline:
     """A time limit for the database work of one request: statements still running after it are interrupted
     (SQLite's progress handler) and raise the adapter's OperationalError. cancel() moves it closer, for a
-    client that went away or a server that is stopping (docs/performance.md)."""
+    client that went away or a server that is stopping (docs/operations/performance.md)."""
 
     def __init__(self, seconds):
         self.at = time.monotonic() + seconds
@@ -402,7 +402,7 @@ class Database:
             return Session(connection, self.registry).count(model, filters=filters, search=search, cap=cap)
 
     def aggregate(self, model, *, measures, group_by=(), filters=None, limit=None, after=None):
-        """Exact aggregates over all records; see docs/measures.md. With `limit` (and `after`), one page of
+        """Exact aggregates over all records; see docs/guides/measures.md. With `limit` (and `after`), one page of
         groups in a stable order, for trusted code that walks any number of groups."""
         from .measures import aggregate
         with self._connection() as connection:
@@ -934,7 +934,7 @@ class Session:
 
     def aggregate(self, model, *, measures, group_by=(), filters=None, limit=None, after=None):
         """Exact aggregates inside this transaction, so they see its uncommitted writes; the same arguments
-        and result as Database.aggregate (docs/measures.md). Trusted: no permissions apply.
+        and result as Database.aggregate (docs/guides/measures.md). Trusted: no permissions apply.
 
         Without `limit`, more than 500 groups is an error. With `limit` (1 to 10,000), one page of groups
         ordered by their keys, empty values first; pass the page's last group as `after` for the next page."""

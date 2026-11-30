@@ -42,7 +42,7 @@ class Task:
     max_attempts: int = 3
     retry_delay: int = 30
     external: bool = False
-    # Called once per step, each in its own transaction, until it returns None (see docs/jobs-realtime.md).
+    # Called once per step, each in its own transaction, until it returns None (see docs/guides/jobs.md).
     resumable: bool = False
 
 

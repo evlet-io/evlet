@@ -1,4 +1,4 @@
-// Keeping unsaved changes when someone leaves a record (docs/ui.md, Unsaved changes). Leaving never
+// Keeping unsaved changes when someone leaves a record (docs/concepts/generated-ui.md, Unsaved changes). Leaving never
 // saves the record: a saved record's edits go to the person's own server entry
 // (PUT /api/_unsaved/<model>/<id>), and an unsaved new record stays in this browser only, so nothing
 // is created and no number is used until Save.

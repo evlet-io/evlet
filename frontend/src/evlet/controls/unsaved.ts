@@ -1,4 +1,4 @@
-// Controls, Jobs: Unsaved changes (docs/controls.md#unsaved-changes). Counts and sizes of what people
+// Controls, Jobs: Unsaved changes (docs/guides/controls-models.md#unsaved-changes). Counts and sizes of what people
 // left unsaved on records, never what they changed; the limits go through the change bar; clearing
 // old entries saves at once and is audited.
 

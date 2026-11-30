@@ -1,4 +1,4 @@
-// Screen shortcuts on lists and record forms (docs/ui.md#keyboard-shortcuts): Mod+S saves,
+// Screen shortcuts on lists and record forms (docs/reference/ui-shell.md#keyboard-shortcuts): Mod+S saves,
 // Mod+Shift+D deletes (or discards a new record), Alt+N opens a new record and Alt+Shift+D
 // duplicates one. A screen binds the actions it has with useShortcuts(); one document listener
 // runs the action of the screen that holds the focus. A side panel's record holds it while the

@@ -70,7 +70,7 @@ STREAM_RECHECK = 5.0
 def deadline_seconds(path, method):
     """The time limit of a request's database work, or None. Report runs, exports and prints
     (/api/_reports/...) only read; EVLET_REPORT_SECONDS bounds them, default 300 (0 turns it off).
-    EVLET_REQUEST_SECONDS bounds every other request and is off unless set (docs/performance.md)."""
+    EVLET_REQUEST_SECONDS bounds every other request and is off unless set (docs/operations/performance.md)."""
     report = method == 'POST' and path.startswith('/api/_reports/')
     name = 'EVLET_REPORT_SECONDS' if report else 'EVLET_REQUEST_SECONDS'
     raw = os.environ.get(name, '300' if report else '0').strip()
@@ -86,7 +86,7 @@ def deadline_seconds(path, method):
 def several_workers():
     """Whether this server was started with more than one worker process (uvicorn --workers or WEB_CONCURRENCY).
     Sign-in limits live in the database, but API key rate limits, the write turn and the tenant cache are kept
-    per process, so each extra worker multiplies them (docs/performance.md)."""
+    per process, so each extra worker multiplies them (docs/operations/performance.md)."""
     try:
         concurrency = int(os.environ.get('WEB_CONCURRENCY', '1') or 1)
     except ValueError:
@@ -780,7 +780,7 @@ class Application:
                     if several_workers():
                         logger.warning('Evlet runs as one web process per database: with several workers, API key '
                                        'rate limits, the write turn and the tenant cache are counted per worker. '
-                                       'Start one worker (docs/performance.md).')
+                                       'Start one worker (docs/operations/performance.md).')
                     from .instances import activate_generation
                     generation = activate_generation(self)
                     generation.__enter__()

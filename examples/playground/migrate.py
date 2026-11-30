@@ -164,7 +164,7 @@ class PointBalance(Model):
         indexes = [(('customer',), {'unique': True})]
 
 
-# Customer points: an append-only ledger and its balance cache (docs/ledger.md).
+# Customer points: an append-only ledger and its balance cache (docs/guides/ledger.md).
 migrations.append(Migration('0013_points', CreateModel(PointMove), CreateModel(PointBalance)))
 
 # Open tasks of a project: a Meta.indexes entry on a normal model.

@@ -1,4 +1,4 @@
-// Model scripts: the browser side of Meta.script (docs/model-scripts.md).
+// Model scripts: the browser side of Meta.script (docs/guides/model-scripts.md).
 //
 //   export default class Quotation extends evlet.Model {
 //     customer_changed(field) { this.field('notes').warn('Check the credit limit'); }

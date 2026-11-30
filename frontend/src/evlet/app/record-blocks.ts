@@ -1,5 +1,5 @@
 // The blocks of a declared record layout (Meta.layout with evlet.Main, Related, Html, Chart and Table field
-// names; docs/ui.md, Compact record page). Sections and tables are drawn by the record page; this file draws the
+// names; docs/concepts/generated-ui.md, Compact record page). Sections and tables are drawn by the record page; this file draws the
 // rest. Related rows come from the list route and charts from the aggregate route, with the block's filters
 // and this record's id, so the server applies the role's row scope and field permissions as for any list.
 // Nothing is asked for until a block scrolls into view, and a save of the record loads shown blocks again.

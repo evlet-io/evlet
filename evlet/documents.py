@@ -441,7 +441,7 @@ class Context:
         return model
 
     def get(self, model, record_id):
-        """The record as a bound Record: its values, and its actions and rules as methods (docs/prompts.md)."""
+        """The record as a bound Record: its values, and its actions and rules as methods (docs/guides/prompts.md)."""
         model = self._model(model)
         record = self._business.policy.record(self._tx, self.user, model, record_id)
         # Python code sees every readable row, not the first page an HTTP detail embeds.
@@ -1997,7 +1997,7 @@ def operate(context, model, record_id, values, *, action=None, arguments=None, m
     ordinary = action is None and move is None
     releases = model.__declared_fields__[model.__state__].releases if model.__state__ else ()
     # A move between two release steps (unpaid, overdue, paid) changes the process, not the document; a move into
-    # the released set runs @release, and a move out of it @release.exit (states-actions.md).
+    # the released set runs @release, and a move out of it @release.exit (docs/guides/hooks-and-releases.md).
     inside = before is not None and before._values.get(model.__state__) in releases
     within = rule is not None and inside and rule.to in releases
     entering = rule is not None and not inside and rule.to in releases

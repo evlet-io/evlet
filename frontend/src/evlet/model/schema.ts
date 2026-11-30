@@ -23,7 +23,7 @@ export interface FieldSchema {
   help_fields?: string[];
   /** Text behind a ? icon at the right end of the input. */
   tooltip?: string;
-  /** The model script's methods for this field (docs/model-scripts.md). */
+  /** The model script's methods for this field (docs/guides/model-scripts.md). */
   script?: { on_change?: string; tooltip?: string; look?: string; control?: string };
   /** A fixed look for the value. */
   look?: Look;
@@ -90,7 +90,7 @@ export interface ChildSchema { name: string; model: string; label: string; link:
 export const isSectionRow = (item: Record<string, unknown>) => typeof item.section === 'string' && Object.keys(item).every(key => key === 'id' || key === 'section' || key === '_key');
 export interface ActionSchema { name: string; label: string; arguments?: Array<{ name: string; type: string; required: boolean; default?: unknown }> }
 
-/** A State (docs/states-actions.md): its steps in order and the rules between them, keyed for the move route. */
+/** A State (docs/guides/states-and-moves.md): its steps in order and the rules between them, keyed for the move route. */
 export interface StateSchema {
   field: string;
   default?: string;
@@ -218,7 +218,7 @@ export interface AppSchema { version: number; ui_version: number; models: ModelS
   currency_display?: Record<string, CurrencyDisplay>;
   /** Decimal places of every currency code that does not have 2 (ISO 4217 with the site's changes); others have 2. */
   currency_decimals?: Record<string, number>;
-  /** Named sidebars (evlet.Workspace), with only what this role can open; docs/ui.md#workspaces. */ workspaces?: WorkspaceSchema[];
+  /** Named sidebars (evlet.Workspace), with only what this role can open; docs/guides/workspaces.md. */ workspaces?: WorkspaceSchema[];
   /** The IANA zone the server dates today() in (Instance.timezone, UTC by default). Absent from older servers. */
   timezone?: string }
 

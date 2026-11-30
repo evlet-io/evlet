@@ -2,8 +2,8 @@
 //
 // The keys of later engine phases (State steps and rules, Sequence, measures, key
 // fields, relations, attachments, activity) are optional here: a screen shows a section
-// only when the schema or the detail carries its key. Shapes follow docs/states-actions.md,
-// docs/sequences.md, docs/measures.md, docs/meaning.md and docs/activity.md.
+// only when the schema or the detail carries its key. Shapes follow docs/guides/states-and-moves.md,
+// docs/guides/sequences.md, docs/guides/measures.md, docs/concepts/model-meaning.md and docs/guides/activity.md.
 
 import type { RecordData } from '../api';
 import type { FieldSchema, ModelSchema, SchemaIndex } from '../model/schema';
@@ -14,13 +14,13 @@ import type { Child } from '../dom';
 import { tintFor, type Tint } from '../ui/core';
 
 export interface RemarkSchema { mode: 'optional' | 'required'; label: string | null }
-/** One State rule (docs/states-actions.md): its stable key names the move route, POST /api/{model}/{id}/moves/{key}. */
+/** One State rule (docs/guides/states-and-moves.md): its stable key names the move route, POST /api/{model}/{id}/moves/{key}. */
 export interface MoveSchema { key: string; from: string[]; to: string; label: string; by?: string[]; guarded?: boolean; when?: unknown; primary?: boolean; reject?: boolean; remark?: RemarkSchema | null; asks?: string[] }
 export interface StepSchema { key: string; label: string; color: Tint | null; lock: boolean; release: boolean; final: boolean }
 /** show: how the record page draws the State, a header badge (the default), the stage bar, or neither. */
 export interface StateMeta { field: string; default?: string; steps: StepSchema[]; rules: MoveSchema[]; show?: StateShow }
 export type StateShow = 'badge' | 'bar' | 'none';
-/** A declared measure's trend (docs/measures.md#trends): read the series from GET /api/{model}/aggregate with
+/** A declared measure's trend (docs/guides/measures.md#trends-and-colours): read the series from GET /api/{model}/aggregate with
  * measures=<name>, group_by=<field>:<grain> and the list filters plus <field>__gte the start of the first of the
  * last `points` periods. Periods without records are not returned. */
 export interface MeasureTrend { field: string; grain: 'day' | 'month' | 'year'; points: number }
@@ -244,7 +244,7 @@ function moneyField(field: FieldSchema, measure: MeasureSchema, value: unknown, 
 
 /**
  * A measure's value on screen: money shows the site's currency symbol, an image when the site set one.
- * `currencies` is what the measures route answered (docs/measures.md): a money result in it takes that code, and one
+ * `currencies` is what the measures route answered (docs/guides/measures.md): a money result in it takes that code, and one
  * missing from it (rows in several currencies, or none the caller may read) shows as a plain amount, never in the
  * default currency. Without `currencies` the field's own currency applies.
  */

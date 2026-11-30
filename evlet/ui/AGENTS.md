@@ -22,4 +22,4 @@ contract change.
 
 Run `.venv/bin/python -m pytest tests/test_ui.py tests/test_ui_contracts.py` from
 the repo root. Run the full Python and frontend suites for shared contract changes.
-See `docs/ui.md` for the routes and ownership boundary.
+See `docs/concepts/generated-ui.md` for the routes and ownership boundary.

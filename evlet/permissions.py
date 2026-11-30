@@ -305,7 +305,7 @@ class Policy:
         for (role, model), rule in self.rules.items():
             registry.name_for(model)
             if isinstance(rule, Rule) and 'journal' in rule.operations:
-                raise ValueError(f"{model.__name__}: the Rule operation 'journal' was renamed; use 'activity' (docs/activity.md)")
+                raise ValueError(f"{model.__name__}: the Rule operation 'journal' was renamed; use 'activity' (docs/guides/activity.md)")
             if role not in (*self.roles, PUBLIC) or not isinstance(rule, Rule) or set(rule.operations) - {'read', 'create', 'update', 'delete', 'activity', 'print', *CORRECTIONS}:
                 raise ValueError('Invalid permission rule')
             if 'activity' in rule.operations and model not in registry.activities:

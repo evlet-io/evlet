@@ -7,7 +7,7 @@ POST /api/<model>, so every permission, field write rule, validation and Control
 
 A CSV column maps to a field ("customer") or a Table row field ("children.lines.item"). With a key column, rows
 with the same key are one record and each row adds its Table rows; a blank key continues the record above.
-See docs/model-engine.md#csv-import.
+See docs/guides/import-csv.md#csv-import.
 """
 
 import csv

@@ -1,4 +1,4 @@
-"""The management channel: how the project endpoint reaches a running instance (docs/project-endpoint.md#management-channel).
+"""The management channel: how the project endpoint reaches a running instance (docs/operations/project-endpoint.md#the-management-channel).
 
 `/_/manage/*` answers only a loopback caller that is not behind a proxy (no Forwarded or X-Forwarded-For header) and
 sends the instance's management token as `Authorization: Bearer ...`. Anything else gets 404, as /_/tls-allowed does,

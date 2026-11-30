@@ -87,7 +87,7 @@ export type RecordData = Record<string, unknown> & {
   _row_ids?: Record<string, string>;
 };
 export interface DraftResult { values: Record<string, unknown>; errors: FieldErrors; states: Record<string, string>; revision: unknown }
-/** filters: an object of "field__operator" keys, or a list of [field, operator, value] conditions and child groups (docs/ui.md, Filters). */
+/** filters: an object of "field__operator" keys, or a list of [field, operator, value] conditions and child groups (docs/concepts/generated-ui.md, Filters). */
 export interface SearchQuery { q?: string; link?: string; values?: Record<string, unknown>; limit?: number }
 /** One option of a search: the record's id, its title and an optional muted line below it. */
 export interface SearchOption { id: string; title: string; subtext?: string }

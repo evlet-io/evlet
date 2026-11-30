@@ -153,7 +153,7 @@ if TYPE_CHECKING:
     from .ui.application import DevApp
 
 
-# Renamed in 0.4.x (docs/api-stability.md): the old name returns the same object, with a DeprecationWarning once.
+# Renamed in 0.4.x (docs/reference/api-stability.md): the old name returns the same object, with a DeprecationWarning once.
 _RENAMED = {'App': 'DevApp', 'Reference': 'AnyLink'}
 
 if TYPE_CHECKING:
@@ -178,11 +178,11 @@ def __getattr__(name):
     if name == 'Tab':
         raise ImportError('evlet.Tab was removed: record pages have no tabs. Use Main(fields) in '
                           'Meta.layout and Section(...) after it')
-    # Removed in 0.4.5 (docs/database-adapters.md).
+    # Removed in 0.4.5 (docs/operations/database-adapters.md).
     if name == 'PostgreSQLDatabase':
         from .database import POSTGRESQL_REMOVED
         raise ImportError(POSTGRESQL_REMOVED)
-    # Renamed after 0.4.7 (docs/activity.md).
+    # Renamed after 0.4.7 (docs/guides/activity.md).
     if name == 'Journal':
         raise ImportError('evlet.Journal was renamed: use evlet.Activity, declared as Meta.activity = Activity(...)')
     if name == 'journal':
@@ -197,7 +197,7 @@ class _Renamed:
     @classmethod
     def find_spec(cls, name, path=None, target=None):
         if name in cls.MODULES:
-            raise ImportError(f'{name} was renamed: use {cls.MODULES[name]} (docs/activity.md)', name=name)
+            raise ImportError(f'{name} was renamed: use {cls.MODULES[name]} (docs/guides/activity.md)', name=name)
         return None
 
 

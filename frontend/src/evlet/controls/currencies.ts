@@ -1,4 +1,4 @@
-// Controls, Build: Currencies (docs/controls.md#currencies). Each currency code on this site: how many decimal
+// Controls, Build: Currencies (docs/guides/currencies.md#currencies-in-controls). Each currency code on this site: how many decimal
 // places its amounts have (ISO 4217 by default: AED 2, KWD 3, JPY 0; any code can be added, a client's own code
 // too) and how it is shown: a text symbol or a small image, before or after the amount, with or without a space.
 // Codes left out keep their ISO decimals and show as they always have ("AED 25,200.00"). The whole set is one setting, display.currencies, saved through the

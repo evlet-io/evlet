@@ -1,6 +1,6 @@
 // Line icons: the Lucide static 0.460.0 subset the design uses (ISC licence), stored as
 // element lists so they are built with createElementNS and never parsed from markup.
-// Generated from docs/ui-design/reference/src/icons.js.
+// Generated from docs/internal/ui-design/reference/src/icons.js.
 
 type Shape = [tag: string, attributes: Record<string, string>];
 

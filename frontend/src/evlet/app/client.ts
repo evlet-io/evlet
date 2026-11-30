@@ -103,7 +103,7 @@ export class AppClient extends ApiClient {
 
   /**
    * Declared model-level measures (Phase 9), following the list's filters and search text. `currencies` names the
-   * currency of each money result whose records share one (docs/measures.md); counts never have one.
+   * currency of each money result whose records share one (docs/guides/measures.md); counts never have one.
    */
   async measures(model: string, filters?: Record<string, unknown> | unknown[], q?: string): Promise<MeasureValues> {
     const data = (await this.request<{ measures: Record<string, unknown>; currencies?: Record<string, string> }>('GET', `/api/${model}/measures`,
@@ -143,7 +143,7 @@ export class AppClient extends ApiClient {
     return (await this.request<{ counts: Record<string, number> }>('GET', `/api/${model}/${id}/related`)).data.counts;
   }
 
-  /** One page of the record's activity, newest first (docs/activity.md), with the names of its actors and assignees. */
+  /** One page of the record's activity, newest first (docs/guides/activity.md), with the names of its actors and assignees. */
   async activity(model: string, id: string, page: { limit?: number; offset?: number } = {}) {
     return (await this.request<ActivityPage>('GET', `/api/${model}/${id}/activity`, { query: page })).data;
   }
@@ -153,7 +153,7 @@ export class AppClient extends ApiClient {
     return (await this.request<ActivityEntry>('POST', `/api/${model}/${id}/activity`, { body: { kind: 'note', text } })).data;
   }
 
-  /** Add a note written with the rich text composer: sanitised HTML, mentions kept (docs/activity.md). */
+  /** Add a note written with the rich text composer: sanitised HTML, mentions kept (docs/guides/activity.md). */
   async addRichNote(model: string, id: string, html: string) {
     return (await this.request<ActivityEntry>('POST', `/api/${model}/${id}/activity`, { body: { kind: 'note', html } })).data;
   }
@@ -233,7 +233,7 @@ export class AppClient extends ApiClient {
     await this.request('DELETE', `/api/${model}/${id}/attachments/${file}`);
   }
 
-  // ---------- unsaved changes (docs/ui.md, Unsaved changes) ----------
+  // ---------- unsaved changes (docs/concepts/generated-ui.md, Unsaved changes) ----------
 
   /** The person's limits, how many entries they have, and whether they keep unsaved changes. */
   async unsavedInfo() { return (await this.request<UnsavedInfo>('GET', '/api/_unsaved')).data; }
@@ -285,7 +285,7 @@ export interface ImportResult { dry_run: boolean; records: number; rows: number;
   errors: Array<{ line: number; column: string | null; message: string }>; error_csv: string | null }
 export interface ImportBody { csv: string; mapping: Record<string, string>; key?: string | null; save_mapping?: boolean; all_or_nothing?: boolean }
 
-/** An activity entry (docs/activity.md). `actor` is a user id, or null for the engine; `partial` marks an entry
+/** An activity entry (docs/guides/activity.md). `actor` is a user id, or null for the engine; `partial` marks an entry
  * the caller sees only in part; `done` is set on follow ups (the completing entry's id, or null). */
 /** `via` names the AI assistant a person's write came through; `actor` stays the person. */
 export interface ActivityEntry { id: number; kind: string; actor: number | null; at: string; data: Record<string, any>; partial?: true; done?: number | null; via?: string }

@@ -4,7 +4,7 @@
 // listeners, when it closes. Esc closes the top layer; dialogs keep focus inside, focus their
 // first field (or, with no field, their main action) and give focus back to what opened them.
 // In a dialog the arrow keys move between the footer's actions, Mod+S runs the main action and
-// Mod+Shift+D cancels (docs/ui.md#keyboard-shortcuts). No browser dialogs are used.
+// Mod+Shift+D cancels (docs/reference/ui-shell.md#keyboard-shortcuts). No browser dialogs are used.
 
 import { html, type Child } from '../dom';
 import { cell, runWithOwner, scope } from '../reactive';

@@ -1,4 +1,4 @@
-"""Instance sites: public websites an instance keeps itself, with no app package (docs/sites.md).
+"""Instance sites: public websites an instance keeps itself, with no app package (docs/guides/sites.md).
 
 A site is a row of evlet_sites (its routing, CSP origins, public API scopes, current release and limits) and
 a folder, instances/<name>/sites/<site>/:

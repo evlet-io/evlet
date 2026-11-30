@@ -1,4 +1,4 @@
-// The generated list page of a model (docs/ui-design/README.md section 6, List pages): page header,
+// The generated list page of a model (docs/internal/ui-design/design.md section 6, List pages): page header,
 // tabs by one field's values (Meta.list_tabs), toolbar with search and filters, the model's measures, a DataTable with
 // the list fields (title pinned), sorting, paging and a bulk bar, or a board by State when Meta.board names it.
 //
@@ -733,7 +733,7 @@ export function ListPage(ctx: AppContext, name: string): HTMLElement {
   const split = SplitView({ main, side: panel, open: panelOpen, overlay, width: ctx.prefs.cell(`panelWidth.${name}`, 480),
     label: `Resize the ${model.label.toLowerCase()} panel` });
   split.classList.add('ev-list-split');
-  // Alt+N opens a new record, here or in the panel (docs/ui.md#keyboard-shortcuts); C, / and Enter on a row are the shell's and the table's.
+  // Alt+N opens a new record, here or in the panel (docs/reference/ui-shell.md#keyboard-shortcuts); C, / and Enter on a row are the shell's and the table's.
   useShortcuts({ root: split, actions: () => ({ create: canCreate ? { label: `New ${model.label.toLowerCase()}`, run: create } : null }),
     help: () => [...(canCreate ? [['C', `New ${model.label.toLowerCase()}`] as [string, string]] : []), ...(search ? [['/', 'Search the list'] as [string, string]] : []),
       ['Enter', `Open the focused ${model.label.toLowerCase()}`]] });

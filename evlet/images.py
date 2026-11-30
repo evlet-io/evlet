@@ -1,5 +1,5 @@
 """Images in rich text and Image fields: private attachments that RichText values and Image fields refer to
-(docs/internal/rich-text.md, docs/model-engine.md).
+(docs/internal/rich-text.md, docs/concepts/models.md).
 
 An image is a row of evlet_attachments with purpose 'image'. The HTML holds only its id
 (`<img data-attachment="12">`); the browser loads it through the record's permission-checked download

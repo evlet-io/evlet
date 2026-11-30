@@ -1,4 +1,4 @@
-// The workspace editor (docs/ui.md, Customizing workspaces): admins and roles with "Customize workspaces"
+// The workspace editor (docs/concepts/generated-ui.md, Customizing workspaces): admins and roles with "Customize workspaces"
 // reorder, hide and rename a workspace's groups and items, add shortcuts and whole workspaces, and reset
 // to the declared workspace. It edits the site overrides through the Controls routes
 // (GET /api/_controls/workspaces, PUT and DELETE /api/_controls/workspaces/<key>), which check everything

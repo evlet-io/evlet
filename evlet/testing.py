@@ -10,7 +10,7 @@
 
 TestApp builds a temporary instance from an app folder (or a project's apps) the same way `evlet install`
 does: the app's models, migrations, reports, APIs, permissions and workspaces, on a new SQLite database
-in a temporary directory. Nothing in the project or its instances is written. See docs/testing.md.
+in a temporary directory. Nothing in the project or its instances is written. See docs/guides/testing-an-app.md.
 """
 
 import asyncio

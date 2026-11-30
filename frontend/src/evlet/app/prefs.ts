@@ -1,4 +1,4 @@
-// Per-user preferences (docs/ui-design/README.md section 10): sidebar, record side column, density, list or
+// Per-user preferences (docs/internal/ui-design/design.md section 10): sidebar, record side column, density, list or
 // board, column widths and quick access. Recent records and recent searches belong to the
 // signed-in session: they stay in memory and go when the user signs out.
 //

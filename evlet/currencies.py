@@ -1,5 +1,5 @@
 """Each currency code on this site: how many decimal places its amounts have, and how it is shown: its symbol
-(text or a small image), before or after the amount, with or without a space (docs/controls.md#currencies).
+(text or a small image), before or after the amount, with or without a space (docs/guides/currencies.md#currencies-in-controls).
 
 The setting `display.currencies` holds only the codes an admin changed or added. Every other code has its ISO 4217
 minor units (AED 2, KWD 3, JPY 0; a code ISO does not list has 2) and shows as it always has: the ISO code, a space,
@@ -32,7 +32,7 @@ MAX_PIXELS = 128
 MAX_SYMBOL = 8
 POSITIONS = ('prefix', 'suffix')
 FIELDS = {'symbol', 'image', 'position', 'space', 'tint', 'decimals'}
-# Every Currency amount is stored as an integer count of millionths, whatever its currency (docs/model-engine.md).
+# Every Currency amount is stored as an integer count of millionths, whatever its currency (docs/concepts/models.md).
 MONEY_SCALE = 6
 MAX_DECIMALS = 6
 DEFAULT_DECIMALS = 2

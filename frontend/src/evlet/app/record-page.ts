@@ -1,4 +1,4 @@
-// The generated record view of a model (docs/ui.md, Compact record page), on the full page and in a list's side
+// The generated record view of a model (docs/concepts/generated-ui.md, Compact record page), on the full page and in a list's side
 // panel: header with the title, status and actions; the stage bar; key cards; one white card with the state banner,
 // the primary area (the first section, or Main, and the Tables) and "more information" rows; the side column with
 // Attachments and Activity; the footer. There are no tabs. New records use the same view with inputs and a Create
@@ -186,7 +186,7 @@ export function RecordPage(ctx: AppContext, name: string, idText: string, panel?
         // Copied values count as the person's own: the form is dirty from the start, and leaving keeps or asks.
         if (duplicate) for (const field of Object.keys(duplicate.values)) if (store.root.fields.has(field)) store.root.field(field).touched = true;
         // A copy, or values from the address, start with what the server's derive() sets worked out once, before the
-        // form shows (docs/ui.md#duplicate). An outcome's values arrive calculated, and a blank new record asks nothing.
+        // form shows (docs/reference/ui-record-page.md#duplicate). An outcome's values arrive calculated, and a blank new record asks nothing.
         if ((duplicate || Object.keys(addressed).length) && model.derives?.length) await store.refreshDerived();
       } else await store.open(id!);
       if (!alive) return;
@@ -579,7 +579,7 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
   const subtitle = (panel && numberText) || subtitleFacts.length
     ? () => [panelNumber(), ...subtitleFacts.map(meta => valueText(view(meta.name), ctx.links))].filter(Boolean).join(' · ') : undefined;
   // A record image (Meta.image naming a field of type "image") left of the title, in place of the icon tile.
-  // The field's value is an attachment id (docs/model-engine.md#image-fields): a saved image is served by the record's
+  // The field's value is an attachment id (docs/guides/attachments-and-images.md#image-fields): a saved image is served by the record's
   // attachments route, one uploaded but not saved yet by the held image preview.
   const imageMeta = !isNew && model.image ? fieldOf(model, model.image) : undefined;
   const imageUrl = (field: string) => {
@@ -1063,7 +1063,7 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
       if (!event.repeat) void save();
     }
   });
-  // Keyboard shortcuts (docs/ui.md#keyboard-shortcuts). In a side panel they act while the focus is inside it;
+  // Keyboard shortcuts (docs/reference/ui-shell.md#keyboard-shortcuts). In a side panel they act while the focus is inside it;
   // New then comes from the list, which opens the new record in the panel.
   const noun = model.label.toLowerCase();
   // A new record's Cancel (and Mod+Shift+D): it asks first when something was typed, then leaves and forgets the
@@ -1394,7 +1394,7 @@ function Related(ctx: AppContext, model: ScreenModel, id: string, relations: Non
 
 // ---------- activity ----------
 
-// Icon, tint and verb per entry kind (docs/activity.md). `changed` also stands for entries the
+// Icon, tint and verb per entry kind (docs/guides/activity.md). `changed` also stands for entries the
 // reader may only partly see (a move or void about a State it cannot read).
 const KINDS: Record<string, [string, any, string]> = {
   created: ['plus', 'green', 'created this record'], changed: ['pencil', 'blue', 'changed it'], moved: ['arrow-right', 'violet', 'moved it'],

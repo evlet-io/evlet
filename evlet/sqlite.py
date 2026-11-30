@@ -1,4 +1,4 @@
-"""The SQLite adapter: every SQLite-specific schema, trigger, id and error detail (docs/database-adapters.md).
+"""The SQLite adapter: every SQLite-specific schema, trigger, id and error detail (docs/operations/database-adapters.md).
 
 Evlet's own connections and the server-shell connections (writes.connect) are SQLiteConnection objects.
 The four files and the write line-up are in evlet/writes.py; opening and transactions in evlet/database.py.

@@ -1,5 +1,5 @@
 """Period locks: Meta.period names the stored date that places a record in a period, and a lock date closes
-every period on or before it, for every writer. See docs/model-engine.md#closed-periods.
+every period on or before it, for every writer. See docs/guides/closed-periods.md.
 
     class Meta:
         period = "posting_date"       # a stored Date or DateTime field

@@ -1,6 +1,6 @@
-// The app shell (docs/ui-design/README.md section 4): one top bar across the window with the Evlet brand,
+// The app shell (docs/internal/ui-design/design.md section 4): one top bar across the window with the Evlet brand,
 // a pipe and the Workspace switcher at its left (as wide as the sidebar), then at its right the search button (its
-// palette holds the Explorer button, docs/ui.md#top-bar-search-and-explorer), recent records, notifications and
+// palette holds the Explorer button, docs/reference/ui-shell.md#top-bar-search-and-explorer), recent records, notifications and
 // shortcuts; the breadcrumb is a small line above each page's title (ctx.crumbBar); under it the sidebar with the workspace's collapsible sections of shortcuts (app/workspaces.ts),
 // the account area and an edge button that collapses it, beside one scrolling view. At 1220 px and under, the
 // sidebar and the switcher leave the page so the main column keeps its width: a menu button at the top bar's left
@@ -277,10 +277,10 @@ export function Shell(ctx: AppContext, view: () => Child): HTMLElement {
       return index === items.length - 1 ? [item] : [item, html`<span class=${far ? 'sep hide-sm' : 'sep'} aria-hidden="true">/</span>`];
     });
   };
-  // The breadcrumb is a small line in the main area, directly above the page's title (docs/ui.md#breadcrumb):
+  // The breadcrumb is a small line in the main area, directly above the page's title (docs/reference/ui-shell.md#breadcrumb):
   // each page with a title places it there; a record in a side panel has none.
   ctx.crumbBar = () => html`<nav class="crumbs page-crumbs" aria-label="Breadcrumbs" hidden=${() => !ctx.crumbs.get().length}>${crumbs}</nav>`;
-  // Search: one button that opens the palette (docs/ui.md#top-bar-search-and-explorer); the Explorer button is
+  // Search: one button that opens the palette (docs/reference/ui-shell.md#top-bar-search-and-explorer); the Explorer button is
   // inside the palette's search field.
   const searchPart = html`<button type="button" class="ts-search" aria-label="Search" aria-keyshortcuts="Meta+K Control+K" on:click=${() => ctx.openPalette()}
     ref=${(el: HTMLElement) => tooltip(el, withShortcut('Search', 'Mod+K'))}>${Icon(SHELL_ICONS.search, { size: 'sm' })}<span class="ts-text">Search</span>${Key(formatKeys('Mod+K'))}</button>` as HTMLElement;

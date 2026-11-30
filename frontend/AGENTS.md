@@ -3,7 +3,7 @@
 This area is the browser interface, built on Evlet's own UI framework in
 `src/evlet/`: the reactive core, DOM templates, router, API client, model runtime,
 the finite engine (`model/finite.ts`), the component library (`ui/`) and the
-generated screens (`app/`). See `docs/ui-framework.md` and `docs/ui.md`. There is no
+generated screens (`app/`). See `docs/reference/ui-framework.md` and `docs/concepts/generated-ui.md`. There is no
 SolidJS, Vue or legacy harness, and the framework has no runtime dependencies. Do
 not add one without a written justification.
 
@@ -12,7 +12,7 @@ development page and is not built. The app's routes must match the paths
 `evlet/ui/routes.py` serves.
 
 Keep login, the Docs landing page and generated screens working. Reports render at
-`/reports` (`app/report-page.ts`, owner decision of 03-11-2026; see `docs/reports.md`).
+`/reports` (`app/report-page.ts`, owner decision of 03-11-2026; see `docs/guides/reports.md`).
 Python pages, native panels and account management are not rendered here; do not
 reintroduce a renderer for them without an owner decision. UI changes must continue
 to enforce backend permissions and consume Python JSON contracts rather than

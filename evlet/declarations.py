@@ -63,7 +63,7 @@ class Table:
 
     `applies_when` and `visible_when` are finite Booleans on the record that owns the rows, as on a field:
     while applies_when is false the Table is hidden, calculations read it as empty and a save removes
-    its rows; while visible_when is false it is only hidden (docs/finite-calculations.md#field-rules).
+    its rows; while visible_when is false it is only hidden (docs/guides/field-rules.md#field-rules).
     `totals` names fields of the owning model shown under the table, in order (checked when the model is defined)."""
     def __init__(self, child, *, required=False, min_rows=None, max_rows=DEFAULT_TABLE_ROWS, label=None,
                  storage_name=None, owner_field='evlet_owner', panel=True, copy=True, sections=False, derived=False,
@@ -95,7 +95,7 @@ class Table:
         if type(sections) is not bool:
             raise ValueError('Table sections must be True or False')
         self.sections = sections
-        # derive() builds the rows on every write and preview (docs/model-engine.md#derived-values).
+        # derive() builds the rows on every write and preview (docs/guides/derived-values.md).
         if type(derived) is not bool:
             raise ValueError('Table derived must be True or False')
         self.derived = derived
@@ -180,7 +180,7 @@ MAX_OPTION_PARTS, MAX_OPTION_LITERAL = 8, 200
 
 class Option:
     """What a record shows as an option in Link dropdowns, record pickers and the search bar: its title and
-    a muted subtext line below it, built in the search query (evlet/search.py, docs/model-engine.md).
+    a muted subtext line below it, built in the search query (evlet/search.py, docs/concepts/models.md).
 
         Option(subtext=("In stock: ", Sum("qty", model=StockMove, link="item", where={"warehouse": Ref("warehouse")}),
                         " ", F("stock_uom")))
@@ -546,7 +546,7 @@ def check_rules(field, rules):
 
 
 class Extend:
-    """Additions one app makes to a model of another (docs/model-scripts.md#extending-a-model-from-another-app).
+    """Additions one app makes to a model of another (docs/guides/model-scripts.md#extending-a-model-from-another-app).
 
         class AcmeQuotation(Extend):
             @validate

@@ -235,7 +235,7 @@ def account_note(user, chosen):
     reason = None if chosen else privileged_account(user)
     if reason:
         return (f'Note: the service runs as {user}, and {reason}. A bug in an app then reaches root. Prefer a dedicated '
-                'account: see "Service account" in docs/production-operations.md, then set EVLET_SERVICE_USER.')
+                'account: see "Service account" in docs/operations/production.md, then set EVLET_SERVICE_USER.')
     return None
 
 
@@ -477,7 +477,7 @@ def run(root, args, *, confirm=None, ask=None):
 
 def endpoint_site(root, args, *, ask=None, run=None):
     """--endpoint: make project.db, then serve the endpoint in development, or prepare its Caddy site and its one
-    systemd unit for --endpoint-host (docs/project-endpoint.md)."""
+    systemd unit for --endpoint-host (docs/operations/project-endpoint.md)."""
     from . import endpoint
     host = getattr(args, 'endpoint_host', None)
     with step('endpoint'):

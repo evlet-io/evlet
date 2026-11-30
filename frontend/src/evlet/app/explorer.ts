@@ -1,4 +1,4 @@
-// The Explorer (docs/ui.md#explorer): every report and every model this person can open, from every
+// The Explorer (docs/reference/ui-shell.md#explorer): every report and every model this person can open, from every
 // app, as searchable cards, and a Dashboards view. It reads only /api/schema, so it costs no request.
 //
 // It lives at /?explorer=<view>: the root path is the one desk path the server always serves, and the

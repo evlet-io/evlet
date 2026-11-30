@@ -1,4 +1,4 @@
-"""Caddy through its admin API, for a project with an endpoint (docs/project-endpoint.md#caddy).
+"""Caddy through its admin API, for a project with an endpoint (docs/operations/project-endpoint.md#caddy).
 
 The endpoint keeps two objects in Caddy's running config and touches nothing else:
 

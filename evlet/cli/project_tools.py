@@ -1,4 +1,4 @@
-"""The project tools: what the portal's buttons and MCP clients call on the project endpoint (docs/project-endpoint.md).
+"""The project tools: what the portal's buttons and MCP clients call on the project endpoint (docs/operations/project-endpoint.md).
 
 Each tool is an @api(tool=True) service of the endpoint Application, named by its function, with the permission
 (Project, 'read') that only the owner holds, and a tier (TIERS[name], or function.__tier__):

@@ -14,7 +14,7 @@ Nothing moves without a rule. A rule is checked on the saved record, in the move
 use it (`by`), when it is offered (`when`) and the remark it takes. Five hooks run code on a document:
 `@validate` on every save, `@state(...)` on entering a state, `@state.exit(...)` on leaving one, and
 `@release` / `@release.exit` on every move into / out of the released set (the release=True steps), where
-apps post and reverse. See docs/states-actions.md.
+apps post and reverse. See docs/guides/states-and-moves.md.
 """
 
 import inspect

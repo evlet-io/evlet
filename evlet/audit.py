@@ -1,4 +1,4 @@
-"""When and by whom each record was created and last changed (docs/model-engine.md, "Record times").
+"""When and by whom each record was created and last changed (docs/concepts/models.md, "Record times").
 
 Every model table has four framework columns, filled on every write in the same statement as the
 write itself:

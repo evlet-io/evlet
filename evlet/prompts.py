@@ -1,7 +1,7 @@
 """Prompts: the one transient form. An action is the button, a Prompt the form it opens, submit() the callback.
 
 A prompt is shown only when an @action, a prompt's submit() or an @api function returns it. Over HTTP that
-stores a single-use ticket; /api/_prompts/{ticket}/check and /submit work only through it (docs/prompts.md).
+stores a single-use ticket; /api/_prompts/{ticket}/check and /submit work only through it (docs/guides/prompts.md).
 """
 
 import hashlib
@@ -62,7 +62,7 @@ class Prompt(Model):
         for key, value in vars(cls).items():
             if isinstance(value, Table):
                 value.child.__form_name__ = f'{cls.__form_name__}.{key}'
-        # A model script, as on a document (docs/model-scripts.md): its hooks on the prompt's fields and rows.
+        # A model script, as on a document (docs/guides/model-scripts.md): its hooks on the prompt's fields and rows.
         from .fields import Field, script_method
         rows = [value.child for value in vars(cls).values() if isinstance(value, Table)]
         hooked = [f'{owner.__name__}.{name}' for owner, fields in ((cls, vars(cls)), *((row, getattr(row, '__app_fields__', {})) for row in rows))

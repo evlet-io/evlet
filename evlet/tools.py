@@ -147,7 +147,7 @@ TOOLS = (
     Tool('delete_record', 'Delete a permitted record and owned children. This can permanently remove data.',
          {'model': MODEL, 'id': RECORD}, ('model', 'id'), kind='destructive', group='destructive', label='Deleting {model} {id}'),
 )
-# The instance's sites (docs/sites.md): for people whose role has "Manage sites", through MCP and Eva only.
+# The instance's sites (docs/guides/sites.md): for people whose role has "Manage sites", through MCP and Eva only.
 SITE = {'type': 'string', 'pattern': '^[a-z][a-z0-9_-]{0,62}$'}
 SITE_PATH = {'type': 'string', 'maxLength': 512}
 SITE_RELEASE = {'type': 'string', 'pattern': '^[0-9]{8}T[0-9]{12}Z$'}

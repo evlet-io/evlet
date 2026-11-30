@@ -513,7 +513,7 @@ export function ChildTable(props: ChildTableProps): HTMLElement {
   };
   // Tab into the table from outside lands on its first editable cell (Shift Tab from after it, on its
   // last), or on Add row while it has no rows: the bar, the header and the row controls are reached
-  // from the cells with the arrow keys, not one Tab stop each (docs/ui.md#field-and-tab-order).
+  // from the cells with the arrow keys, not one Tab stop each (docs/guides/record-layouts.md#tab-order).
   const enter = (back: boolean): boolean => {
     if (untrack(() => expanded.get()) !== null) return false;
     const spot = edge(back ? -1 : 1);

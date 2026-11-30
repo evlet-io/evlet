@@ -1,4 +1,4 @@
-// The bar a record shows when the person left unsaved changes on it (docs/ui.md, Unsaved changes):
+// The bar a record shows when the person left unsaved changes on it (docs/concepts/generated-ui.md, Unsaved changes):
 // "You have unsaved changes from 5 minutes ago. Restore / Discard". A new record offers its
 // unfinished draft from this browser with Restore / Start fresh. When someone saved the record in
 // the meantime, Restore first lists the fields both changed, to keep theirs or the saved value.

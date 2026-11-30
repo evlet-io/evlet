@@ -1,4 +1,4 @@
-"""The database adapter boundary (docs/database-adapters.md).
+"""The database adapter boundary (docs/operations/database-adapters.md).
 
 Evlet runs on SQLite (evlet/sqlite.py). Everything that depends on the database sits behind the methods
 below, so another database can be added in one place: a Database subclass that opens its connections

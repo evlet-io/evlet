@@ -25,7 +25,7 @@ def deployment_files(hosts, *, separate_worker=False):
     so job steps take the same write queue as requests, as evlet serve --jobs does for one instance.
     separate_worker=True renders the older layout instead: the API without jobs plus evlet-worker.service, a
     second process writing the same SQLite files outside that queue, so long job steps slow people's saves
-    (docs/tenancy-deployment.md)."""
+    (docs/operations/tenancy.md)."""
     from .tenancy import hostname
     from .ui.serving import CSP
     hosts = sorted({hostname(host) for host in hosts})

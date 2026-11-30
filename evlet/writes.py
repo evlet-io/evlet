@@ -1,4 +1,4 @@
-"""SQLite storage files and fair write turns (docs/performance.md).
+"""SQLite storage files and fair write turns (docs/operations/performance.md).
 
 An instance keeps four SQLite files in data/:
 

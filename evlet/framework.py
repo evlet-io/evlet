@@ -4,7 +4,7 @@ Framework tables (users, sessions, jobs, activity and the rest) are still create
 at startup with idempotent, additive DDL. Any change that can lose or rewrite data (moving rows,
 dropping or rebuilding a table) is a step here instead. An instance runs pending steps only
 inside `evlet migrate`, on a staged copy after a backup; serving refuses until they are applied.
-See docs/app-upgrades.md.
+See docs/guides/upgrade-an-app.md.
 """
 
 from dataclasses import dataclass

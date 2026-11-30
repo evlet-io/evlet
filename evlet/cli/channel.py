@@ -1,4 +1,4 @@
-"""The endpoint's side of the management channel (evlet/manage.py, docs/project-endpoint.md#management-channel).
+"""The endpoint's side of the management channel (evlet/manage.py, docs/operations/project-endpoint.md#the-management-channel).
 
 Each instance gets its own token. The endpoint keeps it in `.evlet/control/<instance>.token` and the instance only its
 SHA-256 in `instances/<instance>/control.key`, both 0600 and written atomically. The instance reads control.key on

@@ -1,6 +1,6 @@
 """The project's operation log in project.db: one append-only row when a lifecycle operation starts and one when it ends.
 
-Only a project with an endpoint has project.db (.evlet/project.sqlite3, docs/project-endpoint.md). There every
+Only a project with an endpoint has project.db (.evlet/project.sqlite3, docs/operations/project-endpoint.md). There every
 lifecycle function of evlet/cli/core.py marked @logged appends its rows, whether the CLI, the portal or an MCP client
 called it; without project.db the functions run exactly as before and nothing is written.
 """

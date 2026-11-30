@@ -2,7 +2,7 @@
 // and it opens here as a modal built from the record engine: a RecordStore over the prompt's schema (its finite
 // session calculates as people type), the layout's sections, the Table grid and the field controls. The server is
 // asked only to check (when the browser cannot calculate) and to submit, through the prompt's ticket. See
-// docs/prompts.md.
+// docs/guides/prompts.md.
 
 import { html, type Child } from '../dom';
 import { cell, effect } from '../reactive';

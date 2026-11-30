@@ -1,4 +1,4 @@
-"""Does a busy background job affect people using the app? (docs/performance.md, Busy writing on SQLite)
+"""Does a busy background job affect people using the app? (docs/operations/performance.md, Busy writing on SQLite)
 
     PYTHONPATH=. .venv/bin/python scripts/busy_queue_benchmark.py --step 0.1
 

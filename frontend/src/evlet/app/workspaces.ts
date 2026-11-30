@@ -2,7 +2,7 @@
 // apps the Explorer groups reports and models by.
 //
 // workspaceNav(schema, links) is the one place the sidebar's structure comes from. It maps the
-// workspaces /api/schema declares (docs/ui.md, Workspaces): a model item opens its list (with its
+// workspaces /api/schema declares (docs/concepts/generated-ui.md, Workspaces): a model item opens its list (with its
 // board view and filters in the list address), a report its page, an endpoint opens its prompt over the page, and a URL
 // item its address. An older server without `workspaces` gets the fallback: one workspace per installed
 // app, with Documents, Records and Reports sections. The shell only reads the returned shape.
