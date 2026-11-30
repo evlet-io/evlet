@@ -126,7 +126,9 @@ export interface CodeFile { file: string; code: string }
 export interface ControlsState {
   instance: { name: string; host: string; evlet: string; version: number; slug: string | null; managed: boolean;
     /** The instance id and the project id (project.json); null outside a project or before they exist. */
-    id?: string | null; project?: string | null };
+    id?: string | null; project?: string | null;
+    /** The project's mode from project.json: the system strip shows Production or Development. Null outside a project. */
+    mode?: 'development' | 'production' | null };
   me: { id: number; username: string; role: string };
   apps: AppInfo[];
   jobs: { failed: number };
@@ -325,9 +327,37 @@ export class ControlsClient extends ApiClient implements KeysApi {
     return (await this.request<{ items: ToolCall[]; next: number | null }>('GET', '/api/_controls/tools', { query })).data;
   }
   async signOutAssistant(id: number) { return (await this.request<McpOverview>('DELETE', `/api/_controls/mcp/${id}`)).data; }
+  async system() { return (await this.request<SystemInfo>('GET', '/api/_controls/system')).data; }
+  // Sites: the site routes, which check Manage sites themselves (docs/sites.md).
+  async sites() { return (await this.request<{ items: SiteRow[] }>('GET', '/api/_sites')).data.items; }
+  async siteReleases(site: string) { return (await this.request<{ items: SiteRelease[] }>('GET', `/api/_sites/${encodeURIComponent(site)}/releases`)).data.items; }
+  async publishSite(site: string, note: string) {
+    return (await this.request<SiteRelease>('POST', `/api/_sites/${encodeURIComponent(site)}/publish`, { body: { note } })).data;
+  }
+  async rollbackSite(site: string, release: string) {
+    return (await this.request<SiteRelease>('POST', `/api/_sites/${encodeURIComponent(site)}/rollback`, { body: { release } })).data;
+  }
   async deleteRole(id: string) {
     return (await this.request<{ items: RoleRow[] }>('DELETE', `/api/_controls/roles/${encodeURIComponent(id)}`)).data.items;
   }
+}
+
+/** A site of this instance (GET /api/_sites), for roles with Manage sites. */
+export interface SiteRow {
+  name: string; routing: string; connect: string[]; api: string[]; current_release: string | null; hosts: string[]; served_on: string[];
+  releases: number; problem: string | null; created_at: number | null; created_by: string | null; changed_at: number | null;
+}
+/** One release of a site, newest first (GET /api/_sites/<site>/releases). */
+export interface SiteRelease {
+  release: string; files: number | null; bytes: number | null; published_at: number | null; published_by: string | null; note: string; current: boolean;
+}
+/** Controls → System (GET /api/_controls/system): read only. Backups and migrations run from the server shell. */
+export interface SystemInfo {
+  python: string; evlet: string; started: number; mode: 'development' | 'production' | null; instance: string | null;
+  migrations: Array<{ name: string; summary: string; applied_at: number | null; evlet_version: string | null }>;
+  /** null for an application without an instance folder: it has no evlet backup. */
+  backups: Array<{ name: string; at: number; bytes: number; archive: 'files' | 'sites' | null; restore: string }> | null;
+  commands: { backup: string; migrate: string; ids: string; restore: string } | null;
 }
 
 /** Unsaved changes on this instance: counts and sizes only (GET /api/_controls/unsaved). */

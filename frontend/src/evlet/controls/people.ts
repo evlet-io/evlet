@@ -74,10 +74,10 @@ export function UsersPage(ctx: ControlsContext): HTMLElement {
     ['inactive', 'Inactive', () => counts.get().inactive]];
   return html`<div>
     ${Head('Users', 'People who sign in to the desk.', Button({ label: 'Add user', icon: 'user-plus', variant: 'primary', onClick: () => addUser(ctx, refresh) }),
-      html` <span class="ctl-badge">${total}</span>`)}
-    <div class="ctl-tabs" role="tablist">${tabs.map(([id, label, count]) => html`<button type="button" role="tab" class:on=${() => tab.get() === id}
-      aria-selected=${() => String(tab.get() === id)} on:click=${() => { tab.set(id); void load(0); }}>${label}<span class="tc">${count}</span></button>`)}</div>
-    <div class="toolbar"><label class="ctl-search">${Icon('search', { size: 'sm' })}<input class="input" placeholder="Search users…" aria-label="Search users"
+      html` <span class="chip">${total}</span>`)}
+    <div class="tabs" role="tablist">${tabs.map(([id, label, count]) => html`<button type="button" role="tab" class:on=${() => tab.get() === id}
+      aria-selected=${() => String(tab.get() === id)} on:click=${() => { tab.set(id); void load(0); }}>${label}<span class="n">${count}</span></button>`)}</div>
+    <div class="toolbar"><label class="search-field">${Icon('search', { size: 'sm' })}<input class="input" placeholder="Search users…" aria-label="Search users"
       prop:value=${query} on:input=${(event: Event) => { query.set((event.target as HTMLInputElement).value); search(); }}></label>
       ${Select({ id: 'ctl-user-role', label: 'Filter by role', value: () => role.get(), options: () => [['', 'All roles'], ...ctx.state.get().roles.map(item => [item.id, item.id] as [string, string])], onChange: value => { role.set(value); void load(0); } })}</div>
     <div class="table-wrap"><table class="dt ctl-table"><thead><tr><th>User</th><th>Role</th><th>Two-step sign-in</th><th>Sessions</th><th>AI</th><th>Status</th><th></th></tr></thead>
@@ -217,52 +217,27 @@ function addUser(ctx: ControlsContext, refresh: () => Promise<void>) {
 
 // ---------- roles ----------
 
-export function RolesPage(ctx: ControlsContext): HTMLElement {
-  const roles = () => ctx.state.get().roles;
-  const refresh = async () => ctx.reload();
-  const setControls = async (row: RoleRow, next: boolean) => {
-    const apply = async () => {
-      try { await ctx.api.changeRole(row.id, { opens_controls: next }); await refresh(); toast(next ? `${row.id} can open Controls` : `${row.id} can no longer open Controls`); }
-      catch (failure) { toast(message(failure), { tone: 'error' }); }
-    };
-    if (!next) return void apply();
-    ask('Let this role open Controls?', html`People with <strong>${row.id}</strong> will be able to change users, roles, permissions and security on this instance.`, 'Allow', apply);
-  };
-  const setWorkspaces = async (row: RoleRow, next: boolean) => {
-    try { await ctx.api.changeRole(row.id, { customize_workspaces: next }); await refresh(); toast(next ? `${row.id} can customize workspaces` : `${row.id} can no longer customize workspaces`); }
+/** Role flags save at once and are audited: Opens Controls (asks first when turned on), Customize workspaces, Manage sites. */
+export async function setRoleFlag(ctx: ControlsContext, row: RoleRow, flag: 'opens_controls' | 'customize_workspaces' | 'manage_sites', next: boolean) {
+  const words = { opens_controls: 'open Controls', customize_workspaces: 'customize workspaces', manage_sites: 'manage sites' }[flag];
+  const apply = async () => {
+    try { await ctx.api.changeRole(row.id, { [flag]: next }); await ctx.reload(); toast(next ? `${row.id} can ${words}` : `${row.id} can no longer ${words}`); }
     catch (failure) { toast(message(failure), { tone: 'error' }); }
   };
-  const setSites = async (row: RoleRow, next: boolean) => {
-    try { await ctx.api.changeRole(row.id, { manage_sites: next }); await refresh(); toast(next ? `${row.id} can manage sites` : `${row.id} can no longer manage sites`); }
-    catch (failure) { toast(message(failure), { tone: 'error' }); }
-  };
-  const remove = (row: RoleRow) => {
-    if (row.users) return ask('Role still in use', html`${row.users === 1 ? '1 user has' : `${row.users} users have`} the <strong>${row.id}</strong> role. Move them to another role first.`, 'OK', null);
-    ask(`Delete ${row.id}?`, "Its permission overrides are removed too. This can't be undone.", 'Delete role', async () => {
-      try { await ctx.api.deleteRole(row.id); await refresh(); toast('Role deleted'); }
-      catch (failure) { toast(message(failure), { tone: 'error' }); }
-    }, true);
-  };
-  return html`<div>
-    ${Head('Roles', 'Roles decide what people can do. Framework roles come from Evlet. Custom roles start from a framework role and inherit its defaults.',
-      isAdmin(ctx) ? Button({ label: 'New role', icon: 'plus', variant: 'primary', onClick: () => newRole(ctx) }) : null)}
-    <div class="table-wrap"><table class="dt ctl-table"><thead><tr><th>Role</th><th>Type</th><th>Based on</th><th>Signs in on</th><th class="r">Users</th><th>Opens Controls</th><th>Customize workspaces</th><th>Manage sites</th><th></th></tr></thead>
-      <tbody>${() => roles().map(row => html`<tr><td><div>${RoleChip(row.id)}</div><span class="ctl-sub">${row.description}</span></td>
-        <td>${row.kind === 'framework' ? html`<span class="ctl-line muted">${Icon('lock', { size: 'xs' })}Framework</span>` : row.app ? html`<span>From ${row.app}</span>` : html`<span>Custom</span>`}</td>
-        <td>${row.base ? RoleChip(row.base) : html`<span class="muted">—</span>`}</td><td>${row.realm === 'portal' ? 'Portal' : 'Desk'}</td><td class="r num">${row.users}</td>
-        <td><span class="ctl-line">${Switch({ on: row.opens_controls, ariaLabel: `Opens Controls for ${row.id}`, disabled: row.id === 'admin' || row.realm !== 'desk' || !isAdmin(ctx),
-          onChange: next => void setControls(row, next) })}${row.id === 'admin' ? html`<span class="muted ctl-small">Always</span>` : null}</span></td>
-        <td><span class="ctl-line">${Switch({ on: Boolean(row.customize_workspaces), ariaLabel: `Customize workspaces for ${row.id}`, disabled: row.id === 'admin' || row.realm !== 'desk' || !isAdmin(ctx),
-          onChange: next => void setWorkspaces(row, next) })}${row.id === 'admin' ? html`<span class="muted ctl-small">Always</span>` : null}</span></td>
-        <td><span class="ctl-line">${Switch({ on: Boolean(row.manage_sites), ariaLabel: `Manage sites for ${row.id}`, disabled: row.id === 'admin' || row.realm !== 'desk' || !isAdmin(ctx),
-          onChange: next => void setSites(row, next) })}${row.id === 'admin' ? html`<span class="muted ctl-small">Always</span>` : null}</span></td>
-        <td class="r ctl-nowrap"><a class="ctl-link" href=${ctx.router.href('permissions', {}, { role: row.id })}>Permissions ${Icon('arrow-right', { size: 'xs' })}</a>
-          ${row.kind === 'custom' && !row.declared && isAdmin(ctx) ? Button({ icon: 'trash-2', tip: `Delete ${row.id}`, size: 'small', variant: 'ghost', onClick: () => remove(row) }) : null}</td></tr>`)}</tbody></table></div>
-    ${Callout('info', 'info', html`Opening Controls is a separate right from any model permission. It never applies to portal roles, and admin always has it so the instance can't be locked out. Only admins change who opens Controls, manage roles and change admin accounts. From the server shell, <code>evlet controls grant &lt;instance&gt; &lt;user&gt;</code> restores access.`)}
-  </div>` as HTMLElement;
+  if (flag !== 'opens_controls' || !next) return void apply();
+  ask('Let this role open Controls?', html`People with <strong>${row.id}</strong> will be able to change users, roles, permissions and security on this instance.`, 'Allow', apply);
 }
 
-function newRole(ctx: ControlsContext) {
+/** Delete a custom role that no user has; its permission overrides go too. */
+export function removeRole(ctx: ControlsContext, row: RoleRow, after: () => void = () => {}) {
+  if (row.users) return ask('Role still in use', html`${row.users === 1 ? '1 user has' : `${row.users} users have`} the <strong>${row.id}</strong> role. Move them to another role first.`, 'OK', null);
+  ask(`Delete ${row.id}?`, "Its permission overrides are removed too. This can't be undone.", 'Delete role', async () => {
+    try { await ctx.api.deleteRole(row.id); await ctx.reload(); toast('Role deleted'); after(); }
+    catch (failure) { toast(message(failure), { tone: 'error' }); }
+  }, true);
+}
+
+export function newRole(ctx: ControlsContext, created: (id: string) => void = () => {}) {
   const id = cell(''), base = cell('editor'), realm = cell<'desk' | 'portal'>('desk'), description = cell(''), error = cell(''), busy = cell(false);
   const taken = () => ctx.state.peek().roles.some(role => role.id === id.peek().trim()) || ['controls', 'public'].includes(id.peek().trim());
   const create = async (close: () => void) => {
@@ -275,6 +250,7 @@ function newRole(ctx: ControlsContext) {
       close();
       await ctx.reload();
       toast(`Role ${value} created`);
+      created(value);
     } catch (failure) {
       error.set(failure instanceof ValidationError ? Object.values(failure.fields).join(' ') : message(failure));
     } finally { busy.set(false); }
@@ -290,7 +266,7 @@ function newRole(ctx: ControlsContext) {
         options: () => realm.get() === 'portal' ? [['portal', 'portal']] : [['editor', 'editor'], ['viewer', 'viewer']], onChange: value => base.set(value) }))}
       ${field("What it's for", 'ctl-r-desc', html`<input class="input" id="ctl-r-desc" placeholder="Warehouse team. Stock moves only." prop:value=${description}
         on:input=${(event: Event) => description.set((event.target as HTMLInputElement).value)}>`)}
-      <p class="muted ctl-small">${() => `The role gets ${base.get()}'s defaults on every model. Narrow it in Permissions.`}</p></div>`,
+      <p class="muted ctl-small">${() => `The role gets ${base.get()}'s defaults on every model. Narrow it in the permissions below.`}</p></div>`,
     footer: close => DialogFooter({ cancel: close, submit: { label: () => busy.get() ? 'Creating…' : 'Create role', disabled: busy, onClick: () => void create(close) } }),
   });
 }

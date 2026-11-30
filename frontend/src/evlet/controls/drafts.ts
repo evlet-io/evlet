@@ -135,6 +135,8 @@ export function settingText(key: string, value: unknown) {
   if (key === 'security.lockout') return `${value} attempts`;
   if (key === 'unsaved.server_days' || key === 'unsaved.browser_days') return `${value} days`;
   if (key === 'unsaved.entry_kb') return `${value} KB`;
+  if (value !== null && typeof value === 'object')
+    return Object.entries(value).map(([name, item]) => `${name}: ${typeof item === 'object' && item !== null ? JSON.stringify(item) : String(item)}`).join(', ') || 'none';
   return String(value);
 }
 

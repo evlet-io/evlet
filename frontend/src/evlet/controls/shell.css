@@ -1,0 +1,245 @@
+/* Controls (/controls): the shell and the few components Evlet has no counterpart for. Pages use the Evlet
+   stylesheet (.btn, .input, .search-field, .ph, .tabs, .dt, .pill, .chip, .check, .sw, .modal, .palette, .toasts)
+   and the panel classes shared with Settings (controls.css). Tokens only, from theme.css and styles.css. */
+
+.ev-controls body{background:var(--page-bg)}
+.ctl-skip{position:fixed;left:8px;top:-40px;z-index:90;background:var(--accent-solid);color:var(--accent-fg);padding:6px 10px;border-radius:var(--r)}
+.ctl-skip:focus{top:8px}
+.ctl-shell{display:grid;grid-template-columns:var(--sidebar-w) minmax(0,1fr);grid-template-rows:var(--topbar-h) minmax(0,1fr);height:100%;overflow:hidden}
+
+/* ---------- system strip ---------- */
+.ctl-strip{grid-column:1/-1;display:flex;align-items:center;gap:10px;padding:0 10px 0 14px;background:var(--ctl-shell-bg);color:var(--ctl-shell-fg);
+  border-bottom:1px solid var(--ctl-shell-line);font-size:12.5px;min-width:0;white-space:nowrap}
+.ctl-strip :focus-visible,.ctl-rail :focus-visible,.ctl-changebar :focus-visible{outline-color:var(--ctl-signal)}
+.ctl-mark{display:flex;align-items:center;gap:8px;font-weight:650;letter-spacing:-.01em;font-size:15px;padding-right:6px}
+.ctl-mark .mk{width:22px;height:22px;border-radius:5px;background:var(--ctl-signal);color:var(--ctl-shell-bg);display:grid;place-items:center;flex:none}
+.ctl-mark .mk svg{width:14px;height:14px;stroke-width:2.5}
+.ctl-mark small{font-family:var(--mono);font-size:11px;font-weight:400;color:var(--ctl-signal);letter-spacing:.04em;text-transform:uppercase}
+.ctl-vr{width:1px;height:20px;background:var(--ctl-shell-line);flex:none}
+.ctl-inst{display:flex;flex-direction:column;line-height:1.15;min-width:0}
+.ctl-inst b{font-weight:600;font-size:13px;overflow:hidden;text-overflow:ellipsis}
+.ctl-inst span{font-family:var(--mono);font-size:10.5px;color:var(--ctl-shell-fg-3);overflow:hidden;text-overflow:ellipsis}
+.ctl-idchip{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 4px 0 7px;border:1px solid var(--ctl-shell-line);background:var(--ctl-shell-bg-2);
+  border-radius:var(--r);font-family:var(--mono);font-size:11.5px;color:var(--ctl-shell-fg)}
+.ctl-idchip em{font-style:normal;color:var(--ctl-shell-fg-3);font-family:var(--font);font-size:11px}
+.ctl-idchip .cp{width:18px;height:18px;display:grid;place-items:center;border-radius:3px;color:var(--ctl-shell-fg-3)}
+.ctl-idchip .cp:hover{color:var(--ctl-shell-fg);background:var(--ctl-shell-hover)}
+.ctl-mode{height:20px;padding:0 7px;border-radius:3px;font-size:10.5px;font-weight:650;letter-spacing:.08em;text-transform:uppercase;display:inline-flex;align-items:center;gap:5px;border:1px solid currentColor;flex:none}
+.ctl-mode.prod{color:var(--ctl-shell-rose)}
+.ctl-mode.dev{color:var(--ctl-shell-amber)}
+.ctl-ver{font-family:var(--mono);font-size:11.5px;color:var(--ctl-shell-fg-2)}
+.ctl-health{display:inline-flex;align-items:center;gap:7px;height:28px;padding:0 10px;border-radius:var(--r);color:var(--ctl-shell-fg);border:1px solid var(--ctl-shell-line)}
+.ctl-health:hover{background:var(--ctl-shell-hover)}
+.ctl-health .n{font-family:var(--mono);font-size:11px;background:var(--ctl-shell-amber);color:var(--ctl-shell-bg);border-radius:3px;padding:0 5px;font-weight:600}
+.ctl-strip .grow{flex:1;min-width:8px}
+.ctl-kbtn{display:inline-flex;align-items:center;gap:8px;height:28px;padding:0 6px 0 10px;border-radius:var(--r);border:1px solid var(--ctl-shell-line);background:var(--ctl-shell-bg-2);color:var(--ctl-shell-fg-3);min-width:200px}
+.ctl-kbtn:hover{color:var(--ctl-shell-fg)}
+.ctl-kbtn span{flex:1;text-align:left}
+.ctl-kbtn kbd{background:var(--ctl-shell-hover);border-color:var(--ctl-shell-line);color:var(--ctl-shell-fg-2)}
+.ctl-sbtn{width:30px;height:30px;border-radius:var(--r);display:grid;place-items:center;color:var(--ctl-shell-fg-2);flex:none}
+.ctl-sbtn:hover{background:var(--ctl-shell-hover);color:var(--ctl-shell-fg)}
+.ctl-back{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:var(--r);color:var(--ctl-shell-fg-2);min-width:0}
+.ctl-back:hover{background:var(--ctl-shell-hover);color:var(--ctl-shell-fg)}
+.ctl-back span{overflow:hidden;text-overflow:ellipsis}
+.ctl-menu{display:none}
+.ctl-navscrim{display:none}
+.ctl-dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none;background:var(--fg-4)}
+.ctl-dot.ok{background:var(--ctl-ok)} .ctl-dot.warn{background:var(--ctl-warn)} .ctl-dot.err{background:var(--ctl-err)}
+.ctl-strip .ctl-dot.ok{background:var(--ctl-shell-green)}
+.ctl-strip .ctl-dot.warn{background:var(--ctl-shell-amber);box-shadow:0 0 0 3px color-mix(in srgb,var(--ctl-shell-amber) 25%,transparent)}
+
+/* ---------- section rail ---------- */
+.ctl-rail{background:var(--ctl-shell-bg);color:var(--ctl-shell-fg-2);border-right:1px solid var(--ctl-shell-line);display:flex;flex-direction:column;min-height:0}
+.ctl-rail nav{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:8px 8px 16px;scrollbar-width:thin;scrollbar-color:var(--ctl-shell-line) transparent}
+.ctl-rgroup{margin-top:14px}
+.ctl-rgroup:first-child{margin-top:4px}
+.ctl-rlabel{padding:0 8px 5px;font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ctl-shell-fg-3)}
+.ctl-ritem{display:flex;align-items:center;gap:9px;height:30px;padding:0 8px;border-radius:var(--r);width:100%;text-align:left;color:var(--ctl-shell-fg-2);position:relative;font-size:13px}
+.ctl-ritem:hover{background:var(--ctl-shell-hover);color:var(--ctl-shell-fg)}
+.ctl-ritem.on{background:var(--ctl-shell-on);color:var(--ctl-shell-fg);font-weight:550}
+.ctl-ritem.on::before{content:"";position:absolute;left:-8px;top:6px;bottom:6px;width:3px;border-radius:0 2px 2px 0;background:var(--ctl-signal)}
+.ctl-ritem.on svg{color:var(--ctl-signal)}
+.ctl-ritem .lbl{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ctl-ritem .cnt{font-family:var(--mono);font-size:11px;color:var(--ctl-shell-fg-3)}
+.ctl-ritem .cnt.warn{color:var(--ctl-shell-bg);background:var(--ctl-shell-amber);border-radius:3px;padding:0 5px;font-weight:600}
+/* The signed-in person: one avatar, its initials centred, the name and role truncated beside it. */
+.ctl-rail-foot{border-top:1px solid var(--ctl-shell-line);padding:10px 12px;display:flex;align-items:center;gap:9px;font-size:12px;min-width:0}
+.ctl-rail-foot .avatar{flex:none}
+.ctl-rail-foot>div{min-width:0;flex:1}
+.ctl-rail-foot>div>b,.ctl-rail-foot>div>span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctl-rail-foot>div>b{color:var(--ctl-shell-fg);font-weight:550}
+.ctl-rail-foot>div>span{color:var(--ctl-shell-fg-3)}
+.ctl-rail-foot .lock{flex:none;display:flex;gap:4px;align-items:center;font-family:var(--mono);font-size:10.5px;color:var(--ctl-shell-fg-3)}
+
+/* ---------- work area ---------- */
+.ctl-view{overflow:auto;min-height:0;background:var(--page-bg);position:relative}
+.ev-controls .ctl-page{padding:18px 24px 96px;max-width:1360px;margin:0 auto}
+.ctl-kicker{font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--fg-3);margin:0 0 6px;display:flex;gap:6px;align-items:center}
+.ctl-kicker b{color:var(--accent);font-weight:500}
+.ev-controls .ph{margin-bottom:14px}
+.ev-controls .ph-icon{background:var(--accent-soft);color:var(--accent)}
+.ev-controls .ph h1{font-size:19px;display:flex;align-items:center;gap:8px}
+.ev-controls .ph h1:focus{outline:none}
+.ctl-lede{color:var(--fg-3);margin:-8px 0 16px;max-width:760px;font-size:13px;line-height:1.5}
+.ctl-pagetabs{margin-bottom:14px}
+.ctl-cols{display:grid;gap:12px;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);align-items:start}
+.ctl-stats{display:grid;gap:12px;grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:12px}
+.ctl-stat{padding:12px 14px;display:flex;flex-direction:column;gap:6px;text-align:left;width:100%;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-card)}
+.ctl-stat:hover{background:var(--bg-subtle)}
+.ctl-stat .l{font-size:12px;color:var(--fg-3);display:flex;align-items:center;gap:6px}
+.ctl-stat .v{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.02em;display:flex;align-items:baseline;gap:8px}
+.ctl-stat .v small{font-size:12px;color:var(--fg-3);font-weight:450;letter-spacing:0}
+
+/* The shared panel classes (controls.css), denser and squarer here. */
+.ev-controls .ctl-card{border-radius:var(--r-card);box-shadow:none}
+.ev-controls .ctl-card-head{padding:10px 14px;min-height:44px}
+.ev-controls .ctl-card-head h2{font-size:13.5px;font-weight:600}
+.ev-controls .ctl-card h2{font-size:13.5px;font-weight:600}
+.ev-controls .ctl-card>.table-wrap{border:0;border-radius:0 0 var(--r-card) var(--r-card)}
+.ev-controls .table-wrap{border-radius:var(--r-card)}
+.ev-controls .ctl-stack{gap:12px}
+.ev-controls .ctl-grid{gap:12px}
+.ev-controls code{font-family:var(--mono);font-size:12px;background:var(--bg-muted);padding:1px 5px;border-radius:3px}
+.ev-controls pre code{background:none;padding:0}
+
+/* Denser Evlet tables: 36px rows, uppercase heads. */
+.ev-controls .dt td{height:var(--ctl-row-h)}
+.ev-controls .dt th{height:var(--ctl-head-h);font-size:11.5px;text-transform:uppercase;letter-spacing:.04em}
+.ev-controls .dt tbody tr{cursor:default}
+.ev-controls .dt tbody tr.ctl-click{cursor:pointer}
+.ev-controls .ctl-table td{padding-top:5px;padding-bottom:5px}
+.ev-controls .dt td .btn.sm{height:26px}
+.ev-controls .dt td.wrap{white-space:normal}
+.ev-controls .ctl-group td{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.05em;height:28px}
+
+/* Information callouts take the system accent. */
+.ev-controls .ctl-callout.info{background:var(--accent-soft)}
+
+/* Mono for ids, keys, hosts and releases. */
+.ctl-mono{font-family:var(--mono);font-size:12px}
+.ctl-tag.ov{background:var(--t-violet-bg);color:var(--t-violet)}
+.ctl-tag.app{background:var(--t-blue-bg);color:var(--t-blue)}
+.ctl-tag.def{background:var(--t-slate-bg);color:var(--t-slate)}
+.ctl-tag.dirty{background:var(--ctl-dirty-bg);color:var(--ctl-dirty)}
+
+/* key-value lists */
+.ctl-props{display:grid;grid-template-columns:max-content minmax(0,1fr) auto;gap:0 14px;margin:0;font-size:13px;padding:4px 14px}
+.ctl-props dt,.ctl-props dd{padding:7px 0;border-bottom:1px solid var(--divider);margin:0;display:flex;align-items:center;min-width:0}
+.ctl-props dt{color:var(--fg-3)}
+.ctl-props dd{overflow:hidden;text-overflow:ellipsis;overflow-wrap:anywhere}
+.ctl-props dd.act{justify-content:flex-end}
+.ctl-props>*:nth-last-child(-n+3){border-bottom:0}
+
+/* attention */
+.ctl-att{display:flex;align-items:flex-start;gap:12px;padding:11px 14px;border-bottom:1px solid var(--divider);width:100%;text-align:left}
+.ctl-att:last-child{border-bottom:0}
+.ctl-att:hover{background:var(--bg-subtle)}
+.ctl-att .sev{width:26px;height:26px;border-radius:var(--r);display:grid;place-items:center;flex:none}
+.ctl-att .t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.ctl-att .t b{font-weight:550}
+.ctl-att .t span{color:var(--fg-3);font-size:12.5px}
+.ctl-att .t code{align-self:flex-start;margin-top:4px;overflow-wrap:anywhere;white-space:normal}
+.ctl-att .where{font-size:12px;color:var(--accent);display:flex;align-items:center;gap:4px;white-space:nowrap;align-self:center}
+.ctl-health-list .ctl-dot{margin-right:8px}
+
+/* ---------- roles & permissions: the matrix stays custom ---------- */
+.ctl-roletabs{margin-bottom:12px}
+.ctl-roletabs .ctl-dot{width:7px;height:7px}
+.ctl-rolehead{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--divider)}
+.ctl-rolehead strong{font-size:14px}
+.ctl-rolehead .grow{flex:1;min-width:8px}
+.ctl-rolehead .search-field .input{width:220px}
+.ctl-flags{display:flex;gap:18px;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--divider);background:var(--bg-subtle)}
+.ctl-flag{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--fg-2)}
+.ctl-flag .muted{font-size:12px}
+table.ctl-matrix th.c,table.ctl-matrix td.c{text-align:center;width:72px;min-width:64px;padding:0 6px}
+table.ctl-matrix td.c .check{margin:0 auto}
+table.ctl-matrix td.c.dirty{background:var(--ctl-dirty-bg);box-shadow:inset 0 -2px 0 var(--ctl-dirty)}
+table.ctl-matrix tbody tr:hover td.c.dirty{background:var(--ctl-dirty-bg)}
+table.ctl-matrix td.c .check:disabled{opacity:.35;cursor:not-allowed}
+table.ctl-matrix .mname{font-family:var(--mono);font-size:12.5px;font-weight:500}
+table.ctl-matrix .acts{display:block;color:var(--fg-3);font-size:11.5px}
+table.ctl-matrix .rule{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 7px;border-radius:3px;border:1px dashed var(--border-strong);color:var(--fg-2);font-size:12px;white-space:nowrap}
+table.ctl-matrix .rule.on{border-style:solid;border-color:var(--accent-ring);background:var(--accent-soft);color:var(--accent)}
+table.ctl-matrix .rule:hover:not(:disabled){border-color:var(--accent)}
+table.ctl-matrix .rule:disabled{opacity:.6;cursor:default}
+.ctl-mlegend{display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--fg-3);padding:10px 14px;border-top:1px solid var(--divider)}
+.ctl-mlegend span{display:inline-flex;align-items:center;gap:6px}
+.ctl-mlegend i{width:10px;height:10px;border-radius:2px;display:inline-block;background:var(--ctl-dirty-bg);box-shadow:inset 0 -2px 0 var(--ctl-dirty)}
+
+/* ---------- change bar: on the shell's graphite, so it reads as a system action ---------- */
+.ctl-changebar{position:fixed;bottom:16px;left:calc(var(--sidebar-w) + 24px);right:24px;display:flex;align-items:center;gap:10px;padding:8px 8px 8px 14px;
+  background:var(--ctl-shell-bg);color:var(--ctl-shell-fg);border:1px solid var(--ctl-shell-line);border-radius:var(--r-card);box-shadow:var(--shadow-lg);z-index:20}
+.ctl-changebar .ctl-dot{background:var(--ctl-shell-amber)}
+.ctl-changebar .m{color:var(--ctl-shell-fg-3);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ctl-changebar .grow{flex:1}
+.ctl-changebar .btn:not(.primary){background:transparent;border-color:var(--ctl-shell-line);color:var(--ctl-shell-fg);box-shadow:none}
+.ctl-changebar .btn:not(.primary):hover{background:var(--ctl-shell-hover)}
+.ev-controls .toasts{bottom:80px}
+
+/* diff */
+.ctl-diff{display:flex;flex-wrap:wrap;gap:4px 8px;font-family:var(--mono);font-size:12px;align-items:center}
+.ctl-diff del{background:var(--t-rose-bg);color:var(--t-rose);text-decoration:line-through;padding:1px 5px;border-radius:3px;overflow-wrap:anywhere}
+.ctl-diff ins{background:var(--t-green-bg);color:var(--t-green);text-decoration:none;padding:1px 5px;border-radius:3px;overflow-wrap:anywhere}
+.ctl-pre{font-family:var(--mono);font-size:12px;background:var(--bg-subtle);border:1px solid var(--border);border-radius:var(--r);padding:10px 12px;margin:0;white-space:pre-wrap;color:var(--fg-2);overflow-wrap:anywhere}
+
+/* settings list */
+.ctl-set{display:grid;grid-template-columns:minmax(0,1fr) minmax(160px,auto);gap:6px 20px;padding:10px 14px;border-bottom:1px solid var(--divider);align-items:center}
+.ctl-set:last-child{border-bottom:0}
+.ctl-set .n{display:flex;flex-direction:column;gap:3px;min-width:0}
+.ctl-set .n b{font-weight:550;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ctl-set .n code{align-self:flex-start;font-size:11px}
+.ctl-set .v{display:flex;align-items:center;gap:8px;justify-content:flex-end;flex-wrap:wrap;min-width:0}
+.ctl-set.dirty{background:color-mix(in srgb,var(--ctl-dirty-bg) 60%,transparent);box-shadow:inset 3px 0 0 var(--ctl-dirty)}
+
+/* sites */
+.ctl-split2{display:grid;grid-template-columns:minmax(220px,300px) minmax(0,1fr);gap:12px;align-items:start}
+.ctl-site{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--divider);text-align:left;width:100%}
+.ctl-site:last-child{border-bottom:0}
+.ctl-site:hover{background:var(--bg-subtle)}
+.ctl-site.on{background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--accent)}
+.ctl-site .t{flex:1;min-width:0;display:flex;flex-direction:column}
+.ctl-site .t span{font-size:12px;color:var(--fg-3);font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* jump list on Evlet's palette */
+.ev-controls .pal-it .ic{background:var(--accent-soft);color:var(--accent)}
+.pal-it .grp{font-family:var(--mono);font-size:11px;color:var(--fg-3);text-transform:uppercase;letter-spacing:.04em}
+
+/* ---------- narrow and phone ---------- */
+@media (max-width:1180px){
+  .ctl-hide-md{display:none!important}
+  .ctl-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ctl-cols,.ctl-split2{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:760px){
+  .ctl-shell{grid-template-columns:minmax(0,1fr)}
+  .ctl-rail{position:fixed;left:0;top:var(--topbar-h);bottom:0;width:min(300px,86vw);z-index:55;transform:translateX(-102%);transition:transform .2s ease;
+    padding-left:env(safe-area-inset-left,0px)}
+  .ctl-shell.nav-open .ctl-rail{transform:none;box-shadow:var(--shadow-lg)}
+  .ctl-shell:not(.nav-open) .ctl-rail{visibility:hidden;transition:transform .2s ease,visibility 0s .2s}
+  .ctl-rail-foot{padding-bottom:max(10px,env(safe-area-inset-bottom,0px))}
+  .ctl-navscrim{position:fixed;inset:var(--topbar-h) 0 0 0;background:var(--overlay);z-index:54}
+  .ctl-shell.nav-open .ctl-navscrim{display:block}
+  .ctl-menu{display:grid}
+  .ctl-hide-sm{display:none!important}
+  .ctl-kbtn{min-width:0;padding:0;width:30px;justify-content:center;border:0;background:none}
+  .ctl-kbtn span,.ctl-kbtn kbd{display:none}
+  .ctl-strip{gap:6px;padding:0 6px}
+  .ctl-mark small,.ctl-mark b{display:none}
+  .ctl-mode{font-size:9.5px;padding:0 5px}
+  .ctl-inst span{display:none}
+  .ctl-inst b{max-width:110px}
+  .ev-controls .ctl-page{padding:12px 12px 96px}
+  .ctl-stats{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .ctl-set{grid-template-columns:minmax(0,1fr)}
+  .ctl-set .v{justify-content:flex-start}
+  .ctl-att{flex-wrap:wrap}
+  .ctl-att .where{margin-left:38px}
+  .ctl-changebar{left:12px;right:12px;bottom:12px;flex-wrap:wrap}
+  .ctl-changebar .m{display:none}
+  .ev-controls .search-field{flex:1;min-width:0}
+  .ctl-rolehead .search-field{flex-basis:100%}
+  .ctl-rolehead .search-field .input{width:100%}
+  .ev-controls .search-field .input{width:100%}
+  .ctl-props{grid-template-columns:minmax(0,max-content) minmax(0,1fr) auto}
+}

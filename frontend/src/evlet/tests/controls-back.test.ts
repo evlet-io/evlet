@@ -36,7 +36,7 @@ function openControls(apps: unknown[] = []) {
   running.push(() => { dispose(); stop(); host.remove(); });
   return { host, router };
 }
-const backLink = (host: Element) => host.querySelector<HTMLAnchorElement>('.ctl-side > .ctl-side-head > a.ctl-back');
+const backLink = (host: Element) => host.querySelector<HTMLAnchorElement>('.ctl-strip > a.ctl-back');
 
 describe('the remembered app page', () => {
   it('keeps the last app path per person and falls back to the start page', () => {
@@ -66,16 +66,16 @@ describe('the remembered app page', () => {
 });
 
 describe('Back to app in Controls', () => {
-  it('sits in the fixed sidebar head and goes to the start page when no app page is known', async () => {
+  it('ends the system strip and goes to the start page when no app page is known', async () => {
     const { host } = openControls();
     await until(() => expect(backLink(host)).not.toBeNull());
     const link = backLink(host)!;
     expect(link.getAttribute('href')).toBe('/');
     expect(text(link)).toBe('Back to app');
     expect(link.querySelector('svg, .icon, [data-icon]')).not.toBeNull();
-    // Head first, above the brand; the nav keeps scrolling alone.
-    expect(link.parentElement!.firstElementChild).toBe(link);
-    expect([...host.querySelector('.ctl-side')!.children].map(child => child.className)).toEqual(['ctl-side-head', 'ctl-nav', 'ctl-side-foot']);
+    // Last in the strip, the way out; at phone width only its arrow shows, so it keeps a title.
+    expect(link.parentElement!.lastElementChild).toBe(link);
+    expect(link.title).toBe('Back to app');
   });
 
   it('goes to the last app page and names the app', async () => {
