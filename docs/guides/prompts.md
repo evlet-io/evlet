@@ -237,7 +237,7 @@ record's JSON detail carries it, like a report row.
 
 ## The demo: Quotation and Customer Order
 
-`tests/test_prompts.py` builds the flow end to end. A **Quotation** (lines with `qty`, `rate`, `amount`, a
+`tests/records/test_prompts.py` builds the flow end to end. A **Quotation** (lines with `qty`, `rate`, `amount`, a
 `confirmed_qty` that is `versioned=False` and read only, and a virtual `open_qty`) moves through draft,
 revision, submitted, partial, confirmed, terminated and cancelled. Its system rules `part`, `full`,
 `reopen_part` and `reopen_all` (`by=()`) are never buttons. **Confirm** returns `ConfirmQuotation`; its

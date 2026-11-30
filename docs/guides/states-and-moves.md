@@ -224,7 +224,7 @@ After sign-in, Docs, State display (`/docs/states`) shows each of these live: th
 bar, `show="none"`, step colours and final steps, the lock banners, the `_version` marker, an
 approval waiting at a level, the primary move against the others and a move's dialog. They are
 the record page's own pieces on sample schemas, next to the Python that declares them;
-`tests/test_docs_state_snippets.py` runs that Python. Records do not draw `_version` or an
+`tests/web/test_docs_snippets.py` runs that Python. Records do not draw `_version` or an
 approval's `pending` text yet, so those two are drawn as status badges for judging.
 
 ### Meta.status

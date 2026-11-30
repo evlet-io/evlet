@@ -134,7 +134,7 @@ holding the database for `--step` seconds, while six threads save one record eve
 | 1.0 s | 0.4.3 | 9,660 | 0 | 0.5 ms | 1.4 ms | 1,014 ms | 40.3 s |
 
 A step that holds the file for a second still makes a save that arrives during it wait up to a
-second: keep job steps short. `tests/test_sqlite_files.py` checks both cases in a shorter form.
+second: keep job steps short. `tests/data/test_sqlite_files.py` checks both cases in a shorter form.
 
 One record read with `database.get` and one update with `database.update`, 500 times each on one
 thread: 0.4.2 took 680 µs and 957 µs; 0.4.3 takes 67 µs and 164 µs, since it no longer opens a

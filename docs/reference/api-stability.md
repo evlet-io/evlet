@@ -45,7 +45,7 @@ details.
 
 The contract covers each name and the arguments it takes: their names, order, whether they are
 keyword-only, and their defaults. The behaviour each guide documents is public too.
-`tests/test_public_api.py` pins the names and signatures, so CI fails on any change that was not
+`tests/guards/test_public_api.py` pins the names and signatures, so CI fails on any change that was not
 made on purpose.
 
 `State.Level` and `self_approve=` are declared but not public until approval levels land.
@@ -104,7 +104,7 @@ Names that look alike but were kept, because each one's page tells them apart:
 2. Regenerate the snapshot:
 
    ```bash
-   .venv/bin/python tests/test_public_api.py
+   .venv/bin/python tests/guards/test_public_api.py
    ```
 
 3. Review the diff of `tests/fixtures/public-api.json`, and add a `CHANGELOG.md` entry.

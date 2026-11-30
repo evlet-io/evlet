@@ -28,7 +28,7 @@ against that same contract. Do not infer a new API from a browser mock.
 
 `src/evlet/tests/api-fixture.json` and `screens-fixture.json` hold responses
 recorded from the real ASGI routes; the tests replay them and
-`tests/test_ui_contracts.py` checks them against fresh responses. Regenerate
+`tests/web/test_recorded_contracts.py` checks them against fresh responses. Regenerate
 intentional updates from the repo root with
 `.venv/bin/python -m scripts.generate_ui_framework_fixtures`, then inspect the diff.
 `src/evlet/tests/finite-fixtures.json` comes from `scripts/generate_finite_fixtures.py`.
@@ -36,5 +36,5 @@ A failing fixture is evidence of a contract change, not a reason to regenerate i
 without review.
 
 Run `npm test` and `npm run build` here. For shared contract changes, also run
-`.venv/bin/python -m pytest tests/test_ui_contracts.py tests/test_ui.py` from the
+`.venv/bin/python -m pytest tests/web/test_recorded_contracts.py tests/web/test_static_serving.py` from the
 repo root.

@@ -19,7 +19,7 @@ never bypass account, tenant, row, field, or action checks.
   components consume a neutral schema and never appear in Python model definitions.
 - Prefer the standard library. Justify every dependency. No mandatory Redis,
   Docker, external database, ORM, or background worker.
-- Place every new module in a package layer (`docs/internal/package-layers.md`, `tests/test_layers.py`);
+- Place every new module in a package layer (`docs/internal/package-layers.md`, `tests/guards/test_layers.py`);
   never import from a higher layer.
 - Keep public APIs explicit, small, and readable. Use snake_case in Python,
   PascalCase for model and UI component names. Do not create unused modules.
@@ -30,7 +30,7 @@ never bypass account, tenant, row, field, or action checks.
 - New framework code reads and writes the database through the query builder (`evlet/qb.py`,
   `connection.run(...)`) and the connection's schema methods, never raw SQL text. SQL lives only
   in the dialect (`evlet/sqlite.py`, `evlet/writes.py`, `Database` in `evlet/database.py`), and
-  no module outside it may ask which database it runs on. `tests/test_query_builder_boundary.py`
+  no module outside it may ask which database it runs on. `tests/guards/test_query_builder_boundary.py`
   fails on SQL text outside the dialect; a condition the builder cannot express is a missing builder
   function, added to `qb.py` and the dialect with a conformance test.
 - Parameterize SQL values and validate SQL identifiers. Validate on the backend.

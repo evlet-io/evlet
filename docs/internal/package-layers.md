@@ -1,7 +1,7 @@
 # Package layers
 
 The modules in `evlet/` form eight layers, lowest first. A module imports only from its own
-layer or a layer below it. `tests/test_layers.py` holds the map and fails on an import that
+layer or a layer below it. `tests/guards/test_layers.py` holds the map and fails on an import that
 points upward; every module must be in the map.
 
 | # | Layer | Purpose | Modules |

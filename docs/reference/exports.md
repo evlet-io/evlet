@@ -2,7 +2,7 @@
 
 Every public Python name is exported from `evlet`; import it from there, not from the module
 that defines it. This page lists each one with the page that documents it.
-`tests/test_public_api.py` pins the list and every signature ([API stability](api-stability.md)).
+`tests/guards/test_public_api.py` pins the list and every signature ([API stability](api-stability.md)).
 App test helpers are imported from `evlet.testing` instead ([testing an app](../guides/testing-an-app.md)).
 
 ## Models and fields

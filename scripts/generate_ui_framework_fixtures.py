@@ -2,7 +2,7 @@
 
 Writes frontend/src/evlet/tests/api-fixture.json and screens-fixture.json. The API client, record
 store and screen tests replay these responses through a fetch stub, so they consume the shapes the
-backend really sends. tests/test_ui_contracts.py records them again and compares.
+backend really sends. tests/web/test_recorded_contracts.py records them again and compares.
 Run from the repository root: .venv/bin/python -m scripts.generate_ui_framework_fixtures
 """
 

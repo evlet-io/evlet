@@ -276,7 +276,7 @@ core requires it:
 
 ```bash
 .venv/bin/python -m pip install --require-hashes -r requirements-mcp.lock
-.venv/bin/python -m pytest tests/test_discovery.py tests/test_connector.py tests/test_mcp_sdk.py tests/test_cli.py
+.venv/bin/python -m pytest tests/ai
 .venv/bin/python scripts/smoke_tenants.py --frontend
 ```
 

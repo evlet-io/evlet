@@ -199,7 +199,7 @@ socket):
 .venv/bin/python scripts/benchmark_lines.py
 ```
 
-`tests/test_lines.py` counts statements with `sqlite3` trace callbacks and asserts upper
+`tests/records/test_large_documents.py` counts statements with `sqlite3` trace callbacks and asserts upper
 bounds: 12 for a detail of 1,000 rows and 10 for one of 100 rows with 9 nested rows each, 35 for a
 title-only PATCH, and 37 for a one-row change set. A detail costs one statement to name who created
 and last changed the record ([Record times](../reference/models.md#record-times)), once per request.
@@ -217,7 +217,7 @@ without it each level scans the table.
 Each statement that applies the scope recomputes the team, so its cost grows with the team
 size. A list page applies it to the page, the count and one batched Link check per target
 model (list pages serialize their rows in one batch). A single-record check (detail, write,
-action, attachment) also computes the whole team. `tests/test_hierarchy_scopes.py` asserts the
+action, attachment) also computes the whole team. `tests/access/test_team_scopes.py` asserts the
 SQLite plan.
 
 Reproduce from the checkout (a temporary SQLite file, authenticated ASGI requests, no socket):

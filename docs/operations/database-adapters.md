@@ -30,7 +30,7 @@ same guarantee with its own statement timeout. A bounded count is plain builder:
 `qb.select(qb.from_query(query.limit(cap), 'counted'), qb.count())` (`evlet.database.capped_count`).
 
 Framework modules outside the dialect never write SQL text and never ask which database they
-run on. A test, `tests/test_query_builder_boundary.py`, enforces this: it fails on a string that
+run on. A test, `tests/guards/test_query_builder_boundary.py`, enforces this: it fails on a string that
 reads as an SQL statement, or an `execute()` call given text, anywhere outside the dialect.
 
 ## The query builder
@@ -170,7 +170,7 @@ integer column, never as a floating point number.
 
 ## Checking a dialect: the conformance tests
 
-`tests/test_database_adapter.py` is the checklist. Each test uses only the query builder, the
+`tests/data/test_dialect_conformance.py` is the checklist. Each test uses only the query builder, the
 connection interface and `Database` transactions:
 
 - every statement and condition of the query builder returns the same rows: comparisons,
@@ -190,7 +190,7 @@ connection interface and `Database` transactions:
 To check a new dialect, point the `adapter_database` fixture at its `Database` and run:
 
 ```sh
-.venv/bin/python -m pytest tests/test_database_adapter.py
+.venv/bin/python -m pytest tests/data/test_dialect_conformance.py
 ```
 
 Then run the whole suite against it. The other tests build `Database` in `tests/conftest.py`
@@ -203,7 +203,7 @@ instance is. They open them with the file tools in `evlet/writes.py` (`read_file
 `file_transaction`, `copy_set`, `copy_file`, `snapshot_set`, `check_file`, `settle`) and run query
 builder statements on the connection they get.
 
-`tests/test_query_builder_boundary.py` fails on SQL text anywhere outside the dialect, so new
+`tests/guards/test_query_builder_boundary.py` fails on SQL text anywhere outside the dialect, so new
 framework code uses the query builder from the start.
 
 A dialect for a server database would not change the instance tools: an instance is a set of

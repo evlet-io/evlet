@@ -428,7 +428,7 @@ The tests in `frontend/src/evlet/tests/` run in jsdom with `npm test`. API and r
 tests replay responses recorded from the real ASGI routes in `api-fixture.json`, and the
 screen tests also those in `screens-fixture.json` (regenerate both with
 `.venv/bin/python -m scripts.generate_ui_framework_fixtures` and review the
-diff; `tests/test_ui_contracts.py` records both again and compares). The finite engine and the
+diff; `tests/web/test_recorded_contracts.py` records both again and compares). The finite engine and the
 record store replay the shared finite-v1 scenarios (`finite-fixtures.json`).
 `npm run bench:ui` measures the budgets; see "UI framework" in
 [Performance and limits](../operations/performance.md).

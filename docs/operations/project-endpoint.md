@@ -178,7 +178,7 @@ its database or its `/api`:
   its SHA-256 in `instances/<instance>/control.key`. Both are 0600. The endpoint makes them before it starts the
   instance; an instance without `control.key` (a project without an endpoint) has no management channel.
 - The token authenticates these routes only. It is no session, API key or OAuth token: `/api/*`, `/_/mcp`, Controls
-  and every other route answer as they do without it (`tests/test_project_mcp.py` walks every route).
+  and every other route answer as they do without it (`tests/cli/test_management_channel.py` walks every route).
 - It never reads or writes records. Writes are audited on the instance with the actor `project`.
 
 | Route | What |

@@ -138,7 +138,7 @@ operations, authentication, permissions, storage and jobs remain with their exis
 services.
 
 Recorded contracts, each compared with fresh authenticated ASGI responses by
-`tests/test_ui_contracts.py`:
+`tests/web/test_recorded_contracts.py`:
 
 - `frontend/src/evlet/tests/api-fixture.json` and `screens-fixture.json`: the responses
   the browser tests replay (generator `scripts/generate_ui_framework_fixtures.py`).
@@ -152,7 +152,7 @@ database. For an intentional contract change, run from the repository root:
 ```sh
 .venv/bin/python -m scripts.generate_ui_framework_fixtures
 .venv/bin/python -m scripts.generate_ui_fixtures
-.venv/bin/python -m pytest tests/test_ui_contracts.py tests/test_ui.py
+.venv/bin/python -m pytest tests/web/test_recorded_contracts.py tests/web/test_static_serving.py
 npm --prefix frontend test
 ```
 
