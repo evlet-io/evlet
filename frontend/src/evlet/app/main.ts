@@ -5,6 +5,8 @@
 // (evlet.html) is a development page and is not part of the build.
 
 import '../ui/styles.css';
+// Rich text's styles come before the screens' (which restyle .rt-view), as when they shared a chunk with the portal.
+import '../richtext/richtext.css';
 import './screens.css';
 import { mount } from '../dom';
 import { App } from './app';
