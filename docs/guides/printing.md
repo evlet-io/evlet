@@ -41,6 +41,9 @@ class TaxInvoicePrint(PrintDesign):
 app = Application(database, auth=auth, prints=[TaxInvoicePrint])
 ```
 
+An app passes its designs as `AppDefinition(prints=(TaxInvoicePrint,))`; a flat app declares them in `prints.py`
+([App layout](../reference/app-layout.md)).
+
 A design sets `model` (document data) or `report` (report data), never both. Designs are checked
 when the application starts: tables, columns and fields must exist, a child table prints with its
 document, and each model or report has at most one `default` design. The design's identity in

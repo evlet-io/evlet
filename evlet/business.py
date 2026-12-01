@@ -171,7 +171,10 @@ class Business:
         for action in actions:
             self.registry.name_for(action.model)
             identifier(action.name)
-            if not callable(action.handler) or not action.label or set(action.roles) - set(self.policy.roles) or (action.model, action.name) in self.actions:
+            if set(action.roles) - set(self.policy.roles):
+                raise ValueError(f'Action {action.model.__name__}.{action.name} names roles no app declares: '
+                                 + ', '.join(sorted(set(action.roles) - set(self.policy.roles))))
+            if not callable(action.handler) or not action.label or (action.model, action.name) in self.actions:
                 raise ValueError('Invalid or duplicate action')
             self.actions[action.model, action.name] = action
         for child in children:

@@ -6,8 +6,9 @@ and do not apply them.
 
 ## Rules on the model
 
-A flat app's models deny every role they do not name. The starter declares its rules on the
-class:
+A flat app's models deny every role they do not name. Besides `admin`, `editor` and `viewer`, a model may
+name `portal`, `public` and any role the app declares in `roles.py`; a custom role a model leaves out gets its base
+role's rule. The starter declares its rules on the class:
 
 ```python
 from evlet import Model, Rule, Text

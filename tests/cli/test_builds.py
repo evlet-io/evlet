@@ -19,6 +19,7 @@ from evlet.cli.install import install
 from evlet.instances import activate_generation, load_definitions, load_runtime
 from evlet.packages import Package, read_package, resolve_packages
 from support import PASSWORD, ROOT, client, http
+from support_cli import forget
 
 
 @pytest.fixture
@@ -471,3 +472,95 @@ def test_the_reference_app_full_public_flow(amendment):
         assert sorted(pool.map(plan_one, prompts)) == [200, 422]
     assert c('GET', '/api/workorder')[1]['total'] == 2
     app.database.close()
+
+
+# ---------- flat app declarations ----------
+
+FLAT_DECLARATIONS = {
+    'roles.py': "roles = {'pm': 'editor', 'client': 'portal'}\n",
+    'models/item.py': (
+        'from evlet import Model, Rule, Text, action\n\n\n'
+        'class NotesItem(Model):\n'
+        "    permissions = {'admin': Rule(('read', 'create', 'update', 'delete')), 'editor': Rule(('read',)),\n"
+        "                   'pm': Rule(('read', 'create', 'update')), 'portal': Rule(('read',), read_fields=('title',))}\n"
+        '    title = Text(required=True)\n\n'
+        "    @action(roles=('pm',))\n"
+        '    def close(self):\n'
+        '        return None\n'),
+    'frontends.py': ('from evlet import ApiScope, Frontend\n'
+                     "from .models.item import NotesItem\n\n"
+                     "SITE = Frontend('notes_site', kind='static', dist='site', path='/notes-site', title='Notes site', api=('notes.notes_api',))\n"
+                     "SCOPE = ApiScope('notes_api', models=(NotesItem,))\n"),
+    'reports/notes.py': ('from evlet import Column, Report\n\n\n'
+                         'class NotesCount(Report):\n'
+                         "    roles = ('admin', 'pm')\n"
+                         "    columns = (Column('count', type='integer'),)\n\n"
+                         '    def run(self):\n'
+                         "        return [{'count': 0}]\n"),
+    'site/index.html': '<!doctype html><title>Notes</title>\n',
+    'connectors.py': "from evlet import Connector\n\nHOOK = Connector('notes_hook', title='Notes hook')\n",
+    'prints.py': ('from evlet import PrintDesign\n'
+                  'from evlet.printing import Fields\n'
+                  'from .models.item import NotesItem\n\n\n'
+                  'class NotePrint(PrintDesign):\n'
+                  '    model = NotesItem\n'
+                  "    title = 'Note'\n"
+                  "    main = (Fields('title'),)\n"),
+}
+
+
+def flat_app_with_declarations(root, **changes):
+    path = create_app(root, 'notes')
+    for name, text in {**FLAT_DECLARATIONS, **changes}.items():
+        (path / name).parent.mkdir(parents=True, exist_ok=True)
+        (path / name).write_text(text)
+    create_instance(root, 'acme')
+    install(root, 'acme', app_name='notes', trust=True)
+    return path
+
+
+def test_flat_app_declares_roles_frontends_scopes_connectors_and_prints(bare):
+    flat_app_with_declarations(bare)
+    app = load_runtime(bare, 'acme', development=True)
+    app.initialize()
+    try:
+        _check_declarations(app)
+    finally:
+        app.database.close()
+
+
+def _check_declarations(app):
+    from evlet.permissions import Rule as PermissionRule
+    business = app.business
+    model = business.registry.models['notesitem']
+    assert {role: business.policy.roles[role] for role in ('pm', 'client')} == {'pm': 'editor', 'client': 'portal'}
+    assert business.policy.rules['pm', model].operations == ('read', 'create', 'update')
+    assert business.policy.rules['portal', model] == PermissionRule(('read',), read_fields=('title',))
+    # A custom role the model leaves out gets its base role's rule; nothing more.
+    assert business.policy.rules['client', model] == business.policy.rules['portal', model]
+    assert business.actions[model, 'close'].roles == ('pm',)
+    assert business.forms.reports['notes.NotesCount'].roles == ('admin', 'pm')
+    # The site's API scope resolved, so it was discovered: the routes refuse a frontend naming an unknown scope.
+    assert [(identity, frontend.api) for identity, frontend in app.routes.frontends()] == [('notes.notes_site', ('notes.notes_api',))]
+    # The static frontend serves the site folder inside the app, from the build's copy of it.
+    status, body, _ = http(app, 'GET', '/notes-site/')
+    assert status == 200 and b'<title>Notes</title>' in body
+    assert 'notes_hook' in business.connectors.declared
+    assert list(business.prints.designs) == ['NotePrint']
+
+
+def test_flat_app_roles_no_app_declares_stop_the_build(bare):
+    # A model, an action or a report that names an undeclared role stops the build and names it.
+    def rebuild(name, text, match):
+        forget('notes')
+        shutil.rmtree(bare / 'apps/notes', ignore_errors=True)
+        shutil.rmtree(bare / 'instances/acme', ignore_errors=True)
+        with pytest.raises(ValueError, match=match):
+            flat_app_with_declarations(bare, **{name: text})
+    bad_permission = FLAT_DECLARATIONS['models/item.py'].replace("'pm': Rule", "'pmm': Rule")
+    rebuild('models/item.py', bad_permission, r"Unknown permission role 'pmm' in notes.NotesItem: declare it in notes/roles.py")
+    ghost_action = FLAT_DECLARATIONS['models/item.py'].replace("@action(roles=('pm',))", "@action(roles=('ghost',))")
+    rebuild('models/item.py', ghost_action, 'Action NotesItem.close names roles no app declares: ghost')
+    # A report is a desk page: a portal-based role is refused like an undeclared one.
+    portal_report = FLAT_DECLARATIONS['reports/notes.py'].replace("('admin', 'pm')", "('admin', 'client')")
+    rebuild('reports/notes.py', portal_report, 'Report notes.NotesCount names roles no app declares as desk roles: client')

@@ -254,7 +254,7 @@ def test_the_endpoint_pushes_both_instances_follows_a_host_and_answers_the_one_a
     assert hosts == {acme: ['erp.acme.com', 'www.erp.acme.com'], beta: ['beta.example.com']}
     policy = fake.object(f'evlet-{project_id}-tls')
     assert policy['on_demand'] and policy['subjects'] == ['beta.example.com', 'erp.acme.com', 'www.erp.acme.com']
-    assert runtime.caddy.status()['state'] == 'ok' and runtime.caddy.status()['hosts'] == 3
+    until(lambda: runtime.caddy.status()['state'] == 'ok' and runtime.caddy.status()['hosts'] == 3)
     # Caddy's own route for the endpoint's site is still there, after Evlet's.
     assert fake.config['apps']['http']['servers']['srv0']['routes'][1]['match'] == [{'host': [ENDPOINT_HOST]}]
     # The one ask: the endpoint's host and every host of every instance; nothing else, nor the pending host.
@@ -285,4 +285,4 @@ def test_the_endpoint_pushes_both_instances_follows_a_host_and_answers_the_one_a
     assert ask('erp.acme.com') == 200 and 'shop.acme.com' in routed(fake, project_id)[acme]
     fake.refusing = False
     until(lambda: 'shop.acme.com' not in routed(fake, project_id)[acme])
-    assert runtime.caddy.status()['state'] == 'ok'
+    until(lambda: runtime.caddy.status()['state'] == 'ok')
