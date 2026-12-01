@@ -1,9 +1,7 @@
 // RichTextEditor: Evlet's own rich text editor (docs/internal/rich-text.md).
 //
-// The surface is contenteditable, but the browser never edits it on its own: every beforeinput is
-// cancelled and applied to the model (model.ts, ops.ts), which then renders. During IME composition,
-// and for the input events phone keyboards do not let us cancel, the browser edits the text node; the
-// editor then reads the changed block back, applies the difference to the model and renders again.
+// Every beforeinput is cancelled and applied to the model (model.ts, ops.ts), which then renders. During IME
+// composition and for uncancellable phone input the browser edits the DOM, and the changed block is read back.
 
 import './richtext.css';
 import { html, listen } from '../dom';
@@ -44,8 +42,7 @@ export interface RichTextProps {
   images?: ImageSource;
   /** People to mention with @ (the activity composer). Without it, @ is just text. */
   mentions?: MentionSource;
-  /** Which formatting buttons show: 'full' (the default) or 'compact', a slim row of bold, italic, bulleted list,
-   * link and, with mentions, Mention. Keys and typed shortcuts work either way. */
+  /** Which formatting buttons show: 'full' (the default) or 'compact'. Keys and typed shortcuts work either way. */
   toolbar?: 'full' | 'compact';
 }
 
@@ -427,8 +424,7 @@ export function RichTextEditor(props: RichTextProps): RichTextEditor {
   type ImageBlock = Extract<Block, { type: 'image' }>;
   const pending = (token: string): ImageBlock => ({ type: 'image', attachment: `pending:${token}`, alt: '', caption: '', size: 'rt-md', content: [] });
 
-  /** Images pasted from an editor: the same record keeps its reference; another record's image is
-   * uploaded again here (never a cross-record reference); an image of unknown origin is left out. */
+  /** Pasted images: the same record's keep their reference, another record's are uploaded again, unknown ones drop. */
   function copiedImages(blocks: Block[]): Block[] {
     const source = props.images;
     return blocks.flatMap(block => {
@@ -711,8 +707,7 @@ export function RichTextEditor(props: RichTextProps): RichTextEditor {
 
   function syncSelectionFromState() { if (document.activeElement !== surface) surface.focus({ preventScroll: true }); writeSelection(); }
 
-  // The floating selection toolbar (desktop): a few marks right above selected text. Mouse only; the
-  // main toolbar has the same buttons for the keyboard.
+  // The floating selection toolbar (desktop, mouse only); the main toolbar has the same buttons.
   const quick = (icon: string, label: string, run: (button: HTMLElement) => void, pressed?: () => string | null) => html`<button type="button" class="rt-tool" tabindex="-1"
     aria-label=${label} aria-pressed=${pressed ?? null} on:mousedown=${(event: MouseEvent) => event.preventDefault()}
     on:click=${(event: MouseEvent) => run(event.currentTarget as HTMLElement)}>${Icon(icon, { size: 'sm' })}</button>` as HTMLElement;
@@ -750,8 +745,7 @@ export function RichTextEditor(props: RichTextProps): RichTextEditor {
   // ---------- events ----------
 
   listen(surface, 'beforeinput', onBeforeInput as EventListener);
-  // A cancelled beforeinput changes nothing, so an input event means the browser edited the DOM itself
-  // (an uncancellable phone keyboard event, or a composition the browser finished on its own).
+  // An input event means the browser edited the DOM itself (uncancellable phone input or a composition).
   listen(surface, 'input', () => { if (!composing) reconcile(); });
   listen(surface, 'compositionstart', () => {
     composing = true;

@@ -1,12 +1,5 @@
-// ChildTable: the lines of a record as an editable grid bound to a record store Table.
-//
-// Pinned control column and first data column, sticky header and totals, resizable columns,
-// a Columns menu (show, hide, reorder, reset), click or Enter to edit a cell, Tab and Shift Tab
-// to the next editable cell (wrapping rows), Enter to the cell below, Esc to cancel, arrow keys
-// between cells, Alt and an arrow to move a row. The table can take over the content area (focus
-// view), and a row's Edit opens it there in the row editor: the rows as a narrow list on the left
-// and the row's fields as one form on the right, in the same frame. Rows are virtualized: a 1,000-row table
-// keeps only the rows in view in the DOM. It locks with the record.
+// ChildTable: a record's lines as an editable grid bound to a record store Table, with a focus view and a row
+// editor. Rows are virtualized (only rows in view are in the DOM). It locks with the record.
 
 import { each, html, when, type Child } from '../dom';
 import { batch, cell, derive, effect, onCleanup, untrack, type Cell, type Readable } from '../reactive';
@@ -38,9 +31,8 @@ const MIN_WIDTHS: Record<string, number> = { text: 120, longtext: 140, link: 120
 // Columns a narrow table hides first: long text and lists, then calculated values, then the rest from the right.
 const LOW = new Set(['longtext', 'tags', 'url', 'email']);
 
-/** Columns that fit `room` px: shrink each toward its minimum first, then hide low-priority columns (never the
- * first, a pinned, a required or a summed one), and only when even that is too wide keep the minimums and let the
- * table scroll sideways. A column the person sized keeps its width. No room (0) leaves the natural widths. */
+/** Columns that fit `room` px: shrink toward minimums, then hide low-priority columns, then scroll sideways.
+ * Person-sized columns keep their width; 0 leaves the natural widths. */
 export function fitColumns<C extends { key: string; meta: FieldSchema; calculated: boolean }>(columns: C[], room: number,
   options: { width: (column: C) => number; sized: (column: C) => boolean; keep: (column: C) => boolean }): { shown: C[]; widths: Map<string, number>; hidden: C[] } {
   const natural = (column: C) => options.width(column);
@@ -91,8 +83,7 @@ export interface ChildTableProps {
   locked?: Prop<boolean>;
   /** Why the lines are locked; read when the lock shows, so it follows the record's state. */
   lockedText?: Prop<string>;
-  /** Rows nobody edits here (a table the record fills itself): no selection, drag handles or Edit, only the row
-   * number, and no lock line unless lockedText says something. */
+  /** Rows nobody edits here (a derived table): no selection, drag handles or Edit. */
   derived?: boolean;
   /** Footer values by column; defaults to the parent's sums over this table. */
   totals?: Record<string, FieldLike | Prop<Child>>;
@@ -106,8 +97,7 @@ export interface ChildTableProps {
   links?: LinkSource | null;
   /** Viewport height to assume before the container is measured. */
   height?: number;
-  /** The row editor's form; without it, every field in a grid. `field` gives a field of the row as the table
-   * shows it (read only while the lines are locked). */
+  /** The row editor's form; without it, every field in a grid. */
   rowForm?: (row: Row, field: (name: string) => FieldLike) => Child;
   /** Hands the caller the table's Focus and Columns, for buttons of its own (the record page's table title). */
   controls?: (controls: ChildTableControls) => void;
@@ -121,8 +111,7 @@ export interface ChildTableControls {
   /** Whether the table takes section rows, and adding one at the end (it starts being renamed). */
   sectioned: boolean;
   addSection(): void;
-  /** Add a row where the table's last Add row placeholder adds one (the end of the last section, else the end), and
-   * start editing its first editable cell. */
+  /** Add a row where the last Add row placeholder would, and start editing it. */
   add(): void;
   /** How many rows and section rows are selected, and whether rows can change now (not locked, loaded). */
   selected: Readable<number>;
@@ -132,8 +121,7 @@ export interface ChildTableControls {
   deleteSelected(): void;
 }
 
-/** A row's key values on one line: "4 × 2,228.26 = 8,913.04" from two values typed in and a calculated one, else
- * the first values that are set. */
+/** A row's key values on one line, such as "4 × 2,228.26 = 8,913.04". */
 export function rowSummary(row: Row, columns: ChildColumn[], links?: LinkSource | null): string {
   // A Decimal shows its significant digits ("2", not "2.0000"); other values as the field formats them, money in
   // the row's currency at its decimals.
@@ -155,8 +143,7 @@ const NUMERIC = new Set(['integer', 'decimal', 'currency', 'percent']);
 type Spot = { key: string; col: string } | null;
 const sameSpot = (a: Spot, b: Spot) => a === b || (!!a && !!b && a.key === b.key && a.col === b.col);
 
-/** The parent's calculated sums over every row of a table: { amount: order.total }. A filtered sum
- * (`lines.where(...).sum("amount")`) is not the column's total, so it never takes the footer. */
+/** The parent's unfiltered sums over a table's rows: { amount: order.total }. */
 function parentSums(table: Table): Record<string, Field> {
   const sums: Record<string, Field> = {};
   for (const field of table.owner.fields.values()) {
@@ -194,8 +181,7 @@ const valueText = (value: FieldLike | Prop<Child>): Child => {
   return read(value as Prop<Child>) ?? '';
 };
 
-// The Tab key being pressed now, so a table can tell focus that Tab brought in from a click. `from` is
-// the table or popover the focus was in: the cell input it left may be gone by the time the focus moves.
+// The Tab key being pressed now, to tell Tab focus from a click. `from` is where the focus was.
 let tabbing: { back: boolean; from: Element | null } | null = null;
 let tracking = false;
 function trackTab() {
@@ -222,9 +208,7 @@ export function ChildTable(props: ChildTableProps): HTMLElement {
     const calculated = meta.compute !== null && meta.compute !== undefined;
     return { key: name, label: meta.label, width: WIDTHS[meta.type] ?? 160, meta, calculated, align: kindOf(meta.type).align === 'right' ? 'right' : 'left' };
   });
-  // A column whose field its rule hides (applies_when or visible_when false) on every row has no column, as in the row
-  // editor: a rule that reads only the parent, such as a pricing basis, hides it for all rows at once. One row that
-  // shows the field brings the column back. A table without rows keeps its columns.
+  // A field hidden by its rules on every row has no column; one row showing it brings it back.
   const ruledOut = derive(() => {
     const list = table.rows.get();
     return list.length === 0 ? '' : allColumns.filter(column => list.every(row => row.fields.get(column.key)?.rules.get().visible === false))
@@ -265,11 +249,9 @@ export function ChildTable(props: ChildTableProps): HTMLElement {
     label: value && typeof value === 'object' && 'meta' in value ? value.meta.label : allColumns.find(column => column.key === key)?.label ?? key,
     value: () => valueText(value), grand: index === all.length - 1 && all.length > 1, column: index < Object.keys(sums).length ? key : undefined,
   }));
-  // A column's sum shows once: in the total line while that column shows, under the table only when it doesn't. An empty
-  // table shows no totals at all: its header and Add row placeholder only.
+  // A sum shows once: in the total line, or under the table while its column is hidden. Empty tables show none.
   const summaryShown = derive(() => rows.get().length === 0 ? [] : summary.filter(item => !item.column || !columns.get().some(column => column.key === item.column)));
-  // Table(totals=...): the owner's fields as a stack, in the declared order, in place of the inferred totals. A field
-  // the person may edit is edited in its line; one hidden by its applies_when or visible_when has no line.
+  // Table(totals=...): the owner's fields in place of the inferred totals; editable ones are edited in their line.
   const declared = (table.meta.totals ?? []).map(name => table.owner.fields.get(name)).filter((field): field is Field => Boolean(field));
   const totalLine = (field: Field, last: boolean) => html`<div class="g-tl" class:gt=${last} class:invalid=${() => Boolean(field.error.get())}
     hidden=${() => !field.rules.get().visible} data-field=${field.name}><span>${field.label}</span>${when(() => field.editable.get(),
@@ -290,8 +272,7 @@ export function ChildTable(props: ChildTableProps): HTMLElement {
   const visible = derive(() => { const { start, end } = view.range.get(); return rows.get().slice(start, end); }, { name: `${table.name} (visible rows)` });
 
   // ---------- section rows ----------
-  // A table whose schema has sections ("sections": true) groups its lines under section rows. With any section, every
-  // row is drawn (a sectioned table is a document's lines, not thousands of rows), and a closed section hides its lines.
+  // With any section every row is drawn (no virtualizing), and a closed section hides its lines.
   const sectioned = Boolean(table.meta.sections);
   const hasSections = derive(() => sectioned && table.sections.get().length > 0, { name: `${table.name} (has sections)` });
   const closedSections = cell(new Set<string>(), { name: `${table.name} (closed sections)` });
@@ -310,8 +291,7 @@ export function ChildTable(props: ChildTableProps): HTMLElement {
   // Rows can be added while the lines are editable and below the schema's max_rows.
   const maxRows = table.meta.max_rows;
   const canAdd = derive(() => !readOnly.get() && (typeof maxRows !== 'number' || rows.get().length < maxRows), { name: `${table.name} (can add)` });
-  // Each open section but the last ends with its own Add row placeholder; the table's last placeholder (after the
-  // rows) adds to the end of the last section.
+  // Each open section but the last has its own Add row placeholder; the table's last one adds to the last section.
   type Entry = { kind: 'row'; row: Row } | { kind: 'section'; section: TableSection } | { kind: 'add'; section: string };
   const entries = derive<Entry[]>(() => {
     if (!hasSections.get()) return visible.get().map(row => ({ kind: 'row' as const, row }));
@@ -341,8 +321,7 @@ export function ChildTable(props: ChildTableProps): HTMLElement {
     for (const section of sections) if (section.before === null || !list.some(row => row.key === section.before)) out.push({ section });
     return out;
   };
-  /** Put the rows and section rows in a drawn order: rows move to their places, and each section starts at the row
-   * that follows it, so the change set's order keeps them where they are drawn. */
+  /** Put rows and section rows in a drawn order, each section anchored to the row after it. */
   const arrangeAs = (seq: Token[]) => batch(() => {
     const order = seq.flatMap(token => token.row ? [token.row] : []);
     order.forEach((row, at) => { if (rows.peek()[at] !== row) table.move(row, at); });
@@ -456,8 +435,7 @@ export function ChildTable(props: ChildTableProps): HTMLElement {
     const spot = editing.peek();
     return spot ? untrack(() => rows.get()).find(item => item.key === spot.key)?.field(spot.col) ?? null : null;
   };
-  // Commits the cell being edited. A cell the user passed through without changing it (an
-  // empty required cell, say) never blocks moving on: the record checks it when it is saved.
+  // Commits the cell being edited. An untouched cell never blocks moving on; the save checks it.
   const commit = (): boolean => {
     if (!control || control.commit()) return true;
     const field = editedField();
@@ -511,9 +489,8 @@ export function ChildTable(props: ChildTableProps): HTMLElement {
     for (const row of ordered) for (const col of keys) if (editable(row, col)) return { key: row.key, col };
     return null;
   };
-  // Tab into the table from outside lands on its first editable cell (Shift Tab from after it, on its
-  // last), or on Add row while it has no rows: the bar, the header and the row controls are reached
-  // from the cells with the arrow keys, not one Tab stop each (docs/ui.md#field-and-tab-order).
+  // Tab into the table lands on its first (or last) editable cell, or Add row when empty; the rest is reached with
+  // the arrow keys (docs/guides/record-layouts.md#tab-order).
   const enter = (back: boolean): boolean => {
     if (untrack(() => expanded.get()) !== null) return false;
     const spot = edge(back ? -1 : 1);
@@ -547,8 +524,7 @@ export function ChildTable(props: ChildTableProps): HTMLElement {
   // Why rows can't change now, or null.
   const blocked = () => readOnly.peek() ? (locked.peek() ? 'The lines are locked, so the rows can\u2019t come back.' : 'The record is still loading. Try Undo again in a moment.')
     : record.saving.peek() ? 'The record is being saved. Try Undo again in a moment.' : null;
-  /** Add a row at the end of a section's lines (by default the last section; the end without sections), open that
-   * section, and start editing the new row's first editable cell. */
+  /** Add a row at the end of a section (by default the last), open it, and start editing the row. */
   const addTo = (key: string | null = table.sections.peek().at(-1)?.key ?? null) => {
     if (!canAdd.peek()) return null;
     const row = batch(() => {
@@ -569,8 +545,7 @@ export function ChildTable(props: ChildTableProps): HTMLElement {
   const add = () => { addTo(); };
   const counted = (rowCount: number, sectionCount: number) => [rowCount ? (rowCount === 1 ? '1 row' : `${rowCount} rows`) : '',
     sectionCount ? (sectionCount === 1 ? '1 section' : `${sectionCount} sections`) : ''].filter(Boolean).join(' and ');
-  /** Copies of the selected rows, without their ids, directly after the last one selected. A selected section comes
-   * with its lines, and the copies then go after the lines of the section the last selected item is in. */
+  /** Copies of the selected rows (a section with its lines) after the last one selected, without ids. */
   const duplicate = (list: Row[], sectionKeys: string[] = []) => {
     // A copy is a new row: not past max_rows (a prompt Table load() filled takes none).
     if (readOnly.peek() || (!list.length && !sectionKeys.length) || (list.length > 0 && !canAdd.peek())) return;
@@ -664,8 +639,7 @@ export function ChildTable(props: ChildTableProps): HTMLElement {
     // A model script may draw the cell's input (control=), its tooltip and its look (model/script.ts).
     const drawn = scriptControl(field), tip = scriptTip(field), look = lookOf(field);
     const canEdit = () => !drawn && !column().calculated && !readOnly.get() && field.editable.get();
-    // A read-only Link cell opens its record; an editable one edits on click and, as a Link field does,
-    // shows the ↗ arrow over the record's mark while hovered (and while editing).
+    // A read-only Link cell opens its record; an editable one shows the ↗ arrow while hovered.
     const linkAt = () => {
       const value = displayValue(field, { links: props.links, empty: '' }), go = LinkGo(field, props.links ?? undefined, { tabbable: false });
       return go ? html`<div class="in-link-box g-go">${value}${go.arrow()}</div>` : value;
@@ -675,8 +649,7 @@ export function ChildTable(props: ChildTableProps): HTMLElement {
     const blank = () => { const value = field.value.get(); return value === null || value === undefined || value === ''; };
     // Read as a live child, so opening or closing the row editor swaps the placeholder in or out.
     const value = () => expanded.get() !== null && blank() ? html`<span class="g-ph">${meta.placeholder || meta.label}</span>` : untrack(shown);
-    // Help text that names fields ("per {uom}") reads as a small line under the value, filled in from this row as it
-    // changes; the row keeps its height. Plain help text says the same on every row, so only the row editor shows it.
+    // Help text that names fields ("per {uom}") shows under the value; plain help text only in the row editor.
     const sub = meta.help_fields?.length ? helpTextOf(field, props.links) : null;
     const display = sub ? () => html`<span class="g-cv"><span class="g-cv-v">${value}</span><span class="g-sub" hidden=${() => !sub()}>${sub}</span></span>`
       : () => value;
@@ -695,8 +668,7 @@ export function ChildTable(props: ChildTableProps): HTMLElement {
     return td;
   };
 
-  // A row opened in the row editor follows the table: a locked or loading table shows its values
-  // read only, as the cells do. A view over the field, so writes and recordOf() still reach it.
+  // The row editor is read only while the table is locked or loading. A view over the field, so recordOf() works.
   const rowField = (field: Field): FieldLike => Object.create(field, {
     editable: { value: derive(() => !readOnly.get() && field.editable.get()) },
     // Locked lines say so once, under the table, not beside each field of the row editor.
@@ -803,8 +775,7 @@ export function ChildTable(props: ChildTableProps): HTMLElement {
     return tr;
   };
 
-  // A section row: drag handle, a chevron that hides its lines, the label (renamed in place), "N lines", Delete, and the
-  // sums of its own lines in the columns the total line sums.
+  // A section row: handle, chevron, label (renamed in place), line count, Delete and its own sums.
   const sectionView = (item: () => TableSection) => {
     const key = item().key;
     const lines = () => sectionLines.get().get(key) ?? [];
@@ -835,9 +806,7 @@ export function ChildTable(props: ChildTableProps): HTMLElement {
         ? html`<span class="g-sec-l">${label}<span class="muted g-sec-n">${() => `${lines().length} ${lines().length === 1 ? 'line' : 'lines'}`}</span>${when(() => !readOnly.get(), () => IconButton({ icon: 'trash-2', tip: () => `Delete section ${item().label} (its lines stay)`, size: 'small', onClick: () => table.removeSection(key) }))}</span>`
         : sectionSums.has(column().key) ? sumOf(lines(), column()) : ''}</td>`)}</tr>`;
   };
-  /** A quiet Add row placeholder: a muted plus, "Add row" in the first column and, on the table's last one of a table with
-   * sections, "or add a section" in the next. A section's own one adds at the end of its lines; the last one at the end
-   * of the last section (else of the table). */
+  /** An Add row placeholder; the table's last one also offers "or add a section". */
   const addRowView = (section: string | null, end: boolean) => {
     const addSec = () => html`<button type="button" class="g-add-sec" on:click=${addSection}>or add a section</button>`;
     const tr = html`<tr class="g-addrow" class:g-addrow-end=${end} role="row" data-add=${section ?? ''}>
@@ -1048,8 +1017,7 @@ export function ChildTable(props: ChildTableProps): HTMLElement {
     if (event.key === 'ArrowLeft' && at === 0 && rowCtl) { event.preventDefault(); rowCtl.focus(); return; }
     if (event.key === 'ArrowUp' && !moves.ArrowUp && allCtl) { event.preventDefault(); allCtl.focus(); return; }
     if (event.key in moves) { event.preventDefault(); moveActive(moves[event.key]); return; }
-    // Tab and Shift Tab edit the next editable cell; past the last one Tab goes to Add row, and Shift Tab
-    // before the first leaves the table, past its row controls.
+    // Tab and Shift Tab edit the next editable cell; past either end they leave for Add row or the previous control.
     if (event.key === 'Tab' && !event.altKey && !event.ctrlKey && !event.metaKey) {
       const next = step(spot, event.shiftKey ? -1 : 1);
       if (next) { event.preventDefault(); startEdit(next); return; }
@@ -1088,8 +1056,7 @@ export function ChildTable(props: ChildTableProps): HTMLElement {
     if (editing.peek()) { if (!commit()) { refocus(); return; } stopEdit(false); }
     if (!startEdit(spot, undefined, true)) moveActive(spot);
   });
-  // A cell that takes the focus (a click, a tap) becomes the active cell, so the active cell and
-  // the focus never part. While a cell is being edited, the click that follows decides.
+  // A focused cell becomes the active cell; while one is being edited, the following click decides.
   // Focus that Tab brings in from outside the table goes to its first (or last) editable cell.
   grid.addEventListener('focusin', event => {
     const from = tabbing?.from;

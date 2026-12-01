@@ -34,6 +34,8 @@ class System:
         self.controls = controls
         self.path, self.started = None, {}
         self.checked, self.check_lock = {}, Lock()
+        # When this process started serving, for the System page.
+        self.boot = time.time()
 
     def load(self, path):
         """The instance folder (instances/<name>) and the apps.lock this process started with."""
@@ -55,6 +57,58 @@ class System:
         except (OSError, ValueError):
             return None
         return record['id'] if record else None
+
+    def project_mode(self):
+        """"development" or "production" from the project's project.json, or None outside a project."""
+        if self.path is None:
+            return None
+        from .instances import read_project
+        try:
+            record = read_project(self.path.parent.parent)
+        except (OSError, ValueError):
+            return None
+        return record.get('mode', 'development') if record else None
+
+    # ---------- system ----------
+
+    def overview(self):
+        """GET /api/_controls/system, for the System page: the runtime, the framework migration ledger and the
+        backups on disk. Read only: migrating, backing up and restoring stay server-shell commands (docs/cli.md),
+        so the page shows them as commands to copy."""
+        import platform
+        from . import framework
+        with self.controls.database._connection() as connection:
+            applied = {row['name']: row for row in connection.run(
+                qb.select('evlet_framework_migrations', 'name', 'evlet_version', 'applied_at').order_by('position')).all()} \
+                if connection.table_exists('evlet_framework_migrations') else {}
+        steps = [{'name': step.name, 'summary': step.summary, 'applied_at': applied[step.name]['applied_at'] if step.name in applied else None,
+                  'evlet_version': applied[step.name]['evlet_version'] if step.name in applied else None} for step in framework.STEPS]
+        name = self.instance_name()
+        return {'python': platform.python_version(), 'evlet': framework.version(), 'started': int(self.boot), 'mode': self.project_mode(),
+                'instance': name, 'migrations': steps, 'backups': self.backups(),
+                'commands': {'backup': f'evlet backup --instance {name}', 'migrate': f'evlet migrate {name} --plan --trust',
+                             'ids': f'evlet ids check {name}', 'restore': f'evlet restore <backup> --instance {name}'} if name else None}
+
+    def backups(self):
+        """The backup sets in the instance's data/backups, newest first: name, time, bytes and the archive kept with it.
+        None for an application without an instance folder (it has no evlet backup)."""
+        if self.path is None:
+            return None
+        from .writes import files
+        folder = self.path / 'data' / 'backups'
+        if not folder.is_dir() or folder.is_symlink():
+            return []
+        result = []
+        for main in folder.glob('*.sqlite3'):
+            if not re.fullmatch(r'\d{8}T\d{6,12}Z\.sqlite3', main.name) or main.is_symlink():
+                continue
+            archive = next((kind for kind in ('files', 'sites') if (folder / f'{main.stem}-{kind}.tar.gz').is_file()), None)
+            members = [item for item in files(main) if item.is_file()]
+            if archive:
+                members.append(folder / f'{main.stem}-{archive}.tar.gz')
+            result.append({'name': main.name, 'at': int(main.stat().st_mtime), 'bytes': sum(item.stat().st_size for item in members),
+                           'archive': archive, 'restore': f'evlet restore instances/{self.instance_name()}/data/backups/{main.name} --instance {self.instance_name()}'})
+        return sorted(result, key=lambda row: row['name'], reverse=True)[:PAGE]
 
     def write_audit(self, actor, area, target, detail, before=None, after=None):
         with self.controls.database.transaction() as tx:
@@ -100,7 +154,7 @@ class System:
 
     @staticmethod
     def proxy():
-        """evlet proxy, when this release has it (it arrives with sub-hosts)."""
+        """evlet proxy, when this release has it."""
         try:
             from .cli import proxy
         except ImportError:
@@ -134,9 +188,10 @@ class System:
         return list_hosts(self.controls.business) if self.controls.business.live_routes is not None else []
 
     def data_host(self, actor, method, host, action, body):
-        """/api/_controls/routing/hosts[/<host>[/check|/status]]: hosts from data (evlet.hosts), for admins only.
-        GET lists them; POST adds {host, target}; DELETE removes one; POST .../check checks its DNS; POST .../status
-        sets {status: "disabled" | "pending"}. Each change is audited. Returns the list."""
+        """/api/_controls/routing/hosts[/<host>[/check|/status]]: hosts kept as data (evlet.hosts), admins only.
+
+        GET lists, POST adds {host, target}, DELETE removes, POST .../check checks DNS, POST .../status sets
+        {status: "disabled" | "pending"}. Changes are audited. Returns the list."""
         from . import hosts
         if actor.role != 'admin':
             raise AccessError(403, 'Only admins change hosts.')
@@ -229,7 +284,7 @@ class System:
             rows = connection.run(qb.select(qb.table('evlet_schedules', 's'), 's.name', 's.task', 's.interval', 's.next_run', 's.enabled', 'c.expression', 'c.timezone')
                                   .join('evlet_calendar_schedules', qb.eq('c.name', qb.col('s.name')), alias='c', left=True)
                                   .where(qb.or_(qb.is_null('c.retired'), qb.eq('c.retired', 0))).order_by('s.name')).all()
-            # Interval schedules an app stopped declaring are retired too; the table exists once an install wrote it.
+            # Interval schedules an app stopped declaring are retired too.
             retired = {row[0] for row in connection.run(qb.select('evlet_app_schedules', 'name').where(retired=1)).all()} \
                 if connection.table_exists('evlet_app_schedules') else set()
         rows = [row for row in rows if row['name'] not in retired]

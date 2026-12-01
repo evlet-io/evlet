@@ -25,11 +25,9 @@ class Ref:
 class RefPath:
     """Where a Link filter's Ref("path") reads, on a model's form (`ref_path`).
 
-    form: the path the form holds, which the picker sends: "unit", "parent.unit", "packs.unit" (one value per
-    row of the form's Table, unsaved rows included) or "item" (a Link the rest of the path reads through).
-    link: that Link field when the path reads through it, else None. remote: the rest of the path on the
-    linked record: ("unit",) or ("packs", "unit") for a Table of it. many: whether it reads a Table column,
-    so a filter compares with it by `__in`."""
+    form: the path the picker sends ("unit", "parent.unit", "packs.unit" or "item"). link: the Link the path
+    reads through, else None. remote: the rest of the path on the linked record. many: whether it reads a
+    Table column, so a filter compares by `__in`."""
     form: str
     link: object = None
     remote: tuple = ()
@@ -51,20 +49,17 @@ def ref_path(definition, parent, path):
     return RefPath(path)
 
 
-# Rows one owned table may hold. Tables under legacy (non finite-v1) roots keep 100.
+# Rows one owned table may hold. Tables under non-finite roots keep 100.
 MAX_TABLE_ROWS = 1000
 DEFAULT_TABLE_ROWS = 100
 
 
 class Table:
-    """Owned rows. `min_rows` is checked on save (`required=True` means at least one row);
-    `max_rows` (default 100, at most 1,000) bounds the collection in both runtimes. `sections=True` lets
-    the Table hold section rows: headings that group the rows below them (evlet/sections.py).
+    """Owned rows. `min_rows` is checked on save (`required=True` means at least one); `max_rows` (default 100,
+    at most 1,000) bounds the rows in both runtimes. `sections=True` allows section rows (evlet/sections.py).
 
-    `applies_when` and `visible_when` are finite Booleans on the record that owns the rows, as on a field:
-    while applies_when is false the Table is hidden, calculations read it as empty and a save removes
-    its rows; while visible_when is false it is only hidden (docs/finite-calculations.md#field-rules).
-    `totals` names fields of the owning model shown under the table, in order (checked when the model is defined)."""
+    `applies_when` and `visible_when` work as on a field (docs/guides/field-rules.md#field-rules). `totals`
+    names fields of the owning model shown under the table."""
     def __init__(self, child, *, required=False, min_rows=None, max_rows=DEFAULT_TABLE_ROWS, label=None,
                  storage_name=None, owner_field='evlet_owner', panel=True, copy=True, sections=False, derived=False,
                  applies_when=None, visible_when=None, totals=(), append_when_released=False):
@@ -95,12 +90,12 @@ class Table:
         if type(sections) is not bool:
             raise ValueError('Table sections must be True or False')
         self.sections = sections
-        # derive() builds the rows on every write and preview (docs/model-engine.md#derived-values).
+        # derive() builds the rows on every write and preview (docs/guides/derived-values.md).
         if type(derived) is not bool:
             raise ValueError('Table derived must be True or False')
         self.derived = derived
-        # A log of what happened after the document was released (arrivals on a sent transfer): trusted code may
-        # append rows to it while the record is locked; no request may, and its rows are not released content.
+        # A log after release (arrivals on a sent transfer): trusted code may append rows while the record is
+        # locked, no request may, and the rows are not released content.
         if type(append_when_released) is not bool:
             raise ValueError('Table append_when_released must be True or False')
         self.append_when_released = append_when_released
@@ -179,17 +174,14 @@ MAX_OPTION_PARTS, MAX_OPTION_LITERAL = 8, 200
 
 
 class Option:
-    """What a record shows as an option in Link dropdowns, record pickers and the search bar: its title and
-    a muted subtext line below it, built in the search query (evlet/search.py, docs/model-engine.md).
+    """What a record shows as an option in Link dropdowns, pickers and the search bar: a title and a subtext.
 
         Option(subtext=("In stock: ", Sum("qty", model=StockMove, link="item", where={"warehouse": Ref("warehouse")}),
                         " ", F("stock_uom")))
 
-    title and subtext are one part or a tuple of parts, joined as text. A Ref in where= reads the form the
-    Link is on, so it is allowed only in a Link's own option=, not in Meta.option. hook(context, options, values)
-    is trusted app code for what the parts can't say: it gets the options read for this person (dicts with id,
-    title, subtext and record) and the Link's form values ({path: value}), and returns them with title or
-    subtext changed."""
+    title and subtext are one part or a tuple of parts, joined as text. A Ref in where= reads the Link's form, so
+    it is only allowed in a Link's own option=. hook(context, options, values) is trusted code that may change
+    each option's title or subtext. See docs/guides/search-and-link-options.md."""
     __slots__ = ('title', 'subtext', 'hook')
 
     def __init__(self, *, title=None, subtext=None, hook=None):
@@ -274,9 +266,8 @@ def check_roles(roles):
 def action(function=None, *, label=None, roles=('admin', 'editor'), inputs=None, available_when=None):
     """Declare a model method as an action: @action, @action("Label", inputs={...}, available_when=...).
 
-    With `inputs` (a mapping of names to Field instances) each input is validated by its field and
-    passed as a keyword argument; the method's signature is not read for types. Without `inputs`, the
-    method's annotated scalar parameters (str, int, bool, float, RecordId) are its inputs.
+    With `inputs` ({name: Field}) each input is validated by its field and passed as a keyword argument.
+    Without it, the method's annotated scalar parameters (str, int, bool, float, RecordId) are its inputs.
     """
     if isinstance(function, str):
         label, function = function, None
@@ -354,10 +345,9 @@ def _condition(value, what):
 class Step:
     """One state: State.Step("issued", "Issued", color="green", lock=True, release=True, final=False).
 
-    `lock` makes the document read only in this state, except fields declared `versioned=False`. `release`
-    puts the step in the released set: entering the set runs @release, leaving it @release.exit. `final` means
-    no rule leaves it. `release` and `final` imply `lock`. Only `label` and `color` may change on an instance;
-    the behaviour is the model's."""
+    `lock` makes the document read only, except `versioned=False` fields. `release` puts the step in the
+    released set (entering runs @release, leaving @release.exit). `final` means no rule leaves it. `release` and
+    `final` imply `lock`. An instance may change only `label` and `color`."""
     def __init__(self, key, label=None, *, color=None, lock=None, release=False, final=False):
         self.key = _key(key, 'A step key')
         self.label = _text(label, 'A step label') or key.replace('_', ' ').capitalize()
@@ -429,11 +419,10 @@ class Level:
 class Move:
     """One move: State.Move("draft", "issued", "Issue", by=("editor",), when=F("total") > 0, remark="optional").
 
-    `from_` is a state or a tuple of states. `key` defaults to "<from>_to_<to>"; it is the rule's stable id
-    in routes, the log and instance overrides. `by` names roles and user fields (default admin and editor);
-    `by=()` is a rule only application code uses. `levels` makes it an approval; `reject=True` marks a rule
-    back that only the current level's approvers are offered. `ask` adds fields the move dialog asks for to
-    those the fields' applies_when and required_when imply. `primary=True` marks the main button."""
+    `from_` is a state or a tuple. `key` (default "<from>_to_<to>") is the rule's stable id in routes, the log and
+    overrides. `by` names roles and user fields (default admin and editor); `by=()` is for application code
+    only. `levels` makes it an approval; `reject=True` offers it only to the current level's approvers. `ask`
+    adds fields to the move dialog. `primary=True` marks the main button."""
     def __init__(self, from_, to, /, label=None, *, key=None, by=None, when=None, levels=(), self_approve=False,
                  remark=None, ask=(), primary=False, reject=False):
         sources = (from_,) if isinstance(from_, str) else from_
@@ -478,7 +467,7 @@ Rule = Move
 
 
 class _RenamedMember:
-    """A class attribute renamed in 0.4.x: still returns the same object, with a DeprecationWarning once."""
+    """A renamed class attribute: returns the same object, with a DeprecationWarning once."""
     def __init__(self, old, new, value):
         self.old, self.new, self.value = old, new, value
 
@@ -493,7 +482,7 @@ STATE_FIELD = 'docstate'
 
 
 class State(Select):
-    """A document's state field: its steps in order and the rules between them. See the module docstring.
+    """A document's state field: its steps in order and the rules between them.
 
     `show` is how the record page draws it: "badge" (the default), "bar" (the stage bar) or "none"."""
     Step = Step
@@ -532,7 +521,7 @@ class State(Select):
 
 
 State.Move, State.Level, State.Remark = Move, Level, Remark
-# Named State.Rule before 0.4.x, which read like evlet.Rule (a permission rule).
+# Old name, easy to confuse with evlet.Rule (a permission rule).
 State.Rule = _RenamedMember('State.Rule', 'State.Move', Move)
 
 
@@ -551,7 +540,7 @@ def check_rules(field, rules):
 
 
 class Extend:
-    """Additions one app makes to a model of another (docs/model-scripts.md#extending-a-model-from-another-app).
+    """Additions one app makes to a model of another (docs/guides/model-scripts.md#extending-a-model-from-another-app).
 
         class AcmeQuotation(Extend):
             @validate
@@ -563,9 +552,8 @@ class Extend:
                 on_change = {"customer": "check_blacklist"}
                 on_open = "opened"
 
-    Additive only: @validate checks that run after the model's own, on_change hooks on existing fields ("field" or
-    "table.field") and its own script. It cannot add, remove or change fields, formulas, states, actions or the
-    model's hooks. Register it with AppDefinition(extensions=(...)); the registry checks the names at start-up."""
+    Additive only: @validate checks after the model's own, on_change hooks on existing fields and its own script.
+    Register it with AppDefinition(extensions=(...))."""
 
     OPTIONS = ('model', 'script', 'on_change', 'on_open')
 

@@ -1,8 +1,5 @@
-// Controls, Build: Currencies (docs/controls.md#currencies). Each currency code on this site: how many decimal
-// places its amounts have (ISO 4217 by default: AED 2, KWD 3, JPY 0; any code can be added, a client's own code
-// too) and how it is shown: a text symbol or a small image, before or after the amount, with or without a space.
-// Codes left out keep their ISO decimals and show as they always have ("AED 25,200.00"). The whole set is one setting, display.currencies, saved through the
-// change bar and audited; only admins change it. The preview uses the draft, so it shows what Save would give.
+// Controls, Currencies (docs/guides/currencies.md#currencies-in-controls): decimal places and symbol per code.
+// One setting, display.currencies, saved through the change bar by admins; the preview uses the draft.
 
 import { html, when } from '../dom';
 import { cell, derive } from '../reactive';
@@ -21,10 +18,7 @@ type Displays = Record<string, CurrencyDisplay>;
 export const isoDecimals = (code: string) => Object.prototype.hasOwnProperty.call(ISO_DECIMALS, code) ? ISO_DECIMALS[code] : DEFAULT_DECIMALS;
 const fresh = (code: string): CurrencyDisplay => ({ symbol: code, image: null, position: 'prefix', space: true, tint: false, decimals: isoDecimals(code) });
 
-/**
- * The type of image bytes, read from the bytes and never from the name: PNG, WebP or null. The server checks
- * again, more strictly, and keeps the final word.
- */
+/** PNG, WebP or null, read from the bytes, never the name. The server checks again. */
 export function sniffImage(bytes: Uint8Array): 'image/png' | 'image/webp' | null {
   const png = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
   if (png.every((byte, index) => bytes[index] === byte)) return 'image/png';

@@ -19,8 +19,9 @@ class RPCError(Exception):
 
 
 class MCPServer:
-    """MCP over the application's tool routes: GET /api/_tools lists, POST /api/_tools/execute calls.
-    The application decides what this person may call; allow_writes=False keeps this process to reading."""
+    """MCP over the tool routes: GET /api/_tools lists, POST /api/_tools/execute calls.
+
+    The application decides what this person may call; allow_writes=False keeps this process read-only."""
     no_writes = 'This connector was started without write access'
     instructions = 'This process uses one application session.'
 
@@ -30,7 +31,7 @@ class MCPServer:
         self.client, self.allow_writes = client, allow_writes
         self.state = 'new'
         self.calls = deque()
-        # The application narrows this session to what Controls allows AI assistants (hidden models, writes).
+        # The application narrows this session to what Controls allows AI assistants.
         if hasattr(client, 'assistant'):
             client.assistant = True
 
@@ -64,7 +65,7 @@ class MCPServer:
         return self.invoke(name, values)
 
     def invoke(self, name, values):
-        """Use the authenticated Tool Engine, including its rate and argument checks."""
+        """Call the authenticated Tool Engine, with its rate and argument checks."""
         payload = self.client.request('POST', '/api/_tools/execute', {'tool': name, 'arguments': values})[0]
         if isinstance(payload, dict) and 'approval' in payload:
             approval = payload['approval']

@@ -1,10 +1,6 @@
-"""The endpoint's supervisor: each instance of the project as a child process (docs/project-endpoint.md#supervisor).
+"""The endpoint's supervisor: each instance as a child process on 127.0.0.1.
 
-A child is `evlet dev NAME --no-link` in development (it reloads app source) and `evlet serve NAME --jobs` in
-production, on 127.0.0.1 and the instance's own port. A child that exits without being asked is started again after
-a pause that grows with each crash in a row (1, 2, 5, 10 then 30 seconds) and resets once it has run for a minute.
-stop() and start() need no sudo: the endpoint owns the processes. Each child's last lines of output are kept in
-memory for instance_logs; they can hold values from tracebacks.
+Crashed children restart after 1, 2, 5, 10 then 30 seconds. See docs/operations/project-endpoint.md#the-supervisor.
 """
 
 from collections import deque
@@ -123,8 +119,7 @@ class Supervisor:
 
     @contextmanager
     def paused(self, names):
-        """Stop the running children among names for an operation that needs the instance's exclusive lock, and start
-        them again afterwards, whether the operation succeeded or not."""
+        """Stop the named children for an operation that needs the exclusive lock, and start them again afterwards."""
         stopped = [name for name in names if name in self.children and self.children[name].wanted]
         for name in stopped:
             self.stop(name)

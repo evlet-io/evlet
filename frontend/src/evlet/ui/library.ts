@@ -1,9 +1,5 @@
-// The Library page: every component of the design catalog with its details (description, model
-// mapping, properties, variants, built from and used by), and a live demo for each component this
-// library implements. It doubles as a visual test bench in both themes.
-//
-// Catalog data is docs/ui-design/reference/src/10-library.js extracted as JSON. Demos are safe:
-// nothing here writes to a server except the record-bound demos, which go to the record's API.
+// The Library page: the design catalog with a live demo of each implemented component, in both themes.
+// Catalog data comes from docs/internal/ui-design/reference/src/10-library.js. Only record-bound demos write.
 
 import './library.css';
 import { html, when, type Child } from '../dom';

@@ -2,8 +2,7 @@
 //
 //   <script id="evlet-config" type="application/json">{"frontend":"evlet.desk","base":"/app","api":"/api",...}</script>
 //
-// The router base, links and API calls read base and api from it, so one build runs at any
-// mount path and on any host.
+// One build runs at any mount path and host.
 
 export interface RuntimeConfig {
   frontend: string;

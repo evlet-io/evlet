@@ -1,7 +1,5 @@
-// The last main-app page a person had open in this browser, so Controls can link straight back to it.
-// The app shell writes it on every page change and Controls reads it. It lives in localStorage under
-// `evlet.last_app.<user>` and holds only a same-origin path and the app's name. When there is none,
-// the link goes to `/`, which opens the person's start page.
+// The last app page a person had open in this browser, for Controls' Back to app. Holds only a same-origin
+// path and the app's name (localStorage `evlet.last_app.<user>`); without one the link goes to `/`.
 //
 //   rememberAppPage('owner', '/app/Customer?q=acme', 'People');
 //   backToApp('owner');  // { href: '/app/Customer?q=acme', app: 'People' }

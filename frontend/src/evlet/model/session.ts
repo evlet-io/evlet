@@ -1,9 +1,6 @@
-// The calculation session of an open record: a FiniteDocument (the same finite-v1 evaluator
-// the server's fixtures check) bound to the record's cells.
-//
-// The session computes calculated fields, initial values and the applies/required/locked/visible
-// rules of fields and Tables. Its results flow into the field cells. It supplies today() and reads the Link
-// lookups it waits for (customer.credit_days) with GET /api/{model}/{id}.
+// The calculation session of an open record: a FiniteDocument (finite-v1) bound to the record's cells.
+// It computes calculated fields, initial values and the applies/required/locked/visible rules, and reads
+// the Link lookups it waits for (customer.credit_days) with GET /api/{model}/{id}.
 
 import { FiniteDocument, wire, wireScale, type CurrencyInput, type Result, type RuleState } from './finite';
 import type { ApiClient } from '../api';
@@ -21,17 +18,13 @@ export class Session {
   // The record rows the session was started on, to build a new engine if one fails.
   private root: Row | null = null;
 
-  /**
-   * `currencies` gives the engine the places of each currency code and the code of each app setting a Currency
-   * field reads, so calculated amounts round to their currency (KWD 3, JPY 0). It is read when the session starts.
-   */
+  /** Places per currency code and setting codes, so amounts round to their currency (KWD 3). Read at start. */
   constructor(private readonly api: ApiClient, private readonly plan: any, private readonly today: () => string,
     private readonly currencies: () => CurrencyInput | null = () => null) {}
 
   /**
-   * Build a session from the rows and bind every row's cells to it. Known lookups are given
-   * at once; missing ones are read in the background. Until they arrive, a saved result keeps
-   * its saved value.
+   * Build a session from the rows and bind their cells. Missing lookups are read in the background;
+   * until then a saved result keeps its saved value.
    */
   start(root: Row) {
     this.stop();
@@ -131,8 +124,7 @@ export class Session {
     try { this.start(root); } catch { this.stop(); }
   }
 
-  // The document as the engine takes it: plan fields only, new rows without empty values so
-  // defaults and initial values apply.
+  // Plan fields only; new rows drop empty values so defaults and initial values apply.
   private data(row: Row): Record<string, unknown> {
     const entry = Object.values<any>(this.plan.tables).find(item => item.path.join('/') === row.path.join('/'));
     const data: Record<string, unknown> = {};
@@ -151,8 +143,7 @@ export class Session {
     return data;
   }
 
-  // Subscribe a row's cells to the session. On first bind of a saved row, a result that is
-  // not ready keeps the saved value (the server stored it); later results always replace it.
+  // On first bind of a saved row, a result that is not ready keeps the saved value.
   private bind(row: Row, keepSaved = false) {
     const doc = this.engine!, handle = row.handle!, entry = this.entry(row.path);
     const engineRow = doc.rows.get(handle)!;
@@ -173,8 +164,7 @@ export class Session {
         apply(doc.result(engineRow, name), keepSaved);
         doc.observe(handle, name, result => this.publish.push(() => apply(result, false)));
       } else {
-        // Initial values and applies_when write source fields too. A pending default reads as empty;
-        // lists and objects (Tags, MultiSelect, Reference) are values and pass through as they are.
+        // Initial values and applies_when write source fields too. A pending default reads as empty.
         const read = () => { const value = doc.rows.get(handle)?.values[name]; return pendingValue(value) ? null : value ?? null; };
         field.value.set(read());
         doc.observe(handle, name, () => this.publish.push(() => field.value.set(read())));
@@ -198,8 +188,7 @@ export class Session {
       });
   }
 
-  // Read the Link targets the session is waiting for, then hand their values over. Repeats for
-  // multi-step paths (customer.region.grace) until nothing new is wanted.
+  // Read the Link targets the session waits for; repeats for multi-step paths (customer.region.grace).
   private async read(doc: FiniteDocument) {
     const failed = new Set<string>();
     for (;;) {
@@ -211,8 +200,7 @@ export class Session {
         let values: Record<string, unknown>;
         try { values = (await this.api.get(model, id)).data; }
         catch {
-          // Unreadable, missing or the network failed: results that need it stay pending,
-          // and the next edit tries again.
+          // Results that need it stay pending; the next edit tries again.
           this.tried.delete(key);
           failed.add(key);
           return;
@@ -225,8 +213,7 @@ export class Session {
     }
   }
 
-  // Records that arrive together are handed over in one batch, so the document settles once for
-  // them instead of once per record; each still applies as soon as it arrives.
+  // Records that arrive together go in one batch, so the document settles once.
   private arrived: Array<[string, string, Record<string, unknown>]> = [];
   private arrive(doc: FiniteDocument, item: [string, string, Record<string, unknown>]) {
     this.arrived.push(item);

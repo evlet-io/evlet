@@ -1,9 +1,15 @@
+// The base components: Icon, Button, toggles, Tooltip, Popover, Menu, Modal, Drawer, Toast, StatCard, SplitView,
+// and link titles forgotten when the session ends.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cell } from '../reactive';
 import { Avatar, Button, Checkbox, Chip, EmptyState, Icon, IconButton, ProgressBar, SegmentedControl, Sparkline, StatCard, StateBanner, StatusPill, SummaryStrip, Switch, spokenText, trendSummary } from '../ui/base';
-import { Menu, MenuButton, openDrawer, openModal, openPopover, toast } from '../ui/layers';
+import { Menu, MenuButton, openDrawer, openModal, openPopover, toast, mountToasts } from '../ui/layers';
 import { tipText, tooltip } from '../ui/tooltip';
-import { cleanup, key, render, watch } from './ui-helpers';
+import { SplitView } from '../ui/split';
+import { html } from '../dom';
+import { cleanup, key, render, watch, backend, id, schema } from './ui-helpers';
+import { SchemaIndex } from '../model/schema';
+import { apiLinks } from '../ui/fields';
 
 afterEach(cleanup);
 const XSS = '<img src=x onerror="window.pwned=1">';
@@ -333,5 +339,103 @@ describe('StatCard, Sparkline and SummaryStrip', () => {
     const strip = SummaryStrip([1, 2, 3, 4, 5].map(n => ({ label: `L${n}`, value: String(n) })));
     expect(strip.className).toBe('sum');
     expect(strip.querySelectorAll(':scope > .stat-card')).toHaveLength(4);
+  });
+});
+
+/** A ResizeObserver whose callback a test calls with the container width. */
+function observe() {
+  const callbacks: Array<(entries: Array<{ contentRect: { width: number } }>) => void> = [];
+  vi.stubGlobal('ResizeObserver', class { constructor(callback: never) { callbacks.push(callback); } observe() {} disconnect() {} });
+  return (width: number) => callbacks.forEach(callback => callback([{ contentRect: { width } }]));
+}
+
+describe('SplitView', () => {
+  it('shows the panel while open, beside a separator the arrow keys resize, and double click resets', () => {
+    const open = cell(false), width = cell(500);
+    const host = render(() => SplitView({ main: html`<p>List</p>`, side: () => html`<p>Panel</p>`, open, width, label: 'Resize the panel', initial: 480 }));
+    expect(host.querySelector('.split-main')!.textContent).toBe('List');
+    expect(host.querySelector('.split-side')).toBeNull();
+    open.set(true);
+    const divider = host.querySelector<HTMLElement>('.split-div')!, side = host.querySelector<HTMLElement>('.split-side')!;
+    expect(side.textContent).toBe('Panel');
+    expect(divider.getAttribute('role')).toBe('separator');
+    expect(divider.getAttribute('aria-orientation')).toBe('vertical');
+    expect(divider.getAttribute('aria-label')).toBe('Resize the panel');
+    expect(divider.getAttribute('aria-valuenow')).toBe('500');
+    expect(side.style.width).toBe('500px');
+    key(divider, 'ArrowLeft');
+    expect(width.peek()).toBe(524);
+    key(divider, 'ArrowRight');
+    key(divider, 'ArrowRight');
+    expect(width.peek()).toBe(476);
+    key(divider, 'End');
+    expect(width.peek()).toBe(380);
+    divider.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    expect(width.peek()).toBe(480);
+    expect(divider.getAttribute('aria-valuenow')).toBe('480');
+    open.set(false);
+    expect(host.querySelector('.split-div')).toBeNull();
+  });
+
+  it('keeps room for the main area, and covers it below the breakpoint', () => {
+    const resize = observe();
+    const open = cell(true), width = cell(900), overlay = cell(false);
+    const host = render(() => SplitView({ main: html`<p>List</p>`, side: () => html`<p>Panel</p>`, open, width, overlay, label: 'Resize the panel' }));
+    resize(1000);
+    const divider = host.querySelector<HTMLElement>('.split-div')!, side = host.querySelector<HTMLElement>('.split-side')!;
+    // At most 70 percent, leaving 320 pixels to the list; the saved width is kept for a wider screen.
+    expect(divider.getAttribute('aria-valuemax')).toBe('680');
+    expect(side.style.width).toBe('680px');
+    expect(width.peek()).toBe(900);
+    key(divider, 'Home');
+    expect(width.peek()).toBe(680);
+    resize(800);
+    expect(overlay.peek()).toBe(true);
+    expect(host.querySelector('.split')!.classList.contains('split-over')).toBe(true);
+    expect(side.style.width).toBe('');
+  });
+});
+
+describe("layers and link titles", () => {
+  // Regressions from the independent review of the component library.
+  afterEach(() => { vi.useRealTimers(); cleanup(); });
+  const flush = () => new Promise(resolve => setTimeout(resolve, 0));
+  const rowsIn = (host: Element) => [...host.querySelectorAll<HTMLElement>('tbody tr[data-key]')];
+  const lastToast = () => [...document.querySelectorAll('.toast')].pop()!;
+  const deleteSelected = (host: Element) => {
+    [...host.querySelectorAll<HTMLButtonElement>('.g-bar button')].find(button => button.textContent!.includes('Delete'))!.click();
+    // Delete asks first; its main action confirms.
+    document.querySelector<HTMLButtonElement>('.modal-wrap [data-primary]')!.click();
+  };
+
+  describe('layers and links', () => {
+    it('keeps a popover open on resize while an input inside has focus (phone keyboards)', () => {
+      const anchor = render(() => Button({ label: 'Pick' })).querySelector('button')!;
+      openPopover(anchor, close => { const input = document.createElement('input'); queueMicrotask(() => input.focus()); return [input, Menu([], close)]; }, { role: 'dialog' });
+      document.querySelector<HTMLInputElement>('.pop input')!.focus();
+      window.dispatchEvent(new Event('resize'));
+      expect(document.querySelector('.pop')).not.toBeNull();
+    });
+
+    it('creates the toast live region at mount, and toasts are not live regions themselves', () => {
+      mountToasts();
+      const region = document.querySelector('.toasts')!;
+      expect(region.getAttribute('aria-live')).toBe('polite');
+      toast('Saved');
+      expect(document.querySelector('.toasts')).toBe(region);
+      expect(region.querySelector('.toast')!.hasAttribute('role')).toBe(false);
+    });
+
+    it('forgets link titles when the session ends', async () => {
+      const { api } = backend();
+      const links = apiLinks(api, new SchemaIndex(schema));
+      links.remember!('product', id(1), 'Old title');
+      expect(links.title('product', id(1)).peek()).toBe('Old title');
+      window.dispatchEvent(new Event('evlet-session-ended'));
+      const title = links.title('product', id(1));
+      expect(title.peek()).toBeNull();
+      await flush();
+      expect(title.peek()).toBe('Support hours');
+    });
   });
 });

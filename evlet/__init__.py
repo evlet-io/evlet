@@ -2,8 +2,16 @@
 
 from typing import TYPE_CHECKING
 
-# The modules that register model build steps (evlet/models.py BUILD_ORDER), before any model class exists.
-from . import guards, activity, ledger, meaning, measures, permissions, sequences, statemanager  # noqa: F401
+from . import activity, guards, ledger, meaning, measures, models, permissions, sequences, statemanager
+
+# The parts of model and Registry construction that higher layers own (evlet/models.py BuildSteps), set before any
+# model class exists: evlet/forms.py and evlet/prompts.py, imported below, define models.
+models.STEPS = models.BuildSteps(
+    ledger_declared=ledger.declared, ledger_class=ledger.class_options, statemanager=statemanager.configure,
+    activity_declared=activity.declares_activity, meaning=meaning.meaning_for, guards=guards.compile_guards,
+    kept_plan=guards.kept_plan, sequences=sequences.compile_sequences, namings=sequences.compile_namings,
+    measures=measures.compile_declared, cards=meaning.cards_for, posted_reads=guards.posted_reads,
+    activities=activity.compile_activities, api=permissions.compile_api, ledger_schema=ledger.schema)
 from .app import Application
 from .database import ConflictError, Database, NotFoundError
 from .fields import (AnyLink, Boolean, Currency, CurrentUser, Date, DateTime, Decimal, Duration, Email, Integer,
@@ -28,7 +36,6 @@ from .permissions import Hierarchy, Policy, Rule, any_of, own_customer, trusted
 from .business import ChildTable
 
 __all__ += ["ChildTable", "Hierarchy", "LocalAuth", "OIDC", "Policy", "Rule", "User", "any_of", "own_customer"]
-# 0.4.22: trusted() runs app code a request calls as trusted Python; evlet.periods reads and sets period locks.
 from . import periods
 __all__ += ["periods", "trusted"]
 
@@ -107,8 +114,7 @@ from .workspaces import NavGroup, NavSection, Shortcut, Workspace
 __all__ += ["NavGroup", "NavSection", "Shortcut", "Workspace"]
 
 
-# Optional subsystems have no model-build registration side effects. Mandatory build steps above
-# remain eager; public names resolve to their original objects and are cached after first use.
+# Imported on first use: these modules register no model build steps.
 _LAZY_EXPORTS = {
     'Tenant': 'tenancy',
     'TenantApplication': 'tenancy',
@@ -153,7 +159,7 @@ if TYPE_CHECKING:
     from .ui.application import DevApp
 
 
-# Renamed in 0.4.x (docs/api-stability.md): the old name returns the same object, with a DeprecationWarning once.
+# Old names return the same object, with a DeprecationWarning once (docs/reference/api-stability.md).
 _RENAMED = {'App': 'DevApp', 'Reference': 'AnyLink'}
 
 if TYPE_CHECKING:
@@ -174,15 +180,15 @@ def __getattr__(name):
         value = getattr(import_module('.' + _LAZY_EXPORTS[name], __name__), name)
         globals()[name] = value
         return value
-    # Removed in 0.4: say where to go instead of a bare "cannot import name".
+    # Removed names say where to go instead of a bare "cannot import name".
     if name == 'Tab':
         raise ImportError('evlet.Tab was removed: record pages have no tabs. Use Main(fields) in '
                           'Meta.layout and Section(...) after it')
-    # Removed in 0.4.5 (docs/database-adapters.md).
+    # See docs/operations/database-adapters.md.
     if name == 'PostgreSQLDatabase':
         from .database import POSTGRESQL_REMOVED
         raise ImportError(POSTGRESQL_REMOVED)
-    # Renamed after 0.4.7 (docs/activity.md).
+    # See docs/guides/activity.md.
     if name == 'Journal':
         raise ImportError('evlet.Journal was renamed: use evlet.Activity, declared as Meta.activity = Activity(...)')
     if name == 'journal':
@@ -197,7 +203,7 @@ class _Renamed:
     @classmethod
     def find_spec(cls, name, path=None, target=None):
         if name in cls.MODULES:
-            raise ImportError(f'{name} was renamed: use {cls.MODULES[name]} (docs/activity.md)', name=name)
+            raise ImportError(f'{name} was renamed: use {cls.MODULES[name]} (docs/guides/activity.md)', name=name)
         return None
 
 

@@ -6,8 +6,8 @@ import { backendAuthority } from './scripts/dev-proxy.mjs'
 const backendPort = Number(process.env.EVLET_BACKEND_PORT || 8000)
 if (!Number.isInteger(backendPort) || backendPort < 1024 || backendPort > 65535) throw new Error('Invalid backend port')
 const devPorts = ['5173', '4173']
-// An instance accepts only its own origin, so loopback requests to this dev server are presented as the
-// backend's own host and origin. Any other host or origin passes through unchanged and the backend rejects it.
+// The backend accepts only its own origin: rewrite loopback host and origin to the backend's.
+// Anything else passes through unchanged and the backend rejects it.
 const configure = proxy => proxy.on('proxyReq', request => {
   const host = backendAuthority(request.getHeader('host'), devPorts, backendPort)
   if (host) request.setHeader('host', host)
@@ -16,9 +16,8 @@ const configure = proxy => proxy.on('proxyReq', request => {
   if (rewritten) request.setHeader('origin', `http://${rewritten}`)
 })
 const proxy = Object.fromEntries(['/api', '/health', '/_/mcp', '/_/oauth/register', '/_/oauth/token', '/_/oauth/revoke', '/.well-known', '/_dev/signin'].map(path => [path, { target: `http://127.0.0.1:${backendPort}`, changeOrigin: false, configure }]))
-// The service worker keeps cache-first only the fingerprinted files this build emits ([name]-[hash] in assets/),
-// listed into its copy in dist; an app's own /assets/ file with a similar name is never kept. The worker's cache
-// names carry a fingerprint of that list, so every release is a new worker that drops the caches of the one before.
+// Writes this build's fingerprinted assets into the service worker's cache-first list. The cache name carries a
+// hash of that list, so each release gets a new worker that drops the old caches.
 const MARKER = '[/* evlet:build-assets */]', BUILD = "/* evlet:build */'dev'"
 const workerAssets = () => {
   let outDir, built = []
@@ -36,11 +35,11 @@ const workerAssets = () => {
     },
   }
 }
-// index.html is the production app and project.html the project endpoint's portal. evlet.html (the component
-// Library) is served by the dev server only.
+// index.html is the app, project.html the project portal; evlet.html (the component Library) is dev only.
 export default defineConfig({
   plugins: [workerAssets()],
   server: { port: 5173, proxy }, preview: { port: 4173, proxy },
   build: { target: 'es2022', sourcemap: false, rollupOptions: { input: { index: resolve(import.meta.dirname, 'index.html'), project: resolve(import.meta.dirname, 'project.html') } } },
-  test: { environment: 'jsdom', include: ['src/**/*.test.ts', 'scripts/*.test.mjs'], setupFiles: ['./src/evlet/tests/setup.ts'], maxWorkers: 2 },
+  // One jsdom per worker, shared by the files it runs (isolate: false); setup.ts resets the page after each test.
+  test: { environment: 'jsdom', include: ['src/**/*.test.ts', 'scripts/*.test.mjs'], setupFiles: ['./src/evlet/tests/setup.ts'], isolate: false, maxWorkers: 4 },
 })

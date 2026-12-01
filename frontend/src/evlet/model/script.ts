@@ -1,13 +1,12 @@
-// Model scripts: the browser side of Meta.script (docs/model-scripts.md).
+// Model scripts: the browser side of Meta.script (docs/guides/model-scripts.md).
 //
 //   export default class Quotation extends evlet.Model {
 //     customer_changed(field) { this.field('notes').warn('Check the credit limit'); }
 //   }
 //
 // The Python model names which method runs where (on_change=, tooltip=Js(...), look=Js(...), control=,
-// Main/Section custom=, Meta.on_open); the script never attaches itself. A script sees the record only through
-// the small, frozen views below, never the store, and every write goes through the same path as typing. After the
-// record closes or reloads the views go inert; a hook that throws is logged and the form keeps working.
+// custom=, Meta.on_open). A script sees the record only through frozen views; its writes take the same path as
+// typing. The views go inert once the record closes or reloads; a hook that throws is logged.
 
 import { cell, effect, runWithOwner, scope, untrack, type Readable } from '../reactive';
 import { ApiError, type ApiClient, type ListQuery } from '../api';
@@ -33,9 +32,8 @@ const LOOKS = new Set<string>(['strong', 'muted', 'success', 'warning', 'danger'
 /** How deep hooks may call each other through the changes they make. */
 export const MAX_DEPTH = 8;
 const hosts = new WeakMap<RecordStore, ScriptHost>();
-// Per record, shared by its model's script and the scripts of extensions: the hooks running now (outermost first),
-// and the hooks behind a value a hook set. An on_change a hook causes runs after it returns, so the chain travels
-// with the change, and no hook of any script runs again for its own change.
+// Per record, shared by all its scripts: the hooks running now (outermost first) and the chain behind a value a
+// hook set, so no hook runs again for its own change.
 type Chains = { stack: string[]; causes: WeakMap<Field, { value: unknown; chain: string[] }> };
 const chains = new WeakMap<RecordStore, Chains>();
 const owners = new WeakMap<object, ScriptHost>();
@@ -142,10 +140,7 @@ export class ScriptHost {
   private warned = new Set<string>();
   private stop: (() => void) | null = null;
 
-  /**
-   * The model's own script (Meta.script) draws and answers the UI hooks; an extension's (evlet.Extend, `extension`
-   * with its on_change map) only runs its on_change hooks and on_open, after the model's.
-   */
+  /** The model's script answers the UI hooks; an extension's (evlet.Extend) runs only on_change and on_open, after it. */
   constructor(readonly store: RecordStore, private readonly page: ScriptPage, private readonly extension?: { url: string; on_change?: Record<string, string> }) {
     if (!extension) hosts.set(store, this);
     let shared = chains.get(store);
@@ -200,9 +195,8 @@ export class ScriptHost {
   }
 
   /**
-   * Run a method of the script. A missing method warns once; a hook already running for the same field (its own
-   * change) is not run again, and hooks nest at most MAX_DEPTH deep. A hook that throws, or whose promise
-   * rejects, is logged with the model and method.
+   * Run a method of the script. A missing method warns once; a hook never reruns for its own change and nests
+   * at most MAX_DEPTH deep. Errors are logged with the model and method.
    */
   run(method: string, args: unknown[], key = method, chain: string[] = this.chains.stack): unknown {
     const instance = this.instance;

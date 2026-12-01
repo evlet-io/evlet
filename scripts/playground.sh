@@ -41,10 +41,10 @@ print_link() {
   .venv/bin/python - <<'PY' || true
 import os
 from evlet.cli.devlink import message
-from evlet.devlink import issue_link, link
+from evlet.devlink import _issue, link
 from examples.playground.migrate import configured_database
 try:
-    token, username, first = issue_link(configured_database(), os.environ.get('EVLET_DEV_USER') or None)
+    token, username, first = _issue(configured_database(), os.environ.get('EVLET_DEV_USER') or None)
 except ValueError as exc:
     print(f'No sign-in link: {exc}')
 else:

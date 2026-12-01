@@ -1,6 +1,5 @@
-// Development entry for the Evlet UI framework, served by Vite at /evlet.html (npm run dev).
-// It is not part of the production build. The Library page runs against a sample order
-// replayed from the recorded backend responses, so record-bound components work offline.
+// Development entry served at /evlet.html (npm run dev), not built for production.
+// The Library runs against a sample order replayed from recorded backend responses.
 
 import './ui/styles.css';
 import { createClient } from './api';

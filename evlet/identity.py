@@ -129,7 +129,7 @@ def path_id(segment):
 
 
 def from_argument(value):
-    """A RecordId from a command line argument: the text id, or a decimal id as older tools printed it."""
+    """A RecordId from a command line argument: the text id or a decimal id."""
     if isinstance(value, str) and value.isascii() and value.isdigit() and len(value) < LENGTH:
         return RecordId(int(value))
     return RecordId(value)
@@ -137,9 +137,9 @@ def from_argument(value):
 
 @contextmanager
 def sequential_ids():
-    """Number new rows 1, 2, 3 ... per table, as the autoincrement ids before time-ordered ids did,
-    for recorded fixtures that must not change between runs. Process-wide; tests and fixture
-    scripts only."""
+    """Number new rows 1, 2, 3 ... per table, for recorded fixtures that must not change between runs.
+
+    Process-wide; tests and fixture scripts only."""
     global _sequential
     previous, _sequential = _sequential, True
     try:
@@ -166,8 +166,7 @@ FIXED_ID = 'record ids never change'
 
 
 def add_id_guard(connection, table):
-    """Refuse any UPDATE that changes `id` on a model table, record or ledger, like the append-only tables
-    of evlet/ledger.py. Inserts are untouched (the framework draws ids in evlet/database.py). Idempotent."""
+    """Refuse any UPDATE that changes `id` on a model table, record or ledger. Inserts are untouched. Idempotent."""
     connection.guard_id(table, f'{table}: {FIXED_ID}')
 
 
@@ -176,11 +175,10 @@ def has_id_guard(connection, table):
 
 
 def check_ids(connection, registry):
-    """Problems with the ids of model tables, as text lines; empty when there are none. Nothing is written.
+    """Problems with the ids of model tables, as text lines; empty when there are none. Writes nothing.
 
-    The framework draws every record id, and the primary key keeps ids present and distinct, but rows written
-    with raw SQL may hold an id no record can have (zero or negative), and a table rebuilt outside migrations
-    may have lost its id guard. Ids are never rewritten automatically, because links point at them."""
+    Raw SQL can leave an id no record can have (zero or negative), and a table rebuilt outside migrations can
+    lose its id guard. Ids are never rewritten, because links point at them."""
     from .models import identifier
     lines = []
     for table, model in sorted(registry.models.items()):

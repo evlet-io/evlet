@@ -1,8 +1,6 @@
 """Unsaved changes: edits a person left on a saved record, kept apart from the record until Save.
 
-Leaving a record with unsaved edits never changes the record. The browser sends the edited
-writable fields here; the next visit offers to restore or discard them. Nothing here runs
-validators, events, sequences, history or the activity. See docs/internal/unsaved-changes.md.
+Nothing here runs validators, events, sequences, history or activity. See docs/internal/unsaved-changes.md.
 """
 
 import json
@@ -11,7 +9,7 @@ import time
 
 from . import qb
 from .adapter import Column, TableDefinition
-from .auth import AccessError, allow
+from .auth import AccessError, allow, record_in
 from .identity import path_id
 from .models import ValidationError, checked_body
 
@@ -30,11 +28,8 @@ VERSIONS = TableDefinition('evlet_unsaved_versions', (
     Column('user_id', 'INTEGER', required=True, references='evlet_users', on_delete='cascade'),
     Column('version', 'INTEGER', required=True),
 ), primary_key=('user_id',))
-# When a record's entry was last cleared (Save, Discard, an empty keep, clean-up), on that clock. An empty-state
-# token "unsaved-empty-<clock>" stays valid while no entry exists and nothing cleared that same record after it was
-# issued, so work on other records never invalidates it. The row (model '', record 0) is the floor for all of a
-# person's records (Settings turned keeping off). Rows expire with the entries' retention: by then no request that
-# could hold an older token is still in flight.
+# When a record's entry was last cleared, on that clock. A token "unsaved-empty-<clock>" stays valid until the
+# same record is cleared again. Row (model '', record 0) is the floor for all of a person's records.
 CLEARED = TableDefinition('evlet_unsaved_cleared', (
     Column('user_id', 'INTEGER', required=True, references='evlet_users', on_delete='cascade'),
     Column('model', 'TEXT', required=True),
@@ -179,8 +174,7 @@ class Unsaved:
 
     @staticmethod
     def matches(connection, user_id, model_name, record_id, expected):
-        """Whether `expected` (bytes) still names this record's state: the kept copy's exact version, or, with no copy,
-        an empty-state token issued after the record was last cleared."""
+        """Whether `expected` (bytes) still names this record's state: the copy's version, or a newer empty-state token."""
         row = connection.run(qb.select('evlet_unsaved', 'version').where(user_id=user_id, model=model_name, record_id=record_id)).one()
         if row is not None:
             return expected == f'"unsaved-{row[0]}"'.encode()
@@ -216,7 +210,7 @@ class Unsaved:
 
     @staticmethod
     def record_saved(connection, user, model_name, record_id, *, if_match=None):
-        """Clear the saver's acknowledged copy in the save transaction; legacy callers clear any copy."""
+        """Clear the saver's acknowledged copy in the save transaction; without if_match, clear any copy."""
         if user is not None and getattr(user, 'id', 0):
             remove = if_match is None or Unsaved.matches(connection, user.id, model_name, record_id, if_match)
             # Even a save preserving another tab's draft invalidates this record's older empty-state requests.
@@ -240,8 +234,8 @@ class Unsaved:
         if len(parts) != 5 or method not in ('GET', 'PUT', 'DELETE'):
             raise AccessError(404, 'Route not found')
         model = self.business.registry.models.get(parts[3])
-        record_id = path_id(parts[4])
-        if model is None or model in self.business.child_models or record_id is None:
+        record_id = record_in(parts, 4, 'Route not found')
+        if model is None or model in self.business.child_models:
             raise AccessError(404, 'Route not found')
         if not autosave(model):
             raise AccessError(404, "This model doesn't keep unsaved changes")
@@ -307,8 +301,7 @@ class Unsaved:
         return 200, {'saved_at': now, 'size': size, 'dropped': dropped}, [(b'etag', etag.encode())]
 
     def get(self, user, model, name, record_id):
-        """The person's kept changes for one record, from a plain read. An entry that can no longer be used is
-        removed afterwards, in a short write of its own."""
+        """The person's kept changes for one record. An unusable entry is removed afterwards in its own short write."""
         answer, forget, etag = self.read_entry(user, model, name, record_id)
         if forget:
             with self.database.transaction() as tx:
@@ -321,8 +314,7 @@ class Unsaved:
         return 200, answer, [(b'etag', etag.encode())]
 
     def read_entry(self, user, model, name, record_id):
-        """(answer, forget, etag) from one read snapshot. The answer is the response body, or the AccessError to raise
-        when the person can't read the record any more. `forget` is True when the stored entry should go."""
+        """(answer, forget, etag) from one read snapshot: the body or an AccessError, and whether the entry should go."""
         from .database import Session
         business, policy = self.business, self.business.policy
         nothing = {'entry': None, 'dropped': []}

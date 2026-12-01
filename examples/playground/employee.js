@@ -1,4 +1,4 @@
-// The Employee model script (docs/model-scripts.md). models.py names each method: the name tooltip, email on_change,
+// The Employee model script (docs/guides/model-scripts.md). models.py names each method: the name tooltip, email on_change,
 // the Skills level look and control, the Profile section and Meta.on_open. Plain JavaScript, served as it is.
 
 const LOOKS = { expert: 'success', learning: 'muted' };

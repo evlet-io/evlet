@@ -1,9 +1,6 @@
-"""Human document numbers: the Sequence field, its counters and where the engine assigns them.
+"""Human document numbers: the Sequence field, naming series and their counters (docs/guides/sequences.md).
 
-A Sequence value is written only by the engine, inside the write transaction that assigns it.
-Counters live in `evlet_sequence(model, field, scope_key, period, last)`. Writers are serialized
-(one write transaction at a time), the counter row is updated in the same
-transaction as the record, so committed records get gapless numbers and a rollback consumes none.
+Counters update in the record's write transaction, so numbers are gapless and a rollback uses none.
 """
 
 from datetime import date
@@ -13,7 +10,7 @@ from types import MappingProxyType
 
 from .fields import Boolean, Date, Integer, LongText, MISSING, Tags, Text
 from .declarations import State
-from .models import ValidationError, build_step, identifier
+from .models import ValidationError, identifier
 from . import qb
 from .adapter import Column, TableDefinition
 
@@ -34,7 +31,7 @@ def next_counter(connection, model, field, scope_key, period):
     counter = qb.insert('evlet_sequence', model=model, field=field, scope_key=scope_key, period=period, last=1)
     return connection.run(counter.on_conflict(*COUNTER_KEY).do_update(last=qb.col('evlet_sequence.last') + 1).returning('last')).id
 ASSIGNED_BY_ENGINE = 'This number is assigned by the system'
-# Numbers already taken in a scope (planted by a repair, or an older format) are skipped, at most this many in a row.
+# Most numbers skipped in a row because a record in the scope already holds them.
 MAX_SKIPPED = 10000
 
 
@@ -80,10 +77,8 @@ def parse_format(text):
 class Sequence(Text):
     """A human document number such as INV-2026-00042, separate from the record id.
 
-    `scope` names plain fields whose values each have their own counter. With {year}, {yy} or {month}
-    the counter restarts each period, decided by the Date field named by `date=` (or, without it, the
-    day the number is assigned in the instance timezone). `assign_on` is "create" or a state of the
-    model's State; the value stays null until then and only the engine writes it.
+    `scope` fields each get their own counter; {year}, {yy} or {month} restart it per period of the `date=`
+    field (else the assignment day). `assign_on` is "create" or a state; only the engine writes the value.
     """
     kind = 'sequence'
     OPTIONS = ('label', 'help_text', 'tooltip', 'placeholder', 'hidden', 'copy')
@@ -114,8 +109,7 @@ class Sequence(Text):
         self.date = date
 
     def metadata(self):
-        # The storage schema: the scope shapes the unique index. The format, assign_on and date
-        # can change without a migration; numbers already assigned keep their values.
+        # Only the scope shapes storage (the unique index); format, assign_on and date change without a migration.
         return {**super().metadata(), 'scope': list(self.scope)}
 
     def schema(self):
@@ -136,7 +130,6 @@ def fields_of(model):
     return {name: field for name, field in model.__declared_fields__.items() if isinstance(field, Sequence)}
 
 
-@build_step('sequences')
 def compile_sequences(registry, models, plans, child_models):
     """{model: {field name: Sequence}} after checking each declaration against its model."""
     result = {}
@@ -205,9 +198,7 @@ def number_day(sequence, values, today):
 def next_number(connection, resource, name, model, sequence, values, today):
     """Take the next counter value for this record's scope and period and render the number.
 
-    A number that a record of the same scope already holds is skipped (the counter moves past it), so a
-    clash planted by a repair, a format changed back or a {yy} century wrap does not block the series.
-    In normal operation nothing is skipped and numbers stay gapless.
+    A number already held in the scope is skipped, so a repair or a {yy} wrap does not block the series.
     """
     day = number_day(sequence, values, today)
     fields = model.__declared_fields__
@@ -223,10 +214,9 @@ def next_number(connection, resource, name, model, sequence, values, today):
 # The document pipeline
 
 def sequence_write(model, scalars, current, readable):
-    """Ordinary writes never set a Sequence. Sending the saved value back is not a change.
+    """Refuse an ordinary write that sets a Sequence. Sending the saved value back is not a change.
 
-    `readable` are the fields this role may read. A value for a Sequence the role cannot read is left
-    for the permission check, which refuses it whatever it is, so the answer reveals nothing.
+    An unreadable Sequence is left to the permission check, so the answer reveals nothing.
     """
     for name in fields_of(model):
         if name not in scalars or name not in readable:
@@ -240,9 +230,7 @@ def sequence_write(model, scalars, current, readable):
 def assign(context, model, draft, before, move):
     """Assign due numbers on the settled draft, in the write transaction. Returns [(field, number)].
 
-    A number is due on create (assign_on="create", or a new record starting in the assign_on state)
-    and when a move enters the assign_on state. Once assigned, the scope fields and the period of the
-    date field are fixed, because the number was counted in them.
+    Once assigned, the scope fields and the date's period are fixed: the number was counted in them.
     """
     business = context._business
     declared = business.registry.sequences.get(model)
@@ -273,10 +261,7 @@ def assign(context, model, draft, before, move):
 
 
 def fixed(sequence, values, saved, shown=True):
-    """Refuse a change of the scope fields, or of the date field's period, of an assigned number.
-
-    `shown` is whether the caller may read the number; otherwise the message does not reveal one exists.
-    """
+    """Refuse a change of an assigned number's scope fields or date period. Without `shown`, hide that it exists."""
     errors = {}
     generic = 'This cannot change now'
     for name in sequence.scope:
@@ -291,10 +276,7 @@ def fixed(sequence, values, saved, shown=True):
 
 
 def assigned(context, model, record_id, name, number):
-    """Called once per assigned number after the record is saved, in its transaction.
-
-    Writes the Activity's `number` entry; numbers never appear in `created` or `changed` entries.
-    """
+    """Write the Activity `number` entry for an assigned number, after the record is saved."""
     from . import activity
     activity.number(context, model, record_id, name, number)
 
@@ -302,12 +284,10 @@ def assigned(context, model, record_id, name, number):
 # Existing rows
 
 def backfill(session, model, name, *, filters=None, today=None):
-    """Number existing rows whose `name` is null, in id order, from the same counters.
+    """Number existing rows whose `name` is null, in id order, from the same counters. Returns how many.
 
-    For a Sequence added by a migration. Run it in one transaction; `filters` selects the rows (for
-    example only issued records) and `today` (YYYY-MM-DD) is the period day for formats without a date
-    field. Returns the number of rows numbered. This is trusted maintenance code: it writes the field
-    directly and does not run document settlement, which a Sequence never feeds.
+    Trusted maintenance for a Sequence added by a migration. `today` (YYYY-MM-DD) is the period day for
+    formats without a date field.
     """
     sequence = model.__declared_fields__.get(name)
     if not isinstance(sequence, Sequence):
@@ -331,13 +311,7 @@ def backfill(session, model, name, *, filters=None, today=None):
 
 
 def raw_write(session, model, values, current, cleaned):
-    """Raw Session writes: refuse setting a Sequence or moving an assigned number's scope or period,
-    except inside maintenance(). Returns the numbers a raw create assigns, {field: number}.
-
-    `cleaned` are the record's validated values after the write. A raw create numbers a Sequence that is
-    due on create (assign_on="create", or the default state is assign_on); without a date field its
-    period is today in the session's instance timezone, as the naming series uses.
-    """
+    """Sequence rules for raw Session writes, outside maintenance(). Returns {field: number} a create assigns."""
     declared = fields_of(model)
     if not declared:
         return {}
@@ -363,12 +337,8 @@ def raw_write(session, model, values, current, cleaned):
     return numbers
 
 
-# Naming series: Meta.naming = Naming("reference", Series("INV-{YYYY}-{####}"), date_field="posting_date")
-#
-# A naming series names a record on create from the same counters as a Sequence. A counter row is keyed
-# (model, target field, resolved prefix, ''): the prefix is the expanded text before the counter token, so
-# a new year or month gives a new prefix that starts at 1. Controls can replace the series list (override
-# kind "naming") and set a counter; the target field and the date field come from the app file.
+# Naming series. A counter is keyed (model, target field, expanded prefix, ''), so a new year or month
+# starts at 1. Controls can replace the series list and set a counter.
 
 MAX_NAME = 40
 DATE_TOKENS = {'YYYY': '%Y', 'YY': '%y', 'MM': '%m', 'DD': '%d'}
@@ -433,21 +403,14 @@ class Series:
 
 
 class Naming:
-    """How records get their standard `name` (evlet/naming.py).
+    """How records get their standard `name` (docs/guides/sequences.md).
 
-    Naming(Series(...), ...): the first series whose condition matches, from the top.
-    Naming(): the model's `autoname(self, context) -> str` method, run in the write transaction.
+    Naming(Series(...), ...): the first series whose condition matches.
+    Naming(): the model's `autoname(self, context) -> str` method.
     Naming(manual=True): people type the name.
 
-    `assign_on` is "create" (the default) or a state of the model: the name is taken in the transaction
-    of the move that enters it, so drafts never use a number. Until then the name is empty. `date_field` is an optional Date field for the date tokens; without it they use the day the
-    name is assigned, in the instance timezone. A trusted Session may pass a name (imports); it is kept.
-
-    The older form Naming("field", Series(...)) names a unique, optional Text field of the model instead,
-    on create, and that field stays read only.
-
-    `label` names the standard `name` field for the model's domain, such as "Project number", on the
-    form, in list columns, filters, search and the schema. Without it the field is "Name".
+    `assign_on` is "create" or a state, so drafts never use a number. `date_field` drives the date tokens.
+    Naming("field", Series(...)) names a Text field instead. `label` renames the name field, such as "Project number".
     """
 
     def __init__(self, *series, date_field=None, assign_on='create', manual=False, label=None):
@@ -500,8 +463,7 @@ def check_order(series):
 class NamingRules:
     """A model's compiled naming: the target field, the date field and the series in order.
 
-    `series` holds (public dict, parts, Condition or None). `skipped` lists series left out because their
-    condition names a field the model no longer has.
+    `skipped` lists series whose condition names a field the model no longer has.
     """
 
     def __init__(self, model, field, date_field, series, assign_on='create', manual=False):
@@ -574,7 +536,6 @@ def compile_naming(model, naming, series=None):
         raise ValueError(f'{where}: {exc}') from None
 
 
-@build_step('namings')
 def compile_namings(models, child_models):
     result = {}
     for model in models:
@@ -643,8 +604,7 @@ def issue_name(connection, resource, rules, values, today, actor):
 
 
 def preview_name(connection, resource, rules, parts, values, today):
-    """The name a series would give a record with these values now. No counter changes; `connection` may
-    be None before any counter exists."""
+    """The name a series would give these values now, without changing a counter. `connection` may be None."""
     day = rules.day(values, today)
     head, width, tail = split(parts)
     prefix = render(head, values, day)

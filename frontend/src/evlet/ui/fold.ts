@@ -1,9 +1,5 @@
-// Collapsible form sections. FoldSection is a titled section whose heading is a real button
-// (aria-expanded, aria-controls, a chevron) that opens and closes it. Closed, it shows a
-// summary ("3 of 5 filled" or "Required missing") and an error count, and its fields leave
-// the tab order. A field error inside opens it. Folds keeps each section's state for one
-// form: the person's saved choice (per user, per model, by section title) wins over the app's
-// starting state. revealField() opens the section that holds a field and focuses the field.
+// Collapsible form sections. Closed, a FoldSection shows a summary and an error count and its fields leave the
+// tab order; an error inside opens it. Folds keeps a form's state; the person's saved choice wins over the app's.
 
 import { html, type Child } from '../dom';
 import { cell, derive, effect, untrack, type Cell, type Readable } from '../reactive';
@@ -32,8 +28,7 @@ export function isEmpty(value: unknown): boolean {
 const NUMERIC = new Set(['integer', 'decimal', 'currency', 'percent', 'duration']);
 const isZero = (value: unknown) => value !== null && value !== undefined && value !== '' && Number(value) === 0;
 
-/** Empty as a section's summary and `collapsed='empty'` count it: no value, or a number still at a zero default (a
- * fee of 0.00 nobody typed is not something filled in). */
+/** Empty for a section's summary and `collapsed='empty'`: no value, or a number still at a zero default. */
 export function isBlank(field: FieldLike): boolean {
   const value = field.value.get();
   if (isEmpty(value)) return true;
@@ -60,8 +55,7 @@ export class Folds {
    */
   constructor(readonly saved: Cell<Record<string, boolean>>, readonly isNew = false, readonly phone = media(PHONE)) {}
 
-  /** Where a section starts before the person chose: open on a new record when it holds a required field that
-   * applies, else the app's value, the phone rule, then 'empty'. */
+  /** Where a section starts before the person chose: open on a new record with a required field, else the app's value. */
   start(collapsed: FoldStart, index: number, fields: FieldLike[]): boolean {
     if (this.isNew && untrack(() => fields.some(field => field.rules.get().required && field.rules.get().applies))) return true;
     if (collapsed === true) return false;
@@ -198,10 +192,8 @@ export function revealFirstError(root: ParentNode, fields: FieldLike[]): boolean
 export type Flow = 'rows' | 'columns';
 
 /**
- * A section's fields in their order. rows is one two-column grid, filled across then down. columns
- * splits the fields at each full-width one: each run goes down the left column, then the right, and
- * a full-width field sits between runs like a section break. The DOM order is the order on screen, so
- * Tab follows it; on a phone the columns stack in the same order.
+ * A section's fields in order: rows fills a grid across then down; columns fills each run between full-width
+ * fields down the left, then the right. DOM order is screen order, so Tab follows it.
  */
 export function flowGrid(cells: Array<{ node: Node; wide: boolean }>, flow: Flow = 'rows'): HTMLElement | null {
   if (!cells.length) return null;

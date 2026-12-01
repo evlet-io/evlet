@@ -1,7 +1,7 @@
 # Rich text: design note
 
-Status: design for three stacked PRs. PR 1 is the editor core and the `RichText` field, PR 2 inline
-images, PR 3 mentions in the activity composer and the Mentions inbox.
+Status: implemented: the editor core and the `RichText` field, inline images, and mentions in the
+activity composer and the Mentions inbox.
 
 The owner chose an editor Evlet builds itself. ProseMirror was rejected because it is a runtime
 dependency, and Markdown with a preview was rejected because it is not WYSIWYG. The editor must be
@@ -172,14 +172,14 @@ lifted to the third level.
   and `for_email`. The person a request writes for comes from a context variable the HTTP layer sets;
   trusted Python may link any held image.
 - The upload routes take larger bodies than other writes: the image limit as base64.
-- The unsaved-changes store (`docs/internal/unsaved-changes.md`) keeps rich text values as they are,
+- The unsaved-changes store ([unsaved changes](unsaved-changes.md)) keeps rich text values as they are,
   so a restored draft keeps its image references. A new record's draft can live for up to seven
   days in the browser while held images go after one: a draft restored after a day shows those
   images as no longer available, and saving it asks to remove them and add them again.
 
 ## PR 3: mentions
 
-- The activity composer (notes and messages, `docs/activity.md`) uses the editor.
+- The activity composer (notes and messages, [Activity](../guides/activity.md)) uses the editor.
 - `@` opens a picker of active users (search by name and username, keyboard and touch).
 - A mention is `<span data-mention="USER_ID">Name</span>` and shows the user's current name when
   displayed.
@@ -208,3 +208,4 @@ lifted to the third level.
 - Frontend: model operations, every `beforeinput` type, composition and reconcile, undo grouping,
   input rules, paste fixtures (Word, Google Docs, Outlook, web, plain text), HTML round trip,
   toolbar keyboard, and phone width.
+

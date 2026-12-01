@@ -154,9 +154,9 @@ def discover(package, modules=None):
 
 
 def qualified(package, kind, value):
-    """A declared task or schedule name, which starts with the app's name and an underscore.
+    """A task or schedule name, which must start with the app's name and an underscore.
 
-    The prefix shows which app owns a name; clash() still checks uniqueness, since app fin may name fin_ops_sync."""
+    clash() still checks uniqueness: app fin may name fin_ops_sync."""
     if not value.startswith(package.name + '_'):
         raise ValueError(f'{kind} {value!r} in app {package.name} must be named after its app, such as {package.name}_{value}')
     if value.startswith('eva_task'):
@@ -165,10 +165,9 @@ def qualified(package, kind, value):
 
 
 def background(package, module, seen):
-    """Module-level Task and Schedule objects of a services module: trusted background work with full database access.
+    """Module-level Task and Schedule objects of a services module.
 
-    seen holds the ids already collected for this app, so an object imported into another services module, or
-    bound to two names, registers once. Two different objects with one name reach clash(), which refuses them."""
+    seen holds ids already collected, so an object bound to two names registers once."""
     from .instances import AppSchedule, Schedule
     from .jobs import Task
     tasks, schedules = [], []
@@ -186,11 +185,10 @@ def background(package, module, seen):
 
 
 def background_work(package):
-    """What a flat app's services/ declares as background work, read from source without importing it.
+    """Background work a flat app's services/ declares, read from source without importing it.
 
-    Returns (names, uses): the literal names of Task(...) and Schedule(...) calls, and whether the source uses Task or
-    Schedule at all (an alias, a factory or a name that is not a string literal counts too). The install trust prompt
-    shows them, since their handlers run with full database access."""
+    Returns (names, uses): literal Task(...)/Schedule(...) names, and whether Task or Schedule is used at all.
+    The install trust prompt shows them."""
     import ast
     names, uses = [], False
     if package.layout != 'flat':
@@ -381,8 +379,8 @@ def prepare(root, packages):
     return pinned, manifest
 
 
-# Build copy folder -> the app folder it was copied from, for every generation this process prepared. evlet dev uses it
-# to show tracebacks with the app's own paths (evlet.cli.serve.show_source_paths).
+# Build copy folder -> app folder, for every generation this process prepared. evlet dev and evlet serve use it
+# to show app paths in tracebacks (evlet.cli.serve.show_source_paths).
 SOURCES = {}
 
 
@@ -402,8 +400,9 @@ def source_path(filename, origins):
 
 
 def build_error(exc, origins):
-    """An app's import or definition error as `file:line: Type: message`, naming the app's own file rather than the
-    build copy, and only the app's frames. EVLET_DEBUG=1 adds the full traceback with the same paths."""
+    """An app's import or definition error as `file:line: Type: message`, with app paths, not build copy paths.
+
+    EVLET_DEBUG=1 adds the full traceback."""
     import traceback
     frames = [frame for frame in traceback.extract_tb(exc.__traceback__)
               if source_path(frame.filename, origins) != frame.filename]

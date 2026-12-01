@@ -58,10 +58,8 @@ def upgrade_project(root, name, *, to=None, service=None, yes=False, confirm=Non
                     run=None, which=None, out=print, capture=False, backups=None, supervised=False):
     """upgrade without reading stdin: confirm(question) -> bool decides unless yes; None means no one can answer.
 
-    capture=True runs every command with its output captured and passed to out, so nothing reaches stdout.
-    backups, when given, is a dict that receives {instance: main backup file} as each backup is written.
-    supervised: the project endpoint runs the instances and has stopped them, so no instance needs a systemd unit;
-    the endpoint starts them again afterwards."""
+    capture=True sends all command output to out. backups receives {instance: main backup file}.
+    supervised: the endpoint has stopped the instances and starts them again, so no systemd unit is used."""
     root = Path(root).absolute()
     with file_lock(root / '.evlet-upgrade.lock'):
         return _upgrade(root, name, to=to, service=service, yes=yes, all_instances=all_instances, unit_dir=unit_dir,
@@ -99,8 +97,7 @@ def _upgrade(root, name, *, to, service, yes, all_instances, unit_dir, run, whic
     units = Path(unit_dir or site.SYSTEMD_DIR)
     for item in names:
         child(root, 'instances', item)
-        # A sibling with no installed unit is not served (a dev or test instance): it is backed up and migrated
-        # with the others, but there is no service to stop or restart.
+        # An instance without a unit is not served: back it up and migrate it, but nothing to stop or restart.
         if supervised or item != name and not (units / f'{services[item]}.service').exists():
             services[item] = None
             continue
@@ -245,8 +242,7 @@ def _backup_line(saved):
 
 
 def _from_source(root, name, names, source, *, service, yes, unit_dir, run, which, confirm, out, capture, backups, supervised=False):
-    """Evlet runs from source (an editable install of a git clone, say): pip must not replace it, so the
-    framework is left to git and only the instance steps run: stop, back up, migrate and restart."""
+    """Evlet runs from source, so pip must not replace it: only stop, back up, migrate and restart."""
     place, editable = source
     how = 'Update that code with git' + ('' if editable else f', then reinstall it with pip install {place}')
     out(f'Evlet is installed from source at {place}, so evlet upgrade does not change the framework. {how}. '

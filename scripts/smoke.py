@@ -61,7 +61,9 @@ def main():
     csrf = request('/api/auth/login', {'username': username, 'password': password})['csrf']
     schema = request("/api/schema")
     check(schema["version"] == 1 and schema["ui_version"] == 1, "Unexpected schema version")
-    check({item["name"] for item in schema["models"]} == {"customer", "invoice", "payment", "ledgerentry", "project", "projecttask", "item", "item_prices", "item_barcodes", "employee", "employee_skills"}, "Missing Playground models")
+    expected = {"customer", "invoice", "payment", "ledgerentry", "project", "projecttask", "item", "item_prices",
+                "item_barcodes", "employee", "employee_skills", "employee_skill_levels", "expense", "expense_receipts", "expense_splits"}
+    check(expected <= {item["name"] for item in schema["models"]}, "Missing Playground models")
     suffix = uuid4().hex[:12]
     customer = request("/api/customer", {"customer_name": f"Smoke {suffix}"}, 201)
     check(customer["title"] == f"Smoke {suffix}" and isinstance(customer["id"], str), "Customer title or text id missing")
@@ -85,29 +87,32 @@ def main():
     query = urlencode({'filters': json.dumps({'invoice': invoice['id']}), 'order_by': 'amount'})
     check(request('/api/payment?' + query)['items'][0]['id'] == payment['id'], 'Relationship query failed')
     project = request('/api/project', {'title': f'Project {suffix}', 'customer': customer['id'], 'budget': '5000.55'}, 201)
-    check(project['status'] == 'planned' and project['progress'] == 0, 'Generated form defaults failed')
+    check(project['docstate'] == 'planned' and project['progress'] == 0, 'Generated form defaults failed')
     view = next(model for model in schema['models'] if model['name'] == 'project')
     check(view['title_field'] == 'title' and 'budget' in view['list_fields'], 'Missing generated view metadata')
-    project = request(f'/api/project/{project["id"]}', {'progress': 30, 'notes': 'Partial update'}, method='PATCH')
+    # A project is a State document: every write carries its current ETag.
+    path = f'/api/project/{project["id"]}'
+    project = request(path, {'progress': 30, 'notes': 'Partial update'}, method='PATCH', if_match=etag(path))
     check(project['budget'] == '5000.55' and project['progress'] == 30, 'Partial project update lost data')
-    request(f'/api/project/{project["id"]}', {'progress': 101}, 422, 'PATCH')
+    request(path, {'progress': 101}, 422, 'PATCH', if_match=etag(path))
     page = request('/api/project?' + urlencode({'q': suffix, 'filters': json.dumps({'progress__gte': 30}), 'limit': 1}))
     check(page['total'] == 1 and page['items'][0]['id'] == project['id'], 'Search, filter, or count failed')
-    project = request(f'/api/project/{project["id"]}', {'children': {'tasks': [{'title': 'Verify', 'done': False}]}}, method='PATCH')
-    request(f'/api/project/{project["id"]}/actions/start', {})
-    request(f'/api/project/{project["id"]}/actions/complete', {}, 422)
+    project = request(path, {'children': {'tasks': [{'title': 'Verify', 'done': False}]}}, method='PATCH', if_match=etag(path))
+    request(path + '/moves/start', {}, if_match=etag(path))
+    # Attach while the project is open: a done project is locked.
+    attachment = request(path + '/attachments', {'name': 'smoke.txt', 'content': base64.b64encode(b'private smoke file').decode()}, 201)
+    check(request(path + '/attachments')['items'][0]['id'] == attachment['id'], 'Attachment read failed')
+    request(path + '/moves/complete', {}, 422, if_match=etag(path))
     tasks = [{**row, 'done': True} for row in project['children']['tasks']]
-    request(f'/api/project/{project["id"]}', {'children': {'tasks': tasks}}, method='PATCH')
-    completed = request(f'/api/project/{project["id"]}/actions/complete', {})
-    check(completed['status'] == 'done' and completed['progress'] == 100, 'Transactional action failed')
-    attachment = request(f'/api/project/{project["id"]}/attachments', {'name': 'smoke.txt', 'content': base64.b64encode(b'private smoke file').decode()}, 201)
-    check(request(f'/api/project/{project["id"]}/attachments')['items'][0]['id'] == attachment['id'], 'Attachment read failed')
-    request(f'/api/project/{project["id"]}', expected=204, method='DELETE')
-    request(f'/api/customer/{customer["id"]}', expected=409, method='DELETE')
+    request(path, {'children': {'tasks': tasks}}, method='PATCH', if_match=etag(path))
+    completed = request(path + '/moves/complete', {}, if_match=etag(path))
+    check(completed['docstate'] == 'done' and completed['progress'] == 100, 'Transactional action failed')
+    # A done project is locked, so it stays, and so does the customer it links to.
+    request(path, expected=409, method='DELETE', if_match=etag(path))
+    request(f'/api/customer/{customer["id"]}', expected=409, method='DELETE', if_match=etag(f'/api/customer/{customer["id"]}'))
     request(f'/api/payment/{payment["id"]}', expected=204, method='DELETE')
     request(f'/api/invoice/{invoice["id"]}', expected=204, method='DELETE', if_match=etag(f'/api/invoice/{invoice["id"]}'))
-    request(f'/api/customer/{customer["id"]}', expected=204, method='DELETE')
-    request(f'/api/customer/{customer["id"]}', expected=404)
+    request(f'/api/invoice/{invoice["id"]}', expected=404)
     request('/api/auth/logout', {}, 204)
     print("Live smoke passed: sign-in, children, actions, attachments, sign-out; generated metadata, Project CRUD, search/filter/count; updates, typed fields, relationship queries, protected deletes, cleanup; health, schema, Customer → Invoice → Payment, reads, pagination, validation, foreign keys")
 

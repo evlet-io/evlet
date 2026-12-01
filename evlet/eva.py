@@ -1,14 +1,7 @@
-"""Eva: Evlet's built-in AI assistant, on the Tool Engine (evlet.tools).
+"""Eva: Evlet's built-in AI assistant, on the Tool Engine (docs/guides/eva.md).
 
-Off unless config.py turns it on, and then off until Controls turns it on as well:
-
-    ai = AI(enabled=True, models={'Standard': 'gpt-4.1', 'Fast and low cost': 'gpt-4.1-mini'})
-
-Each person also needs Allow Eva (Controls, Users). Eva acts as the person: every tool call goes through
-the Tool Engine and the ordinary routes with the person's current permissions, checked again before each
-step, so losing access stops a run at its next step. Changes the confirmation settings ask about wait for
-the person's approval. Conversations, files, usage and scheduled tasks are kept in Evlet; the provider only
-sees what each request needs. With Eva off there are no Eva routes, tables, provider requests or threads.
+Eva acts as the person, with their current permissions checked before each step.
+With Eva off there are no Eva routes, tables, provider requests or threads.
 """
 
 import base64
@@ -48,7 +41,7 @@ MICRO = Decimal(1_000_000)
 MAX_FILE, MAX_FILES, MAX_TEXT = 1024 * 1024, 5, 20_000
 CONTEXT_CHARS, RESULT_CHARS = 120_000, 16_000
 MAX_TASKS = 10
-# A running run with no sign of life for this long has no process working on it (two provider timeouts and a retry fit).
+# A run silent this long has no worker (two provider timeouts and a retry fit).
 STALE_SECONDS = 300
 PAUSED = 'An administrator paused this task in Controls, under Jobs. Ask them to resume it.'
 STOPPED = 'Stopped. Anything Eva finished before you stopped it stays done.'
@@ -118,7 +111,7 @@ class OpenAI:
 
     def __init__(self, base_url, api_key, timeout=90):
         self.base_url, self.api_key, self.timeout = base_url.rstrip('/'), api_key, timeout
-        # A redirect is answered as an error, never followed: following it would send the key to another address.
+        # Never follow a redirect: it would send the key to another address.
         self.opener = build_opener(ProxyHandler({}), NoRedirect())
 
     def stream(self, request, *, checkpoint=None):
@@ -632,9 +625,8 @@ class Eva:
             connection.ensure_index('evlet_eva_task_run_task', 'evlet_eva_task_runs', ('task_id', 'id'))
             # Runs a stopped process left behind: nobody is working on them any more.
             self.reap(connection)
-            # Eva has its own SQLite file, which cannot refer to accounts in the main one (evlet/writes.py), so
-            # links to accounts are checked here: a person's chats, files and tasks go when the account does,
-            # and the schedule of a task that is gone stops.
+            # Eva's own SQLite file cannot have foreign keys to accounts in the main one, so account links are
+            # cleaned up here: chats, files and tasks go with the account.
             for table in ('evlet_eva_conversations', 'evlet_eva_files', 'evlet_eva_tasks'):
                 connection.run(qb.delete(table).where(qb.not_in('user_id', qb.select('evlet_users', 'id'))))
             if self.business.jobs is not None and connection.columns('evlet_schedules'):
@@ -650,8 +642,9 @@ class Eva:
         return thread is not None and thread.is_alive()
 
     def reap(self, connection, conversation_id=None):
-        """Close runs nobody is working on: not running here and silent for STALE_SECONDS (a restart, a crashed worker).
-        Called at start and before anything that would wait for a run, so a chat never stays blocked."""
+        """Close runs nobody is working on: not running here and silent for STALE_SECONDS.
+
+        Called at start and before anything that waits for a run, so a chat never stays blocked."""
         stale = int(time.time()) - STALE_SECONDS
         stuck = qb.select('evlet_eva_runs', 'id').where(status='running').where(qb.lt('updated_at', stale))
         if conversation_id is not None:
@@ -989,9 +982,9 @@ class Eva:
         return run_id, {'id': message_id, 'role': 'user', 'content': text, 'files': files, 'created_at': now, 'run_id': run_id}
 
     def admit(self, connection, user_id):
-        """Whether one more run may start now under AI(max_concurrent_runs=..., max_runs_per_user=...). It counts the
-        running runs in the caller's write transaction, so two requests cannot both take the last place. A stopped
-        run whose worker is still finishing stays running, and counted, until that worker reaches its next checkpoint."""
+        """Whether one more run may start under max_concurrent_runs and max_runs_per_user.
+
+        Counts in the caller's write transaction, so two requests cannot both take the last place."""
         instance, person = self.ai.max_concurrent_runs, self.ai.max_runs_per_user
         if instance is None and person is None:
             return True
@@ -1036,12 +1029,11 @@ class Eva:
         connection.run(qb.delete('evlet_eva_events').where(run_id=run_id, type='message.delta'))
 
     def execute(self, run_id, resume=None):
-        """Run Eva on a run until it answers, needs an approval, is stopped or fails. Runs on its own thread
-        (or a job's, for a scheduled task), registered so Stop and recovery can tell the worker is alive."""
+        """Run until it answers, needs an approval, is stopped or fails. Registered so Stop can see the worker."""
         with self.lock:
             self.threads[run_id] = threading.current_thread()
         try:
-            # A run acts for a person, so it is a caller: Meta.api limits what it reaches (evlet/permissions.py).
+            # A run is a caller: Meta.api limits what it reaches.
             with calling():
                 self._execute(run_id, resume)
         finally:
@@ -1375,11 +1367,11 @@ class Eva:
         return parts
 
     def cancel(self, user, run_id):
-        """Stop a run. A waiting run closes at once. A live worker gets the flag and closes the run itself at its next
-        checkpoint (between streamed chunks and before each tool), so a tool call that is committing now finishes and
-        shows as done instead of being reported as stopped. A run whose worker is gone closes now."""
-        # The cancellation fence lives with the run. A business writer must not delay Stop.
-        # Pending approvals derive their refusal from this fence, without a cross-file write here.
+        """Stop a run. A waiting run or one whose worker is gone closes now.
+
+        A live worker closes it at its next checkpoint, so a committing tool call still shows as done."""
+        # The cancellation fence lives with the run, so a business writer cannot delay Stop.
+        # Pending approvals are refused by this fence.
         with self.database.transaction(store='eva') as tx:
             run = tx.connection.run(qb.select(qb.table('evlet_eva_runs', 'r')).join(qb.table('evlet_eva_conversations', 'c'), qb.eq('c.id', qb.col('r.conversation_id')))
                                     .where(qb.eq('r.id', run_id), qb.eq('c.user_id', user.id))).one()
@@ -1395,16 +1387,16 @@ class Eva:
             elif status == 'running':
                 tx.connection.run(qb.update('evlet_eva_runs', cancel=1).where(id=run_id))
                 status = 'stopping'
-                # No thread here and this process started it (its thread is gone), or another process that has been
-                # silent too long: nothing will read the flag, so close it now.
+                # Nothing will read the flag (our thread is gone, or another process is silent), so close it now.
                 if not self.alive(run_id) and (run['process'] == self.process or run['updated_at'] < int(time.time()) - STALE_SECONDS):
                     self.close(tx.connection, run_id, 'cancelled', STOPPED)
                     status = 'cancelled'
         return {'id': run_id, 'status': status}
 
     def record_answer(self, connection, user, approval, approve):
-        """Record the person's decision on the waiting run, in the transaction that records the approval. The fence:
-        a stopped run, or one that no longer waits for this approval, refuses the answer. Capacity never refuses it."""
+        """Record the decision on the waiting run in the approval's transaction.
+
+        A stopped run, or one no longer waiting for this approval, refuses it. Capacity never does."""
         run = connection.run(qb.select('evlet_eva_runs').where(
             id=approval['run_id'], user_id=user.id, status='awaiting_approval')).one()
         pending = json.loads(run['pending'] or '{}') if run is not None else {}
@@ -1421,8 +1413,7 @@ class Eva:
         self.start_answered()
 
     def start_answered(self):
-        """Continue runs whose approval was answered, oldest first, as far as capacity allows. One that does not fit
-        keeps waiting with its answer recorded, and starts when a run ends (or when its chat is read again)."""
+        """Continue answered runs, oldest first, as far as capacity allows; the rest start when a run ends."""
         waiting = qb.select('evlet_eva_runs', 'id', 'user_id', 'pending').where(status='awaiting_approval', cancel=0).order_by('updated_at', 'id')
         with self.database._connection() as connection:
             # Usually nothing is answered and waiting: then no write transaction is needed.

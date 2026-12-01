@@ -1,7 +1,5 @@
-// DataTable: the list table. Sticky header, pinned first columns, columns that resize (double
-// click resets) and reorder (drag a header, or Alt and an arrow key), sorting, row selection,
-// keyboard navigation and virtualized rows, so only the rows in view exist in the DOM.
-// Column widths and order live in a prefs cell the caller saves per user.
+// DataTable: the list table, with pinned, resizable and reorderable columns, sorting, selection and virtualized
+// rows. Column widths and order live in a prefs cell the caller saves.
 
 import { each, html, type Child } from '../dom';
 import { cell, derive, effect, getOwner, onCleanup, runWithOwner, untrack, type Cell, type Derive, type Readable } from '../reactive';
@@ -12,10 +10,7 @@ import { read, uid, type Prop } from './core';
 
 // ---------- shared by DataTable and ChildTable ----------
 
-/**
- * Per-user column preferences: widths, order and hidden columns, and how many columns at the start
- * of the order are pinned. Prefs saved before `pinned` existed keep the table's default.
- */
+/** Per-user column preferences: widths, order, hidden columns and how many leading columns are pinned. */
 export interface TablePrefs { widths: Record<string, number>; order: string[]; hidden: string[]; pinned?: number }
 export const emptyPrefs = (): TablePrefs => ({ widths: {}, order: [], hidden: [] });
 /** A Table grid's preferences before anyone changes them: fields declared column=False start hidden, and the
@@ -133,11 +128,7 @@ export const pinnedKeys = (prefs: TablePrefs, all: string[], fallback: number) =
 
 export type PinAt = { left: number; last: boolean };
 
-/**
- * Left offsets of the pinned columns among those shown, by key, starting after `start` pixels
- * (a checkbox or row control column), and a per-key reader that changes only when that column's
- * own offset does, so a cell binds once to its pinned state.
- */
+/** Left offsets of the shown pinned columns after `start` px, and a per-key reader that changes only with its own. */
 export function pinTracker<C extends { key: string }>(shown: () => C[], pinned: () => Set<string>, widthOf: (column: C) => number, start: () => number) {
   const pins = derive(() => {
     const map = new Map<string, PinAt>(), keys = pinned(), list = shown().filter(column => keys.has(column.key));
@@ -176,10 +167,8 @@ export interface ColumnsMenuProps {
 const EDGE = '-pinned-edge';
 
 /**
- * Columns menu shared by the tables: show or hide each column, drag its grip to reorder (mouse,
- * touch, or the keyboard: Space lifts, arrows move, Space or Enter drops, Esc cancels), and a
- * pinned range at the top whose edge can be dragged too. A pin button is the way without
- * dragging. At least one column stays shown and one stays unpinned.
+ * The Columns menu: show, hide, reorder and pin columns (drag or keyboard). At least one column stays shown and
+ * one unpinned.
  */
 export function ColumnsMenu(props: ColumnsMenuProps): HTMLElement {
   const all = props.columns.map(column => column.key);

@@ -1,11 +1,6 @@
 // Link filters that read other fields of the form: `branch = Link(Branch, filters={'company': Ref('company')})`.
-//
-// The schema sends a Link's filters in `behavior[name].filters`: one group of conditions (an object), or a list
-// of groups any one of which may match. Each value is a literal, or {"$expr": "ref", "args": [path]} where path is
-// another field of the same row ("parent.company" from a row of a Table), a column of one of the form's Tables
-// ("packs.unit": the rows' values, unsaved rows included), or a path through a Link ("item.unit",
-// "item.packs.unit") whose rest the server reads as this person. The picker searches with the current, unsaved
-// values, and when a field changes, the Links whose filters read it are checked again (record.ts).
+// A Ref path is a field of the row ("parent.company" from a Table row), a Table column ("packs.unit") or a path
+// through a Link ("item.unit") the server reads. Pickers search with the current, unsaved values.
 
 import type { Field, Row } from './record';
 
@@ -99,11 +94,8 @@ export function linkScope(field: Field): LinkScope | null {
 }
 
 /**
- * What the search route needs to know about the form a Link is on (GET /api/<target>/search, evlet/search.py):
- * `link` names the Link (`<model>.<field>`, a Table's row model included) and `values` holds the current value
- * of every form path its filters and its option read ({"parent.company": "…"}; a Table column as the list of its
- * rows' values; for a Ref through a Link, the Link's value). The server applies the filters as declared with
- * these values; empty values are left out. Reads values reactively.
+ * The search route's view of the form a Link is on: `link` (`<model>.<field>`) and `values`, the current value
+ * of every path its filters and option read ({"parent.company": "…"}), empty ones left out. Reactive.
  */
 export function linkContext(field: Field): { link: string; values: Record<string, unknown> } {
   const values: Record<string, unknown> = {};

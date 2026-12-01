@@ -1,17 +1,7 @@
-"""Site collections: pages and JSON files generated from records at publish (docs/sites.md#collections).
+"""Site collections: pages and JSON files generated from records at publish (docs/guides/sites.md#collections).
 
-A site declares its collections in _site/collections.json in its draft. The _site/ folder holds the
-declaration, the templates and the partials; it is published with the release (releases/<id>/source/) and is
-never served. Each collection reads one model as the public role, with the same permission machinery as the
-list route (Business.page): the role's Rule, its row scope and its readable fields, and Meta.api. A field the
-public role can't read never reaches a template or a JSON file, and a filter or order on one is refused.
-
-    {"collections": [{
-        "name": "posts", "model": "post", "filter": {"published": true}, "order_by": "-published_on", "limit": 100,
-        "fields": ["title", "slug", "summary", "published_on"],
-        "page": "blog/{slug}.html", "template": "post.html",
-        "index": {"path": "blog/index.html", "template": "blog.html"},
-        "json": "data/posts.json"}]}
+Each collection reads one model as the public role, with the list route's permission checks.
+_site/ is published with the release and never served.
 """
 
 import json
@@ -137,8 +127,7 @@ def _model(business, name):
 
 
 def records(business, collection):
-    """The collection's records as the public role reads them on the list route: up to its limit, each with
-    the public role's readable fields only (and only the declared ones when fields is given)."""
+    """The collection's records as the public role reads them on the list route, up to its limit."""
     model = _model(business, collection['model'])
     found = []
     with calling(), business.gate.shared(), using(business.database):
@@ -182,10 +171,10 @@ def _segment(value):
 
 
 def render(business, read, collections, *, max_file_bytes, max_files=None, max_bytes=None):
-    """Render every collection. Returns (files {path: bytes}, info [{name, model, records, pages, skipped}],
-    model names read). read(path) gives a source file's bytes or None. Raises ValueError (or TemplateError)
-    when a collection cannot be rendered, or as soon as the pages pass max_files or max_bytes (the site's limits); a
-    record whose page path would not be a valid file name is skipped."""
+    """Render every collection. Returns (files {path: bytes}, info, model names read).
+
+    Raises ValueError or TemplateError, also once the pages pass max_files or max_bytes; a record with an
+    invalid page path is skipped."""
     files, info = {}, []
     written = [0]
     cache = {}

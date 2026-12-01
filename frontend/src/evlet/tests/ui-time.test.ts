@@ -19,7 +19,7 @@ beforeEach(() => {
   visibility = 'visible';
   Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visibility });
 });
-afterEach(() => { cleanup(); setRegion({}); vi.useRealTimers(); });
+afterEach(() => { cleanup(); setRegion({}); delete (document as { visibilityState?: unknown }).visibilityState; });
 
 describe('relativeTime', () => {
   it.each([

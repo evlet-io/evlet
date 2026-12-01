@@ -32,7 +32,7 @@ FAILED = 'Company sign-in could not be completed. Start again or use your local 
 
 
 def ensure_tickets(connection):
-    """Framework step 0015_oidc_tickets; also run at startup for databases that skip the steps (a no-op once present)."""
+    """Framework step 0015_oidc_tickets; also run at startup. A no-op once present."""
     connection.ensure_table(TICKETS)
     connection.ensure_index('evlet_oidc_ticket_expiry', 'evlet_oidc_tickets', ('expires',))
 
