@@ -146,10 +146,10 @@ This is a development preview, not a deployment recipe.
 
 ## Release versions
 
-Follow the version plan in [API stability](../reference/api-stability.md#version-plan): 0.4.x
-patch releases until most bugs are fixed and the pending features are in, then 0.5, after which
-releases only perfect what exists, then 1.0 once Evlet has actual users. Do not bump the minor
-version for an ordinary release.
+Follow the version plan in [API stability](../reference/api-stability.md#version-plan): 0.5 is
+the feature freeze, so 0.5.x patch releases only fix, polish, speed up and document what exists,
+and the public API changes only with the owner's approval. 1.0 comes with the first real users.
+Do not bump the minor version for an ordinary release.
 
 Keep main on the next `.dev0` version between releases. To prepare a release,
 choose the next unused PyPI version, update `pyproject.toml`, build the frontend,

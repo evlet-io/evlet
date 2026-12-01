@@ -170,7 +170,7 @@ preserve the user's working database, accounts, attachments and migration histor
 
 The lifecycle commands are thin wrappers over `evlet/cli/core.py`, so a caller without a terminal (such as the
 project endpoint) runs the same code as the CLI. The module is internal: it is not exported from `evlet` and may
-change within 0.4.x. Every function takes the project root first and returns an `Outcome`; none reads stdin or
+change within 0.5.x. Every function takes the project root first and returns an `Outcome`; none reads stdin or
 writes stdout.
 
 | Function | Command |

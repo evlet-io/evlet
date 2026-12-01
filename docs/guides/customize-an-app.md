@@ -123,7 +123,7 @@ Put a `Report` class in `apps/notes/reports/` (with an empty `__init__.py`) and 
 ## App identity and dependencies
 
 `apps/notes/pyproject.toml` contains the app name, version, title and Python
-dependencies. The generated app requires Evlet 0.4.0 or newer in the 0.4 series.
+dependencies. The generated app requires Evlet 0.5.0 or newer in the 0.5 series.
 Keep helpers inside the package and import them relatively. Review dependency updates
 and keep an environment lock when deploying.
 

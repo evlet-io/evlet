@@ -6,13 +6,14 @@ production ready, but the rules below hold from 0.3 on.
 
 ## Version plan
 
-- **0.4.x: finishing.** Releases keep fixing bugs and adding the pending features. Breaking
-  changes still happen, each with an upgrade note in the changelog; renames and removals fail
-  with a message naming the replacement.
-- **0.5: semi-stable.** Evlet moves to 0.5 only once most known bugs are fixed and the pending
-  features are in. From 0.5 on, releases only perfect what exists: fixes, polish, performance and
-  documentation, with no new feature areas.
-- **1.0: first users.** Once Evlet has actual users, it moves straight to 1.0, skipping any
+- **0.4.x: finishing (done).** Releases fixed bugs and added the pending features. Breaking
+  changes happened, each with an upgrade note in the changelog.
+- **0.5: feature freeze.** 0.5.0 freezes Evlet's features and its app-facing list, the snapshot in
+  `tests/fixtures/public-api.json`:
+  - 0.5.x releases are fixes, polish, performance and documentation only. No new feature areas.
+  - The snapshot changes only for a fix, or for a gap an app is actually blocked on. Each such
+    change needs the owner's approval first, and gets a `CHANGELOG.md` entry.
+- **1.0: first real users.** Evlet moves to 1.0 when it has its first real users, skipping any
   further 0.x minors.
 
 ## The public surface
@@ -42,15 +43,20 @@ details.
 | The model script API: `Js`, the field hooks, `Meta.script`, `Meta.on_open` and the browser `evlet` global | [Model scripts](../guides/model-scripts.md) |
 | The stored `RichText` HTML subset | [Rich text](../internal/rich-text.md) |
 | `evlet.testing`: `TestApp`, `Client`, `TestResponse` | [Testing an app](../guides/testing-an-app.md) |
+| The `evlet` command names and their subcommands | [CLI](cli.md) |
+| The migration operation names | [Migrations](migrations.md) |
 
 The contract covers each name and the arguments it takes: their names, order, whether they are
 keyword-only, and their defaults. The behaviour each guide documents is public too.
-`tests/guards/test_public_api.py` pins the names and signatures, so CI fails on any change that was not
-made on purpose.
+`tests/guards/test_public_api.py` pins the names and signatures, the `evlet` command names with their
+subcommands, and the migration operation names (`evlet.migrations.OPERATIONS`), so the tests fail on any
+change that was not made on purpose.
 
 `State.Level` and `self_approve=` are declared but not public until approval levels land.
 
 ## How a public name or argument changes
+
+During the 0.5 freeze, every change below also needs the owner's approval first (see the version plan).
 
 - **Adding** a name, or an optional argument, is allowed in any release.
 - **Removing or renaming** a name or argument, or changing what an argument means, needs a
@@ -72,7 +78,7 @@ import warnings
 warnings.warn("Foo(bar=...) is deprecated; use Foo(baz=...)", DeprecationWarning, stacklevel=2)
 ```
 
-Apps should pin Evlet to one minor series, such as `evlet>=0.4.0,<0.5`, and run their tests
+Apps should pin Evlet to one minor series, such as `evlet>=0.5.0,<0.6`, and run their tests
 with `-W error::DeprecationWarning` before they move to the next series.
 
 ## Deprecated names

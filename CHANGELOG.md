@@ -4,7 +4,29 @@ Evlet is pre-1.0 and not production ready. From 0.3, a public name or argument t
 removed or changed keeps working with a `DeprecationWarning` for at least one minor release
 first ([API stability](docs/reference/api-stability.md)). The notes below say what to change.
 
-## Unreleased
+## 0.5.0 (01-12-2026)
+
+Evlet 0.5.0 starts the feature freeze ([Version plan](docs/reference/api-stability.md#version-plan)). From here on,
+0.5.x releases are fixes, polish, performance and documentation only, and the app-facing list
+(`tests/fixtures/public-api.json`) changes only for a fix, or for a gap an app is actually blocked on, each approved
+by the owner. The list now also pins the `evlet` command names and the migration operation names.
+
+0.4.22 and 0.4.23 were never published to PyPI. Their changes ship in 0.5.0, so an app moving from 0.4.21 reads this
+whole section and the 0.4.22 section below it.
+
+### Upgrading to 0.5.0
+
+- **Raise the Evlet pin** from `evlet>=0.4.0,<0.5` to `evlet>=0.5.0,<0.6`. No public name was renamed or removed
+  in this release. New apps from `evlet app` and the bundled examples pin `evlet>=0.5.0,<0.6`.
+- **Run `evlet migrate <instance>` once per instance.** It applies the new framework steps `0018_instance_id`,
+  `0019_hosts`, `0021_sites` and `0022_manage_sites` (details under "Upgrading notes from the 0.4.23 work"
+  below); serving refuses until they have run.
+- **Deleting a model needs `--allow-destructive`.** A migration with the new `DeleteModel` runs only with
+  `evlet migrate <instance> --allow-destructive`, as `DropField` does ([Deleting a model](#deleting-a-model)).
+- **Sign-in locks work per username now.** Wrong passwords lock that username for 15 minutes from any address, and a
+  client network that keeps failing is blocked for an hour; the per-network limit and the account-wide slow-down
+  are gone ([Sign-in limits](#sign-in-limits)). Nothing to change; `evlet unblock <instance>` clears every lock and
+  block at once.
 
 ### Sign-in limits
 
@@ -47,9 +69,7 @@ first ([API stability](docs/reference/api-stability.md)). The notes below say wh
   it could not be removed can now delete the class and add `DeleteModel` (`evlet makemigration` writes it), then run
   `evlet migrate <instance> --allow-destructive`.
 
-## 0.4.23 (01-12-2026)
-
-### Upgrading to 0.4.23
+### Upgrading notes from the 0.4.23 work
 
 - **Run `evlet migrate <instance>` once per instance.** Framework step `0018_instance_id` adds `evlet_instance`,
   the instance id; serving refuses until it has run, as for any framework step. It writes nothing else.
@@ -307,7 +327,7 @@ Found in review before release; each has a test.
   `twine`.
 - `scripts/release.py` builds, checks, tags and uploads a release in one command ([Publish a release](docs/internal/contributing.md#publish-a-release)).
 
-## 0.4.22 (26-11-2026, not published separately; ships in 0.4.23)
+## 0.4.22 (26-11-2026, not published separately; ships in 0.5.0)
 
 ### Upgrading to 0.4.22
 

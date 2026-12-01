@@ -90,7 +90,7 @@ def change_model(root, *, migration=True, fail=False):
 
 def add_dependency(root, app, requirement):
     path = root / f'apps/{app}/pyproject.toml'
-    path.write_text(path.read_text().replace('"evlet>=0.4.0,<0.5"', f'"evlet>=0.4.0,<0.5", "{requirement}"'))
+    path.write_text(path.read_text().replace('"evlet>=0.5.0,<0.6"', f'"evlet>=0.5.0,<0.6", "{requirement}"'))
 
 
 def write_site(root):
