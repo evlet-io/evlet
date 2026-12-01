@@ -154,12 +154,29 @@ version for an ordinary release.
 Keep main on the next `.dev0` version between releases. To prepare a release,
 choose the next unused PyPI version, update `pyproject.toml`, build the frontend,
 then build and validate a wheel and source archive from that committed source.
-Use an empty output directory so the wheel glob selects only the current build.
-Run the installed-package and CLI HTTP checks and require green CI before upload.
+`scripts/release.py` below does the build, the checks, the tag and the upload.
 After publishing and verifying the public file hashes and installation, immediately
 advance main to the following `.dev0` version. Do not rebuild different source
 under an already published version. The starter template's lower bound must name
 the first published Evlet version that supports its APIs.
+
+## Publish a release
+
+From a clean checkout of `main` that matches `origin/main`, with the version in `pyproject.toml`
+untagged and a `## <version>` section in `CHANGELOG.md`:
+
+```bash
+python3 scripts/release.py --dry-run   # build and check only
+python3 scripts/release.py             # then tag v<version>, push the tag and upload to PyPI
+```
+
+It needs Node 22 or 24 with npm, the `.venv` from [Install for development](#install-for-development)
+(its dev lock has `build` and `twine`), and PyPI credentials in `~/.pypirc` or `TWINE_USERNAME` and
+`TWINE_PASSWORD`; it never stores or prints them. It refuses a checkout that is not ready, then runs
+`npm ci` and `npm run build`, builds the wheel and sdist into a fresh `dist/`, installs the wheel in a
+new virtual environment for `check_package.py`, `smoke_cli.py` and `smoke_finite.py`, runs
+`check_flat_package.py` and `twine check --strict`, and only then tags, pushes the tag and uploads. It
+prints one line per step and stops at the first failure with its output. `--dry-run` stops before the tag.
 
 ## Documentation
 

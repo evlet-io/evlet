@@ -174,8 +174,10 @@ describe('model scripts', () => {
     expect(await loadScript('/assets/scripts/abc/quote.js')).toBe(Quote);
     await loadScript('/assets/scripts/abc/quote.js');
     expect(load).toHaveBeenCalledTimes(1);
-    expect((globalThis as any).evlet).toBe(evlet);
-    expect(Object.isFrozen(evlet)).toBe(true);
+    // Defined once per page; other files in this worker's shared jsdom may have defined it with their module copy.
+    const global = (globalThis as any).evlet;
+    expect(Object.keys(global)).toEqual(Object.keys(evlet));
+    expect(Object.isFrozen(global)).toBe(true);
     setScriptImporter(async () => ({ default: class {} }));
     await expect(loadScript('/x.js')).rejects.toThrow('extends evlet.Model');
   });

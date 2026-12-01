@@ -279,7 +279,9 @@ def test_the_endpoint_pushes_both_instances_follows_a_host_and_answers_the_one_a
     with caplog.at_level(logging.WARNING, logger='evlet.caddy'):
         main(['host', 'disable', 'acme', 'shop.acme.com', '--project', str(sites)])
         until(lambda: len(fake.writes()) > before + 1)
-    assert 'trying again in' in runtime.caddy.status()['error'] and 'trying again in' in caplog.text
+        # The status changes once the endpoint has handled the refusal, just after Caddy answered.
+        until(lambda: 'trying again in' in (runtime.caddy.status()['error'] or ''))
+    assert 'trying again in' in caplog.text
     assert ask('erp.acme.com') == 200 and 'shop.acme.com' in routed(fake, project_id)[acme]
     fake.refusing = False
     until(lambda: 'shop.acme.com' not in routed(fake, project_id)[acme])
