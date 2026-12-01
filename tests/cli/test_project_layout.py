@@ -85,7 +85,7 @@ def test_the_scaffold_keeps_underscores_and_the_supported_evlet_range(project):
     install(project, 'acme', app_name='shop_x', trust=True)
     assert 'shop_xitem' in runtime(project).registry.models
     metadata = (project / 'apps/shop_x/pyproject.toml').read_text()
-    assert 'evlet>=0.4.0,<0.5' in metadata and 'title = "Shop X"' in metadata
+    assert 'evlet>=0.5.0,<0.6' in metadata and 'title = "Shop X"' in metadata
 
 
 def test_a_new_instance_has_config_and_an_empty_lock_and_no_database(project):

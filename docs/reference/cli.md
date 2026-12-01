@@ -397,7 +397,7 @@ versions and distributions. Their `pyproject.toml` uses standard Python metadata
 name = "notes"
 version = "0.1.0"
 requires-python = ">=3.12"
-dependencies = ["evlet>=0.4.0,<0.5"]
+dependencies = ["evlet>=0.5.0,<0.6"]
 
 [tool.evlet]
 app = true

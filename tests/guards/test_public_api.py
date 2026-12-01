@@ -1,5 +1,8 @@
 """The app-facing API (docs/reference/api-stability.md) matches its snapshot, so every change is deliberate.
 
+The snapshot holds the names and signatures apps import, the `evlet` command names with their subcommands, and the
+migration operation names.
+
 After an intended change, regenerate the snapshot and add a CHANGELOG entry:
 
     .venv/bin/python tests/guards/test_public_api.py
@@ -49,6 +52,21 @@ def normalise(text):
     return re.sub(r"\b(\w+)(?:\._\w+)+\.", r"\1.", re.sub(r" at 0x[0-9a-f]+", "", text))
 
 
+def subcommands(parser):
+    """The subcommand parsers of an argparse parser, by name, or {} when it has none."""
+    import argparse
+    for action in parser._actions:
+        if isinstance(action, argparse._SubParsersAction):
+            return action.choices
+    return {}
+
+
+def commands():
+    """Every `evlet` command, with the names of its subcommands (an empty list when it has none)."""
+    from evlet.cli.main import parser
+    return {name: sorted(subcommands(command)) for name, command in sorted(subcommands(parser()).items())}
+
+
 def current():
     # Every field forwards its keywords to Field, which is not exported itself.
     api = {"evlet": {}, "evlet.fields": {"Field": normalise(signature(evlet.fields.Field))}}
@@ -64,14 +82,20 @@ def current():
     # The options a model's Meta may declare, such as api and period.
     from evlet.ui.metadata import META_OPTIONS
     api["evlet"]["Model.Meta"] = f"options{sorted(META_OPTIONS)}"
+    api["evlet CLI"] = commands()
+    from evlet.migrations import OPERATIONS
+    api["evlet.migrations.OPERATIONS"] = {operation.__name__: "operation" for operation in OPERATIONS}
     return api
+
+
+MODULES = ("evlet", "evlet.fields", "evlet.Session", "evlet.Context", "evlet CLI", "evlet.migrations.OPERATIONS")
 
 
 def test_public_api_matches_snapshot():
     expected = json.loads(SNAPSHOT.read_text())
     actual = current()
     lines = []
-    for module in ("evlet", "evlet.fields", "evlet.Session", "evlet.Context"):
+    for module in MODULES:
         before, after = expected.get(module, {}), actual[module]
         for name in sorted(before.keys() - after.keys()):
             lines.append(f"  removed {module}.{name}")
@@ -91,6 +115,28 @@ def test_public_api_matches_snapshot():
 def test_exports_resolve_and_are_unique():
     assert len(evlet.__all__) == len(set(evlet.__all__))
     assert [name for name in evlet.__all__ if not hasattr(evlet, name)] == []
+
+
+def test_snapshot_pins_commands_and_migration_operations():
+    snapshot = json.loads(SNAPSHOT.read_text())
+    assert {"migrate", "makemigration", "unblock", "serve"} <= snapshot["evlet CLI"].keys()
+    assert "verify" in snapshot["evlet CLI"]["activity"]
+    assert {"AddField", "DeleteModel"} <= snapshot["evlet.migrations.OPERATIONS"].keys()
+
+
+def test_removed_command_fails_the_snapshot(monkeypatch):
+    # evlet.cli exports a main() function, so import the module by name.
+    from importlib import import_module
+    cli = import_module("evlet.cli.main")
+    monkeypatch.setattr(cli, "COMMANDS", tuple(entry for entry in cli.COMMANDS if entry[0] != "unblock"))
+    monkeypatch.setattr(cli, "GROUPS", tuple((group, tuple(name for name in names if name != "unblock"))
+                                             for group, names in cli.GROUPS))
+    try:
+        test_public_api_matches_snapshot()
+    except AssertionError as error:
+        assert "removed evlet CLI.unblock" in str(error)
+    else:
+        raise AssertionError("Removing a command must fail the public API test")
 
 
 def test_snapshot_failure_explains_the_policy(monkeypatch):
