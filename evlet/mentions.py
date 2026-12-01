@@ -6,6 +6,7 @@ read it. Mention emails follow the same rule and the person's notification prefe
 
 import time
 
+from . import model_keyed
 from . import qb
 from .adapter import Column, TableDefinition
 from .auth import AccessError, User, page_query
@@ -21,6 +22,7 @@ INBOX = TableDefinition('evlet_inbox', (
     Column('model', 'TEXT', required=True), Column('record_id', 'INTEGER', required=True), Column('entry_id', 'INTEGER'),
     Column('at', 'INTEGER', required=True), Column('read_at', 'INTEGER'), Column('email', 'TEXT'),
     Column('hidden', 'INTEGER', required=True, default=0)), numbered=True)
+model_keyed.register('evlet_inbox', 'model')
 
 
 def initialize(database):

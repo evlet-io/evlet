@@ -189,3 +189,39 @@ def test_migrate_allow_destructive_keeps_a_backup(people, capsys):
         assert connection.execute('SELECT reason FROM leaveapplication').fetchall() == [('Annual',)]
     with sqlite3.connect(project / 'instances/acme/data/database.sqlite3') as connection:
         assert 'reason' not in {row[1] for row in connection.execute('PRAGMA table_info(leaveapplication)')}
+
+
+def test_makemigration_writes_delete_model_for_a_removed_model(people, capsys):
+    project, employee, _ = people
+    app = runtime(project)
+    try:
+        # An attachment file on the instance, under the model that goes.
+        with app.database.transaction() as tx:
+            app.business.storage.add(tx, 'employee', employee, 'cv.txt', b'curriculum')
+        stored = [item for item in app.business.storage.root.iterdir() if len(item.name) == 64]
+        assert len(stored) == 1
+    finally:
+        app.database.close()
+    text = (project / 'apps/people/models/hr.py').read_text()
+    start = text.index('class Employee(Model):')
+    (project / 'apps/people/models/hr.py').write_text(text[:start] + text[text.index('class LeaveApplication'):])
+    main(['makemigration', 'people', '--instance', 'acme', '--name', 'remove_employee', '--trust'])
+    output = capsys.readouterr().out
+    assert 'Warning: it deletes a removed model with all of its records' in output
+    written = (project / 'apps/people/migrations/m0001_remove_employee.py').read_text()
+    assert "    DeleteModel('employee'),\n" in written
+    assert "# WARNING employee: DeleteModel deletes the model's records, attachments, activity, comments and settings for good." in written
+    with pytest.raises(SystemExit):
+        main(['migrate', 'acme', '--trust'])
+    assert 'DeleteModel deletes stored data' in capsys.readouterr().err
+    assert stored[0].exists()
+    main(['migrate', 'acme', '--trust', '--allow-destructive'])
+    output = capsys.readouterr().out
+    assert 'Applied migrations: people 0001_remove_employee' in output and 'Backup: ' in output
+    assert not stored[0].exists()
+    with sqlite3.connect(project / 'instances/acme/data/database.sqlite3') as connection:
+        tables = {row[0] for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        assert 'employee' not in tables and 'leaveapplication' in tables
+        assert connection.execute("SELECT COUNT(*) FROM evlet_attachments WHERE model = 'employee'").fetchone() == (0,)
+    main(['migrate', 'acme', '--plan', '--trust'])
+    assert 'The migrations produce the current models.' in capsys.readouterr().out

@@ -7,6 +7,7 @@ See docs/guides/states-and-moves.md and docs/guides/hooks-and-releases.md.
 import inspect
 from types import MappingProxyType
 
+from . import model_keyed
 from .auth import AccessError, allow, has_role, record_in
 from .fields import MISSING
 # The declarations live in core, where models and sequences import them.
@@ -689,9 +690,13 @@ def releases_table():
         Column('data', 'TEXT', required=True)), primary_key=('model', 'record_id', 'number', 'snapshot'))
 
 
+RELEASES_APPEND_ONLY = 'Releases are never changed'
+model_keyed.register('evlet_releases', 'model', append_only=RELEASES_APPEND_ONLY)
+
+
 def ensure_releases(connection):
     connection.ensure_table(releases_table())
-    connection.make_append_only('evlet_releases', 'Releases are never changed')
+    connection.make_append_only('evlet_releases', RELEASES_APPEND_ONLY)
 
 
 def releasing(model):

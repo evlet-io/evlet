@@ -10,6 +10,7 @@ import re
 import time
 from urllib.parse import urlencode
 
+from . import model_keyed
 from . import qb
 from .adapter import Column, TableDefinition
 from .auth import AccessError
@@ -38,6 +39,8 @@ CALLS = TableDefinition('evlet_tool_calls', (
     Column('tool', 'TEXT', required=True), Column('model', 'TEXT'), Column('record_id', 'INTEGER'), Column('kind', 'TEXT', required=True),
     Column('outcome', 'TEXT', required=True), Column('duration_ms', 'INTEGER'), Column('inputs', 'TEXT'), Column('error', 'TEXT')),
     numbered=True, checks=(qb.in_('origin', ORIGINS), qb.in_('kind', ('read', 'write')), qb.in_('outcome', OUTCOMES)))
+# The call log outlives the model: its rows lose the model and record instead.
+model_keyed.register('evlet_tool_calls', 'model', store='logs', clear=('model', 'record_id'))
 APPROVALS = TableDefinition('evlet_tool_approvals', (
     Column('user_id', 'INTEGER', required=True, references='evlet_users', on_delete='cascade'), Column('origin', 'TEXT', required=True),
     Column('client', 'TEXT'), Column('run_id', 'INTEGER'), Column('tool', 'TEXT', required=True), Column('arguments', 'TEXT', required=True),

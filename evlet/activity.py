@@ -14,6 +14,7 @@ from .auth import AccessError, User, allow, page_query, record_in
 from .fields import Link, Reference
 from .identity import RecordId, text as text_id
 from .models import ValidationError
+from . import model_keyed
 from . import qb
 from .adapter import Column, TableDefinition
 
@@ -30,6 +31,8 @@ TABLE = TableDefinition('evlet_activity', (
 # Models that have declared tamper_evident=True; verify() treats their unhashed entries as breaks.
 HASHED = TableDefinition('evlet_activity_hashed', (Column('model', 'TEXT', primary=True),))
 APPEND_ONLY = 'Activity is append only'
+model_keyed.register('evlet_activity', 'model', append_only=APPEND_ONLY)
+model_keyed.register('evlet_activity_hashed', 'model')
 # Table names before framework step 0016_activity; read only by that step and the ones before it.
 LEGACY_TABLE, LEGACY_HASHED, LEGACY_INDEX = 'evlet_journal', 'evlet_journal_hashed', 'evlet_journal_record'
 # Kinds the engine writes; `recomputed` comes from a Recompute migration.

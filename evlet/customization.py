@@ -11,6 +11,7 @@ from threading import Lock
 import time
 from types import MappingProxyType, SimpleNamespace
 
+from . import model_keyed
 from . import qb
 from .auth import AccessError
 from .naming import form_hidden
@@ -37,6 +38,7 @@ RETIRED = 'This option is no longer offered. Choose another one.'
 CUSTOM_FIELDS = TableDefinition('evlet_custom_fields', (
     Column('model', 'TEXT', required=True), Column('name', 'TEXT', required=True), Column('definition', 'TEXT', required=True),
     Column('created_by', 'TEXT'), Column('created_at', 'INTEGER')), primary_key=('model', 'name'))
+model_keyed.register('evlet_custom_fields', 'model')
 
 
 def ensure_schema(connection):

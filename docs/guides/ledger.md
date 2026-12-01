@@ -153,7 +153,7 @@ model.
 - On an append-only model, `RenameField`, `RetireField` and `AlterField` change the schema, not what the
   rows recorded: `migrate` lifts the append-only triggers around each one, inside the migration's
   transaction, and adds them back at once, so a migration needs no `SetAppendOnly` around them and a
-  `RunData` step after them still cannot update or delete rows. `DropField` and an `AlterField` with
+  `RunData` step after them still cannot update or delete rows. `DropField`, `DeleteModel` and an `AlterField` with
   `fill=` would change what the rows recorded, so they raise `SchemaError`: turn append only off in
   an earlier migration first.
 - Switching an existing normal model to `ledger = True`, or back, is refused in this version.

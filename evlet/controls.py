@@ -20,7 +20,7 @@ from .identity import path_id
 from .models import ValidationError, checked_body
 from .periods import TABLE as PERIOD_LOCKS
 from .unsaved import LIMITS as UNSAVED_LIMITS
-from . import qb, writes
+from . import model_keyed, qb, writes
 from .permissions import CORRECTIONS, Policy, Rule, default_rule, own_customer, scope_condition
 
 OPERATIONS = ('read', 'create', 'update', 'delete', 'activity', 'print', *CORRECTIONS)
@@ -105,6 +105,50 @@ AUDIT = TableDefinition('evlet_audit', (
     Column('target', 'TEXT', required=True), Column('detail', 'TEXT', required=True), Column('before', 'TEXT'), Column('after', 'TEXT')), numbered=True)
 CONFIG = TableDefinition('evlet_config', (Column('id', 'INTEGER', primary=True), Column('version', 'INTEGER', required=True)),
                          checks=(qb.eq('id', 1),))
+
+
+def remove_model_overrides(connection, names, labels):
+    """DeleteModel: delete the overrides of deleted models and the workspace shortcuts that open them.
+
+    Overrides are keyed by class name (`labels`): "Model.field", "Model", "role|Model", "Model.step", "Model.rule"; a
+    workspace shortcut names the storage name (`names`). The audit log keeps its entries."""
+    changed = False
+    for row in connection.run(qb.select('evlet_overrides', 'kind', 'key', 'value')).all():
+        kind, key = row['kind'], row['key']
+        if kind == 'workspace':
+            try:
+                value = json.loads(row['value'])
+            except ValueError:
+                continue
+            kept = False
+            for group in (value.get('groups') or ()) if isinstance(value, dict) else ():
+                items = group.get('items') if isinstance(group, dict) else None
+                if isinstance(items, list):
+                    remaining = [item for item in items if not (isinstance(item, dict) and isinstance(item.get('shortcut'), dict)
+                                                                and item['shortcut'].get('model') in names)]
+                    if len(remaining) != len(items):
+                        group['items'], kept = remaining, True
+            if kept:
+                connection.run(qb.update('evlet_overrides', value=json.dumps(value, sort_keys=True)).where(kind=kind, key=key))
+                changed = True
+            continue
+        if kind in ('field', 'state', 'rule'):
+            owner = key.partition('.')[0]
+        elif kind == 'perm':
+            owner = key.partition('|')[2]
+        elif kind in ('layout', 'list', 'naming', 'custom'):
+            owner = key
+        else:
+            continue
+        if owner in labels:
+            connection.run(qb.delete('evlet_overrides').where(kind=kind, key=key))
+            changed = True
+    if changed and connection.table_exists('evlet_config'):
+        # Running servers read overrides again when the version moves.
+        connection.run(qb.update('evlet_config', version=qb.col('version') + 1).where(id=1))
+
+
+model_keyed.register('evlet_overrides', 'key', remove=remove_model_overrides)
 
 
 class _KindProbe(Exception):

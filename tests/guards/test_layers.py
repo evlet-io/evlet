@@ -16,7 +16,7 @@ THIS = 'tests/guards/test_layers.py'
 # Lowest first.
 LAYERS = {
     'core': 'adapter qb identity fields models declarations expressions calc reactivity currencies richtext naming indexes '
-            'query audit sections periods templates',
+            'query audit sections periods templates model_keyed',
     'access': 'auth permissions',
     'data': 'database sqlite migrations ledger writes storage object_storage secrets sequences images',
     'engine': 'documents statemanager guards activity measures unsaved mentions meaning prompts',

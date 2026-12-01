@@ -25,6 +25,7 @@ import threading
 import time
 from urllib.parse import parse_qs, quote, urlencode, urlsplit
 
+from . import model_keyed
 from . import qb
 from .adapter import Column, TableDefinition
 from .auth import AccessError, User, is_loopback
@@ -123,6 +124,7 @@ STATES = TableDefinition('evlet_mail_states', (
 LINKS = TableDefinition('evlet_mail_links', (
     Column('model', 'TEXT', required=True), Column('record_id', 'INTEGER', required=True), Column('message_key', 'TEXT', required=True),
     Column('entry_id', 'INTEGER', required=True)), primary_key=('model', 'record_id', 'message_key', 'entry_id'))
+model_keyed.register('evlet_mail_links', 'model')
 
 CONNECTORS = (
     Connector('mail_microsoft', title='Microsoft 365 mail', category='Email', fields=_provider_fields(True),

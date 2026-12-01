@@ -13,6 +13,7 @@ import time
 import unicodedata
 from urllib.parse import parse_qs, quote
 
+from . import model_keyed
 from . import qb
 from .adapter import Column, TableDefinition
 from .audit import actor_id, detail as audit_detail
@@ -43,6 +44,8 @@ CREATE_REQUESTS = TableDefinition('evlet_create_requests', (
     Column('principal', 'TEXT', required=True), Column('model', 'TEXT', required=True), Column('key', 'TEXT', required=True),
     Column('request_hash', 'TEXT', required=True), Column('record_id', 'INTEGER', required=True),
     Column('expires', 'INTEGER', required=True)), primary_key=('principal', 'model', 'key'))
+model_keyed.register('evlet_calculation_versions', 'resource')
+model_keyed.register('evlet_create_requests', 'model')
 # A record's files beside its rich text images (purpose "image").
 FILES = qb.or_(qb.is_null('purpose'), qb.ne('purpose', 'image'))
 

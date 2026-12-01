@@ -7,6 +7,7 @@ import json
 import re
 import time
 
+from . import model_keyed
 from . import qb
 from .adapter import Column, TableDefinition
 from .auth import AccessError, allow, record_in
@@ -37,6 +38,8 @@ CLEARED = TableDefinition('evlet_unsaved_cleared', (
     Column('version', 'INTEGER', required=True),
     Column('cleared_at', 'INTEGER', required=True),
 ), primary_key=('user_id', 'model', 'record_id'))
+model_keyed.register('evlet_unsaved', 'model')
+model_keyed.register('evlet_unsaved_cleared', 'model')
 EVERY = ('', 0)
 EMPTY = re.compile(r'"unsaved-empty-([0-9]{1,18})"')
 TASK = 'evlet_unsaved_purge'

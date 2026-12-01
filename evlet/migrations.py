@@ -9,6 +9,7 @@ import json
 import logging
 import re
 
+from . import model_keyed
 from . import qb
 from .adapter import Column, DatabaseError, TableDefinition
 from .identity import add_id_guard
@@ -95,6 +96,7 @@ HISTORY = TableDefinition('evlet_migrations', (Column('position', 'INTEGER', pri
                                                Column('checksum', 'TEXT', required=True)), unique=(('name',),))
 RETIRED = TableDefinition('evlet_retired_fields', (Column('model', 'TEXT', required=True), Column('name', 'TEXT', required=True),
                                                    Column('definition', 'TEXT', required=True)), primary_key=('model', 'name'))
+model_keyed.register('evlet_retired_fields', 'model')
 
 
 def _metadata(connection):
@@ -792,6 +794,80 @@ class DropField:
         connection.run(qb.delete('evlet_retired_fields').where(model=self.table, name=self.name))
 
 
+def owned_tables(models, table):
+    """The storage names of `table`'s Table rows in a saved schema ({name: entry}), nested ones too, deepest first.
+
+    A row table has the framework's evlet_position field; its owner is its evlet_owner Link, or its one required,
+    indexed Link when AddTable named the owner field."""
+    found = []
+
+    def owner(entry):
+        fields = {field['name']: field for field in entry['fields']}
+        if 'evlet_position' not in fields:
+            return None
+        if 'evlet_owner' in fields:
+            return fields['evlet_owner'].get('target')
+        links = [field for field in fields.values() if field['type'] == 'link' and field.get('required') and field.get('index')]
+        return links[0].get('target') if len(links) == 1 else None
+
+    def walk(parent):
+        for name, entry in models.items():
+            if name not in found and name != parent and owner(entry) == parent:
+                walk(name)
+                found.append(name)
+    walk(table)
+    return found
+
+
+@dataclass(frozen=True)
+class DeleteModel:
+    """Delete a model in one step: its table, its Table row tables, their indexes, and every framework row keyed by
+    its name (attachments, activity, comments, custom fields, sequences, overrides, ...; evlet/model_keyed.py).
+
+    Needs allow_destructive=True (`--allow-destructive`). Refused while the app still defines the model or while
+    another model links to it. Attachment files are deleted after the change is saved."""
+    table: str
+
+    def signature(self):
+        identifier(self.table)
+        return {'operation': 'delete_model', 'table': self.table}
+
+    def apply(self, connection, plan=None):
+        """`plan` is what _planned_definition worked out: {'tables', 'labels', 'references'}."""
+        if plan is None:
+            raise SchemaError(f'DeleteModel({self.table!r}) runs through migrate()')
+        tables, labels = plan['tables'], plan['labels']
+        names = set(tables)
+        # A Reference (AnyLink) has no foreign key, so its stored values are checked here.
+        for table, field in plan['references']:
+            column = f'{field}_model'
+            if column not in connection.columns(table):
+                continue
+            count = connection.run(qb.select(table, qb.count()).where(qb.in_(column, sorted(names)))).value()
+            if count:
+                raise SchemaError(f'{self.table}: {count} record{"s" if count != 1 else ""} of {table}.{field} still refer to it; '
+                                  'clear them with a RunData step in an earlier migration')
+        files = []
+        if connection.table_exists('evlet_attachments') and 'storage_key' in connection.columns('evlet_attachments'):
+            files = [tuple(row) for row in connection.run(
+                qb.select('evlet_attachments', 'storage_kind', 'storage_key').where(qb.in_('model', sorted(names)), qb.not_null('storage_key')))]
+        for entry in model_keyed.entries():
+            entry.apply(connection, names, set(labels))
+        for table in tables:  # Row tables first, then the model's own; a table's indexes and triggers go with it.
+            if connection.table_exists(table):
+                connection.drop_table(table)
+        # A file another attachment still points at stays.
+        kept = set()
+        if files:
+            kept = {row[0] for row in connection.run(
+                qb.select('evlet_attachments', 'storage_key').where(qb.in_('storage_key', sorted({key for _, key in files}))))}
+        from .controls import audit, ensure_schema
+        ensure_schema(connection)
+        audit(connection, 'cli', 'Models', self.table, f'Model {labels[-1]} deleted with its records, rows and attachments'
+              + (f' (row tables {", ".join(tables[:-1])})' if len(tables) > 1 else ''))
+        return [item for item in files if item[1] not in kept]
+
+
 TEXTS = ('text', 'longtext')
 DECIMALS = ('decimal', 'currency', 'percent')
 # Properties AlterField may change; values are then checked row by row in the migration transaction.
@@ -939,9 +1015,11 @@ class RunData:
 
 class Applied(list):
     """The names of the migrations a migrate() call applied; `skipped` counts the records Recompute kept, and
-    `posted` the posted records it changed when the run included them (`recompute_posted=True`)."""
+    `posted` the posted records it changed when the run included them (`recompute_posted=True`). `files` holds
+    (storage kind, key) of the attachment files whose rows DeleteModel deleted."""
     skipped = 0
     posted = 0
+    files = ()
 
 
 def _recompute(connection, registry, operations, versions, *, include_posted=False):
@@ -1143,7 +1221,7 @@ def _write(session, model, record_id, values):
 
 
 OPERATIONS = (AddField, RenameField, AddIndex, DropIndex, CreateModel, AddTable, RetireField, DropField, AlterField, RunData, Recompute,
-              SetAppendOnly)
+              SetAppendOnly, DeleteModel)
 
 
 class Migration:
@@ -1242,6 +1320,9 @@ def _planned_definition(saved, pending, steps=None, applied=()):
                 if ledgers.schema(model) is not None:
                     models[name]['ledger'] = ledgers.schema(model)
                 models[name].update(model_indexes.entry(model))
+                continue
+            if isinstance(operation, DeleteModel):
+                steps[id(operation)] = _deleted(models, operation.table)
                 continue
             if operation.table not in models:
                 raise SchemaError(f'Unknown migration table: {operation.table}')
@@ -1350,6 +1431,30 @@ def _planned_definition(saved, pending, steps=None, applied=()):
     return schema
 
 
+def _deleted(models, table):
+    """Take a model and its Table row tables out of a planned schema ({name: entry}) for DeleteModel; returns what
+    applying needs. Refuses while another model links to them or while one is an append-only ledger."""
+    if table not in models:
+        raise SchemaError(f'DeleteModel: {table} is not in the schema')
+    tables = [*owned_tables(models, table), table]
+    for name in tables:
+        ledger = models[name].get('ledger')
+        if ledger is not None and ledger['append_only']:
+            raise SchemaError(f'{name} is append only, so DeleteModel cannot delete its rows; turn it off first with '
+                              'SetAppendOnly in an earlier migration')
+    links = sorted(f'{name}.{field["name"]}' for name, entry in models.items() if name not in tables
+                   for field in entry['fields'] if field['type'] == 'link' and field.get('target') in tables)
+    if links:
+        raise SchemaError(f'{table}: DeleteModel is refused while other fields link to it ({", ".join(links)}); '
+                          'retire those fields with RetireField first')
+    plan = {'tables': tables, 'labels': [models[name].get('label', name) for name in tables],
+            'references': [(name, field['name']) for name, entry in models.items() if name not in tables
+                           for field in entry['fields'] if field['type'] == 'reference']}
+    for name in tables:
+        del models[name]
+    return plan
+
+
 def differences(planned, current):
     """Field-by-field differences between the schema the migrations produce and the current models.
 
@@ -1424,10 +1529,21 @@ def _normalized(schema):
 
 
 def destructive(migrations, allow_destructive):
-    """Refuse DropField unless the caller allowed deleting stored data."""
-    if not allow_destructive and any(isinstance(operation, DropField) for migration in migrations for operation in migration.operations):
-        raise SchemaError('DropField deletes stored data; back the database up and migrate with allow_destructive=True '
-                          '(evlet migrate --allow-destructive keeps a backup)')
+    """Refuse DropField and DeleteModel unless the caller allowed deleting stored data."""
+    found = sorted({type(operation).__name__ for migration in migrations for operation in migration.operations
+                    if isinstance(operation, (DropField, DeleteModel))})
+    if found and not allow_destructive:
+        raise SchemaError(f'{" and ".join(found)} delete{"s" if len(found) == 1 else ""} stored data; back the database up and '
+                          'migrate with allow_destructive=True (evlet migrate --allow-destructive keeps a backup)')
+
+
+def still_defined(migrations, registry):
+    """Refuse DeleteModel of a model, or of one of its Table row models, that the app still defines."""
+    for migration in migrations:
+        for operation in migration.operations:
+            if isinstance(operation, DeleteModel) and operation.table in registry.models:
+                raise SchemaError(f'{operation.table}: DeleteModel is refused while the app still defines the model '
+                                  f'({registry.models[operation.table].__name__}); remove the class and its registration first')
 
 
 # Operations allowed on an append-only table with its guard lifted. DropField and AlterField(fill=) stay refused.
@@ -1441,7 +1557,7 @@ def step_arguments(operation, steps):
         return steps[id(operation)]
     if isinstance(operation, DropIndex):
         return None, steps[id(operation)]
-    return (steps[id(operation)],) if isinstance(operation, RetireField) else ()
+    return (steps[id(operation)],) if isinstance(operation, (RetireField, DeleteModel)) else ()
 
 
 def maintenance_steps(migrations, allow_maintenance):
@@ -1478,10 +1594,13 @@ def run_data(connection, registry, migration, *, seed_only=False):
             logger.warning('Data step %s of %s ran with maintenance access', operation.label(), migration.name)
 
 
-def migrate(database, migrations, *, recompute_posted=False, allow_destructive=False, allow_maintenance=False, new_apps=()):
+def migrate(database, migrations, *, recompute_posted=False, allow_destructive=False, allow_maintenance=False, new_apps=(),
+            storage=None):
     """Apply pending migrations in one transaction.
 
-    recompute_posted, allow_destructive and allow_maintenance match the evlet migrate flags. `new_apps` holds
+    recompute_posted, allow_destructive and allow_maintenance match the evlet migrate flags. `storage` (a
+    LocalFileStorage) deletes the files of attachments DeleteModel removed, after the commit; without it they are
+    left in `Applied.files` as (storage kind, key) for the caller. `new_apps` holds
     (tables, migration names) per newly installed app: its tables come from the models and its migrations
     are recorded without running (seed steps still run)."""
     migrations, checksums = _migration_plan(migrations)
@@ -1499,10 +1618,13 @@ def migrate(database, migrations, *, recompute_posted=False, allow_destructive=F
             if not fresh and not saved:
                 raise SchemaError('Initialize the legacy database with its original models before migrating')
             pending = migrations[len(history):]
-            steps = {}
+            steps, files = {}, []
             if saved:
                 ledger_switch(saved[0], database.registry)
             created, adopted = _new_apps(saved and saved[0], history, pending, database.registry, new_apps)
+            # Before the baseline check: a database that matches models still defining the model would otherwise
+            # record the DeleteModel without running it.
+            still_defined([item for item in pending if item.name not in adopted], database.registry)
             if saved and (history or not _same(saved[0], database.registry)):
                 planned = _planned_definition(saved[0], [item for item in pending if item.name not in adopted], steps,
                                               migrations[:len(history)])
@@ -1536,7 +1658,9 @@ def migrate(database, migrations, *, recompute_posted=False, allow_destructive=F
                             and ledgers.has_triggers(connection, operation.table)
                         if lifted:
                             ledgers.drop_triggers(connection, operation.table)
-                        operation.apply(connection, *step_arguments(operation, steps))
+                        result = operation.apply(connection, *step_arguments(operation, steps))
+                        if isinstance(operation, DeleteModel):
+                            files.extend(result)
                         if lifted:
                             ledgers.add_triggers(connection, operation.table)
                         if isinstance(operation, RenameField):
@@ -1549,6 +1673,7 @@ def migrate(database, migrations, *, recompute_posted=False, allow_destructive=F
                     run_data(connection, database.registry, migration, seed_only=True)
                 connection.run(qb.insert('evlet_migrations', position=position, name=migration.name, checksum=checksums[position - 1]))
             applied = Applied(item.name for item in pending)
+            applied.files = tuple(files)
             if not fresh and not baseline:
                 applied.skipped, applied.posted = _recompute(connection, database.registry,
                     recomputes([item for item in pending if item.name not in adopted]), lambda db: db.table_exists('evlet_calculation_versions'),
@@ -1562,11 +1687,14 @@ def migrate(database, migrations, *, recompute_posted=False, allow_destructive=F
                 add_id_guard(connection, table)
             _check(connection, database.registry, rows=True)
             _save_definition(connection, database.registry)
-            return applied
         except (DatabaseError, ValueError, TypeError) as exc:
             if isinstance(exc, SchemaError):
                 raise
             raise SchemaError(f'Migration rolled back: {exc}') from exc
+    # The database change is saved: only now go the files of the attachments DeleteModel deleted.
+    if storage is not None and applied.files:
+        storage.discard(applied.files)
+    return applied
 
 
 def _new_apps(saved, history, pending, registry, new_apps):
@@ -1646,6 +1774,8 @@ def describe(operation):
         return f'retire field {operation.table}.{operation.name} (column and values kept)'
     if isinstance(operation, DropField):
         return f'drop field {operation.table}.{operation.name} (deletes its column and values)'
+    if isinstance(operation, DeleteModel):
+        return f'delete model {operation.table} (deletes its records, Table rows, attachments and history)'
     if isinstance(operation, AlterField):
         return f'alter field {operation.table}.{operation.name} to {operation.field.kind}' + (
             f', filling empty values with {operation.fill!r}' if operation.fill is not None else '')
@@ -1727,7 +1857,7 @@ def _frozen_class(model, base, fields, storage=None):
 def suggest(registry, planned, name='0002_changes', tables=None):
     """Python for one migration from the differences between `planned` and the models.
 
-    Removed fields become RetireField, safe type changes AlterField; the rest become comments to resolve
+    Removed fields become RetireField, removed models DeleteModel (with a warning), safe type changes AlterField; the rest become comments to resolve
     by hand. `tables` limits it to those storage names."""
     before = {model['name']: {field['name']: field for field in model['fields']} for model in _comparable(planned)['models']}
     after = {model['name']: {field['name']: field for field in model['fields']} for model in _comparable(registry.schema())['models']}
@@ -1751,11 +1881,22 @@ def suggest(registry, planned, name='0002_changes', tables=None):
             operations.append(f'AddTable({parent!r}, {child.name!r}, {model.__name__}{options})')
             names |= used | {'AddTable'}
         classes.append('\n'.join(lines))
+    planned_entries = {model['name']: model for model in _comparable(planned)['models']}
+    removed_tables = [table for table in sorted(before) if table not in after]
+    # A removed model's Table rows go with it, so only the outermost removed table gets a DeleteModel.
+    owned = {name for table in removed_tables for name in owned_tables(planned_entries, table)}
     for table in sorted(before):
         if tables is not None and table not in tables:
             continue
         if table not in after:
-            notes.append(f'# {table}: the model was removed; removing a model is not supported')
+            if table not in owned:
+                operations.append(f'DeleteModel({table!r})')
+                names.add('DeleteModel')
+                rows = owned_tables(planned_entries, table)
+                notes.append(f'# WARNING {table}: DeleteModel deletes the model\'s records'
+                             + (f', its Table rows ({", ".join(rows)})' if rows else '')
+                             + ', attachments, activity, comments and settings for good. It needs '
+                             '`evlet migrate --allow-destructive`, which backs the database up first.')
             continue
         old, new = before[table], after[table]
         added, removed = sorted(new.keys() - old.keys()), sorted(old.keys() - new.keys())

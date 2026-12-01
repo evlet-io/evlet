@@ -158,6 +158,9 @@ def make_migration(root, app, instance, *, name='changes', trust=False, confirm=
     target, review = makemigration(Path(root), app, instance, name=name, trust=trust, confirm=confirm)
     log.step('write ' + str(target))
     log(f'Wrote {target}')
+    if 'DeleteModel(' in target.read_text():
+        log('Warning: it deletes a removed model with all of its records, Table rows, attachments and history (DeleteModel). '
+            f'evlet migrate {instance} --allow-destructive runs it, after backing the database up.')
     log('Edit the lines marked with ... or # before running evlet migrate.' if review else
         f'Review it, then run evlet migrate {instance}.')
     return log.outcome(value=(target, review))

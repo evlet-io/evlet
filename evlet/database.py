@@ -302,10 +302,11 @@ class Database:
         from .migrations import initialize
         initialize(self)
 
-    def migrate(self, migrations, *, recompute_posted=False, allow_destructive=False, allow_maintenance=False):
+    def migrate(self, migrations, *, recompute_posted=False, allow_destructive=False, allow_maintenance=False, storage=None):
+        """Apply pending migrations; `storage` deletes the attachment files DeleteModel removed, after the commit."""
         from .migrations import migrate
         return migrate(self, migrations, recompute_posted=recompute_posted, allow_destructive=allow_destructive,
-                       allow_maintenance=allow_maintenance)
+                       allow_maintenance=allow_maintenance, storage=storage)
 
     def plan(self, migrations):
         """What migrate(migrations) would do, without writing, as a MigrationPlan."""

@@ -11,6 +11,7 @@ from types import MappingProxyType
 from .fields import Boolean, Date, Integer, LongText, MISSING, Tags, Text
 from .declarations import State
 from .models import ValidationError, identifier
+from . import model_keyed
 from . import qb
 from .adapter import Column, TableDefinition
 
@@ -22,6 +23,7 @@ COUNTER_TABLE = TableDefinition('evlet_sequence', (
     Column('period', 'TEXT', required=True), Column('last', 'INTEGER', required=True), Column('last_name', 'TEXT'),
     Column('how', 'TEXT'), Column('note', 'TEXT'), Column('changed_by', 'TEXT'), Column('changed_at', 'INTEGER')),
     primary_key=('model', 'field', 'scope_key', 'period'))
+model_keyed.register('evlet_sequence', 'model')
 # A counter row is identified by these columns.
 COUNTER_KEY = ('model', 'field', 'scope_key', 'period')
 
