@@ -1,3 +1,4 @@
+// The router: matching and building URLs, link interception, guards and confirmLeave, signals, history.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { effect, scope } from '../reactive';
 import { createRouter, type Params } from '../router';
@@ -5,7 +6,7 @@ import { createRouter, type Params } from '../router';
 const routes = { home: '/', list: '/m/:model', record: '/m/:model/:id', settings: '/settings' } as const;
 let stops: Array<() => void> = [];
 beforeEach(() => { history.replaceState(null, '', '/'); });
-afterEach(() => { stops.splice(0).forEach(stop => stop()); document.body.innerHTML = ''; });
+afterEach(() => { stops.splice(0).forEach(stop => stop()); });
 
 function started() {
   const router = createRouter(routes);
@@ -28,6 +29,15 @@ describe('router', () => {
     const params: Params<'/m/:model/:id'> = { model: 'sales order', id: '7' };
     expect(router.href('record', params, { tab: 'lines' })).toBe('/m/sales%20order/7?tab=lines');
     expect(() => router.href('record', { model: 'x', id: '' })).toThrow('needs id');
+  });
+
+  it('round-trips dot segments and other awkward params', () => {
+    const router = createRouter(routes);
+    for (const value of ['..', '.', '...', 'a/b', '%', '%2E', 'ü', ' x ', '+', 'a%2Fb']) {
+      const href = router.href('record', { model: value, id: '7' });
+      expect(new URL(href, 'http://x').pathname.split('/')).toHaveLength(4);
+      expect(router.match(href)?.params).toEqual({ model: value, id: '7' });
+    }
   });
 
   it('supports a base path', () => {
@@ -165,12 +175,19 @@ describe('router', () => {
     await vi.waitFor(() => expect(pops).toBe(1));
     await vi.waitFor(() => expect(router.route.get()?.name).toBe('list'));
 
-    const remove = router.guard(() => false);
+    let allow = false, asked = 0;
+    const remove = router.guard(() => { asked++; return allow; });
     history.back();
     // The guard refused: the router steps forward again to the page it kept.
     await vi.waitFor(() => expect(pops).toBe(3));
     expect(location.pathname).toBe('/m/deal');
     expect(router.route.get()?.name).toBe('list');
+    // It keeps guarding: once the guard allows it, the next back goes through.
+    allow = true;
+    history.back();
+    await vi.waitFor(() => expect(location.pathname).toBe('/'));
+    expect(router.route.get()?.name).toBe('home');
+    expect(asked).toBe(2);
     remove();
     window.removeEventListener('popstate', count);
   });

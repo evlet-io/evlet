@@ -1,5 +1,5 @@
 {
- "note": "Shared by tests/test_richtext.py and frontend richtext tests: input HTML, canonical HTML, plain text. Regenerate the expected values only for a deliberate change.",
+ "note": "Shared by tests/core/test_richtext.py and frontend richtext tests: input HTML, canonical HTML, plain text. Regenerate the expected values only for a deliberate change.",
  "cases": [
   [
    "<p>Hello <b>world</b></p>",

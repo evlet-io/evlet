@@ -1,6 +1,5 @@
-// The model-driven app: sign in (or first-run setup), then the shell with Docs, a list and a
-// record view for every model the role can read, and the command palette. It needs no per-app
-// frontend code: everything comes from /api/schema, record details and the list routes.
+// The model-driven app: sign in (or first-run setup), then the shell with Docs, lists and records.
+// No per-app frontend code: everything comes from /api/schema and the record routes.
 //
 //   const router = appRouter();
 //   router.start();
@@ -48,9 +47,8 @@ export interface AppOptions {
 
 type Phase = 'connecting' | 'signin' | 'password' | 'twostep' | 'ready';
 
-/** A per-browser hint that the last visit ended signed in, so a cold load asks for the schema and the person's
- * settings together with the session and draws the shell's outline instead of a blank splash. Only a hint: the
- * session answer decides, and the hint never carries anything about the person. */
+/** A hint that the last visit ended signed in, so a cold load fetches schema and settings with the session.
+ * Only a hint: the session decides, and it holds nothing about the person. */
 const SIGNED_IN_HINT = 'evlet.signed-in';
 const hintStore = (storage: Storage | null | undefined): Storage | null => {
   if (storage !== undefined) return storage;
@@ -86,15 +84,14 @@ export function App(options: AppOptions): Node {
   onCleanup(() => { alive = false; context.peek()?.prefs.dispose(); });
 
   const enter = async (current: Session, prefetch: Prefetch | null = null) => {
-    // Eva's status only when /api/_settings/me says Eva answers this person: no failing request without it.
-    // A cold load that expected a signed-in person asked for both together with the session (connect).
+    // Eva's status only when /api/_settings/me says Eva answers this person.
     const [schemaData, settings] = await (prefetch?.catch(() => null) ?? Promise.resolve(null)) ?? await Promise.all([api.schema<AppSchema>(), loadMe(api)]);
     const eva = settings?.eva === false ? null : await evaStatus(api).catch(() => null);
     const schema = new SchemaIndex(schemaData);
     if (!alive) return;
     // How this site shows each currency code (Controls, Currencies), before anything formats money.
     setCurrencyDisplays(schemaData.currency_display);
-    // Decimal places of every code that does not have 2 (ISO 4217 with this site's changes): KWD 3, JPY 0.
+    // Decimal places of every code that does not have 2: KWD 3, JPY 0.
     setCurrencyDecimals(schemaData.currency_decimals);
     context.peek()?.prefs.dispose();
     const prefs = options.storage === undefined ? new Prefs(current.user!.username) : new Prefs(current.user!.username, options.storage);
@@ -127,7 +124,7 @@ export function App(options: AppOptions): Node {
     // Controls and the AI consent page are their own pages: after signing in from /login?next=..., open them there.
     const next = now?.name === 'login' ? safeSignInNext(now.query.next) ?? oidcNext : null;
     if (next) { window.location.assign(next); return; }
-    // Python page routes match no route here; they, sign-in and the root open the start page.
+    // Unknown paths, sign-in and the root open the start page.
     if (!now || now.name === 'login' || now.name === 'home' && !isExplorer(now)) await goStart(ctx, true);
   };
 
@@ -135,8 +132,7 @@ export function App(options: AppOptions): Node {
     phase.set('connecting');
     error.set('');
     try {
-      // With the signed-in hint, the schema and the person's settings load alongside the session (one round trip,
-      // not three in a row). Without it nothing extra is asked, so a signed-out visit makes no refused requests.
+      // With the hint, schema and settings load alongside the session; without it a signed-out visit asks nothing extra.
       const prefetch: Prefetch | null = readHint(hints) ? Promise.all([api.schema<AppSchema>(), loadMe(api)]) : null;
       prefetch?.catch(() => null);
       const current = await api.session();
@@ -229,8 +225,7 @@ export function App(options: AppOptions): Node {
     if (!(await router.go('login', {}))) return;
     try { await api.logout(); }
     catch (failure) {
-      // 401: the server already ended the session. Anything else: the session may still be
-      // valid, so the user stays signed in and can try again.
+      // 401: the session already ended. Anything else: it may still be valid, so stay signed in.
       if (!(failure instanceof ApiError && failure.kind === 'auth')) { signOutFailed(failure instanceof ApiError ? failure.message : 'The server did not answer.'); return; }
     }
     // Unsaved new records kept in this browser go with the session; server entries stay the person's.
@@ -351,8 +346,7 @@ function nothingToOpen(ctx: AppContext): HTMLElement {
     text: 'Your role cannot open any list here. Ask an administrator for access.' })}</div>` as HTMLElement;
 }
 
-/** Where a signed-in user starts: the start page saved in Settings, else the first list the role
- * can open. Docs are the start only when chosen, or when there is no list to open. */
+/** Where a signed-in user starts: the saved start page, else the first list; Docs only when chosen or no list. */
 function startPage(ctx: AppContext): { name: 'docs' | 'list' | 'home'; model?: string } {
   const start = ctx.me.peek()?.prefs.start;
   const models = rootModels(ctx.schema);

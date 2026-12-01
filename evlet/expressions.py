@@ -1,12 +1,7 @@
 """Conditions for naming series, stored as text: `total >= 250000 and status == "sent"`.
 
-A small language with no functions, attributes, arithmetic or names other than the model's fields.
-It is parsed when an override is saved and again on start, into the same expression nodes as
-finite-v1 formulas, and `Condition.matches` evaluates them with the finite-v1 evaluator on the
-record's cleaned values inside the create transaction.
-
-A condition is always true or false, never pending: a comparison with an empty field is false
-(`total > 5` when total is empty), and `empty` matches a missing value or empty text.
+No functions, attributes or arithmetic; names are the model's fields. Compiled to finite-v1 nodes.
+A condition is never pending: a comparison with an empty field is false.
 
     expr    := or
     or      := and ("or" and)*

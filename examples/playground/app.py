@@ -72,7 +72,7 @@ NEWS = {
     'about/index.html': '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>About</title>'
                         '<link rel="stylesheet" href="/assets/news-1a2b3c4d.css"></head><body><h1>About</h1><a href="/">Home</a></body></html>',
     'assets/news-1a2b3c4d.css': 'body { font-family: system-ui, sans-serif; max-width: 40rem; margin: 2rem auto; }\n',
-    # Pages made from records (docs/sites.md#collections): one page per finished project, a list of them and a JSON
+    # Pages made from records (docs/guides/sites.md#collections): one page per finished project, a list of them and a JSON
     # file, rendered at publish and again shortly after a project changes. _site/ is published, never served.
     '_site/collections.json': json.dumps({'collections': [{
         'name': 'projects', 'model': 'project', 'order_by': 'title', 'limit': 100,
@@ -88,7 +88,7 @@ NEWS = {
 
 
 def publish_news_site(app):
-    """An instance site (docs/sites.md): the news site, created and published once, kept by this database.
+    """An instance site (docs/guides/sites.md): the news site, created and published once, kept by this database.
 
     Serve it at http://news.localhost:8000 from Controls, Routing: Add host news.localhost serving news, then
     Check. Or from a shell, after the server has started once (so the database is migrated):
@@ -135,7 +135,7 @@ def rebuild_points(tx, job, payload):
     if ids:
         tx.lock(*(('points', customer_id) for customer_id in ids))
     # One set-based pass: the movement totals of these customers, a page of groups at a time. A trusted
-    # session's `in` takes long lists and its paged aggregate walks any number of groups (docs/measures.md).
+    # session's `in` takes long lists and its paged aggregate walks any number of groups (docs/guides/measures.md).
     totals, after = {}, None
     while ids and (page := tx.aggregate(PointMove, measures={'points': Sum('points')}, group_by='customer',
                                         filters={'customer__in': ids}, limit=500, after=after)):

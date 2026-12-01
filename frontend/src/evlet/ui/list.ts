@@ -60,10 +60,7 @@ export interface BoardProps<T> {
   group: (card: T) => string;
   /** The card's value for column totals (a number of money units). */
   measure?: (card: T) => number;
-  /**
-   * Column totals from the server, by column value. When set, they replace the count and
-   * measure of the loaded cards; null (not known yet) falls back to the loaded cards' count.
-   */
+  /** Column totals from the server, by column value; null falls back to the loaded cards' count. */
   totals?: () => Record<string, BoardTotal> | null;
   /** Show an amount and share bar from `totals`. */
   amounts?: boolean;

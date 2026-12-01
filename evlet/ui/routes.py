@@ -19,10 +19,9 @@ def dispatch(application, scope):
     if path == TLS_CHECK:
         return _tls_allowed(application, scope)
     if not path.startswith('/api/') and method == 'GET':
-        # A public host's pages are opened from search results and other sites' links (Sec-Fetch-Site:
-        # cross-site); they hold no session or data, so only the Host check applies (RouteTable.public).
-        # Other hosts' pages may be opened from a link too: a top-level navigation loads the page shell, whose
-        # data comes from /api, where every cross-site request stays rejected.
+        # Public host pages hold no session or data and open from other sites' links, so only the Host check
+        # applies. Other pages may open from a link too: that loads the shell, whose data comes from /api,
+        # which still rejects every cross-site request.
         if application.business and not application.routes.public(host): application.business.auth.guard(scope, navigation=True)
         from .serving import MANIFEST, manifest_response, static_response
         target = application.routes.redirect(host, path)
@@ -101,9 +100,9 @@ def _serves(application, frontend, base, rest):
 
 
 def _config(application, scope, host, frontend, base):
-    """The page config block. realm is the host's sign-in realm, which decides the session cookie.
+    """The page config block. realm is the host's sign-in realm, which picks the session cookie.
 
-    version is the Evlet release once signed in and "" before, so a visitor cannot pick out a release."""
+    version is "" before sign-in, so a visitor cannot pick out the release."""
     from ..routing import host_name
     from .serving import version
     routes = application.routes
@@ -125,8 +124,7 @@ def _theme(application, scope):
 
 
 def page_theme(business, scope, user):
-    """The theme a page is painted in before any script runs: the signed-in person's Settings choice,
-    else this browser's last one from the evlet_theme cookie the app leaves. Presentation only."""
+    """The theme painted before any script runs: the person's Settings choice, else the evlet_theme cookie."""
     if business is not None and user is not None:
         return business.settings.theme(user)
     cookie = SimpleCookie()
@@ -202,8 +200,9 @@ def site_not_found(application, host):
 
 
 def _frontend_user(application, scope, definition):
-    """The signed-in user a frontend may see. A user from another realm counts as signed out. Server
-    frontends with a realm, and frontends of any kind with roles=, need a matching sign-in to load."""
+    """The signed-in user a frontend may see; one from another realm counts as signed out.
+
+    Server frontends with a realm, and any frontend with roles=, need a matching sign-in to load."""
     from ..app import HTTPError
     user = _user(application, scope)
     # A session only holds on a host of its role's realm, so the host's realm is the user's.

@@ -1,5 +1,6 @@
-// Browser APIs jsdom does not provide, for every test file.
-import { vi } from 'vitest';
+// Browser APIs jsdom lacks, and a clean page after every test: files share one jsdom per worker.
+import { afterEach, vi } from 'vitest';
+
 Object.defineProperty(window, 'matchMedia', {
   value: vi.fn((query: string) => ({
     matches: false,
@@ -17,3 +18,18 @@ HTMLDialogElement.prototype.close = function () {
 };
 globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
 Element.prototype.scrollIntoView = vi.fn();
+
+const startUrl = window.location.href;
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  document.head.querySelectorAll('[data-test-owned]').forEach(node => node.remove());
+  document.body.replaceChildren();
+  document.body.removeAttribute('class');
+  document.body.removeAttribute('style');
+  document.documentElement.removeAttribute('data-theme');
+  try { localStorage.clear(); sessionStorage.clear(); } catch { /* storage unavailable */ }
+  if (window.location.href !== startUrl) window.history.replaceState(null, '', startUrl);
+});

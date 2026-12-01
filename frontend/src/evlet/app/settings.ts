@@ -1,6 +1,5 @@
-// Settings (/settings): the personal pages, each app's settings and the settings search. The desk
-// shows it inside the shell; a portal host shows the portal subset (profile, password and
-// notifications) on its own. The server checks every change; this page only shows its answers.
+// Settings (/settings): the personal pages, each app's settings and the settings search. A portal host shows
+// only profile, password and notifications. The server checks every change.
 
 import { html, match, when, type Child } from '../dom';
 import { ApiError, ValidationError, type ApiClient, type User } from '../api';
@@ -80,20 +79,17 @@ const INDEX: Record<string, string[]> = {
 const ZONES: Array<[string, string]> = [['Asia/Dubai', 'Gulf Standard Time (UTC+4)'], ['Asia/Riyadh', 'Arabia Standard Time (UTC+3)'],
   ['Asia/Kolkata', 'India Standard Time (UTC+5:30)'], ['Europe/London', 'London (UTC+0)'], ['UTC', 'UTC']];
 
-/** Read the signed-in person's settings; null when the server has none (an older server). */
+/** Read the signed-in person's settings; null when the server has none. */
 export async function loadMe(api: ApiClient): Promise<Me | null> {
   try { return (await api.request<Me>('GET', '/api/_settings/me')).data; }
   catch { return null; }
 }
 
-/** Apply the theme, region and language everywhere: lists, forms and the page direction. Without a
- * person (signed out) the theme stays as it is, so the sign-in page keeps this device's theme. */
+/** Apply the theme, region and language everywhere. Signed out, the theme stays this device's. */
 export function applyMe(me: Me | null) {
   if (me) applyTheme(me.prefs.theme);
   setRegion(me ? { date: me.prefs.date, number: me.prefs.num, zone: me.prefs.tz, week: me.prefs.week as WeekStart } : {});
-  // The page's language and direction follow the text actually shown: a language without a
-  // translation keeps English text, so the page stays lang="en", left to right (no Arabic voice or
-  // mirrored layout over English words). The saved choice applies once its translation ships.
+  // Language and direction follow the text actually shown: an untranslated language stays lang="en", left to right.
   const root = document.documentElement, lang = me?.prefs.lang ?? 'en';
   root.lang = TRANSLATED.has(lang) ? lang : 'en';
   if (root.lang === 'ar') root.dir = 'rtl'; else root.removeAttribute('dir');
@@ -110,8 +106,7 @@ export function PersonMark(name: () => string, photo: () => boolean, version: Ce
   return html`${() => photo() ? html`<img class=${`avatar ${size === 'md' ? '' : size} set-photo`} alt="" src=${photoUrl(version.get())}>` : Avatar({ name: name(), size })}`;
 }
 
-/** Choose a theme from the account menu, the sidebar or the palette: it shows at once and is saved like
- * the Appearance page saves it. A refused save puts the earlier theme back. */
+/** Choose a theme: it shows at once and is saved; a refused save puts the earlier theme back. */
 export async function chooseTheme(api: ApiClient, me: Cell<Me | null>, theme: Theme) {
   const before = me.peek();
   if (!before || before.prefs.theme === theme) return;
@@ -319,7 +314,7 @@ function ProfilePage(ctx: SettingsContext): Node {
     ${me.portal ? null : section('Your role', '', row(badge(me.user.role, 'violet'), `Your admin decides what you can see and change. ${me.controls ? 'You can open Controls to manage users and access.' : 'Ask an admin if you need more access.'}`, null))}`;
 }
 
-/** The System Administrator's email for notifications: saved at once on any instance, after its current password (and a code with two-step on). */
+/** The System Administrator's notification email, saved after its current password (and a code with two-step on). */
 function administratorEmail(ctx: SettingsContext) {
   const address = cell(ctx.me.peek().profile.email), password = cell(''), code = cell(''), error = cell(''), busy = cell(false);
   const enrolled = ctx.me.peek().security.two_step.on;
@@ -363,8 +358,8 @@ function changeEmail(ctx: SettingsContext) {
 }
 
 /**
- * Sensitive changes ask who you are again: with two-step sign-in on, only a code from the app or a
- * backup code; without it, the password. body() adds the change's own values, or returns a message to show.
+ * Sensitive changes ask again: a code with two-step sign-in on, else the password. body() adds the change's
+ * values, or returns a message to show.
  */
 function confirmIdentity<T>(ctx: SettingsContext, options: { title: string; icon: string; yes: string; path: string; danger?: boolean; text?: string;
   before?: (error: Cell<string>) => Child; body?: () => Record<string, unknown> | string; done: (data: T) => void }) {
@@ -513,11 +508,7 @@ const PASSWORD_FIELDS: Record<string, [id: string, label: string]> = {
   current: ['pw-cur', 'Current password'], new: ['pw-new', 'New password'], again: ['pw-again', 'Type it again'], code: ['pw-code', 'Code from your app'],
 };
 
-/**
- * The change-password form Settings and the account menu share: current, new and again, a code when
- * two-step sign-in is on, and the choice to revoke API keys. It checks the workspace's minimum length
- * and the repeat before sending, and shows the server's answer under the field it names.
- */
+/** The change-password form Settings and the account menu share. Checks length and repeat before sending. */
 function passwordForm(api: ApiClient, me: Me, done: () => void) {
   const minimum = me.security.password_min;
   const enrolled = me.security.two_step.on, keys = me.security.api_keys ?? 0;

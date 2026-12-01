@@ -1,6 +1,6 @@
-"""Explicit, atomic schema changes with validated data and history.
+"""Explicit, atomic schema changes with validated data and history (docs/reference/migrations.md).
 
-Every database-specific step goes through the connection (evlet/adapter.py, docs/database-adapters.md)."""
+Database-specific steps go through the connection (docs/operations/database-adapters.md)."""
 
 from dataclasses import dataclass
 import copy
@@ -65,10 +65,10 @@ def _sequence_index(connection, table, name, field):
 
 
 def _create(connection, table, model):
-    """A table for a model, with the standard name and title columns unless the model declares its own
-    `name`: such a model describes the schema from before records had them (a frozen class in migration
-    history, a legacy registry), and framework step 0003 adds them once later migrations have run.
-    A ledger model's table has the id and its declared columns only (evlet/ledger.py)."""
+    """A table for a model, with the standard name and title columns unless the model declares `name`.
+
+    A model with its own `name` predates those columns; framework step 0003 adds them later.
+    A ledger model's table has the id and its declared columns only."""
     framework = not declared_name(model)
     fields = {name: field for name, field in model.__fields__.items() if framework or not standard(field)}
     identifier(table)
@@ -105,8 +105,7 @@ def _metadata(connection):
     create_store(connection)
 
 
-# Currency amounts are stored at MONEY_SCALE places (evlet/currencies.py). Releases up to 0.4 stored them at 2; this
-# row records that a database's amounts are at the current scale. A database without it is moved by money_scale().
+# This row records that a database's Currency amounts are at MONEY_SCALE; older ones at 2 are moved by money_scale().
 MONEY = TableDefinition('evlet_money', (Column('id', 'INTEGER', primary=True), Column('scale', 'INTEGER', required=True)),
                         checks=(qb.eq('id', 1),))
 
@@ -127,8 +126,7 @@ def upgraded_definition(saved):
 
 
 def money_columns(connection, registry, saved):
-    """[(table, column, scale, ledger)] of every stored Currency column: from the saved definition (or the models when
-    the database predates saved definitions) and from the Currency fields Controls added (evlet_custom_fields)."""
+    """[(table, column, scale, ledger)] of every stored Currency column, including Controls fields."""
     if saved is not None:
         models = [(model['name'], 'ledger' in model, [(field['name'], field.get('scale', 2)) for field in model['fields']
                                                       if field.get('type') == 'currency' and field.get('stored', True)])
@@ -146,12 +144,10 @@ def money_columns(connection, registry, saved):
 
 
 def money_scale(connection, registry, saved, *, allow=True):
-    """Move a database's Currency amounts from the 2 places releases up to 0.4 stored to MONEY_SCALE, in the open
-    transaction, with exact integer arithmetic. Returns the saved definition (JSON text or None) as it now reads.
+    """Move Currency amounts stored at 2 places to MONEY_SCALE, in the open transaction, with exact integers.
 
-    A new database, or one already moved, is left alone. `allow=False` (an instance being served) refuses instead,
-    so the move only happens inside `evlet migrate`, after its backup. An amount that would not fit the 64-bit
-    column names its record and nothing is changed."""
+    Returns the saved definition as it now reads. `allow=False` refuses instead, so the move only happens
+    in `evlet migrate`, after its backup. An amount that would overflow 64 bits names its record."""
     from .currencies import MONEY_SCALE
     connection.ensure_table(MONEY)
     row = connection.run(qb.select('evlet_money', 'scale').where(id=1)).one()
@@ -195,8 +191,7 @@ def _definition(registry):
 
 
 def _comparable(schema):
-    """A schema as migrations compare it: sorted, without the Python class names (`label`) and badge colours
-    (Select `colors`), which store nothing."""
+    """A schema as migrations compare it: sorted, without `label` and Select `colors`, which store nothing."""
     schema = _normalized(schema)
     for model in schema['models']:
         model.pop('label', None)
@@ -232,23 +227,19 @@ def _tables(connection):
 
 
 def app_fields(model):
-    """Stored fields from the app files. Instance fields (x_) are added and removed by Controls, so
-    schema checks and app migrations leave their columns alone. The standard name and title columns
-    belong to the framework (evlet/naming.py), like id."""
+    """Stored fields from the app files, without Controls' x_ fields and the framework's name and title."""
     return {key: field for key, field in model.__app_stored__.items() if not standard(field)}
 
 
 def leftover_standard(model, nullable):
-    """Standard name and title columns a row table kept from when it was a record table (a legacy child
-    table converted to Table rows): unused, nullable, and left in place rather than dropped."""
+    """Unused name and title columns a row table kept from when it was a record table; left in place."""
     if 'evlet_position' not in model.__fields__:
         return set()
     return {key for key in ('name', 'title') if nullable.get(key) and key not in model.__fields__}
 
 
 def audit_columns(table, names):
-    """The framework's created and modified columns (evlet/audit.py), which schema checks leave alone. A table
-    gets all four at once, from framework step 0004 or the next migration batch, so some but not all is an error."""
+    """The record time columns (evlet/audit.py), which schema checks leave alone. Some but not all is an error."""
     present = set(AUDIT_COLUMNS) & set(names)
     if present and present != set(AUDIT_COLUMNS):
         raise SchemaError(f'{table}: the record time columns are incomplete; run evlet migrate')
@@ -463,15 +454,10 @@ class RenameField:
 
 
 def rename_in_overrides(connection, table, model, old, new):
-    """Rename a field in the stored Controls overrides that name it, for migrate() after a RenameField. `table` is
-    the model's storage name and `model` its class name (Controls keys its overrides by it), or None when the
-    registry no longer has the table: the field's own override (kind "field", key "<Model>.<old>"), a list
-    view's columns, sort and list_tabs, a layout's fields and side panel, a permission override's read and
-    write fields, and the filters of workspace shortcuts to the model.
+    """Rename a field in the Controls overrides that name it, after a RenameField.
 
-    Conditions and templates written as text (naming series, approval rule overrides, custom field rules,
-    print designs) are not rewritten: they are redone in Controls, which lists one that no longer checks under
-    Needs attention."""
+    `model` is the class name Controls keys overrides by, or None when the table is gone. Conditions and
+    templates written as text are not rewritten; Controls lists broken ones under Needs attention."""
     if not connection.table_exists('evlet_overrides'):
         return
     rename = lambda name: new if name == old else name
@@ -544,8 +530,7 @@ def renamed_filters(filters, old, new):
 
 @dataclass(frozen=True)
 class AddIndex:
-    """Index one field (`field` names it), or add a Meta.indexes entry (`field` is a tuple of field names,
-    such as ("member", "on_date"); the row `id` may be one of them)."""
+    """Index one field, or add a Meta.indexes entry when `field` is a tuple of field names (`id` allowed)."""
     table: str
     field: str | tuple
     unique: bool = False
@@ -593,9 +578,9 @@ class DropIndex:
                 'unique': self.unique}
 
     def apply(self, connection, columns=None, current=None):
-        """Drop the index AddIndex made (or a table's creation): the one over the same columns with the same
-        uniqueness, found by its shape rather than its name, which a renamed field or a taken name changes.
-        `current` is the field (or fields) under the names they have now, when a RenameField renamed one since."""
+        """Drop the index over the same columns and uniqueness, found by shape since renames change names.
+
+        `current` is the field or fields under their current names."""
         if columns is None:
             columns = set(connection.columns(self.table))
         field = self.field if current is None else current
@@ -624,9 +609,7 @@ class SetAppendOnly:
 
 @dataclass(frozen=True)
 class CreateModel:
-    """Add a model's table. `if_missing=True` is for a model whose table existed before the app adopted
-    migrations: when the table is already there, it is checked against this definition (columns, foreign
-    keys, indexes) and kept as it is, and any difference fails the batch naming it."""
+    """Add a model's table. With `if_missing=True` an existing table is checked against this definition and kept."""
     model: type
     if_missing: bool = False
 
@@ -639,7 +622,7 @@ class CreateModel:
         return {'operation': 'create_model', 'name': storage_name(self.model),
                 'fields': [field.metadata() for field in self.model.__fields__.values() if not standard(field)],
                 **({'ledger': ledger} if ledger is not None else model_indexes.entry(self.model)),
-                # Left out when False, so the checksums of migrations written before the option stay the same.
+                # Left out when False, so older migration checksums stay the same.
                 **({'if_missing': True} if self.if_missing else {})}
 
     def entry(self):
@@ -683,9 +666,7 @@ class CreateModel:
 class AddTable:
     """Add an owned table (`Table(ChildClass)`) to an existing model.
 
-    `parent` is the owning model's storage name and `name` the Table attribute; `child` is a frozen
-    copy of the Child class. The engine adds the hidden owner Link and row position, as a registry does,
-    so the table matches `Table(child, storage_name=..., owner_field=...)` on the live model."""
+    `parent` is the owner's storage name, `name` the Table attribute and `child` a frozen copy of the Child class."""
     parent: str
     name: str
     child: type
@@ -725,8 +706,7 @@ class AddTable:
 class Recompute:
     """Recalculate stored calculated fields of existing rows with the current formulas.
 
-    It runs inside the migration transaction after the batch's structural changes, so the columns
-    the formulas read exist. Results are rounded like any save; any failure rolls back the batch.
+    Runs after the batch's structural changes; any failure rolls back the batch.
     """
     table: str
     fields: tuple
@@ -765,9 +745,7 @@ def _retired_table(connection):
 class RetireField:
     """Take a field out of the models and the API while keeping its column and stored values.
 
-    The column becomes nullable, so new records leave it empty, and a retired Link loses its foreign key,
-    so the records it pointed at can be deleted; schema checks skip it from then on. A later migration may
-    delete it with DropField."""
+    The column becomes nullable and a retired Link loses its foreign key. DropField deletes it later."""
     table: str
     name: str
 
@@ -789,10 +767,7 @@ class RetireField:
 
 @dataclass(frozen=True)
 class DropField:
-    """Delete the column and stored values of a field an earlier migration retired.
-
-    It destroys data, so migrate() refuses it unless called with allow_destructive=True (`evlet migrate
-    --allow-destructive`, which backs the database up first)."""
+    """Delete the column and values of a retired field. Needs allow_destructive=True (`--allow-destructive`)."""
     table: str
     name: str
 
@@ -851,13 +826,10 @@ def conversion(table, name, old, new):
 
 @dataclass(frozen=True)
 class AlterField:
-    """Change a field's definition where every stored value converts safely: Integer to Decimal (or
-    Currency, Percent), a wider decimal scale, longer text, or added Select choices. Bounds may change
-    too. Each stored row is converted and validated inside the migration transaction.
+    """Change a field where every stored value converts safely: Integer to Decimal, a wider scale, longer
+    text, added choices, new bounds. Each row is converted and validated.
 
-    `required` may change as well. Making a field optional always works. Making it required needs every
-    row to have a value: `fill` (a fixed value, validated like a backfill) is stored in the rows that have
-    none, and a row still empty fails the batch, naming it."""
+    Making a field required needs a value in every row; `fill` is stored in the empty ones."""
     table: str
     name: str
     field: Field
@@ -869,7 +841,7 @@ class AlterField:
         if len(self.field.columns(self.name)) != 1 or not self.field.stored:
             raise SchemaError('AlterField changes a stored field with one column')
         return {'operation': 'alter_field', 'table': self.table, 'name': self.name, 'field': self.field.metadata(),
-                # Left out without a fill, so the checksums of migrations written before it stay the same.
+                # Left out without a fill, so older migration checksums stay the same.
                 **({'fill': self.fill_value()} if self.fill is not None else {})}
 
     def fill_value(self):
@@ -930,21 +902,11 @@ class AlterField:
 class RunData:
     """A trusted Python step that moves or fills values: function(session).
 
-    It runs right after its own migration's structural operations, in declaration order, inside the
-    migration transaction, so a later pending migration (a DropField, say) cannot remove what it reads.
-    `session` is a trusted Session over the target models. Its writes refuse confirmed, tracked, posted
-    and finite-v1 documents unless the step is declared with `maintenance=True` and the run allows it
-    (`allow_maintenance=True`, `evlet migrate --allow-maintenance`); each such step then writes a
-    Controls audit row. Columns of retired fields are read through `session.connection`. The checksum
-    covers the function's source, so an applied step cannot change silently. Any exception rolls back
-    the whole batch.
+    Runs right after its migration's structural operations, in the migration transaction. Writes to locked
+    or posted documents need `maintenance=True` and `--allow-maintenance`. The checksum covers the source.
 
-    `seed=True` marks a step that creates starting records (units, tax profiles). On an existing database
-    it runs in sequence like any step. A new database (created from the current models, by migrate() or at
-    startup) and a baseline database (initialized from the current models, then given its migrations) run
-    no other data step, since those were written for older model shapes, but run every seed step in
-    migration order once the tables exist. A seed step therefore runs against today's models and should be
-    idempotent: create a record only when it is missing."""
+    `seed=True` marks a step that creates starting records. New and baseline databases run only seed
+    steps, against today's models, so a seed step must be idempotent."""
     function: object
     name: str = None
     maintenance: bool = False
@@ -964,7 +926,7 @@ class RunData:
             raise SchemaError('RunData seed is True or False')
         if self.seed and self.maintenance:
             raise SchemaError(f'RunData {self.label()}: a seed step creates starting records, so it cannot be a maintenance step')
-        # Each flag is left out when off, so the checksums of migrations written before it stay the same.
+        # Each flag is left out when off, so older migration checksums stay the same.
         return {'operation': 'run_data', 'name': self.label(), 'source': hashlib.sha256(source.encode()).hexdigest(),
                 **({'maintenance': True} if self.maintenance else {}), **({'seed': True} if self.seed else {})}
 
@@ -983,12 +945,9 @@ class Applied(list):
 
 
 def _recompute(connection, registry, operations, versions, *, include_posted=False):
-    """Run Recompute operations in order. versions(connection) tells whether formula versions are recorded.
+    """Run Recompute operations in order. Returns (records skipped, posted records changed).
 
-    A record in its released set keeps its saved results, so it is skipped, unless an admin runs the migration
-    with `include_posted`: then released records are recalculated too, and each one that changes gets
-    `"posted": true` in its entry. Records whose results change get a `recomputed` Activity entry. Returns
-    (records skipped, posted records changed)."""
+    Released records are skipped unless `include_posted`. Changed records get a `recomputed` Activity entry."""
     from .database import Session
     from .calc import CalcError
     from .activity import recomputed
@@ -1057,8 +1016,7 @@ def _skip(session, model, record, skipped, posted):
 
 
 def _kept(session, model, record):
-    """Whether Recompute leaves a root record alone: it is in its released set (a release=True step), so what
-    its @release posted keeps matching it."""
+    """Whether Recompute leaves a root record alone: it is released, so what @release posted keeps matching it."""
     return model.__state__ is not None and record._values.get(model.__state__) in model.__declared_fields__[model.__state__].releases
 
 
@@ -1197,8 +1155,7 @@ class Migration:
         self.name, self.operations = name, operations
 
     def checksum(self):
-        # A Currency field's scale is the framework's storage scale, not something a migration chooses, so it
-        # checksums as 2 (what releases up to 0.4 used): applied histories keep matching after the move to 6 places.
+        # Currency scale is the framework's, not the migration's, so it checksums as 2 and applied histories keep matching.
         signatures = [_stable(op.signature()) for op in self.operations]
         value = json.dumps(signatures, sort_keys=True, separators=(',', ':'))
         return hashlib.sha256(value.encode()).hexdigest()
@@ -1217,9 +1174,7 @@ def _stable(value):
 
 
 def _declared_earlier(applied, operation):
-    """Whether an applied migration made the index a DropIndex removes: an AddIndex, or a CreateModel or
-    AddTable whose model declared it. An instance created from later models never had that index, though
-    its history records the migration that made it, so the drop has nothing to do there."""
+    """Whether an applied migration made the index a DropIndex removes (AddIndex, CreateModel or AddTable)."""
     for migration in applied:
         for earlier in migration.operations:
             if isinstance(earlier, AddIndex):
@@ -1240,17 +1195,14 @@ def _declared_earlier(applied, operation):
 
 
 def _planned_definition(saved, pending, steps=None, applied=()):
-    """The schema the pending migrations produce from a saved definition. `steps`, a dict when given, gets
-    what applying needs per operation: AlterField's value factor and RetireField's old field metadata.
-    `applied` are the migrations the instance already ran, which a DropIndex of an index the saved
-    definition lacks is checked against (_declared_earlier)."""
+    """The schema the pending migrations produce from a saved definition.
+
+    `steps`, when given, collects what applying needs per operation. `applied` are the migrations already run."""
     schema = copy.deepcopy(json.loads(saved))
     models = {model['name']: model for model in schema['models']}
     steps = {} if steps is None else steps
-    # {table: {old name: current name}} from every RenameField so far, applied migrations first: a DropIndex that
-    # names a field by an old name finds the database index on the column it has now.
-    # `first` keeps every old name, even one a later AddField reused: a composite DropIndex that names an index by
-    # the names it had when it was made finds it under the names it has now, when no index has the names given.
+    # {table: {old name: current name}} from every RenameField, so a DropIndex by an old name finds the column.
+    # `first` keeps old names a later AddField reused, for composite DropIndex lookups.
     renames, first = {}, {}
 
     def renamed(operation):
@@ -1295,8 +1247,7 @@ def _planned_definition(saved, pending, steps=None, applied=()):
                 raise SchemaError(f'Unknown migration table: {operation.table}')
             fields = {field['name']: field for field in models[operation.table]['fields']}
             ledger = models[operation.table].get('ledger')
-            # migrate() lifts the append-only guard around a schema change of the table (LIFTED) and puts it back at
-            # once; a step that would change or delete what the rows recorded stays refused.
+            # migrate() lifts the append-only guard around a schema change only; changing recorded rows stays refused.
             if ledger is not None and ledger['append_only'] and (isinstance(operation, DropField)
                                                                  or isinstance(operation, AlterField) and operation.fill is not None):
                 raise SchemaError(f'{operation.table} is append only, so {type(operation).__name__}'
@@ -1323,8 +1274,7 @@ def _planned_definition(saved, pending, steps=None, applied=()):
                     else current.get(operation.field, operation.field)
             if isinstance(operation, DropIndex) and operation.composite():
                 entries = model_indexes.saved(models[operation.table])
-                # By the names it gives or the names they have now (a saved schema from before RenameField renamed
-                # index entries may still hold the old ones).
+                # By the given names or the current ones (older saved schemas may hold old names).
                 names = {operation.field, steps[id(operation)]}
 
                 def keep(names):
@@ -1480,8 +1430,7 @@ def destructive(migrations, allow_destructive):
                           '(evlet migrate --allow-destructive keeps a backup)')
 
 
-# Schema operations migrate() runs on an append-only table with its guard lifted (DropField and an AlterField with
-# fill= change what the rows recorded, so they stay refused).
+# Operations allowed on an append-only table with its guard lifted. DropField and AlterField(fill=) stay refused.
 LIFTED = (RenameField, RetireField, AlterField)
 
 
@@ -1505,9 +1454,7 @@ def maintenance_steps(migrations, allow_maintenance):
 
 
 def run_data(connection, registry, migration, *, seed_only=False):
-    """Call one migration's RunData steps in order, with a trusted session over the models. A maintenance
-    step may write locked and posted records; each one leaves a Controls audit row (actor cli). With
-    `seed_only` (a new or baseline database) only the seed steps run."""
+    """Call one migration's RunData steps in order with a trusted session. `seed_only` runs seed steps only."""
     from .database import Session
     for operation in migration.operations:
         if not isinstance(operation, RunData) or seed_only and not operation.seed:
@@ -1532,15 +1479,11 @@ def run_data(connection, registry, migration, *, seed_only=False):
 
 
 def migrate(database, migrations, *, recompute_posted=False, allow_destructive=False, allow_maintenance=False, new_apps=()):
-    """Apply pending migrations in one transaction. `recompute_posted=True`, an admin's explicit choice (the
-    `--recompute-posted` flag of `evlet migrate`), lets Recompute recalculate posted records too.
-    `allow_destructive=True` (`--allow-destructive`) permits DropField, and `allow_maintenance=True`
-    (`--allow-maintenance`) RunData steps declared with maintenance=True.
+    """Apply pending migrations in one transaction.
 
-    `new_apps` holds one (tables, migration names) pair per app being installed on a database that already
-    has other apps. An app none of whose tables are in the saved schema and none of whose migrations ran is
-    installed like a first install: its tables are created from the current models and its migrations are
-    recorded without running (only their seed steps run)."""
+    recompute_posted, allow_destructive and allow_maintenance match the evlet migrate flags. `new_apps` holds
+    (tables, migration names) per newly installed app: its tables come from the models and its migrations
+    are recorded without running (seed steps still run)."""
     migrations, checksums = _migration_plan(migrations)
     with database.schema_transaction() as connection:
         try:
@@ -1570,8 +1513,7 @@ def migrate(database, migrations, *, recompute_posted=False, allow_destructive=F
                 running = [item for item in pending if item.name not in adopted]
                 destructive(running, allow_destructive)
                 maintenance_steps(running, allow_maintenance)
-            # A new database initialized directly from current models already has
-            # the target schema. Explicit migration adopts that verified baseline.
+            # A database initialized from current models already has the target schema; adopt it as the baseline.
             baseline = not history and saved and _same(saved[0], database.registry)
             if fresh:
                 for name, model in database.registry.models.items():
@@ -1580,8 +1522,7 @@ def migrate(database, migrations, *, recompute_posted=False, allow_destructive=F
             if not pending and not created and saved and not _same(saved[0], database.registry):
                 raise SchemaError('Changed model definitions require a new migration')
             if not fresh:
-                # Data migrations write through Session, which fills the record time columns, so existing
-                # tables get them before any step runs (framework step 0004 does the same without migrations).
+                # Session fills the record time columns, so tables get them before any step runs.
                 for table in sorted(_tables(connection) - ledger_tables(database.registry)):
                     add_audit_columns(connection, table)
             # A newly installed app gets today's tables, as on a first install, before any step writes to them.
@@ -1612,8 +1553,7 @@ def migrate(database, migrations, *, recompute_posted=False, allow_destructive=F
                 applied.skipped, applied.posted = _recompute(connection, database.registry,
                     recomputes([item for item in pending if item.name not in adopted]), lambda db: db.table_exists('evlet_calculation_versions'),
                     include_posted=recompute_posted)
-            # The batch ends with the models' standard name and title columns (framework step 0003 does
-            # the same for instances that have no app migration to run).
+            # End with the standard name and title columns (step 0003 does this when no app migration runs).
             from .naming import add_columns, fill_titles
             for table, model in database.registry.models.items():
                 add_columns(connection, table, model)
@@ -1630,8 +1570,7 @@ def migrate(database, migrations, *, recompute_posted=False, allow_destructive=F
 
 
 def _new_apps(saved, history, pending, registry, new_apps):
-    """The tables to create and the migration names to record without running for apps installed on a database
-    that already has a saved schema (see migrate()). An app that already left tables or history is migrated as usual."""
+    """Tables to create and migrations to record without running, for apps new to an existing database."""
     if not saved:
         return frozenset(), frozenset()
     existing = {model['name'] for model in json.loads(saved)['models']}
@@ -1651,11 +1590,8 @@ def _new_apps(saved, history, pending, registry, new_apps):
 class MigrationPlan:
     """What `migrate()` would do, worked out without writing.
 
-    `state` is "fresh" (a new database records the history as its baseline), "baseline" (an initialized
-    database adopts the history without replaying it) or "upgrade". `pending` holds the migrations not yet
-    applied, `differences` the (model, field, text) items that still separate the migrations from the
-    models, and `suggestion` Python for a migration that covers the ones it can infer. `planned` is the
-    schema the applied and pending migrations produce, for suggest()."""
+    `state` is "fresh", "baseline" or "upgrade". `differences` are (model, field, text) items the migrations
+    still miss, `suggestion` Python covering what can be inferred, `planned` the schema they produce."""
     state: str
     pending: tuple
     differences: tuple
@@ -1789,12 +1725,10 @@ def _frozen_class(model, base, fields, storage=None):
 
 
 def suggest(registry, planned, name='0002_changes', tables=None):
-    """Python for one migration covering what can be inferred from the differences between `planned` (the
-    schema after the migrations) and the models: new models, owned tables, fields, renames and indexes
-    (removed indexes become DropIndex, written before the additions).
-    Removed fields become RetireField and safe type changes AlterField; other changes are written as
-    comments to resolve by hand. `tables` limits it to those
-    storage names, such as one app's models."""
+    """Python for one migration from the differences between `planned` and the models.
+
+    Removed fields become RetireField, safe type changes AlterField; the rest become comments to resolve
+    by hand. `tables` limits it to those storage names."""
     before = {model['name']: {field['name']: field for field in model['fields']} for model in _comparable(planned)['models']}
     after = {model['name']: {field['name']: field for field in model['fields']} for model in _comparable(registry.schema())['models']}
     children = {storage_name(child.model): child for child in registry.children}

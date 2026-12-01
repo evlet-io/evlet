@@ -1,8 +1,6 @@
-"""The evlet commands: each module adds its commands' parsers and runs them.
+"""The evlet commands. Each module lists COMMANDS as {name: (add, run)}.
 
-A module lists its commands in COMMANDS as {name: (add, run)}. add(commands) adds the parser to the
-subparsers of evlet; run(args, context) carries the command out. evlet.cli.main orders, groups and
-dispatches them. Modules import their heavy dependencies inside run, so evlet --help stays fast.
+Heavy imports go inside run, so evlet --help stays fast.
 """
 
 from dataclasses import dataclass

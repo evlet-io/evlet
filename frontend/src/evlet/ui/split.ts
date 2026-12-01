@@ -1,7 +1,5 @@
-// SplitView: a main area and a side panel beside it, with a divider to resize the panel. Lists use
-// it to open a record beside the narrowed list. The width is a cell (the caller keeps it, for
-// example in the person's layout preferences). When the container is narrower than `breakpoint`
-// the panel covers the main area instead, and `overlay` says so.
+// SplitView: a main area and a resizable side panel. Under `breakpoint` the panel covers the main area and
+// `overlay` says so. The width is a cell the caller keeps.
 
 import { html, when, type Child } from '../dom';
 import { cell, onCleanup, untrack, type Cell, type Readable } from '../reactive';

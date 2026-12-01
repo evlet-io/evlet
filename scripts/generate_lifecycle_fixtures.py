@@ -7,7 +7,7 @@ from evlet.identity import sequential_ids
 from evlet.audit import fixed_times
 
 from examples.playground.lifecycle.app import create_app
-from tests.test_business import client, http, PASSWORD
+from tests.support import client, http, PASSWORD
 
 DESTINATION = Path(__file__).resolve().parents[1] / 'frontend/src/evlet/tests/lifecycle-fixture.json'
 

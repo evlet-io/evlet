@@ -1,6 +1,4 @@
-// Doc view building blocks: DocFrame, DocHeader, MoveButton, StatusBadge, StatusFlow, Tabs and TabPanel,
-// SideBlock and LockBanner. Screens compose them with SummaryStrip, FormSection, KeyValueList
-// and ChildTable into the one layout every record uses.
+// Record view building blocks: DocFrame, DocHeader, MoveButton, StatusBadge, StatusFlow, Tabs, SideBlock, LockBanner.
 
 import { html, when, type Child } from '../dom';
 import { effect, onCleanup, untrack, type Cell, type Readable } from '../reactive';
@@ -24,15 +22,11 @@ export function docWidthClasses(frame: number, main: number): string[] {
 }
 
 /**
- * The record layout: main column and side column (right, left or off), comfortable or compact.
- * It is responsive to its own width, not the window's: a frame narrower than DOC_NARROW gets `doc-narrow`
- * (the side column leaves the grid), and its main column's width steps `doc-m`, `doc-s` and `doc-xs`; `doc-sized`
- * follows the first measure. A record
- * page and a list's side panel use the same frame; the panel variant only changes its padding and title size.
+ * The record layout: main and side column, responsive to its own width. Under DOC_NARROW it gets `doc-narrow`;
+ * the main column steps through `doc-m`, `doc-s` and `doc-xs`; `doc-sized` follows the first measure.
  */
 export function DocFrame(props: { tint: Tint; main: Child; side?: Child; sidePosition?: Prop<'left' | 'right' | 'off'>; density?: Prop<'comfortable' | 'compact'>; variant?: 'page' | 'panel';
-  /** A media query under which the frame is narrow whatever its width: a page folds its side column before the app's
-   * sidebar leaves, and keeps it folded once the frame widens into the sidebar's place. */
+  /** A media query under which the frame is narrow whatever its width. */
   narrowWhen?: string }): HTMLElement {
   const position = () => read(props.sidePosition ?? 'right');
   const accent = tint(props.tint);
@@ -88,8 +82,7 @@ export interface DocHeaderProps {
   actions?: Child[];
   /** One muted line under the title ("Desert Rose Retail · 08-11-2026"); nothing shows while it is empty. */
   subtitle?: Prop<string>;
-  /** A record image (a round avatar or a square thumbnail) left of the title, in place of the mark. Takes no space
-   * while it renders nothing. */
+  /** A record image left of the title, in place of the mark. */
   image?: Child;
   /** Small buttons at the end of the title row, after the actions (a side panel's Expand and Close). */
   tools?: Child[];
@@ -140,9 +133,8 @@ export function MoveButton(props: ButtonProps & { blocked: Prop<string | null>; 
 export interface FlowStep { value: string; label: string }
 
 /**
- * The states as connected steps: done steps tint, the current one fills, terminal states turn green or red.
- * Only a step this person can move to now is a button; the others (states only the system reaches, or
- * moves for other roles) are plain steps with no pointer or hover.
+ * The states as connected steps; terminal states turn green or red. Only steps this person can move to now
+ * are buttons.
  */
 export function StatusFlow(props: {
   steps: FlowStep[];
@@ -175,16 +167,11 @@ export function StatusFlow(props: {
 
 export interface BadgeMove { to: string; label: string }
 
-/** How a status badge is drawn: the coloured pill; the coloured pill with a small lock (a locked step that declares
- * a colour); red text with a ban icon (cancelled); a lock and grey text (locked or final); a dashed pill with a
- * pencil (draft). */
+/** How a status badge is drawn: pill, pill with a lock, cancelled, locked or draft. */
 export type BadgeLook = 'pill' | 'locked-pill' | 'cancelled' | 'locked' | 'draft';
 const LOOK_ICON: Record<Exclude<BadgeLook, 'pill'>, string> = { 'locked-pill': 'lock', cancelled: 'ban', locked: 'lock', draft: 'pencil' };
 
-/**
- * A record's status as a coloured badge, named "Status: Active" for screen readers. With moves this
- * person may take, it opens a menu of them; without, it is plain text with no pointer or hover.
- */
+/** A record's status badge ("Status: Active" for screen readers); with moves it opens a menu of them. */
 export function StatusBadge(props: {
   value: Prop<string | null>;
   label?: (value: string) => string;
@@ -235,11 +222,8 @@ export interface TabItem { id: string; label: Prop<string>; count?: Prop<number 
 export const PILL_TABS_SHOWN = 5;
 
 /**
- * Row of tabs with an underline in the record accent. Arrow keys move between tabs.
- *
- * `pills` draws each tab as a pill: an optional coloured dot (`tint`), the label and a count chip, the chosen one on
- * a light accent fill. Tabs that don't fit the row's width go in a **More N** menu at its end (N: how many are in it),
- * measured with ResizeObserver; the chosen tab always stays in the row.
+ * Row of tabs; arrow keys move between them. `pills` draws pill tabs, and the ones that don't fit go in a
+ * More menu (the chosen tab always stays in the row).
  */
 export function Tabs(props: { tabs: TabItem[]; active: Cell<string>; label: string; idPrefix?: string; doc?: boolean; pills?: boolean }): HTMLElement {
   const prefix = props.idPrefix ?? uid('tab');

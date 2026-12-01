@@ -1,10 +1,5 @@
-// Base and element components: Icon, IconTile, Button, IconButton, Checkbox, Switch,
-// SegmentedControl, Key, Chip, AddChip, CountBadge, StatusPill, Avatar, RecordMark, Divider,
-// ProgressBar, ScoreBars, EmptyState, InfoNote, StateBanner, StatCard, Sparkline, SummaryStrip, LinkButton,
-// FilterChip, SearchInput.
-//
-// Each is a plain function that returns DOM. Properties are plain values, accessors or cells;
-// only the nodes bound to a reactive property change when it does.
+// Base and element components: icons, buttons, toggles, chips, badges, stat cards and small inputs.
+// Each is a plain function that returns DOM; only nodes bound to a reactive property change.
 
 import { html } from '../dom';
 import { Cell } from '../reactive';
@@ -58,7 +53,7 @@ export interface ButtonProps {
   variant?: ButtonVariant;
   size?: 'default' | 'small';
   icon?: string;
-  /** Tint for the icon of a neutral button (the mockup tints icons, not backgrounds). */
+  /** Tint for the icon of a neutral button. */
   iconTint?: Tint;
   onClick?: (event: MouseEvent) => void;
   disabled?: Prop<boolean>;
@@ -251,7 +246,7 @@ export interface StatProps {
   empty?: string;
   /** A small icon on a tinted chip in the corner. */
   icon?: string;
-  /** The accent: colours the icon chip and the trend line. Without an icon (or on a phone, where the chip hides), a tinted dot before the label. */
+  /** The accent of the icon chip and trend line; a tinted dot before the label when there is no chip. */
   tone?: StatTone;
   /** Numbers for a small trend line at the right of the card. Nothing shows with fewer than two. */
   trend?: Prop<readonly number[] | null | undefined>;
@@ -302,8 +297,7 @@ export function trendSummary(values: readonly number[]): string {
   return `${values.length} points, from ${number(values[0])} to ${number(values[values.length - 1])}, low ${number(Math.min(...values))}, high ${number(Math.max(...values))}`;
 }
 
-/** A small trend line: a thin line with a light area under it and a dot on the last point, no axes.
- * Values that are not finite numbers are skipped; with fewer than two left it returns null. */
+/** A small trend line without axes. Non-finite values are skipped; fewer than two give null. */
 export function Sparkline(props: { values: readonly number[]; tone?: StatTone; label?: string; width?: number; height?: number }): SVGSVGElement | null {
   const values = props.values.map(Number).filter(Number.isFinite);
   if (values.length < 2) return null;

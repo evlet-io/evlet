@@ -220,10 +220,8 @@ class _Abandoned(Exception):
 class TenantApplication:
     """Resolve Host before touching a tenant database. Forwarded hosts are ignored.
 
-    jobs=True runs every active tenant's job queue in this process while the ASGI lifespan runs, the way
-    evlet serve --jobs does for one instance: job steps take the same write queue as requests, so people's
-    saves go first and jobs rest while people write. jobs=None (the default) reads EVLET_TENANT_JOBS: "1"
-    runs them, anything else leaves them to a separate worker process."""
+    jobs=True runs every active tenant's jobs in-process through the same write queue as requests.
+    jobs=None reads EVLET_TENANT_JOBS ("1" runs them; otherwise a separate worker does)."""
 
     def __init__(self, catalog, factory, *, jobs=None):
         self.catalog, self.factory = catalog, factory
@@ -254,8 +252,7 @@ class TenantApplication:
         return apps
 
     async def _run_jobs(self, stopped):
-        """One pass after another over the active tenants: each runs at most one job step per pass, in a worker
-        thread, through its own database's write queue. Mirrors evlet serve --jobs and examples.playground.worker."""
+        """Repeated passes over the active tenants, at most one job step each per pass, through each write queue."""
         while not stopped.is_set():
             worked = False
             try:
@@ -361,8 +358,7 @@ class TenantApplication:
             pending.set_result(app)
             return app
         except BaseException as exc:
-            # Complete waiters before cleanup: even a disk/full flush failure must not leave
-            # another request blocked forever on this initialization future.
+            # Complete waiters before cleanup, so a failed flush never leaves a request blocked.
             pending.set_exception(exc)
             if app is not None:
                 app.stop()
@@ -379,8 +375,7 @@ class TenantApplication:
     async def _ready(self, tenant):
         """The tenant's application; only the request that builds a cold tenant takes an init slot.
 
-        The build is claimed under the lock before the slot is taken, so simultaneous first requests
-        cannot each take a slot and then wait for one another while holding it."""
+        The build is claimed before the slot is taken, so first requests can't deadlock on slots."""
         while True:
             app = self._cached(tenant)
             if app is not None:

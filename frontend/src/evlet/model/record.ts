@@ -7,12 +7,9 @@
 //   record.field('total').value.get();         // '304.50'
 //   await record.save();                       // the server's answer replaces the draft
 //
-// Each field has a value cell (the draft) over a server cell (the last saved value), so
-// dirty tracking, revert and saving only changes follow from comparing the two. Rows of a
-// Table are Row objects with a stable key, so a list keyed by row.key keeps its DOM.
-//
-// When the schema ships a calculation plan, a Session (session.ts) computes calculated
-// fields, initial values and the applies/required/locked rules into the field cells.
+// Each field has a value cell (the draft) over a server cell (the last saved value); dirty, revert and
+// changes-only saves compare the two. Rows have a stable key, so a list keyed by row.key keeps its DOM.
+// A calculation plan runs in a Session (session.ts).
 
 import { compare, parse, type CurrencyInput, type FiniteDocument } from './finite';
 import { ApiError, ConflictError, ValidationError, type ApiClient, type DraftResult, type FieldErrors, type RecordData, type User } from '../api';
@@ -146,8 +143,7 @@ export class Row {
     for (const child of model.children ?? []) {
       const table = new Table(this, child, record.index.model(child.model));
       this.tables.set(child.name, table);
-      // Section rows ({id, section}, or {section} as Duplicate sends them) are not rows: the table keeps them apart as
-      // its sections, each before the row that follows it (Table.takeSections for saved records).
+      // Section rows ({id, section}, or {section} from Duplicate) are kept apart, each before the row that follows it.
       const items: Array<Record<string, any>> = data.children?.[child.name] ?? [];
       // A new record may start with new rows; their _key is kept when it is valid.
       if (isNew) {
@@ -195,8 +191,7 @@ export class Row {
     this.id = typeof data.id === 'string' ? data.id : this.id;
     this.isNew = false;
     for (const field of this.fields.values()) {
-      // A field the response leaves out (for example one this role may no longer read) keeps
-      // its saved value; the draft returns to it.
+      // A field the response leaves out keeps its saved value; the draft returns to it.
       if (Object.prototype.hasOwnProperty.call(data, field.name)) field.server.set(data[field.name] ?? null);
       field.value.set(field.server.peek());
       field.touched = false;
@@ -308,10 +303,7 @@ export class Table {
     this.record.noteChange();
   }
 
-  /**
-   * Bring back a row removed in this draft, with its id and its rows of rows, at a position.
-   * A saved row restored to its old place leaves no change to save.
-   */
+  /** Bring back a row removed in this draft, with its id and rows of rows, at a position. */
   restore(row: Row, at: number) {
     this.record.assertEditable();
     const removed = this.removed.peek().includes(row), dropped = this.dropped.includes(row);
@@ -463,10 +455,7 @@ export class Table {
     this.parked = new Map();
   }
 
-  /**
-   * Rows the server's derive() filled in a preview (a read-only Table declared derived=True). They replace the shown rows
-   * as saved ones, so they are not an unsaved change and are never sent; the next save brings the stored rows.
-   */
+  /** Rows a derive() preview filled (derived=True Table): shown as saved, never sent. */
   showDerived(items: Array<Record<string, any>>) {
     const record = this.record;
     batch(() => {
@@ -510,8 +499,7 @@ export interface RecordOptions {
   api: ApiClient;
   schema: AppSchema | SchemaIndex;
   model: string;
-  /** Today's date for today() in calculations; defaults to today in the server's zone (schema timezone), or in
-   * the person's zone (Settings, region) when an older server sends none. */
+  /** Today's date for today() in calculations; defaults to today in the server's zone, else the person's. */
   today?: () => string;
   /** The signed-in user: fills `default=CurrentUser` fields (default_kind "user") on a new record. */
   user?: User | null;
@@ -519,10 +507,7 @@ export interface RecordOptions {
 
 const PAGE = 100;
 
-/**
- * The calculation engine's currency input: the site's places per code, and the code of each app setting a
- * calculated Currency field reads. The schema already sends a setting's code as that field's `currency`.
- */
+/** The engine's currency input: places per code, and the code of each app setting a Currency field reads. */
 export function currencyInput(plan: any, index: SchemaIndex): CurrencyInput {
   const settings: Record<string, string> = {};
   const tables = Object.values<any>(plan?.tables ?? {});
@@ -680,8 +665,7 @@ export class RecordStore {
           if (this.disposed || ticket !== this.opening) return;
           const page = await this.api.lines(this.meta.name, this.root.id!, table.apiPath(), { limit: PAGE, offset }, this.reads.signal);
           if (this.disposed || ticket !== this.opening) return;
-          // A page of a Table with sections also carries its section rows; offsets count real rows only.
-          // A page of a Table with sections also carries the section rows before its first row.
+          // A page also carries the section rows before its first row; offsets count real rows only.
           if (!page.items.length) break;
           table.appendSaved(page.items);
           table.total.set(page.total);
@@ -764,14 +748,13 @@ export class RecordStore {
       this.applyServer(response.data, response.etag);
     } catch (error) {
       if (!dispatched) this.createAttempt = previous;
-      // A later 422 cannot prove an earlier lost response rolled back. Release only a
-      // newly sent request with a definitive validation refusal, never an uncertain retry.
+      // A later 422 cannot prove a lost earlier request rolled back: release only a first attempt's key.
       else if (attempted && previous === null && error instanceof ValidationError && error.status === 422) {
         this.createAttempt = null;
         try { this.createNotice.set(this.onCreateAttempt?.(null, attempted) ?? null); } catch { /* no create committed */ }
       }
       this.saving.set(false);
-      // The key was used by a create that did commit, with the values sent before (evlet/business.py).
+      // The key already created a record, with the values sent before.
       if (attempted && error instanceof ConflictError && error.status === 409 && error.message.includes('Idempotency-Key')) {
         this.formError.set(CREATED_BEFORE);
         return false;
@@ -784,10 +767,8 @@ export class RecordStore {
   }
 
   /**
-   * Send a create. When a retry with other values gets 409 because its key already created a record,
-   * send the body first sent under the key again: the server replays that record (201,
-   * idempotency-replayed). The edits that were not applied go to onOriginalReplayed, and
-   * createReplayed says so. A second 409 (another sent body committed) is reported as before.
+   * Send a create. When a retry gets 409 because its key already created a record, resend the first body so the
+   * server replays that record; the edits not applied go to onOriginalReplayed.
    */
   private async sendCreate(attempt: CreateAttempt) {
     try { return await this.api.create(this.meta.name, JSON.parse(attempt.body), attempt.key); }
@@ -827,7 +808,7 @@ export class RecordStore {
     try {
       const data = response.data && 'job' in response.data && 'record' in response.data ? response.data.record : response.data;
       this.outcome = data?._outcome ?? null;
-      // Routes that answer without an ETag (legacy actions, jobs) are read again to get one.
+      // Routes that answer without an ETag (jobs, some actions) are read again to get one.
       if (response.etag) { this.applyServer(data, response.etag); await this.loadAll(); }
       else await this.reload();
     } catch (error) {
@@ -899,11 +880,7 @@ export class RecordStore {
 
   // ---------- used by fields and tables ----------
 
-  /**
-   * A key for a new row: the one asked for when it is valid, unused and not only digits
-   * (digit keys are how saved rows are named), otherwise n1, n2... Unique in the record,
-   * as the server requires.
-   */
+  /** A key for a new row, unique in the record: the one asked for when valid, unused and not all digits, else n1, n2... */
   claimKey(wanted?: unknown): string {
     let key = typeof wanted === 'string' && KEY.test(wanted) && !/^\d+$/.test(wanted) && !this.claimed.has(wanted) ? wanted : '';
     while (!key || this.claimed.has(key)) key = `n${++this.keys}`;
@@ -937,11 +914,8 @@ export class RecordStore {
   }
 
   /**
-   * The draft changed. A model whose derive() fills values the browser cannot work out (derived=True, such as the
-   * day's exchange rate or a tax table) asks the server for a preview at once, so they show before the save: the
-   * form changes the draft only when an edit is committed (never on each keystroke), so there is no pause to wait
-   * for. Changes in the same turn of the event loop go as one request. Formulas the browser runs need no server
-   * call; a model without derived values never asks.
+   * The draft changed. A model with derived=True values asks the server for a preview at once (edits commit on
+   * change, not per keystroke); changes in one event-loop turn go as one request.
    */
   noteChange() {
     this.editVersion.update(version => version + 1);
@@ -953,9 +927,8 @@ export class RecordStore {
     queueMicrotask(() => { this.previewQueued = false; void this.refreshDerived(); });
   }
 
-  /** Ask the server for the derived values of the draft as it stands, and show them. One request at a time: asked
-   * again while one is in flight, it sends once more when that returns. A failed or stale answer is dropped: the save
-   * works them out again and reports any problem. Resolves once the requests it led to have answered. */
+  /** Ask the server for the draft's derived values and show them, one request at a time. A failed or stale answer
+   * is dropped; the save works them out again. */
   refreshDerived(): Promise<void> {
     if (!this.ready.peek() || this.saving.peek() || !this.current.peek()) return Promise.resolve();
     if (this.previewRun) { this.previewAgain = true; return this.previewRun; }
@@ -999,11 +972,8 @@ export class RecordStore {
   }
 
   /**
-   * Check the Links whose filters read `changed` (`filters={'company': Ref('company')}`) against
-   * its new value, and clear the ones that no longer fit, with a note. A value that still fits is
-   * kept. The browser decides from the record it already holds; otherwise it asks the list route
-   * (the role's row and field permissions apply). When it cannot tell, the value stays and the
-   * server checks it on save.
+   * Clear, with a note, the Links whose filters read `changed` and no longer fit. Uses the record already held,
+   * else the list route; when it cannot tell, the value stays and the server checks it on save.
    */
   private checkDependents(changed: Field) {
     for (const field of dependentsOf(changed)) {

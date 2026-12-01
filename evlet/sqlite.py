@@ -1,7 +1,6 @@
-"""The SQLite adapter: every SQLite-specific schema, trigger, id and error detail (docs/database-adapters.md).
+"""The SQLite adapter: SQLite-specific schema, trigger, id and error details (docs/operations/database-adapters.md).
 
-Evlet's own connections and the server-shell connections (writes.connect) are SQLiteConnection objects.
-The four files and the write line-up are in evlet/writes.py; opening and transactions in evlet/database.py.
+The four files and the write queue are in evlet/writes.py; opening and transactions in evlet/database.py.
 """
 
 from contextlib import contextmanager
@@ -15,8 +14,7 @@ from .models import identifier
 # Dropping a column needs SQLite 3.35 or later.
 DROP_COLUMN = (3, 35, 0)
 
-# Append-only tables that kept their trigger names from before the adapter; others use evlet_<table>. evlet_journal is
-# the name of evlet_activity before framework step 0016_activity, which drops its triggers by these names.
+# Append-only tables with older trigger names; others use evlet_<table>. Step 0016_activity drops evlet_journal's by name.
 _APPEND_ONLY_PREFIX = {'evlet_activity': 'evlet_activity', 'evlet_journal': 'evlet_journal', 'evlet_document_revisions': 'evlet_revision', 'evlet_audit': 'evlet_audit'}
 
 # One column as Evlet writes it in CREATE TABLE: "name" TYPE, then NOT NULL, then its foreign key.
@@ -103,8 +101,7 @@ class SQLiteConnection(adapter.Connection, sqlite3.Connection):
     # ---------- changing the schema ----------
 
     def ensure_table(self, definition):
-        # Framework table names are written bare (they are checked identifiers), so a side table is placed in
-        # its own file (evlet/writes.py).
+        # Table names are written bare, so a side table is placed in its own file here (evlet/writes.py).
         identifier(definition.name)
         parts = []
         if definition.numbered:
@@ -168,9 +165,8 @@ class SQLiteConnection(adapter.Connection, sqlite3.Connection):
     def _edit_column(self, table, column, change, why):
         """Change one column's constraints in its table's CREATE statement, keeping the stored rows.
 
-        This is SQLite's documented procedure for constraint changes that leave stored content as it is: the
-        statement is edited in place and the schema version bumped, inside the open transaction, so a
-        rollback restores it. Only columns Evlet created can be edited."""
+        SQLite's documented in-place schema edit, inside the open transaction so a rollback restores it.
+        Only columns Evlet created can be edited."""
         from .migrations import SchemaError
         sql = self.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone()[0]
         match = re.compile(re.escape(identifier(column)) + _DEFINITION).search(sql)
@@ -218,8 +214,7 @@ class SQLiteConnection(adapter.Connection, sqlite3.Connection):
         update, delete, replace = (identifier(name) for name in self._append_only_names(table))
         self.execute(f'CREATE TRIGGER IF NOT EXISTS {update} BEFORE UPDATE ON {quoted} {refuse}')
         self.execute(f'CREATE TRIGGER IF NOT EXISTS {delete} BEFORE DELETE ON {quoted} {refuse}')
-        # REPLACE deletes the old row without firing DELETE triggers (unless recursive triggers are on, as Evlet's
-        # own connections have them), so an insert may not reuse a key: the primary key or a UNIQUE column.
+        # REPLACE deletes the old row without DELETE triggers unless recursive triggers are on, so no key reuse.
         shape = self.inspect(table)
         keys = [tuple(column.name for column in shape.columns if column.primary)]
         keys += [index.columns for index in shape.indexes if index.unique and index.name.startswith('sqlite_autoindex_')
@@ -496,8 +491,7 @@ class Compiler:
         table, parent = identifier(item.table), identifier(item.parent)
         marks = ', '.join(self.expression(qb.Value(root)) for root in item.roots)
         start = f'SELECT id FROM {table} WHERE {"id" if item.include_roots else parent} IN ({marks})'
-        # The range join keeps a database from hashing the join and scanning the table at each level; SQLite
-        # plans both forms alike. UNION (not UNION ALL) stops at a cycle.
+        # The range join avoids a hash join with a full scan per level. UNION (not UNION ALL) stops at a cycle.
         return (f'{self.expression(item.expression)} IN (WITH RECURSIVE evlet_team(id) AS ({start} UNION SELECT below.id '
                 f'FROM evlet_team JOIN {table} AS below ON below.{parent} >= evlet_team.id AND below.{parent} <= evlet_team.id) '
                 'SELECT id FROM evlet_team)')
@@ -511,8 +505,7 @@ class Compiler:
         if item.kind == 'excludes_ci':
             return f'({column} IS NULL OR instr(lower({column}), lower({self.expression(item.text)})) = 0)'
         if item.kind == 'subsequence_ci':
-            # LIKE '%a%b%c%' with %, _ and the escape character escaped in each character. The pattern is a
-            # bound value, so only text built here reaches LIKE.
+            # LIKE '%a%b%c%' with %, _ and the escape escaped; the pattern is a bound value.
             if not isinstance(item.text, qb.Value) or not isinstance(item.text.value, str):
                 raise ValueError('subsequence_ci takes a text value')
             pattern = '%' + ''.join(('\\' + character if character in '%_\\' else character) + '%' for character in item.text.value.lower())

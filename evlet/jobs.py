@@ -42,7 +42,7 @@ class Task:
     max_attempts: int = 3
     retry_delay: int = 30
     external: bool = False
-    # Called once per step, each in its own transaction, until it returns None (see docs/jobs-realtime.md).
+    # Called once per step, each in its own transaction, until it returns None (see docs/guides/jobs.md).
     resumable: bool = False
 
 
@@ -69,28 +69,17 @@ class JobContext:
     _queue: object = field(default=None, init=False, repr=False, compare=False)
 
     def follow_up(self, tx, payload=None, *, run_at, key=None):
-        """Queue this job's task again to run at run_at (UTC seconds), in the job's own transaction: it is queued only
-        if this run (or this step of a resumable task) commits. payload defaults to this job's payload.
+        """Queue this job's task again at run_at (UTC seconds), only if this run or step commits.
 
-        The next run has this job's identity: the same account, API key or AI assistant, or the same system role.
-        It never runs as anyone else, such as the Administrator. key defaults to one per job and run_at, so a retried
-        run does not queue the same follow-up twice. Returns its JobReceipt."""
+        The next run keeps this job's identity. key defaults to one per job and run_at, so a retry does not
+        queue the follow-up twice. Returns its JobReceipt."""
         return self._queue._follow_up(tx, self, payload, run_at, key)
 
     def business(self, tx, *, user=None, system=None, role=None):
-        """A document context (evlet.documents.Context) in this job's transaction, for moves, actions and
-        document writes with every rule, permission check and Activity entry they have over HTTP.
+        """A document Context in this job's transaction, with every rule and permission check HTTP has.
 
-        * `job.business(tx)` acts as the job's own user: the account that queued it, read again when the
-          job started (or the role a system job was queued with).
-        * `job.business(tx, user=account_id)` acts as that account, read again now: it must be active,
-          and its current role, row scopes and field permissions apply.
-        * `job.business(tx, system="Nightly import", role="admin")` acts as the system under that name.
-          The role's permissions apply (a row scope that names the account matches nothing), writes are
-          recorded under no account, and the Activity names the system as `via`.
-
-        Job handlers are trusted code, so the context may also make system moves (rules with by=()).
-        Writes commit or roll back with the job's own transaction (or the step of a resumable task)."""
+        Acts as the job's user, as `user=account_id` (read again now), or as `system=..., role=...`.
+        Job handlers are trusted, so system moves (by=()) are allowed. See docs/guides/jobs.md."""
         from .documents import Context
         business = self._business
         if business is None:
@@ -124,8 +113,7 @@ class JobContext:
         return Context(business, tx, acting, source=source, correlation_id=correlation)
 
     def progress(self, done, total=None, message=''):
-        """Record how far the job is. It is saved with the handler's writes, so a rolled-back step leaves the last
-        committed progress; an external task's progress is saved at once."""
+        """Record how far the job is, saved with the handler's writes (an external task's at once)."""
         if type(done) is not int or not 0 <= done <= 2**63 - 1:
             raise ValueError('Use a nonnegative integer for done')
         if total is not None and (type(total) is not int or not done <= total <= 2**63 - 1):
@@ -185,7 +173,7 @@ PROGRESS = TableDefinition('evlet_job_progress', (
 IDENTITIES = TableDefinition('evlet_job_identities', (Column('job_id', 'INTEGER', primary=True), Column('role', 'TEXT', required=True)))
 # Jobs queued with an API key run with that key's scope, and not at all once it is revoked.
 KEYS = TableDefinition('evlet_job_keys', (Column('job_id', 'INTEGER', primary=True), Column('key_id', 'INTEGER', required=True)))
-# Likewise for AI assistants: the connection (0 for the local connector), narrowed again when the job runs.
+# Likewise for AI assistants (0 for the local connector).
 ASSISTANTS = TableDefinition('evlet_job_assistants', (Column('job_id', 'INTEGER', primary=True), Column('client_id', 'INTEGER', required=True)))
 SCHEDULES = TableDefinition('evlet_schedules', (
     Column('name', 'TEXT', primary=True), Column('task', 'TEXT', required=True), Column('payload', 'TEXT', required=True),
@@ -418,8 +406,7 @@ class JobQueue:
         return row['id'], token
 
     def execute(self, claim, *, active=lambda: True, now=None):
-        """Run a claimed job. A job passes the business's gate like a request, so adding or removing an
-        instance field waits for it."""
+        """Run a claimed job. It passes the business's gate like a request, so instance field changes wait for it."""
         from contextlib import nullcontext
         from .database import using
         business = getattr(self, 'business', None)
@@ -575,8 +562,7 @@ class JobQueue:
         return False if claim is None else self.execute(claim, active=active, now=now)
 
     def _due(self, now):
-        """True when a worker pass has something to write: a queued job that is due, a running job whose
-        lease ran out, or a schedule that is due. One read on a plain connection."""
+        """True when a worker pass has something to write: a due job, an expired lease or a due schedule."""
         with self.database._connection() as connection:
             jobs = connection.run(qb.select('evlet_jobs', qb.value(1)).where(qb.or_(
                 qb.and_(qb.eq('state', 'queued'), qb.le('run_at', now)),

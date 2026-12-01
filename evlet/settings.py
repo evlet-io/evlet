@@ -273,8 +273,7 @@ class Settings:
         return [role for role, row in controls.roles.items() if row.get('realm') == 'desk' and controls.two_step_required(role)]
 
     def two_step_problem(self):
-        """Why roles that require two-step sign-in sign in with a password only on this instance, or None.
-        An application without a secret key (not an instance) has no two-step sign-in by design."""
+        """Why roles that require two-step sign-in sign in with a password only here, or None."""
         if not self.key.configured or not self.required_roles():
             return None
         if not vault.cryptography_installed():
@@ -433,11 +432,9 @@ class Settings:
             'user': user.public(), 'portal': portal, 'pages': list(self.pages(scope, user)), 'apps': apps,
             'last_page': prefs.get('last_page', 'profile'),
             'controls': not portal and controls.routes is not None and controls.allows(scope, user),
-            # The workspace override routes (/api/_controls/workspaces): the same check they use. A session that
-            # still has to give a two-step code reports true; the routes ask for the code.
+            # The same check as /api/_controls/workspaces; a session still owing a two-step code reports true.
             'customize_workspaces': not portal and controls.customizes(scope, user),
-            # Eva answers this session (/api/_eva): the browser asks for its status only then, so a workspace
-            # without Eva makes no failing request.
+            # Whether /api/_eva answers this session, so the browser skips a failing request without Eva.
             'eva': not portal and self.business.eva is not None and self.business.eva.available(scope, user),
             'development': getattr(self.business.routes, 'primary', None) is None,
             # The built-in Administrator: only its email address can change in its profile.
@@ -590,8 +587,7 @@ class Settings:
         return {'photo': False}
 
     def administrator_email(self, scope, user, body):
-        """The Administrator's email for notifications: set at once on any instance, after its current password (and a
-        code when two-step sign-in is on). Audited."""
+        """The Administrator's email for notifications, set after its current password (and code). Audited."""
         from .controls import audit
         body = self._body(body, ('email', 'password', 'code'))
         address = body.get('email')
@@ -810,8 +806,7 @@ class Settings:
         return base64.b64encode(sealed).decode()
 
     def _spend_backup_code(self, connection, user_id, before, hashes):
-        """Write back the backup codes left after one was used, only if nobody else changed them since we read
-        them. Two requests racing with the same code then cannot both use it."""
+        """Write back the remaining backup codes only if unchanged since read, so a code can't be used twice in a race."""
         after = self._sealed_codes(connection, user_id, hashes)
         changed = connection.run(qb.update('evlet_user_profile', backup_codes=after)
                                  .where(qb.eq('user_id', user_id), qb.eq('backup_codes', qb.value(before)))).rowcount
@@ -889,8 +884,7 @@ class Settings:
         return stored
 
     def reauthenticate(self, scope, user, body):
-        """Sensitive personal changes: with two-step sign-in on, a current code or a backup code only;
-        without it, the password."""
+        """Sensitive personal changes: a current or backup code with two-step sign-in on, else the password."""
         if self.two_step_on(user.id):
             self.check_code(scope, user, body.get('code'))
             return
@@ -900,8 +894,7 @@ class Settings:
         self._check_password(user, password, 'password')
 
     def check_code(self, scope, user, code):
-        """Check a code from the app or a backup code against the person's two-step sign-in, counting wrong
-        codes per account. A right code also marks this session as just verified (see recently_verified)."""
+        """Check an app or backup code, counting wrong codes per account. A right code marks the session as just verified."""
         if not isinstance(code, str) or not code.strip():
             raise ValidationError({'code': ENTER_CODE})
         with self.database.transaction() as tx:
@@ -926,8 +919,7 @@ class Settings:
                        .where(qb.not_null('two_step'), token=qb.value(self.business.auth.token(scope)), user_id=user.id))
 
     def verify(self, scope, user, body):
-        """POST /api/_settings/me/two-step/verify {code}: a fresh code for this session, asked before changes in Controls.
-        The session must have finished two-step sign-in."""
+        """POST /api/_settings/me/two-step/verify {code}: a fresh code for this session before changes in Controls."""
         from .controls import TWO_STEP
         self._need_vault()
         if not user.two_step:
@@ -937,8 +929,7 @@ class Settings:
         return {'verified': now, 'until': now + VERIFIED_SECONDS}
 
     def recently_verified(self, user):
-        """Before a change in Controls: a person with two-step sign-in on gives a code at most every 10 minutes
-        per session (signing in with a code counts). Without two-step sign-in nothing is asked here."""
+        """Before a change in Controls, ask a person with two-step sign-in for a code at most every 10 minutes per session."""
         from .controls import TWO_STEP
         if user.access is not None or not self.two_step_on(user.id):
             return
@@ -982,9 +973,9 @@ class Settings:
         return {'changed': True, 'revoked_keys': keys}
 
     def first_password(self, scope, user, body):
-        """POST /api/auth/password {password}: the first password of an account that has none (the Administrator after a
-        development sign-in link). When its role needs two-step sign-in that is not set up yet, this session ends and the
-        answer is the set-up ticket, as at sign-in; finishing it starts a new session."""
+        """POST /api/auth/password {password}: the first password of an account that has none.
+
+        When the role needs two-step sign-in not yet set up, the session ends and the answer is the set-up ticket."""
         from .controls import audit
         auth = self.business.auth
         if user.access is not None:
@@ -1087,8 +1078,9 @@ class Settings:
     # ---------- two-step: sign-in (LocalAuth.second_step) ----------
 
     def challenge(self, tx, account, realm):
-        """After a correct password: None to sign in, or a ticket asking for a code (or for set-up when the role requires it).
-        Set-up at sign-in is trust on first use: whoever signs in first with the password binds the authenticator app."""
+        """After a correct password: None to sign in, or a ticket asking for a code (or set-up when the role requires it).
+
+        Set-up at sign-in is trust on first use: the first sign-in with the password binds the authenticator app."""
         row = self.profile_read(tx.connection, account['id'])
         enabled = row['two_step_secret'] is not None
         if not enabled and not self.required(account['role'], realm):

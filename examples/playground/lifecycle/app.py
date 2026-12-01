@@ -1,7 +1,7 @@
 """Lifecycle Playground: uvicorn examples.playground.lifecycle.app:create_app --factory --host 127.0.0.1.
 
 An order confirmed as a release (v0, v1, ...), reopened with a remark and cancelled as a final state, on the
-state manager (docs/states-actions.md). This uses a separate demonstration database. It does not post
+state manager (docs/guides/states-and-moves.md). This uses a separate demonstration database. It does not post
 accounting or issue legal invoices.
 """
 from pathlib import Path

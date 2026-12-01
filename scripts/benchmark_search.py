@@ -1,4 +1,4 @@
-"""Record search timings (docs/performance.md#record-search): fuzzy search over Meta.search_fields and the
+"""Record search timings (docs/internal/benchmarks.md#record-search): fuzzy search over Meta.search_fields and the
 plain list search, through GET /api/{model}/search on a disposable SQLite file. Usage:
 
     .venv/bin/python scripts/benchmark_search.py [records, default 100000]
@@ -14,8 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / 'tests')]
 from evlet import Database, Model, Registry, Rule, Text  # noqa: E402
-from test_business import client  # noqa: E402
-from test_rules_types import start  # noqa: E402
+from support import client, start  # noqa: E402
 
 
 class Product(Model):

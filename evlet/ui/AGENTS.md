@@ -20,6 +20,6 @@ the browser. Schema and record fixtures live in `tests/fixtures` (generator
 and browser tests use the same payloads. Review fixture diffs before accepting a
 contract change.
 
-Run `.venv/bin/python -m pytest tests/test_ui.py tests/test_ui_contracts.py` from
+Run `.venv/bin/python -m pytest tests/web/test_static_serving.py tests/web/test_recorded_contracts.py` from
 the repo root. Run the full Python and frontend suites for shared contract changes.
-See `docs/ui.md` for the routes and ownership boundary.
+See `docs/concepts/generated-ui.md` for the routes and ownership boundary.

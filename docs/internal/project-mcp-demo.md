@@ -1,17 +1,12 @@
 # Project MCP: a recorded session
 
-
 Recorded 2026-11-26 by `docs/internal/project_mcp_demo.py` against a real `evlet endpoint` process and its instance child process. Requests and responses are trimmed to 1,600 characters each.
-
 
 ## Development
 
-
 **Shell:** `evlet setup --endpoint` made `.evlet/project.sqlite3` with the owner account (it then serves the endpoint; here `evlet endpoint --no-link` serves it below).
 
-
 On the server, the owner set a password and listed tools that need no approval in `.evlet/endpoint.json` (`never_ask`: app_create, file_write, instance_create, app_install, instance_start, makemigration, migrate, tests_run, instance_restart, app_update). app_update is listed too: production ignores that for it.
-
 
 The client registered, the owner approved it on the consent page, and the code was exchanged: a Bearer token for http://127.0.0.1:47831/_/mcp.
 
@@ -71,7 +66,6 @@ The client registered, the owner approved it on the consent page, and the code w
 ```
 
 ### The tools
-
 
 ```json
 {
@@ -181,9 +175,7 @@ The client registered, the owner approved it on the consent page, and the code w
 
 list_services offers 35 project tools in development: project_status, operation_log, operation_status, instance_logs, instance_restart, instance_stop, instance_start, backup_create, backup_list, backup_restore, app_update_plan, app_update, app_install, evlet_upgrade_plan, evlet_upgrade, host_add, host_remove, host_check, files_list, file_read, file_write, file_delete, app_create, app_fetch, makemigration, migrate, build, tests_run, instance_create, instance_delete, controls_override_set, settings_set, site_files_write, site_publish, site_rollback.
 
-
 ### Create an app and write a model
-
 
 ```json
 {
@@ -426,7 +418,6 @@ list_services offers 35 project tools in development: project_status, operation_
 ```
 
 ### An instance with the app
-
 
 ```json
 {
@@ -742,7 +733,6 @@ list_services offers 35 project tools in development: project_status, operation_
 
 ### Change the model, make and run the migration
 
-
 ```json
 {
  "request": {
@@ -1002,7 +992,6 @@ list_services offers 35 project tools in development: project_status, operation_
 
 ### Run the tests
 
-
 ```json
 {
  "request": {
@@ -1150,12 +1139,9 @@ list_services offers 35 project tools in development: project_status, operation_
 
 The owner set up two-step sign-in in Settings (production refuses without it).
 
-
 ## Release v1 and v2 of the app from Git (the developer, outside Evlet)
 
-
 apps/notes is a Git checkout at v1 whose origin (http://127.0.0.1:60085/notes.git) has a tag v2. apps.lock records the commit once the instance is migrated, as production checks it:
-
 
 **Shell:** `evlet migrate acme --trust`
 
@@ -1167,9 +1153,7 @@ Backup: /tmp/evlet-demo-pr52clv0/demo/instances/acme/data/backups/20261126T18412
 
 ## Production
 
-
 On the server: the endpoint gets its public host project.example.com (`evlet setup --endpoint --endpoint-host project.example.com`; the Caddy and systemd steps are left out here).
-
 
 **Shell:** `evlet project mode production`
 
@@ -1236,7 +1220,6 @@ The client registered, the owner approved it on the consent page, and the code w
 ```
 
 ### The develop tools are gone
-
 
 ```json
 {
@@ -1346,7 +1329,6 @@ The client registered, the owner approved it on the consent page, and the code w
 
 list_services offers 18 tools in production: project_status, operation_log, operation_status, instance_logs, instance_restart, instance_stop, instance_start, backup_create, backup_list, backup_restore, app_update_plan, app_update, app_install, evlet_upgrade_plan, evlet_upgrade, host_add, host_remove, host_check.
 
-
 ```json
 {
  "request": {
@@ -1392,9 +1374,7 @@ list_services offers 18 tools in production: project_status, operation_log, oper
 
 The portal route refuses too: POST /api/_services/migrate answers 403 {"error": "Not available in production"}.
 
-
 ### app_update asks, and the owner approves it
-
 
 ```json
 {
@@ -1556,7 +1536,6 @@ The owner reads the waiting approval (GET /api/_tools/approvals) and approves it
 
 ### instance_restart
 
-
 ```json
 {
  "request": {
@@ -1699,3 +1678,4 @@ The owner reads the waiting approval (GET /api/_tools/approvals) and approves it
      "text": "{\"operations\":[{\"id\":25,\"kind\":\"instance_restart\",\"instance\":\"acme\",\"origin\":\"mcp\",\"arguments\":{\"instance\":\"acme\"},\"started\":\"2026-11-26T18:41:33Z\",\"result\":\"ok\",\"finished\":\"2026-11-26T18:41:34Z\",\"error\":\"\",\"lines\":1},{\"id\":23,\"kind\":\"app_update\",\"instance\":\"acme\",\"origin\":\"mcp\",\"arguments\":{\"app\":\"notes\",\"instance\":\"acme\",\"ref\":\"v2\"},\"started\":\"2026-11-26T18:41:31Z\",\"result\":\"ok\",\"finished\":\"2026-11-26T18:41:33Z\",\"error\":\"\",\"lines\":13},{\"id\":21,\"kind\":\"migrate\",\"instance\":\"acme\",\"origin\":\"cli\",\"arguments\":{\"allow_destructive\":false,\"allow_maintenance\":false,\"instance\":\"acme\",\"recompute_posted\":false,\"trust\":true},\"started\":\"2026-11-26T18:41:25Z\",\"result\":\"ok\",\"finished\":\"2026-11-26T18:41:26Z\",\"error\":\"\",\"lines\":3},{\"id\":19,\"kind\":\"tests_run\",\"instance\":\"\",\"origin\":\"mcp\",\"arguments\":{\"seconds\":300,\"target\":\"notes\"},\"started\":\"2026-11-26T18:41:20Z\",\"result\":\"ok\",\"finished\":\"2026-11-26T18:41:23Z\",\"error\":\"\",\"lines\":3},{\"id\":17,\"kind\":\"file_write\",\"instance\":\"\",\"origin\":\"mcp\",\"arguments\":{\"bytes\":494,\"path\":\"apps/notes/tests/test_body.py\"},\"started\":\"2026-11-26T18:41:20Z\",\"result\":\"ok\",\"finished\":\"2026-11-26T18:41:20Z\",\"error\":\"\",\"lines\":0},{\"id\":15,\"kind\":\"migrate\",\"instance\":\"acme\",\"origin\":\"mcp\",\"arguments\":{\"instan
 ... [5790 more characters trimmed]
 ```
+

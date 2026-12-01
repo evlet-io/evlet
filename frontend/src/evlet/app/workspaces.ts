@@ -1,11 +1,6 @@
-// Workspaces: what the sidebar shows, three levels deep (workspace > section > shortcut), and the
-// apps the Explorer groups reports and models by.
-//
-// workspaceNav(schema, links) is the one place the sidebar's structure comes from. It maps the
-// workspaces /api/schema declares (docs/ui.md, Workspaces): a model item opens its list (with its
-// board view and filters in the list address), a report its page, an endpoint opens its prompt over the page, and a URL
-// item its address. An older server without `workspaces` gets the fallback: one workspace per installed
-// app, with Documents, Records and Reports sections. The shell only reads the returned shape.
+// Workspaces: the sidebar's structure (workspace > section > shortcut) and the apps the Explorer groups by.
+// workspaceNav() is the one place it comes from (docs/guides/workspaces.md). Without declared workspaces each
+// installed app gets one, with Documents, Records and Reports sections.
 
 import { cell, effect, type Cell } from '../reactive';
 import type { AppSchema, ModelSchema, ReportSchema, WorkspaceItem, WorkspaceSchema } from '../model/schema';
@@ -27,8 +22,8 @@ export interface NavShortcut {
   /** A badge filter is declared: its bounded count shows beside it (GET /api/_nav/badges). */
   badge?: boolean;
 }
-/** A parent: its icon on a tile in its colour, then its children, which take that colour. A link parent opens its one
- * item and has no children of its own. `title` is the bold section title above it (NavSection), if any. */
+/** A parent: its icon on a tile in its colour, then its children. A link parent opens its one item. `title` is the
+ * section title above it, if any. */
 export interface NavSection { key: string; label: string; icon: string; tint?: Tint; count?: number; items: NavShortcut[];
   link?: boolean; title?: { key: string; label: string } | null }
 export interface Workspace { key: string; label: string; icon: string; tint?: Tint; sections: NavSection[];
@@ -65,8 +60,7 @@ export function appsOf(schema: AppSchema, fallback: string): Array<{ key: string
   return keys.map(key => ({ key, label: key ? appLabel(key) : fallback }));
 }
 
-/** The sidebar's structure: the declared workspaces, or for a server without them the fallback.
- * fallback names the app of models without a resource id (the application's name). */
+/** The sidebar's structure: the declared workspaces, else one per app. fallback names the app of models without a resource id. */
 export function workspaceNav(schema: AppSchema, links: NavLinks, fallback = 'Workspace'): WorkspaceNav {
   if (!Array.isArray(schema.workspaces)) return fallbackNav(schema, links, fallback);
   return { workspaces: schema.workspaces.map((workspace): Workspace => ({
@@ -103,11 +97,8 @@ export function shortcutOf(schema: AppSchema, item: WorkspaceItem, links: NavLin
 }
 
 /**
- * The list address of a model shortcut: view=board, and its filters as the list keeps them. An equality on the
- * field of the list tabs (Meta.list_tabs) opens that tab; the rest go in ?f= in the form the list's filter rows
- * write back (a Boolean equality is "is yes" or "is no", a Select equality is "in"), so the address the list
- * settles on still matches the shortcut. A shortcut opens exactly what it names: without a tab of its own, on a
- * list whose default tab (Meta.list_tab) is not All, it says ?tab=all, so the default tab never applies.
+ * The list address of a model shortcut. An equality on the tab field opens that tab; other filters go in ?f= in the
+ * form the list writes back, so the list's address still matches. Without a tab of its own it says ?tab=all.
  */
 export function listQuery(model: ScreenModel | undefined, view: 'list' | 'board', filters: unknown[] | null): Record<string, string> {
   const query: Record<string, string> = {};
@@ -169,14 +160,8 @@ function sameQuery(a: URLSearchParams, b: URLSearchParams): boolean {
 }
 
 /**
- * The shortcut an address belongs to, if any: the one it opens exactly. Its path must equal the shortcut's, and
- * the view, tab and filters must be exactly the shortcut's, none more and none fewer (search, sort and page don't
- * count): "Tasks" at /m/task and "Open tasks" at /m/task?f=[...] each mark only their own address, and another
- * filter, or the list's default tab reached without ?tab=, marks neither. A record marks none: a page under a
- * list (a record, a new record) or a record open in the list's side panel (?open=). Endpoint shortcuts never match. On a tie, a shortcut of `prefer` (the workspace
- * shown) wins, so a page two workspaces share keeps the sidebar as it is.
- * A link (a URL item) matches only its own address, every query part included: "All reports" at /?explorer=reports
- * is not marked on /?explorer=data or on any other page of the root path.
+ * The shortcut an address opens exactly: same path, view, tab and filters (search, sort and page don't count).
+ * Records and endpoint shortcuts never match; a URL item matches only its whole address. On a tie, `prefer` wins.
  */
 export function activeShortcut(nav: WorkspaceNav, path: string, prefer?: string): { workspace: Workspace; section: NavSection; item: NavShortcut } | null {
   let best: { workspace: Workspace; section: NavSection; item: NavShortcut } | null = null, score = -Infinity;
@@ -192,11 +177,7 @@ export function activeShortcut(nav: WorkspaceNav, path: string, prefer?: string)
   return best;
 }
 
-/**
- * The workspace a page belongs to: the first declared one holding a shortcut to its path (a list with any tab
- * or filter, a record under it, a report) or, for a URL shortcut, to its exact address. Null for a page no
- * workspace holds (Docs, Settings, the start page). The breadcrumb names it, and a fresh tab opens on it.
- */
+/** The workspace a page belongs to: the first holding a shortcut to its path (or a URL item's exact address); else null. */
 export function homeWorkspace(nav: WorkspaceNav, path: string): Workspace | null {
   const bare = pathOf(path), query = queryOf(path);
   return nav.workspaces.find(workspace => workspace.sections.some(section => section.items.some(item => {
@@ -213,11 +194,8 @@ function tabStorage(): Storage | null {
 }
 
 /**
- * The workspace the sidebar shows. Only the Workspace switcher and the breadcrumb's workspace crumb change it:
- * opening a page of another workspace keeps it. It is kept per browser tab in sessionStorage, so a reload keeps
- * it and a new tab does not. A tab without one (a new tab, a pasted link, a bookmark) opens on the page's own
- * workspace, else on `fallback` (the person's last choice, kept on the device for the start page), else the
- * first. Blocked storage only means nothing is remembered.
+ * The workspace the sidebar shows, kept per browser tab in sessionStorage. Only the switcher and the workspace
+ * crumb change it. A fresh tab opens on the page's workspace, else `fallback`, else the first.
  */
 export function chosenWorkspace(user: string, nav: WorkspaceNav, path: string, fallback: Cell<string>): Cell<string> {
   const key = `evlet.${user}.nav.workspace`, storage = tabStorage();
@@ -237,8 +215,7 @@ export function chosenWorkspace(user: string, nav: WorkspaceNav, path: string, f
   return chosen;
 }
 
-// The workspaces in /api/schema change when someone saves a workspace override: the editor reads the
-// schema again and hands the new list here, and the shell rebuilds the sidebar from it.
+// The workspace editor hands the schema's new list here after a save; the shell rebuilds the sidebar.
 const versions = new WeakMap<AppContext, Cell<number>>();
 export function workspacesVersion(ctx: AppContext): Cell<number> {
   let found = versions.get(ctx);
@@ -260,8 +237,7 @@ export function modelCounts(ctx: AppContext): Cell<Record<string, number>> {
   return found;
 }
 
-// Badge counts of the shortcuts that declare a badge filter (GET /api/_nav/badges), by workspace and item key. The
-// shell asks once the sidebar shows a workspace, and again on navigation at most every BADGE_EVERY ms.
+// Badge counts by workspace and item key (GET /api/_nav/badges), asked again on navigation at most every BADGE_EVERY ms.
 export interface NavBadge { count: number; more: boolean; partial: boolean }
 export const BADGE_EVERY = 30_000;
 const badgeCells = new WeakMap<AppContext, Cell<Record<string, Record<string, NavBadge>>>>();

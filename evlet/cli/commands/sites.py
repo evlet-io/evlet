@@ -1,7 +1,6 @@
-"""evlet sites: the public sites an instance keeps itself (evlet.sites, docs/sites.md).
+"""evlet sites: the public sites an instance keeps itself (evlet.sites, docs/guides/sites.md).
 
-Each command opens the instance like evlet host --live does, so a running server serves a publish or a
-rollback within a second, without a restart.
+Commands open the instance like evlet host --live, so a running server picks up a publish within a second.
 """
 
 import argparse

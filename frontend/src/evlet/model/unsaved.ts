@@ -1,12 +1,11 @@
-// Unsaved changes as data: what a draft changed, so it can be kept when the person leaves the
-// record and put back when they return (docs/internal/unsaved-changes.md).
+// Unsaved changes as data, kept when the person leaves and put back on return (docs/internal/unsaved-changes.md).
 //
 //   const changes = capture(store.root);        // edited writable fields and changed rows
 //   apply(store.root, changes);                  // later: the same edits, as unsaved edits again
 //   conflicts(store.root, changes);              // fields both the person and a later save changed
 //
-// Only fields the person may write are kept. `base` holds each field's saved value when the edit
-// started, so a restore can tell which fields someone else changed since. Row order is not kept.
+// Only writable fields are kept. `base` is each field's saved value when the edit started, to spot
+// later changes by others. Row order is not kept.
 
 import { sameValue, type Field, type Row } from './record';
 

@@ -213,11 +213,7 @@ export function jobNames(value: Jobs): string[] {
   return [...new Set([...value.schedules.map(item => item.task), ...value.jobs.map(job => job.task)])].sort();
 }
 
-/**
- * Jobs: a list of jobs (tasks) with All on top, and the selected job's schedules and recent runs.
- * The selection is ?job=<task> in the URL. Runs come from the one recent list the server sends
- * (the newest PAGE runs across every job), so a job's runs are filtered from those.
- */
+/** Jobs: the job list and the selected job's (?job=) schedules and runs, filtered from the newest PAGE runs. */
 export function JobsPage(ctx: ControlsContext): HTMLElement {
   const jobs = cell<Jobs | null>(null);
   const act = async (run: () => Promise<Jobs>, done: string) => {

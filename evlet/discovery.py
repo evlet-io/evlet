@@ -184,8 +184,7 @@ class Discovery:
             collection = {'type': 'array', 'maxItems': child['max_rows'] + (MAX_SECTIONS if child.get('sections') else 0),
                           'items': {'oneOf': variants}}
             if child.get('row_changes'):
-                # JSON Schema applies items/maxItems to arrays and properties to objects. Keeping both
-                # describes full lists and bounded change sets without changing the existing items contract.
+                # items/maxItems apply to arrays and properties to objects, so both shapes validate.
                 changes = {}
                 for name, rows in (('create', new), ('update', saved)):
                     if rows:

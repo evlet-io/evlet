@@ -1,6 +1,5 @@
-// Controls (/controls): the locked admin pages of the instance, served on the primary host to roles
-// that open Controls. Overrides (permissions, security) are drafts behind the change bar; instance
-// data (users, roles) saves at once. The server checks access on every route.
+// Controls (/controls): the instance's admin pages. Overrides are drafts behind the change bar; instance data
+// (users, roles) saves at once. The server checks access on every route.
 //
 //   const router = controlsRouter();
 //   router.start();
@@ -69,10 +68,7 @@ import { stamp, plural, Head, Callout } from '../ui/settings-helpers';
 
 type Phase = 'loading' | 'ready' | 'denied' | 'failed';
 
-/**
- * Changes in Controls need a two-step code at most every 10 minutes. This dialog asks for one and resolves
- * once the server accepts it, so the change that asked is sent again; Cancel rejects and the change is not made.
- */
+/** Ask for the two-step code Controls changes need every 10 minutes; resolves once accepted, rejects on Cancel. */
 export function askForCode(api: ControlsClient): Promise<void> {
   return new Promise((resolve, reject) => {
     const code = cell(''), error = cell(''), busy = cell(false);
@@ -193,9 +189,7 @@ function Shell(ctx: ControlsContext): HTMLElement {
     return count && (count[0] || id === 'users') ? count as [number, boolean] : null;
   };
   const s = state.peek();
-  // Back to app: a real link to the person's last app page (or the start page), so a plain click
-  // leaves Controls in place and Cmd or Ctrl click opens a new tab. It is rel="external" because
-  // the app is a separate page, not a Controls route. The href is read again on focus and hover.
+  // Back to app: a real link (rel="external": the app is a separate page), its href read again on focus and hover.
   const target = () => backToApp(s.me.username);
   const appName = () => target().app ?? s.apps.find(app => app.frontends?.some(frontend => frontend.realm === 'desk'))?.title ?? 'app';
   const back = html`<a class="ctl-back" href=${target().href} rel="external" title=${`Back to ${appName()}`}

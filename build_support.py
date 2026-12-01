@@ -21,6 +21,12 @@ def playground_files(folder):
     return sorted(f'{name}.py' for name in seen) + sorted(path.name for path in folder.glob('*.js'))
 
 
+def public_docs(folder):
+    """Every page `evlet docs` serves: llms.txt and the Markdown pages, without docs/internal/."""
+    pages = [path for path in sorted(folder.rglob('*.md')) if path.relative_to(folder).parts[0] != 'internal']
+    return [folder / 'llms.txt', *pages]
+
+
 class BuildPy(build_py):
     def run(self):
         super().run()
@@ -37,5 +43,7 @@ class BuildPy(build_py):
         shutil.copytree(root / 'examples/playground/site', playground / 'site', dirs_exist_ok=True)
         docs = resources / 'docs'
         docs.mkdir(parents=True, exist_ok=True)
-        for path in (root / 'docs').glob('*.md'):
-            shutil.copy2(path, docs / path.name)
+        for path in public_docs(root / 'docs'):
+            target = docs / path.relative_to(root / 'docs')
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(path, target)

@@ -1,10 +1,5 @@
-// The app shell (docs/ui-design/README.md section 4): one top bar across the window with the Evlet brand,
-// a pipe and the Workspace switcher at its left (as wide as the sidebar), then at its right the search button (its
-// palette holds the Explorer button, docs/ui.md#top-bar-search-and-explorer), recent records, notifications and
-// shortcuts; the breadcrumb is a small line above each page's title (ctx.crumbBar); under it the sidebar with the workspace's collapsible sections of shortcuts (app/workspaces.ts),
-// the account area and an edge button that collapses it, beside one scrolling view. At 1220 px and under, the
-// sidebar and the switcher leave the page so the main column keeps its width: a menu button at the top bar's left
-// opens them as a drawer, the Evlet brand at its top, then the switcher, then the navigation.
+// The app shell (docs/reference/ui-shell.md): top bar, sidebar with the workspace's shortcuts (app/workspaces.ts),
+// account area and one scrolling view. At NAV_DRAWER and under, the sidebar and switcher become a drawer.
 
 import { html, listen, read, when, type Child } from '../dom';
 import { cell, derive, effect, untrack } from '../reactive';
@@ -75,12 +70,10 @@ export function Shell(ctx: AppContext, view: () => Child): HTMLElement {
     return value === undefined ? null : html`<span class="count">${value > 999 ? `${(value / 1000).toFixed(1)}k` : String(value)}</span>`;
   };
 
-  // Workspaces: the switcher picks one, and the sidebar shows its sections and shortcuts.
-  // Saving a workspace override hands the shell the schema's new list (workspacesVersion), and the sidebar follows.
+  // The switcher picks a workspace; a saved override bumps workspacesVersion and the sidebar follows.
   const version = workspacesVersion(ctx);
   const nav = derive(() => { version.get(); return workspaceNav(ctx.schema.schema, { list: (model, query) => router.href('list', { model }, query ?? {}), report: report => router.href('report', { report }) }, appName); });
-  // Opening a page of another workspace (a link, Back, the palette) keeps the sidebar as it is: only the switcher
-  // and the breadcrumb's workspace crumb change it. Kept per browser tab; a fresh tab opens on the page's workspace.
+  // Only the switcher and the workspace crumb change the shown workspace (see shownWorkspace).
   const chosen = chosenWorkspace(ctx.user.username, nav.peek(), route.peek()?.url ?? window.location.pathname + window.location.search,
     prefs.cell<string>('nav.workspace', ''));
   const here = derive(() => { const now = route.get(); return now ? activeShortcut(nav.get(), now.url, chosen.get()) : null; });
@@ -94,8 +87,7 @@ export function Shell(ctx: AppContext, view: () => Child): HTMLElement {
     if (next[id]) delete next[id]; else next[id] = true;
     closed.set(next);
   };
-  // Badges: the bounded counts of the shortcuts that declare a badge filter, asked once the sidebar shows a
-  // workspace, and again on navigation at most every 30 seconds. Reads only; a failure shows no badge.
+  // Badge counts, asked again on navigation at most every 30 seconds; a failure shows no badge.
   const badges = navBadges(ctx);
   const asked = new Map<string, number>();
   const askBadges = (workspace: Workspace | null) => {
@@ -137,8 +129,7 @@ export function Shell(ctx: AppContext, view: () => Child): HTMLElement {
   const section = (workspace: Workspace, entry: NavSection) => {
     const id = `ev-nav-${sectionId(workspace, entry).replace(/[^a-z0-9_-]/gi, '-')}`;
     const holdsPage = () => here.get()?.section.key === entry.key && here.get()?.workspace.key === workspace.key && current.get()?.key === workspace.key;
-    // A link parent opens its one item: the tile, the label, and the open-externally icon when it opens a new tab.
-    // A parent whose one child has its own name ("Customers" holding Customers) is drawn the same way: one row, not two.
+    // A link parent, or one whose only child has its name, is one row that opens its item.
     const [only] = entry.items;
     const sameName = entry.items.length === 1 && only.label.trim().toLowerCase() === entry.label.trim().toLowerCase();
     if (entry.link || sameName) return html`<div class="nav-sec nav-par-link" style:--nav-tint=${`var(--t-${entry.tint ?? 'slate'})`}>${linkTo(entry.items[0], 'nav-item nav-par',
@@ -148,8 +139,7 @@ export function Shell(ctx: AppContext, view: () => Child): HTMLElement {
         ${tile(entry)}<span class="lbl">${entry.label}</span>${Icon('chevron-right', { size: 'xs', className: 'nav-sec-chev' })}</button>
       <div class="nav-sec-items" id=${id} role="group" aria-label=${entry.label}>${entry.items.map(item => shortcut(workspace, item))}</div></div>`;
   };
-  // The workspace's parents under their section titles: bold, in capitals, never collapsing. A parent outside a section
-  // has no title above it.
+  // The workspace's parents under their section titles, which never collapse.
   const sections = (workspace: Workspace) => {
     const out: Child[] = [];
     let title: string | null = null;
@@ -188,8 +178,7 @@ export function Shell(ctx: AppContext, view: () => Child): HTMLElement {
     <div style="min-width:0"><div class="n">${() => displayName(settings.get(), ctx.user.username)}</div><div class="e">${() => settings.get()?.profile.title || ctx.user.role}</div></div>
     ${Icon('chevrons-up-down', { size: 'xs', className: 'me-chev' })}</button>` as HTMLElement;
 
-  // The Workspace switcher, in the top bar after the brand: the current workspace; it opens a menu below it,
-  // left-aligned, with one row per workspace (the current one checked), then Customize for people with access.
+  // The Workspace switcher: a menu of workspaces, then Customize for people with access.
   const pickWorkspace = (workspace: Workspace) => {
     // The workspace is chosen once its first page is open: until then the old page would pick its own workspace back.
     const first = workspace.sections.flatMap(entry => entry.items).find(item => item.href && !item.api && !item.external);
@@ -227,8 +216,7 @@ export function Shell(ctx: AppContext, view: () => Child): HTMLElement {
     on:click=${(event: MouseEvent) => workspaceMenu(event.currentTarget as HTMLElement)}
     ref=${(el: HTMLElement) => tooltip(el, wsTip)}>${wsTile}<span class="as-text"><b>${wsLabel}</b></span>${Icon('chevrons-up-down', { size: 'xs', className: 'as-chev' })}</button>` as HTMLElement;
   const appSwitch = workspaceSwitch();
-  // The brand at the top bar's left, as on the sign-in page: the evlet.io lockup (its white-wordmark file in
-  // dark themes); the collapsed sidebar shows the mark alone. The drawer's head draws the same brand.
+  // The brand lockup (a white wordmark in dark themes); the collapsed sidebar shows the mark alone.
   const brandMark = () => html`<div class="brand">${Lockup()}${Logo('Evlet')}</div>`;
   const brand = brandMark();
 
@@ -250,12 +238,9 @@ export function Shell(ctx: AppContext, view: () => Child): HTMLElement {
         ref=${(el: HTMLElement) => tooltip(el, () => dark() ? 'Light theme' : 'Dark theme')}>${() => Icon(dark() ? 'sun' : 'moon')}</button>`)}</div>
     </div></aside>` as HTMLElement;
 
-  // The first crumb names the workspace the page belongs to (the first declared one holding it); clicking it shows
-  // that workspace in the sidebar, the page staying open.
+  // The first crumb names the page's workspace; clicking it shows that workspace, the page staying open.
   const pageWorkspace = derive(() => { const now = route.get(); return now ? homeWorkspace(nav.get(), now.url) : null; });
-  // Its address is the page's own: opened in a new tab, the page shows in its workspace there too. When the page's
-  // next crumb has the workspace's name (a report's "Reports", a record's list), the two are one crumb: it opens
-  // that crumb's page and shows the workspace once the page is open.
+  // When the next crumb has the workspace's name, the two are one crumb.
   const workspaceCrumb = (workspace: Workspace, to?: string) => html`<a class="ws-crumb" href=${() => to ?? route.get()?.url ?? '#'}
     on:click=${(event: MouseEvent) => {
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
@@ -277,11 +262,9 @@ export function Shell(ctx: AppContext, view: () => Child): HTMLElement {
       return index === items.length - 1 ? [item] : [item, html`<span class=${far ? 'sep hide-sm' : 'sep'} aria-hidden="true">/</span>`];
     });
   };
-  // The breadcrumb is a small line in the main area, directly above the page's title (docs/ui.md#breadcrumb):
-  // each page with a title places it there; a record in a side panel has none.
+  // The breadcrumb sits above the page's title (docs/reference/ui-shell.md#breadcrumb); a side panel record has none.
   ctx.crumbBar = () => html`<nav class="crumbs page-crumbs" aria-label="Breadcrumbs" hidden=${() => !ctx.crumbs.get().length}>${crumbs}</nav>`;
-  // Search: one button that opens the palette (docs/ui.md#top-bar-search-and-explorer); the Explorer button is
-  // inside the palette's search field.
+  // Search opens the palette (docs/reference/ui-shell.md#top-bar-search-and-explorer).
   const searchPart = html`<button type="button" class="ts-search" aria-label="Search" aria-keyshortcuts="Meta+K Control+K" on:click=${() => ctx.openPalette()}
     ref=${(el: HTMLElement) => tooltip(el, withShortcut('Search', 'Mod+K'))}>${Icon(SHELL_ICONS.search, { size: 'sm' })}<span class="ts-text">Search</span>${Key(formatKeys('Mod+K'))}</button>` as HTMLElement;
   const searchBox = html`<div class="top-search">${searchPart}</div>`;

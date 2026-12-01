@@ -1,8 +1,7 @@
 // The rich text model as DOM, and DOM points as model positions and back.
 //
-// The editing surface renders one element per block (flat, like the model); list markers and numbers
-// are computed here. The read-only view (renderView) builds proper nested lists for screen readers.
-// Everything is built with createElement from the model: stored HTML is never put into the page.
+// The editing surface is flat, one element per block; renderView builds nested lists for screen readers.
+// Everything is built from the model: stored HTML is never put into the page.
 
 import { inlineTree, toTree, type Tree } from './html';
 import { Icon } from '../ui/base';

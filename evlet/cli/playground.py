@@ -19,7 +19,7 @@ def modules():
         root = Path(__file__).resolve().parents[2]
         if not (root / 'examples/playground/app.py').is_file():
             raise ValueError('Playground resources are missing from this installation') from exc
-        # `python -m evlet` no longer puts the working directory on sys.path.
+        # `python -m evlet` keeps the working directory off sys.path.
         if str(root) not in sys.path:
             sys.path.append(str(root))
         return tuple(import_module('examples.playground.' + name) for name in ('app', 'models', 'migrate'))

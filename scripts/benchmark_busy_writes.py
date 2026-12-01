@@ -4,7 +4,7 @@
 
 Prints one JSON line: saves, failed saves (with their errors), the median, 95th percentile and longest wait for a
 save, and how long the job took. Pass --source to run it against another checkout, such as an older release.
-Each run uses a new temporary database. See docs/performance.md, Busy writing.
+Each run uses a new temporary database. See docs/operations/performance.md, Busy writing.
 """
 import argparse
 import json

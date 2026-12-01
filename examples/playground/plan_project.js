@@ -1,4 +1,4 @@
-// The Plan project prompt's script (docs/model-scripts.md): prompts.py names its methods on the tasks' hours.
+// The Plan project prompt's script (docs/guides/model-scripts.md): prompts.py names its methods on the tasks' hours.
 
 export default class PlanProject extends evlet.Model {
   hours_look(field) {

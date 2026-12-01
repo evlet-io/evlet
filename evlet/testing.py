@@ -1,16 +1,6 @@
 """Test an app the way an instance runs it: real SQLite, the real ASGI application and its permission checks.
 
-    from evlet.testing import TestApp
-
-    def test_editor_creates_an_item(tmp_path):
-        with TestApp('apps/notes', directory=tmp_path) as app:
-            editor = app.client(role='editor')
-            response = editor.post('/api/notes_item', {'title': 'First'})
-            assert response.status == 201
-
-TestApp builds a temporary instance from an app folder (or a project's apps) the same way `evlet install`
-does: the app's models, migrations, reports, APIs, permissions and workspaces, on a new SQLite database
-in a temporary directory. Nothing in the project or its instances is written. See docs/testing.md.
+TestApp installs the app into a temporary instance; the project is not written. See docs/guides/testing-an-app.md.
 """
 
 import asyncio
@@ -51,10 +41,7 @@ class TestResponse:
 
 
 class Client:
-    """Sends JSON requests through the real ASGI application, as a browser would.
-
-    A signed-in client carries its session cookie, and writes carry the request protection header
-    (X-Evlet-Request) and the session's CSRF token, so every account, row, field and action check runs."""
+    """Sends JSON requests through the real ASGI application with the session cookie and CSRF headers."""
 
     def __init__(self, application, *, cookie=None, csrf=None, user=None):
         self.application, self.cookie, self.csrf, self.user = application, cookie, csrf, user
@@ -137,8 +124,7 @@ class Client:
 
 
 def forget_source_imports(packages):
-    """Drop app modules imported straight from the app folder, such as the app's __init__.py that pytest imports
-    while collecting apps/NAME/tests. The instance imports its own build of the same source."""
+    """Drop app modules pytest imported from the app folder; the instance imports its own build."""
     import sys
     for package in packages:
         source = Path(package.path).resolve()
@@ -152,12 +138,8 @@ def forget_source_imports(packages):
 class TestApp:
     """A temporary instance of one or more apps on a real SQLite database.
 
-    `path` is an app folder (its pyproject.toml has [tool.evlet] app = true) or a project folder; for a
-    project, `apps` names the apps to install (default: all of them). `instance` names an instance of the
-    project whose config.py and routes.py are used; its database and files are not touched. `directory`
-    holds the temporary instance (default: a new temporary directory, removed by close()).
-
-    Use it as a context manager, or call close() when done."""
+    path is an app or project folder; apps picks a project's apps (default all). instance borrows that
+    instance's config.py and routes.py, not its data. Use as a context manager or call close()."""
 
     __test__ = False  # Not a pytest test class.
 
@@ -239,8 +221,7 @@ class TestApp:
         return self.business.auth.create_user(username=username, password=password or secrets.token_urlsafe(18), role=role)
 
     def client(self, user=None, *, role=None):
-        """A Client signed in as `user` (a username or a User) or as an account with `role`.
-        Without either, the client is anonymous."""
+        """A Client signed in as `user` (a username or a User) or an account with `role`; anonymous without either."""
         if user is None and role is None:
             return Client(self.application)
         account = user if isinstance(user, User) else self.user(user, role=role or 'admin')

@@ -23,7 +23,7 @@ def plural_for(label):
 
 
 OPEN_IN = ('page', 'panel')
-# The options a model's Meta may declare; each is public (docs/api-stability.md).
+# The options a model's Meta may declare; each is public (docs/reference/model-meta.md).
 META_OPTIONS = frozenset(('label', 'plural', 'description', 'title_field', 'list_fields', 'search_fields', 'option', 'layout',
                           'calculation_language', 'numeric_profile', 'measures', 'key_fields', 'relations', 'attachments',
                           'activity', 'naming', 'mail', 'title', 'open_in', 'api', 'period', 'period_scope', 'autosave',
@@ -34,9 +34,8 @@ META_OPTIONS = frozenset(('label', 'plural', 'description', 'title_field', 'list
 COLLAPSED = (False, True, 'empty')
 # How a section orders its fields, on screen and for the Tab key: across then down, or down the left column then the right.
 FLOWS = ('rows', 'columns')
-# The record page's own parts besides its sections, as Meta.panel and the schema's "panel" name them: Activity (the
-# side column), Details (every section), and the Related row of "more information". A Table field is named by
-# its own name. Record pages have no tabs (removed in 0.4).
+# The record page's parts besides its sections, as Meta.panel names them: Activity, Details (every section) and
+# Related. A Table field is named by its own name.
 TABS = ('activity', 'details', 'related')
 # The record page's side column blocks, for Meta.side_blocks: Key fields, Related, Files and Record info.
 SIDE_BLOCKS = ('key_fields', 'related', 'files', 'info')
@@ -54,18 +53,15 @@ def starts_valid(value):
 class Section:
     """A "more information" row in Model.Meta.layout that a person can open and close.
 
-    `collapsed` is where it starts: True (closed, the default), False (open) or 'empty' (closed when every field in
-    it is empty on an existing record; a new record shows it open). A person's own choice wins after that, and on a
-    new record a row that holds a required field starts open. A plain ('Title', fields) pair is a section that can't
-    collapse, so it starts open. `panel=False` leaves the section out when a list opens the record in its side panel;
-    the full page still shows it. `description` is an optional line of text under the title. A wrong option is
-    ignored with a warning when the app loads."""
+    `collapsed` is where it starts: True (closed, the default), False (open) or 'empty' (closed when all its fields
+    are empty on a saved record). A person's own choice wins after that. `panel=False` leaves it out of a list's side
+    panel. `description` is a line under the title. A wrong option is ignored with a warning."""
 
     __slots__ = ('title', 'fields', 'collapsible', 'collapsed', 'flow', 'panel', 'description', 'custom', 'unknown')
 
     def __init__(self, title, fields=(), *, collapsible=True, collapsed=True, flow='rows', panel=True, description=None, custom=None, **unknown):
         self.title, self.fields, self.collapsible, self.collapsed, self.flow = title, fields, collapsible, collapsed, flow
-        # custom="method": the model script draws the section's content instead of fields (docs/model-scripts.md).
+        # custom="method": the model script draws the section's content instead of fields (docs/guides/model-scripts.md).
         self.panel, self.description, self.custom, self.unknown = panel, description, custom, unknown
 
     def __repr__(self):
@@ -85,8 +81,9 @@ class Section:
 
 
 def fold_options(item, warn):
-    """collapsible, collapsed and (when False) panel of a Section or TableSection; warn(text) reports an unknown option
-    or a wrong value, which keeps its default. One that can't collapse starts open."""
+    """collapsible, collapsed and (when False) panel of a Section or TableSection.
+
+    warn(text) reports an unknown option or a wrong value, which keeps its default."""
     for key in item.unknown:
         warn(f'has no option {key}')
     collapsible = item.collapsible if type(item.collapsible) is bool else warn('collapsible must be True or False') or True
@@ -97,10 +94,10 @@ def fold_options(item, warn):
 
 
 class TableSection:
-    """A Table field as a "more information" row in Model.Meta.layout: its title bar (title, row count, Add, Focus and
-    Columns), the table, its total line and totals. `collapsed` is True (closed, the default), False (open) or 'empty'
-    (closed while the table has no rows). A Table name on its own is TableSection(name). `panel=False` leaves it out
-    of a list's side panel."""
+    """A Table field as a "more information" row in Model.Meta.layout; a bare Table name means TableSection(name).
+
+    `collapsed` is True (the default), False or 'empty' (closed while the table has no rows). `panel=False` leaves
+    it out of a list's side panel."""
 
     __slots__ = ('name', 'collapsible', 'collapsed', 'panel', 'unknown')
 
@@ -117,15 +114,13 @@ class TableSection:
 class Main:
     """A block of the main zone of a record page, drawn open in the order declared; it never collapses.
 
-    Main(fields, title=None) is a group of fields: with a title it shows a small heading; without one it is named by
-    the model's label where a name is needed (Meta.panel, Controls), and an untitled group after the first by the label
-    and its number ("Invoice 2"). Main("lines") is one Table. The form Main(fields, "lines", ...) of 0.4.9 and before
-    reads as Main(fields) followed by Main("lines") for each Table named."""
+    Main(fields, title=None) is a group of fields; untitled groups are named by the model's label ("Invoice 2" after
+    the first). Main("lines") is one Table. Main(fields, "lines", ...) reads as Main(fields) then Main("lines")."""
 
     __slots__ = ('fields', 'tables', 'title', 'custom', 'unknown')
 
     def __init__(self, fields=(), *tables, title=None, custom=None, **unknown):
-        # Main(custom="method"): a block the model script draws (docs/model-scripts.md).
+        # Main(custom="method"): a block the model script draws (docs/guides/model-scripts.md).
         self.fields, self.tables, self.title, self.custom, self.unknown = fields, tables, title, custom, unknown
 
     def __repr__(self):
@@ -144,9 +139,8 @@ UNSAFE_HTML = re.compile(r'<\s*/?\s*(script|style|iframe|frame|object|embed|form
 class Html:
     """Static content in Model.Meta.layout, written by the app (trusted code, never by users).
 
-    It keeps to the rich text allowlist (paragraphs, h2 and h3 headings, lists, quotes, code, strong, em, links and
-    line breaks); scripts, styles, frames and event attributes are refused. `{field}` shows that field of the record,
-    formatted and always escaped as text; `{{` and `}}` are literal braces."""
+    It keeps to the rich text allowlist; scripts, styles, frames and event attributes are refused. `{field}` shows
+    that field, escaped as text; `{{` and `}}` are literal braces."""
 
     __slots__ = ('content',)
 
@@ -185,12 +179,9 @@ class Html:
 def layout_blocks(model, layout, visible, label):
     """Meta.layout (None for the default) read into its blocks in drawing order, and the warnings for what it ignored.
 
-    Each block is a dict with its kind ('section', 'table', 'related', 'html' or 'chart'), its stable name (a section
-    or Table; the others are named by record_layout), main, and the declared item as 'block'; a section carries its
-    form group as 'group'. The main zone comes first: every Main in order, or without one the first group of fields.
-    "More information" follows in order, then Other (the fields no block places, in declaration order) and a
-    TableSection for each Table no block places; without Meta.layout every Table joins the main zone. A wrong item is
-    left out with a warning and what it would have placed falls to Other or the trailing tables. Tab still raises."""
+    Each block is a dict with kind ('section', 'table', 'related', 'html' or 'chart'), name, main and the declared
+    item as 'block'; a section also carries 'group'. The main zone comes first, then "more information", then Other
+    (unplaced fields) and a TableSection per unplaced Table. A wrong item is left out with a warning; Tab raises."""
     from ..forms import Chart
     from ..meaning import Related
     where = f'{model.__name__}.Meta.layout'
@@ -229,8 +220,7 @@ def layout_blocks(model, layout, visible, label):
             if type(name) is str and name in known:
                 warn(item, f'names the Table {name!r} among its fields; give it its own block')
             elif type(name) is str and name in totals:
-                # Kept in the group, so a role that cannot read the Table still sees it here (the browser drops it
-                # while the Table shows).
+                # Kept in the group, so a role that cannot read the Table still sees it (the browser drops it otherwise).
                 warn(item, f'names {name!r}, which shows in the totals of the Table {totals[name]!r} '
                            '(only a role that cannot read that Table sees it here)')
                 if name not in kept_totals:
@@ -356,9 +346,9 @@ def layout_blocks(model, layout, visible, label):
 
 
 def check_focus(where, definition, name):
-    """Check a focus option (Model Meta.focus, Slip.focus): the field a new form puts the cursor in. It must be a
-    visible, writable, stored field of `definition`: not calculated, read only, hidden, a Table or a Sequence.
-    Raises ValueError starting with `where`. Display only: permissions never read it."""
+    """Check a focus option (Meta.focus): a visible, writable, stored field of `definition`, not a Table or Sequence.
+
+    Raises ValueError starting with `where`. Display only."""
     from ..sequences import Sequence
     if type(name) is not str or not name:
         raise ValueError(f'{where}: name one field, such as "customer", not {name!r}')
@@ -378,14 +368,13 @@ def check_focus(where, definition, name):
 
 
 def refuse_removed(name, meta):
-    """Raise ValueError for a removed Meta option (Meta.tabs and Meta.default_tab in 0.4, Meta.journal after 0.4.7,
-    Meta.effects in 0.4.11), saying what to use."""
+    """Raise ValueError for a removed Meta option (tabs, default_tab, journal, effects), saying what to use."""
     if isinstance(meta, type) and 'effects' in vars(meta):
         raise ValueError(f'{name}.Meta.effects was removed: post rows in a @release hook through self.context.session '
-                         'and reverse them in @release.exit (docs/states-actions.md#hooks)')
+                         'and reverse them in @release.exit (docs/guides/hooks-and-releases.md#hooks)')
     if isinstance(meta, type) and hasattr(meta, 'journal'):
         raise ValueError(f'{name}.Meta.journal was renamed: use Meta.activity = Activity(...), or Meta.activity = None '
-                         'to turn it off (docs/activity.md)')
+                         'to turn it off (docs/guides/activity.md)')
     for removed in ('tabs', 'default_tab'):
         if isinstance(meta, type) and removed in vars(meta):
             raise ValueError(f'{name}.Meta.{removed} was removed: record pages have no tabs. Lay the page out with '
@@ -394,8 +383,9 @@ def refuse_removed(name, meta):
 
 
 def form_fields(model, meta):
-    """The fields a form shows, in order: app fields only (instance fields, x_, differ per database and are added by
-    Controls). The standard name shows first on models whose naming fills it; the standard title never shows."""
+    """The fields a form shows, in order: app fields only (Controls adds instance x_ fields).
+
+    The standard name shows first when naming fills it; the standard title never shows."""
     named = getattr(getattr(meta, 'naming', None), 'field', None) == 'name' and standard(model.__app_fields__.get('name')) == 'name'
     visible = {name: field for name, field in model.__app_fields__.items()
                if (standard(field) == 'name' and named) or (not standard(field) and not field.hidden)}
@@ -495,9 +485,8 @@ def view_for(model):
 
 
 def panel_names(model, groups, visible):
-    """The names Meta.panel may use, each with its kind: section titles, fields, Table fields, the record's parts
-    (TABS), the summary strip and the side blocks. A section or field wins over a part or block of the same name,
-    so a field called info is the field."""
+    """The names Meta.panel may use, each with its kind: sections, fields, Table fields, parts (TABS), the summary
+    strip and side blocks. A section or field wins over a part or block of the same name."""
     names = {name: 'tabs' for name in TABS}
     names.update((name, 'blocks') for name in PANEL_BLOCKS if name != 'related')
     names.update((name, 'tabs') for name in getattr(model, '__tables__', {}))
@@ -509,10 +498,9 @@ def panel_names(model, groups, visible):
 def panel_for(model, meta, groups, visible, tables_off=()):
     """What a record opened in a list's side panel leaves out, or None when it shows everything.
 
-    The result lists hidden names by kind ({'sections', 'fields', 'tabs', 'blocks'}, each sorted) and, for
-    Meta.panel, the order it names parts and blocks in. Meta.panel wins over panel=False flags. Display only:
-    permissions never read it. Related means the Related rows (the panel has no Related block). The "tabs" kind
-    names the record's parts (TABS) and Table fields; record pages have no tabs."""
+    Hidden names by kind ({'sections', 'fields', 'tabs', 'blocks'}, each sorted) and, for Meta.panel, the order of
+    parts and blocks. Meta.panel wins over panel=False flags. The "tabs" kind names parts (TABS) and Table fields.
+    Display only."""
     tables = getattr(model, '__tables__', {})
     # Every section is part of Details.
     home = {group['label']: 'details' for group in groups}
@@ -564,10 +552,8 @@ LIST_TAB_KINDS = ('state', 'select', 'link')
 def list_tabs_for(model, meta, fields=None):
     """The list page's tabs: {field, kind, default}, or None for no tabs.
 
-    Meta.list_tabs names a State, Select or Link field; unset means the State field, if any, and None
-    means no tabs. Meta.list_tab is the tab the list opens on: "all" (the default) or one of the field's
-    values. For a Link it is the linked record's title or name, looked up when the page loads.
-    `fields` defaults to the app's fields; Controls passes the instance's."""
+    Meta.list_tabs names a State, Select or Link field (unset: the State field; None: no tabs). Meta.list_tab is
+    the opening tab, "all" by default. `fields` defaults to the app's fields; Controls passes the instance's."""
     where = f'{model.__name__}.Meta'
     name = getattr(meta, 'list_tabs', model.__state__)
     default = getattr(meta, 'list_tab', 'all')
@@ -709,11 +695,9 @@ def layout_block(registry, model, kind, block, where):
 def record_layout(registry, model):
     """The schema's record_layout and the warnings for what Meta.layout ignored.
 
-    {"blocks": [...]}: every block in drawing order, each with its kind, its stable name and "main". Main blocks come
-    first and never collapse; the rest are "more information". Sections are named by title (their fields stay in the
-    schema's layout), a Table by its field name, a Related, Html or Chart by its label ("Notes" for Html, "Chart" for
-    a chart without one), numbered from 2 when a name repeats. A block the registry cannot place (an unknown model,
-    Link, filter or measure) is left out with a warning."""
+    {"blocks": [...]}: every block in drawing order with its kind, stable name and "main". Names come from titles,
+    Table fields or labels, numbered from 2 when repeated. A block the registry cannot place is left out with a
+    warning."""
     meta = getattr(model, 'Meta', None)
     blocks, warnings = layout_blocks(model, getattr(meta, 'layout', None), form_fields(model, meta), view_for(model)['label'])
     where = f'{model.__name__}.Meta.layout'
@@ -755,8 +739,8 @@ def compile_layouts(registry):
 
 
 def layout_for_role(business, user, model, layout, readable):
-    """The record layout this role sees: Related and Chart blocks only over records, Links, filter fields and
-    measures it may read (a block that needs more is left out), Related columns and order cut to readable fields."""
+    """The record layout this role sees: Related and Chart blocks only over what it may read, Related columns cut
+    to readable fields."""
     from types import SimpleNamespace
     from ..measures import available, visible as measurable
     policy, registry = business.policy, business.registry
@@ -796,8 +780,7 @@ def currency_schema(field):
 
 
 def help_schema(field):
-    """help_fields: the fields a reactive help text names ("per {uom}" -> ["uom"]). The browser fills them in from the
-    record's values as they change, and a Table row shows it as subtext under the cell (docs/model-engine.md)."""
+    """help_fields: the fields a reactive help text names ("per {uom}" -> ["uom"]); the browser fills them in."""
     from ..fields import help_references
     try:
         names = help_references(field.help_text)
@@ -826,7 +809,7 @@ def field_schema(field):
               # A new record's form suggests this person's last saved value (GET /api/<model>/remembered).
               **({'remember': True} if getattr(field, 'remember', False) else {}),
               **({'sequence': field.schema()} if field.kind == 'sequence' else {}),
-              # The model script's hooks on this field and its fixed look (docs/model-scripts.md).
+              # The model script's hooks on this field and its fixed look (docs/guides/model-scripts.md).
               **({'script': dict(field.hooks)} if getattr(field, 'hooks', None) else {}),
               **({'look': field.look} if getattr(field, 'look', None) else {}),
               # The form paths a Link's Option reads (Ref in where=): the dropdown sends their values (evlet/search.py).
