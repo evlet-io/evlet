@@ -1,12 +1,11 @@
 import { rememberOidcNext } from './signin-return';
-// Sign in and first-run setup. Setup creates the first administrator, then signs in with it. An account
-// without a password yet (the built-in Administrator after a development link) chooses one first.
+// Sign in and first-run setup. An account without a password yet chooses one first.
 
 import { html, when } from '../dom';
 import { cell, type Cell } from '../reactive';
 import type { Session } from '../api';
 import { Button } from '../ui/base';
-import { TwoStepSetup } from './settings';
+import { TwoStepSetup } from './account';
 
 export interface LoginProps {
   session: Session | null;
@@ -139,8 +138,7 @@ export function TwoStepScreen(props: { session: Session | null; challenge: Chall
 }
 
 /** Shown while the session is read. */
-/** What shows while the session loads. `shell`: the last visit ended signed in, so the outline of the shell
- * (sidebar, top bar, a page of placeholder lines) paints at once instead of a blank splash. */
+/** What shows while the session loads. `shell`: the last visit ended signed in, so the shell's outline paints. */
 export function Connecting(shell = false): HTMLElement {
   if (!shell) return html`<div class="ev-connecting" role="status">${Logo()}<p>Connecting to Evlet…</p></div>` as HTMLElement;
   const lines = (count: number) => Array.from({ length: count }, () => html`<span class="ev-sk"></span>`);

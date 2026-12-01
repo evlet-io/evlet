@@ -3,7 +3,7 @@
 This area is the browser interface, built on Evlet's own UI framework in
 `src/evlet/`: the reactive core, DOM templates, router, API client, model runtime,
 the finite engine (`model/finite.ts`), the component library (`ui/`) and the
-generated screens (`app/`). See `docs/ui-framework.md` and `docs/ui.md`. There is no
+generated screens (`app/`). See `docs/reference/ui-framework.md` and `docs/concepts/generated-ui.md`. There is no
 SolidJS, Vue or legacy harness, and the framework has no runtime dependencies. Do
 not add one without a written justification.
 
@@ -12,7 +12,7 @@ development page and is not built. The app's routes must match the paths
 `evlet/ui/routes.py` serves.
 
 Keep login, the Docs landing page and generated screens working. Reports render at
-`/reports` (`app/report-page.ts`, owner decision of 03-11-2026; see `docs/reports.md`).
+`/reports` (`app/report-page.ts`, owner decision of 03-11-2026; see `docs/guides/reports.md`).
 Python pages, native panels and account management are not rendered here; do not
 reintroduce a renderer for them without an owner decision. UI changes must continue
 to enforce backend permissions and consume Python JSON contracts rather than
@@ -28,7 +28,7 @@ against that same contract. Do not infer a new API from a browser mock.
 
 `src/evlet/tests/api-fixture.json` and `screens-fixture.json` hold responses
 recorded from the real ASGI routes; the tests replay them and
-`tests/test_ui_contracts.py` checks them against fresh responses. Regenerate
+`tests/web/test_recorded_contracts.py` checks them against fresh responses. Regenerate
 intentional updates from the repo root with
 `.venv/bin/python -m scripts.generate_ui_framework_fixtures`, then inspect the diff.
 `src/evlet/tests/finite-fixtures.json` comes from `scripts/generate_finite_fixtures.py`.
@@ -36,5 +36,5 @@ A failing fixture is evidence of a contract change, not a reason to regenerate i
 without review.
 
 Run `npm test` and `npm run build` here. For shared contract changes, also run
-`.venv/bin/python -m pytest tests/test_ui_contracts.py tests/test_ui.py` from the
+`.venv/bin/python -m pytest tests/web/test_recorded_contracts.py tests/web/test_static_serving.py` from the
 repo root.

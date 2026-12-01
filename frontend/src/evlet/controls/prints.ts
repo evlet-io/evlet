@@ -1,7 +1,5 @@
-// Print designs: the block designer. A design is ordered blocks in five regions; any block can be
-// written as HTML. The preview is the PDF the server renders for the unsaved design, so what shows is
-// what prints. App designs are read only here; Copy makes a stored design to change. Saving checks the
-// design on the server, which owns every rule.
+// Print designs: the block designer. The preview is the server's PDF of the unsaved design. App designs are read
+// only; Copy makes a stored one. The server checks every save.
 
 import { html, when } from '../dom';
 import { ApiError } from '../api';

@@ -1,7 +1,6 @@
 // Record ids: 13 lowercase Crockford base32 characters, such as '01hc1sd9vc1ye'.
 //
-// The server sends ids only in this text form, never as JSON numbers, because a 63-bit id
-// does not fit a JavaScript number. The browser compares and routes them as strings.
+// Always text, never JSON numbers: a 63-bit id does not fit a JavaScript number.
 // See docs/internal/record-identity.md.
 
 const ALPHABET = '0123456789abcdefghjkmnpqrstvwxyz';

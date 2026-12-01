@@ -5,8 +5,7 @@
 //   router.href('record', { model: 'invoice', id: '42' }) // '/m/invoice/42'
 //   effect(() => console.log(router.route.get()?.name));
 //
-// Same-origin links that match a route are handled in the page. Guards can stop a
-// navigation, for example to confirm leaving a record with unsaved changes.
+// Same-origin links that match a route are handled in the page. Guards can stop a navigation.
 
 import { cell, derive, onCleanup, type Readable } from './reactive';
 
@@ -33,9 +32,8 @@ export interface RouterOptions { base?: string; window?: Window }
 interface Compiled { name: string; pattern: RegExp; keys: string[]; parts: string[] }
 
 const PARAM = /^:([A-Za-z_][A-Za-z0-9_]*)$/;
-// URL parsers treat a segment of only dots (also written %2E) as "here" or "up", so a
-// parameter such as '..' cannot travel as itself. Such a segment, and any value that looks
-// like an encoded one, is encoded one extra time and decoded one extra time on match.
+// URL parsers read a dots-only segment (also %2E) as "here" or "up", so such a value, and any value that
+// looks like one encoded, is encoded once more and decoded once more on match.
 const LAYERED_DOTS = /^(?:%(?:25)*2E)+$/i;
 function encodeSegment(value: string) {
   if (/^\.+$/.test(value)) return encodeURIComponent(value.replace(/\./g, '%2E'));
@@ -132,11 +130,8 @@ export class Router<R extends Record<string, string>> {
   }
 
   /**
-   * Ask before leaving while `when()` is true, for example a record with unsaved changes.
-   * `ask` shows an in-page confirmation and resolves to true to leave. While `when()` is
-   * true, closing or reloading the tab also asks (the browser shows its own prompt there).
-   * A change of query only, such as the record tab in `?tab=`, stays on the page and never asks.
-   * `stays` replaces that rule: a record in a list's side panel stays while `?open=` keeps its id.
+   * Ask before leaving while `when()` is true. `ask` resolves true to leave; closing or reloading the tab
+   * gets the browser's own prompt. A query-only change never asks; `stays` replaces that rule.
    */
   confirmLeave(when: () => boolean, ask: (to: Route<R> | null) => boolean | Promise<boolean>,
     options: { stays?: (to: Route<R> | null, from: Route<R> | null) => boolean } = {}): () => void {
@@ -214,7 +209,7 @@ export class Router<R extends Record<string, string>> {
     this.current.set(to);
   }
 
-  // Back and forward: the URL has already changed. If a guard says no, step back to where we were.
+  // Back and forward: the URL has already changed, so a refusing guard steps back.
   private restoring = false;
   private async pop() {
     if (this.restoring) { this.restoring = false; return; }

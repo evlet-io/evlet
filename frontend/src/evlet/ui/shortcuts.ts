@@ -1,7 +1,5 @@
-// Keyboard shortcut primitives: the platform's command key, matching a key press against a
-// combination written once ('Mod+S', 'Mod+Shift+D', 'Alt+N', '?'), and showing it the way the
-// platform writes it (⌘S on a Mac, Ctrl+S elsewhere). Screens bind their shortcuts in
-// app/shortcuts.ts; dialogs use these for Save and Cancel (ui/layers.ts).
+// Keyboard shortcut primitives: match a key press against 'Mod+S', 'Alt+N' or '?', and show it the platform's
+// way (⌘S on a Mac, Ctrl+S elsewhere). Screens bind theirs in app/shortcuts.ts.
 
 /** True on macOS and iOS, where Mod is ⌘; elsewhere Mod is Ctrl. Read on each call, so tests can stub it. */
 export function isMac(): boolean {
@@ -21,10 +19,8 @@ function parse(combo: string): Combo {
 }
 
 /**
- * Whether a key press is the combination. Mod is ⌘ on a Mac and Ctrl elsewhere, and the other one
- * must not be held. A letter matches the key typed or the physical key (event.code), so Option+N
- * on a Mac, which types a dead key, still reads as Alt+N. Symbols (?, /) match the character typed,
- * whatever Shift it took.
+ * Whether a key press is the combination. A letter also matches its physical key, so Option+N on a Mac (a dead
+ * key) reads as Alt+N; symbols match the character typed, whatever Shift it took.
  */
 export function keyMatches(event: KeyboardEvent, combo: string): boolean {
   const want = parse(combo), mac = isMac();
@@ -75,20 +71,14 @@ export function isTyping(element: Element | null = document.activeElement): bool
 const committers = new WeakMap<Element, () => boolean | undefined>();
 
 /**
- * Let a control that commits by hand (commitOn: 'manual') commit when a shortcut saves while the
- * focus is inside `host`: `commit` writes what is being edited, as leaving it would, and returns
- * false when it could not be read (the control then shows the error and keeps the focus), or
- * undefined when nothing is being edited there, so the focused input commits as usual.
+ * Let a manually committing control commit when a shortcut saves inside `host`. `commit` returns false when it
+ * could not be read, or undefined when nothing is being edited.
  */
 export function commitWithin(host: Element, commit: () => boolean | undefined) { committers.set(host, commit); }
 
 /**
- * Commit what is typed in the focused input before a shortcut saves (fields commit on change).
- * False only when that commit failed: a field's change handler cancels the change event when the
- * typed text could not be read or broke a rule (ui/fields.ts), so the field now shows that error.
- * A control that commits by hand registers itself (commitWithin) and is committed through that.
- * Any other focused control (a select, tags, an image, a link picker) is not committed here, and a stale error it shows (one the server sent) does not block the save:
- * as with the Save button, the save runs and the server answers again.
+ * Commit what is typed in the focused input before a shortcut saves. False only when that commit failed (the
+ * field's change handler cancels the change event). Manual controls commit through commitWithin.
  */
 export function commitTyped(): boolean {
   const active = document.activeElement;

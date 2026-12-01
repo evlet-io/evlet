@@ -5,7 +5,7 @@ its icon on a tile in its colour, or a Shortcut that is a link) and their childr
 Home sits under the switcher, and a child's badge shows the bounded count of its badge filter.
 
 An app package declares them in its own workspaces.py; the Playground is built by hand, so app.py passes
-them as Application(workspaces=WORKSPACES). Each role sees only the items it can open (docs/ui.md#workspaces).
+them as Application(workspaces=WORKSPACES). Each role sees only the items it can open (docs/guides/workspaces.md).
 """
 
 from evlet import NavGroup, NavSection, Shortcut, Workspace

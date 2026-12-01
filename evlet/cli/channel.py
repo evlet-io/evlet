@@ -1,14 +1,13 @@
-"""The endpoint's side of the management channel (evlet/manage.py, docs/project-endpoint.md#management-channel).
+"""Endpoint side of the management channel (docs/operations/project-endpoint.md#the-management-channel).
 
-Each instance gets its own token. The endpoint keeps it in `.evlet/control/<instance>.token` and the instance only its
-SHA-256 in `instances/<instance>/control.key`, both 0600 and written atomically. The instance reads control.key on
-each call, so a token made while it runs works at once. Calls go to 127.0.0.1 and the instance's own port.
+The endpoint keeps each instance's token; the instance keeps only its SHA-256 in control.key, read on each call.
 """
 
 import json
 import os
 from pathlib import Path
 import secrets
+import tempfile
 import urllib.error
 import urllib.request
 
@@ -24,12 +23,15 @@ class ChannelError(Exception):
 
 def _write(path, text):
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    temporary = path.with_name(path.name + '.tmp')
-    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, 'O_NOFOLLOW', 0), 0o600)
-    with os.fdopen(descriptor, 'w', encoding='ascii') as file:
-        file.write(text)
-    os.chmod(temporary, 0o600)
-    os.replace(temporary, path)
+    # A fresh 0600 file per write: two threads writing at once never share it, and nothing is ever looser than 0600.
+    descriptor, temporary = tempfile.mkstemp(dir=path.parent, prefix=path.name + '.', suffix='.tmp')
+    try:
+        with os.fdopen(descriptor, 'w', encoding='ascii') as file:
+            file.write(text)
+        os.replace(temporary, path)
+    except BaseException:
+        Path(temporary).unlink(missing_ok=True)
+        raise
 
 
 def token(root, name):

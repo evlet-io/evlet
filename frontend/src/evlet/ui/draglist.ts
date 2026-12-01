@@ -1,12 +1,7 @@
-// dragList: reorder items in one or more lists by mouse, touch or keyboard. Items carry
-// data-drag-item="<kind>" and data-drag-id; the lists they can sit in carry data-drop-zone="<kind>"
-// and data-zone; each item has a handle, data-drag-handle="<kind>", that is a real button.
-//
-// Pointer: press on a handle and move (mouse, pen or touch); the item under the pointer shows
-// where it will land, and letting go moves it. Keyboard: Space or Enter on a handle lifts the
-// item, arrow keys move it (across list edges), Space or Enter drops it and Esc puts it back.
-// Each step is announced in a polite live region. Moves go through `move`, and the caller
-// re-renders; listeners sit on `root`, so the lists inside it may be redrawn freely.
+// dragList: reorder items in one or more lists by pointer or keyboard. Items carry data-drag-item="<kind>" and
+// data-drag-id, lists data-drop-zone="<kind>" and data-zone, handles (real buttons) data-drag-handle="<kind>".
+// Keyboard: Space or Enter lifts and drops, arrows move, Esc cancels; steps are announced. Listeners sit on
+// `root`, so the lists may be redrawn freely.
 
 import { onCleanup } from '../reactive';
 

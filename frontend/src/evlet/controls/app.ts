@@ -1,9 +1,6 @@
-// Controls (/controls): the locked admin pages of the instance, served on the primary host to roles
-// that open Controls. Overrides (permissions, security, settings) are drafts behind the change bar; instance
-// data (users, roles, hosts, sites) saves at once. The server checks access on every route.
-//
-// It is built from the Evlet stylesheet and components, with its own theme (theme.css: a teal system accent,
-// a graphite strip and rail) so it reads as the control panel of the system, not another model page.
+// Controls (/controls): the instance's admin pages, on the Evlet components with its own theme (theme.css).
+// Overrides are drafts behind the change bar; instance data (users, roles, hosts, sites) saves at once. The
+// server checks access on every route.
 //
 //   const router = controlsRouter();
 //   router.start();
@@ -118,10 +115,7 @@ export function Head(title: string, sub: string, actions: Child = null, extra: C
 
 type Phase = 'loading' | 'ready' | 'denied' | 'failed';
 
-/**
- * Changes in Controls need a two-step code at most every 10 minutes. This dialog asks for one and resolves
- * once the server accepts it, so the change that asked is sent again; Cancel rejects and the change is not made.
- */
+/** Ask for the two-step code Controls changes need every 10 minutes; resolves once accepted, rejects on Cancel. */
 export function askForCode(api: ControlsClient): Promise<void> {
   return new Promise((resolve, reject) => {
     const code = cell(''), error = cell(''), busy = cell(false);
@@ -275,9 +269,7 @@ function Shell(ctx: ControlsContext): HTMLElement {
     queueMicrotask(() => view.querySelector<HTMLElement>('.ph h1')?.focus({ preventScroll: true }));
   });
 
-  // Back to app: a real link to the person's last app page (or the start page), so a plain click
-  // leaves Controls in place and Cmd or Ctrl click opens a new tab. It is rel="external" because
-  // the app is a separate page, not a Controls route. The href is read again on focus and hover.
+  // Back to app: a real link (rel="external": the app is a separate page), its href read again on focus and hover.
   const target = () => backToApp(s.me.username);
   const appName = () => target().app ?? s.apps.find(app => app.frontends?.some(frontend => frontend.realm === 'desk'))?.title ?? 'app';
   const back = html`<a class="ctl-back" href=${target().href} rel="external" title=${`Back to ${appName()}`}
@@ -297,7 +289,8 @@ function Shell(ctx: ControlsContext): HTMLElement {
       <span class="lock" title="Locked route: primary host only, roles that open Controls">${Icon('lock', { size: 'xs' })}/controls</span></div>
   </aside>` as HTMLElement;
 
-  // Ctrl or Cmd K opens the jump list; Ctrl or Cmd S saves the change bar from anywhere outside a dialog.
+  // Ctrl or Cmd K opens the jump list; Ctrl or Cmd S saves the change bar from anywhere outside a dialog. It
+  // listens in the capture phase, ahead of the desk's screen shortcuts, which take Mod+S on every page.
   const keys = (event: KeyboardEvent) => {
     if (event.defaultPrevented) return;
     if (keyMatches(event, 'Mod+K')) { event.preventDefault(); openJump(ctx); return; }
@@ -306,8 +299,8 @@ function Shell(ctx: ControlsContext): HTMLElement {
       if (!event.repeat && ctx.drafts.changes.peek().length) void ctx.saveDrafts();
     }
   };
-  document.addEventListener('keydown', keys);
-  onCleanup(() => document.removeEventListener('keydown', keys));
+  document.addEventListener('keydown', keys, true);
+  onCleanup(() => document.removeEventListener('keydown', keys, true));
 
   const page = (): Child => {
     switch (route.get()) {

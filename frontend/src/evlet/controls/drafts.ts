@@ -80,8 +80,7 @@ export class Drafts {
       this.load(refreshed.items, refreshed.version);
       return true;
     } catch (failure) {
-      // A setting the stored data refuses (lowering a currency's decimals while amounts have more places) answers
-      // 409 with the reason; it is shown on that setting, and nothing is saved.
+      // A setting the stored data refuses answers 409; the reason shows on that setting and nothing is saved.
       const refused = failure instanceof ConflictError ? changes.find(change => change.item.key === 'display.currencies') : undefined;
       if (refused) { this.errors.set(new Map([[refused.id, (failure as ConflictError).message]])); return false; }
       if (!(failure instanceof ValidationError)) throw failure;

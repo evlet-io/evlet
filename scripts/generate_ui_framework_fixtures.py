@@ -2,7 +2,7 @@
 
 Writes frontend/src/evlet/tests/api-fixture.json and screens-fixture.json. The API client, record
 store and screen tests replay these responses through a fetch stub, so they consume the shapes the
-backend really sends. tests/test_ui_contracts.py records them again and compares.
+backend really sends. tests/web/test_recorded_contracts.py records them again and compares.
 Run from the repository root: .venv/bin/python -m scripts.generate_ui_framework_fixtures
 """
 
@@ -15,7 +15,7 @@ from tempfile import TemporaryDirectory
 
 from evlet import (Application, Database, LocalAuth, Registry, Model, Child, Table, Decimal, Currency, Integer, Text,
                    Date, Link, Rule, ValidationError, Select, action, Email, LongText, Attachments, Boolean, Count,
-                   MultiSelect, Naming, Percent, Reference, Related, Sequence, Series, State, Sum, AppSettings, UserPreferences, Prompt, Outcome,
+                   MultiSelect, Naming, Percent, AnyLink, Related, Sequence, Series, State, Sum, AppSettings, UserPreferences, Prompt, Outcome,
                    Report, Column, Chart, Count, Html, Main, Ref, Section, TableSection, release, state, validate)
 from evlet.calc import D, F, round, days
 from evlet.identity import sequential_ids
@@ -105,7 +105,7 @@ class LedgerEntry(Model):
     debit = Currency(default=0)
     credit = Currency(default=0)
     memo = Text(default='')
-    source = Reference(index=True)
+    source = AnyLink(index=True)
     reversal = Boolean(default=False)
 
     class Meta:

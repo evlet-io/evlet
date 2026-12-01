@@ -1,7 +1,7 @@
 """Insert rows into an append-only ledger model with Session.insert_many on a temporary SQLite file.
 
 Writes one transaction per batch, then reads a grouped Sum over every row. Prints JSON; the result of
-1,000,000 rows is kept in docs/benchmarks/. A measurement, not a pass/fail threshold.
+1,000,000 rows is kept in docs/internal/benchmarks/. A measurement, not a pass/fail threshold.
 
     .venv/bin/python scripts/benchmark_ledger.py [rows] [batch]
 """

@@ -1,7 +1,5 @@
-// Eva's chat (/eva and /eva/<conversation>): the conversation list beside the thread. A run streams
-// into the thread; each tool call shows as a grey line while it runs and then folds into a row that
-// opens for details. A change that needs a click shows an approval card and the run waits for it.
-// Everything shown is rebuilt from what Evlet stored, so reopening a chat shows the same rows.
+// Eva's chat (/eva and /eva/<conversation>). A run streams into the thread; tool calls fold into rows and a
+// change needing approval waits on a card. Everything is rebuilt from what Evlet stored.
 //
 //   EvaPage(ctx, conversationId?)        the full page
 //   EvaThread({ eva, ctx, id, compact })  one conversation, used by the page and the record panel

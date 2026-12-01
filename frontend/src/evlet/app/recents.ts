@@ -1,6 +1,4 @@
-// Recent records in the top bar: a small history button on the right, left of the notification bell, that opens this session's
-// recently opened records, newest first, each with its model and when it was last opened.
-// The list lives in memory only (Prefs.recentRecords) and is dropped on sign-out.
+// Recent records in the top bar, newest first. Memory only (Prefs.recentRecords), dropped on sign-out.
 
 import { html } from '../dom';
 import { Icon } from '../ui/base';

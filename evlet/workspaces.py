@@ -1,10 +1,7 @@
-"""Workspaces: an app's named sidebars, Workspace > NavSection > NavGroup > items (docs/ui.md#workspaces).
+"""Workspaces: an app's named sidebars, Workspace > NavSection > NavGroup > items. See docs/guides/workspaces.md.
 
-A NavSection is a bold title that never collapses; under it a NavGroup is a parent with a coloured icon and its
-child items, and a Shortcut placed directly in a section is a parent that is a link. An optional Home sits above
-every section. An app declares them in workspaces.py (or passes Application(workspaces=...)). They are checked when the
-application is built, and /api/schema gives each role only what it can open. An app that declares none
-gets one automatic workspace, grouped as the sidebar groups models: Documents, Records and Reports."""
+Checked when the application is built; /api/schema gives each role only what it can open. An app that declares
+none gets one automatic workspace."""
 
 from dataclasses import dataclass, field
 import json
@@ -21,8 +18,7 @@ MAX_LABEL = 80
 MAX_URL = 2000
 # The colours a parent may take: the browser's seven tints. Its children take the parent's colour.
 COLORS = ('blue', 'green', 'amber', 'rose', 'violet', 'teal', 'slate')
-# A badge reads at most the newest BADGE_WINDOW rows of its model and stops at BADGE_CAP matches, which the
-# browser shows as "99+": never an unbounded count over a large table.
+# A badge reads at most the newest BADGE_WINDOW rows and stops at BADGE_CAP matches ("99+"), so a count stays bounded.
 BADGE_WINDOW = 1000
 BADGE_CAP = 100
 # Home's key: no workspace, section, group or item may take it, and no model may be named so (Registry).
@@ -31,12 +27,11 @@ HOME = 'home'
 
 @dataclass(frozen=True, repr=False)
 class Shortcut:
-    """One sidebar entry. Name exactly one target: a model (with an optional view and filters), a report, an @api
-    endpoint whose Prompt opens (api='app.quick_expense', with a label) or a URL.
+    """One sidebar entry with exactly one target: a model (optional view and filters), a report, an @api endpoint
+    whose Prompt opens (with a label) or a URL.
 
-    icon replaces the kind's icon. color is for a parent link only (a Shortcut placed directly in a NavSection):
-    a NavGroup's children take its colour. badge is a filter whose bounded count shows beside a model child.
-    new_tab opens a URL in a new tab, with the open-externally icon; it defaults to True for an http(s) address."""
+    color is for a parent link only; a NavGroup's children take its colour. badge is a filter whose bounded count
+    shows beside a model child. new_tab defaults to True for an http(s) address."""
     model: object = None
     view: str | None = None
     filters: object = None
@@ -58,8 +53,9 @@ class Shortcut:
 
 @dataclass(frozen=True)
 class NavGroup:
-    """A parent in the sidebar: its icon on a tile in its colour, then its child items (model names and Shortcuts),
-    which take the same colour. Without a colour, the browser picks a stable one from the key."""
+    """A parent in the sidebar with child items (model names and Shortcuts) in its colour.
+
+    Without a colour, the browser picks a stable one from the key."""
     label: str
     icon: str | None = field(default=None, kw_only=True)
     color: str | None = field(default=None, kw_only=True)
@@ -72,8 +68,7 @@ class NavGroup:
 
 @dataclass(frozen=True)
 class NavSection:
-    """A level-one sidebar title, bold and in capitals, that never collapses and has no icon. Its items are
-    NavGroups (parents with children) and parent links: model names or Shortcuts."""
+    """A level-one sidebar title that never collapses. Its items are NavGroups and parent links."""
     label: str
     items: tuple = field(default=(), kw_only=True)
 
@@ -84,9 +79,9 @@ class NavSection:
 
 @dataclass(frozen=True)
 class Workspace:
-    """A named sidebar: NavSections, NavGroups and parent links. key defaults to the label in lowercase with
-    underscores. home=True puts Home directly under the switcher, opening the start page; a model name or a
-    Shortcut makes it open that instead."""
+    """A named sidebar: NavSections, NavGroups and parent links. key defaults to the label as snake_case.
+
+    home=True adds Home, opening the start page; a model name or a Shortcut opens that instead."""
     label: str
     key: str | None = field(default=None, kw_only=True)
     icon: str | None = field(default=None, kw_only=True)
@@ -206,8 +201,9 @@ def _filter_value(value, where, name):
 
 
 def check_item(item, where, *, parent=False, child=False):
-    """Checks that need no registry: one target, a known view, JSON filters, labels and URLs. A parent link
-    (parent=True) may take a colour but no badge; a NavGroup's child (child=True) a badge but no colour."""
+    """Checks that need no registry: one target, a known view, JSON filters, labels and URLs.
+
+    A parent link may take a colour but no badge; a NavGroup's child a badge but no colour."""
     if isinstance(item, str):
         if not item:
             raise ValueError(f'{where}: name a model')
@@ -261,8 +257,9 @@ def check_item(item, where, *, parent=False, child=False):
 
 
 def model_item(name, label=None, view=None, filters=None, *, icon=None, badge=None):
-    """A model item's plain form; its key is model:<name>, plus :<label or view> when it is more than the list.
-    badge is the checked badge filter, kept on the server: the schema says only whether there is one."""
+    """A model item's plain form, keyed model:<name>[:<label or view>].
+
+    badge is the checked filter, kept on the server; the schema says only whether there is one."""
     plain = label is None and filters is None and view in (None, 'list')
     return {'key': f'model:{name}' if plain else f'model:{name}:{slug(label) if label else view}', 'kind': 'model',
             'label': label, 'model': name, 'view': view or 'list', 'filters': filters, 'icon': icon, 'badge': badge}
@@ -326,8 +323,9 @@ class Workspaces:
                                                                                                                      'label': plan['label'] or 'Home'}
 
     def groups(self, workspace):
-        """The workspace's parents in order: each NavGroup, and each parent link as a group of its one item
-        ("link": true). Each says the section above it ({key, label}, or None outside a section)."""
+        """The workspace's parents in order: each NavGroup, and each parent link as a one-item group ("link": true).
+
+        Each names its section ({key, label}, or None)."""
         groups, seen, keys = [], {}, set()
         for entry in workspace.groups:
             section = {'key': slug(entry.label), 'label': entry.label.strip()} if isinstance(entry, NavSection) else None
@@ -414,8 +412,9 @@ class Workspaces:
     # ---------- each role ----------
 
     def schema(self, user, result):
-        """The workspaces this role sees: declared, then the site's overrides, then what the role can open. Items it
-        can't open are left out, then empty groups and workspaces, so an override never widens access."""
+        """The workspaces this role sees: declared, then site overrides, then filtered to what it can open.
+
+        Empty groups and workspaces drop out, so an override never widens access."""
         return self.view(user, result, overrides=True)
 
     def view(self, user, result, *, overrides):
@@ -437,8 +436,9 @@ class Workspaces:
     # ---------- badges ----------
 
     def badges(self, scope, user):
-        """GET /api/_nav/badges?workspace=<key>: the bounded counts of the badges this role sees in that workspace.
-        Reads only, in one snapshot. An item the role can't open, or whose badge it can't filter by, has none."""
+        """GET /api/_nav/badges?workspace=<key>: bounded counts of the badges this role sees, in one snapshot.
+
+        An item the role can't open, or whose badge it can't filter by, has none."""
         from urllib.parse import parse_qs
         try:
             raw = scope.get('query_string', b'')
@@ -465,9 +465,9 @@ class Workspaces:
         return 200, {'badges': counts}, []
 
     def bounded(self, connection, user, item):
-        """{count, more, partial} for one badge: the rows among the newest BADGE_WINDOW of the model that this role
-        reads (its row scope) and that meet the shortcut's filters and the badge filter, counted up to BADGE_CAP.
-        more: BADGE_CAP or more matched. partial: fewer did, and the model holds more rows than the window."""
+        """{count, more, partial} for one badge, over the newest BADGE_WINDOW rows this role reads, up to BADGE_CAP.
+
+        more: BADGE_CAP or more matched. partial: fewer did, but the model holds more rows than the window."""
         from . import qb
         from .query import SqlQuery
         business = self.business
@@ -493,8 +493,9 @@ class Workspaces:
     # ---------- site overrides (Controls) ----------
 
     def load_overrides(self, rows, problems):
-        """Stored overrides (evlet_overrides kind "workspace"), from Controls on every config change. One that no
-        longer validates is left out and listed under Needs attention, so the declared workspace shows instead."""
+        """Stored overrides (evlet_overrides kind "workspace"), reloaded on every config change.
+
+        One that no longer validates is skipped and listed under Needs attention."""
         overridden = {}
         for row in rows:
             try:
@@ -636,9 +637,9 @@ class Workspaces:
 
 
 def apply_override(groups, override):
-    """Groups after a site override: its groups first, in its order, each with its items in its order and then its
-    other declared items; declared groups it doesn't list follow. An item it places anywhere leaves its own group.
-    Hidden groups and items, and keys this role's groups don't hold, are left out."""
+    """Groups after a site override: its groups and items in its order, then declared groups it doesn't list.
+
+    An item it places leaves its own group. Hidden entries and keys this role lacks are left out."""
     declared = {item['key']: item for group in groups for item in group['items']}
     placed = {entry['key'] for group in override['groups'] for entry in group['items']}
     by_key = {group['key']: group for group in groups}
@@ -674,8 +675,9 @@ class Context:
         self.apis = {endpoint.name: endpoint for endpoint in getattr(business, 'apis', ())}
 
     def group(self, group):
-        """A group as this role sees it, or None when it is left with no items. A parent link takes its item's
-        label (the role's plural for a model), and stays a link only while it holds just that item."""
+        """A group as this role sees it, or None when no items are left.
+
+        A parent link takes its item's label, and stays a link only while it holds just that item."""
         items = [shown for shown in (self.item(item) for item in group['items']) if shown is not None]
         if not items:
             return None

@@ -26,7 +26,7 @@ def config_text(name, domain=None, extra=None):
 
 
 def untouched(text, name):
-    """Whether config.py is still what evlet instance wrote: this release's text, or the one before 0.4.2 without Security."""
+    """Whether config.py is still what evlet instance wrote (current text, or the older one without Security)."""
     return text in (config_text(name), f'from evlet import Instance\n\ninstance = Instance(name={name!r}, domain=None)\n')
 
 
@@ -64,8 +64,9 @@ def create_instance(root, name):
 
 
 def new_id(root, name):
-    """Give an instance a new instance id made for its folder (a copied folder keeps the original's).
-    Refuses while it serves. Returns (old id, new id)."""
+    """Give an instance a new id (a copied folder keeps the original's). Refuses while it serves.
+
+    Returns (old id, new id)."""
     from ..framework import instance_identity, new_instance_id
     from ..writes import file_transaction
     from .project import instance_guard

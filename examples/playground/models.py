@@ -125,7 +125,7 @@ class Payment(Model):
     class Meta:
         description = "Record payments and the invoices they belong to."
         # A payment is entered in one go, so leaving one with unsaved edits asks to discard them
-        # instead of keeping them for later (docs/ui.md, Unsaved changes).
+        # instead of keeping them for later (docs/concepts/generated-ui.md, Unsaved changes).
         autosave = False
 
     # Each invoice option shows its customer (through the Link, with its title) and total.
@@ -234,7 +234,7 @@ class ProjectTask(Model):
         label = 'Project task'
         plural = 'Project tasks'
         list_fields = ('title', 'done')
-        # A composite index for "open tasks of a project" (docs/model-engine.md#composite-and-unique-indexes);
+        # A composite index for "open tasks of a project" (docs/reference/models.md#composite-and-unique-indexes);
         # (fields, {"unique": True}) would make the pair unique.
         indexes = [('project', 'done')]
 
@@ -269,7 +269,7 @@ class Employee(Model):
         title_field = 'full_name'
         list_fields = ('full_name', 'email', 'department', 'reports_to')
         search_fields = ('full_name', 'email')
-        # The record page, declared block by block (docs/ui.md, Record layouts). The main zone, always open: the
+        # The record page, declared block by block (docs/concepts/generated-ui.md, Record layouts). The main zone, always open: the
         # person, a Team group under its own heading and the Skills table. Then "more information", closed until
         # opened: the Skill levels table (a TableSection), text from the app, charts over the measure below, and two
         # lists of direct reports, one narrowed to this employee's department. Listing related records here turns
@@ -287,7 +287,7 @@ class Employee(Model):
                     fields=('full_name', 'email')),
             Section('Profile', custom='profile'),
         )
-        # Browser behaviour the model cannot declare, in one JavaScript file next to this one (docs/model-scripts.md):
+        # Browser behaviour the model cannot declare, in one JavaScript file next to this one (docs/guides/model-scripts.md):
         # the methods below are named on fields and in the layout; the server never runs it.
         script = 'employee.js'
         on_open = 'opened'
@@ -306,12 +306,12 @@ class Employee(Model):
     email = Text(max_length=254, on_change='email_changed')
     department = Select(DEPARTMENTS)
     reports_to = Link('employee', index=True, label='Reports to')
-    # Section rows group skills under headings such as "Languages" or "Tools" (docs/model-engine.md#section-rows).
+    # Section rows group skills under headings such as "Languages" or "Tools" (docs/guides/section-rows.md).
     # They are stored apart from the rows, so turning this on needed no migration, and derive() below still
     # counts real skills only.
     skills = Table(Skill, sections=True)
     # derive() below sets these on every save and preview; nobody writes them, and the Skill levels
-    # table is read only on the form (docs/model-engine.md#derived-values).
+    # table is read only on the form (docs/guides/derived-values.md).
     skill_count = Integer(label='Skills', derived=True)
     skill_levels = Table(SkillLevel, label='Skill levels', derived=True)
 
@@ -400,7 +400,7 @@ class ExpenseReceipt(Child):
 
 
 class Expense(Model):
-    """An expense claim whose form follows its payment: field and Table rules (docs/finite-calculations.md#field-rules)."""
+    """An expense claim whose form follows its payment: field and Table rules (docs/guides/field-rules.md#field-rules)."""
     class Meta:
         description = 'Expense claims: the form shows what the payment needs.'
         list_fields = ('title', 'payment', 'amount')

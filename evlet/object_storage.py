@@ -105,7 +105,7 @@ class S3Storage(ExternalStorage):
             raise StorageError('Private object removal failed') from exc
 
     def collect(self):
-        """Explicit collection with the same writer lock as attachment creation."""
+        """Collect unused objects under the same writer lock as attachment creation."""
         try:
             self._binding()
             with self.database.transaction() as tx:

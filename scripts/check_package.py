@@ -166,7 +166,7 @@ def main():
 
         from evlet.cli.docs import documentation
         from evlet.cli.playground import playground_app
-        assert 'cli.md' in documentation() and 'ui.md' in documentation()
+        assert 'reference/cli.md' in documentation() and 'index.md' in documentation() and 'llms.txt' in documentation()
         demo = playground_app(Path(directory) / 'demo')
         assert demo.database.count(demo.registry.models['customer']) == 1
         demo.database.close()

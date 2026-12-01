@@ -1,7 +1,8 @@
+// DataTable: columns, sorting, selection, keyboard and reordering.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cell } from '../reactive';
 import { DataTable, emptyPrefs, type Column, type Sort, type TablePrefs } from '../ui/table';
-import { cleanup, key, render, watch } from './ui-helpers';
+import { cleanup, key, render, watch, id } from './ui-helpers';
 
 afterEach(cleanup);
 
@@ -184,5 +185,36 @@ describe('DataTable', () => {
     expect(cols.map(col => col.style.width)).toEqual(['200px', '120px', '140px']);
     // jsdom does no layout; tests/test_ui.py checks the stylesheet rules that stretch this last column.
     expect(cols.at(-1)!.matches('.dt.fixed col:last-child')).toBe(true);
+  });
+});
+
+describe("DataTable sort and reorder", () => {
+  // Regressions from the independent review of the component library.
+  afterEach(() => { vi.useRealTimers(); cleanup(); });
+  const flush = () => new Promise(resolve => setTimeout(resolve, 0));
+  const rowsIn = (host: Element) => [...host.querySelectorAll<HTMLElement>('tbody tr[data-key]')];
+  const lastToast = () => [...document.querySelectorAll('.toast')].pop()!;
+  const deleteSelected = (host: Element) => {
+    [...host.querySelectorAll<HTMLButtonElement>('.g-bar button')].find(button => button.textContent!.includes('Delete'))!.click();
+    // Delete asks first; its main action confirms.
+    document.querySelector<HTMLButtonElement>('.modal-wrap [data-primary]')!.click();
+  };
+
+  describe('DataTable', () => {
+    it('keeps empty values last in both directions', () => {
+      const sort = cell<any>({ key: 'v', dir: 'desc' });
+      const host = render(() => DataTable({ columns: [{ key: 'v', label: 'V' }], rows: [{ v: '1' }, { v: null }, { v: '3' }], key: (row: any) => String(row.v), label: 'T', sort }));
+      expect(rowsIn(host).map(row => row.dataset.key)).toEqual(['3', '1', 'null']);
+      sort.set({ key: 'v', dir: 'asc' });
+      expect(rowsIn(host).map(row => row.dataset.key)).toEqual(['1', '3', 'null']);
+    });
+
+    it('lets a column that does not sort be reordered by keyboard', () => {
+      const host = render(() => DataTable({ columns: [{ key: 'a', label: 'A' }, { key: 'b', label: 'B', sortable: false }, { key: 'c', label: 'C' }], rows: [], key: (row: any) => row.a, label: 'T' }));
+      const th = host.querySelector<HTMLElement>('th[data-key="b"]')!;
+      expect(th.getAttribute('tabindex')).toBe('0');
+      key(th, 'ArrowRight', { altKey: true });
+      expect([...host.querySelectorAll('thead th[data-key]')].map(item => item.getAttribute('data-key'))).toEqual(['a', 'c', 'b']);
+    });
   });
 });

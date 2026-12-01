@@ -28,7 +28,7 @@ ATTACHMENTS = TableDefinition('evlet_attachments', (
     Column('name', 'TEXT', required=True),
     Column('content', 'BLOB', required=True),
 ), numbered=True)
-# Added after the first release; existing tables gain them on start.
+# Existing tables gain these columns on start.
 ADDED = (Column('storage_key', 'TEXT'), Column('file_size', 'INTEGER'), Column('storage_kind', 'TEXT'))
 FILE_STORE = TableDefinition('evlet_file_store', (
     Column('id', 'INTEGER', primary=True),
@@ -58,8 +58,7 @@ class SQLiteStorage:
 
 
 class ExternalStorage(SQLiteStorage):
-    """Bytes kept outside the database under a random 64-hex-digit key; the metadata row commits with the record
-    change. Subclasses set noun and kind and write the bytes in _put (raising StorageError on failure)."""
+    """Bytes kept outside the database under a random key; the metadata row commits with the record change."""
     noun, kind = 'file', None
 
     def _checked(self, key):

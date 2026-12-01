@@ -1,13 +1,6 @@
-"""CSV import: create records of a model with Meta.importable = True from a CSV, through the same create as
-POST /api/<model>, so every permission, field write rule, validation and Controls rule applies.
+"""CSV import through the same create as POST /api/<model>, so every permission and rule applies.
 
-    GET  /api/<model>/import          the columns a CSV can fill and the person's saved mapping
-    POST /api/<model>/import/check    a dry run: every record is created and checked, then rolled back
-    POST /api/<model>/import          create every record in one transaction (all or nothing by default)
-
-A CSV column maps to a field ("customer") or a Table row field ("children.lines.item"). With a key column, rows
-with the same key are one record and each row adds its Table rows; a blank key continues the record above.
-See docs/model-engine.md#csv-import.
+See docs/guides/import-csv.md#csv-import.
 """
 
 import csv
@@ -312,8 +305,7 @@ class Plan:
         result = {'dry_run': dry_run, 'records': len(self.records), 'rows': len(self.rows), 'valid': len(self.records) - len(failed),
                   'created': created, 'ids': [str(item) for item in ids] if created else [], 'errors': errors,
                   'error_csv': self.error_csv(errors) if errors else None}
-        # A file that was read and checked answers 200 with its errors, so the result (and the error CSV) reaches the
-        # browser; 201 when records were created. A body the route cannot read at all answers 422.
+        # A checked file answers 200 with its errors so the error CSV reaches the browser; 201 when created, 422 when unreadable.
         return (201 if created else 200), jsonable(result), []
 
     def columns_of(self, errors):

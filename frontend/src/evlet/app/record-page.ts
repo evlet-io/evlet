@@ -1,9 +1,5 @@
-// The generated record view of a model (docs/ui.md, Compact record page), on the full page and in a list's side
-// panel: header with the title, status and actions; the stage bar; key cards; one white card with the state banner,
-// the primary area (the first section, or Main, and the Tables) and "more information" rows; the side column with
-// Attachments and Activity; the footer. There are no tabs. New records use the same view with inputs and a Create
-// button. Everything the model and the role do not send is absent: fields, actions, moves, tables and blocks come
-// from the schema and detail.
+// The generated record view, on the full page and in a list's side panel (docs/reference/ui-record-page.md).
+// New records use the same view with a Create button. Only what the schema and detail send is drawn.
 
 import { html, match, when, type Child } from '../dom';
 import { ApiError, type RecordData } from '../api';
@@ -38,7 +34,7 @@ import type { LayoutBlock } from '../model/schema';
 import { RELATED_PAGE, rangeText, relatedPages, whenVisible, type RelatedPage, type RelatedPages } from './related-data';
 import { filterFields } from './filters';
 import { confirmText, follow, openForm, takePrefill, type Outcome } from './prompts';
-import { openEvaPanel } from '../eva/chat';
+import { chunks, withChunk } from './chunks';
 import { KEPT, keepChanges, keepsUnsaved, keepWhenHidden, keepCreateAttempts, discardKeptChanges } from './unsaved';
 import { UnsavedBar } from './unsaved-bar';
 import { reviewConflict } from './conflict-review';
@@ -66,11 +62,7 @@ function gate(field: Field, locked: Readable<boolean>, canWrite: boolean): Field
   }) as FieldLike;
 }
 
-/**
- * Under this window width a record page's side column (attachments, activity) is a drawer. It is wider than
- * NAV_DRAWER (app/shell.ts), so as the window narrows (or zooms in) the side column folds first and the app's
- * sidebar after it, the way the page reads, and it stays folded once the sidebar has left.
- */
+/** Under this width the side column is a drawer. Wider than NAV_DRAWER (app/shell.ts), so it folds before the sidebar. */
 export const SIDE_DRAWER = '(max-width: 1380px)';
 
 /** Ask before discarding unsaved changes; resolves true to leave. */
@@ -85,11 +77,7 @@ export function confirmDiscard(reason?: string): Promise<boolean> {
   });
 }
 
-/**
- * Values a create link may set: only fields the form shows and the role can write. The schema
- * marks fields the role cannot write as read_only; hidden, calculated, State and Sequence fields
- * are skipped too, so a link cannot set what the person cannot see or change.
- */
+/** Values a create link may set: only fields the form shows and the role can write. */
 function initialValues(model: ScreenModel, query: Record<string, string>) {
   const values: Record<string, unknown> = {};
   for (const [name, text] of Object.entries(query)) {
@@ -110,10 +98,7 @@ async function rememberedValues(ctx: AppContext, model: ScreenModel): Promise<Re
   } catch { return {}; }
 }
 
-/**
- * What a list gives a record it opens in its side panel. The address stays the list's, with the
- * record in `?open=`.
- */
+/** What a list gives a record it opens in its side panel; the address stays the list's, with `?open=`. */
 export interface PanelHost {
   /** True while the panel covers the list (narrow screens): the header shows Back instead of Expand. */
   overlay: Readable<boolean>;
@@ -126,8 +111,7 @@ export interface PanelHost {
   removed(): void;
 }
 
-// A record expanded from a side panel to its page keeps its store, so unsaved edits come along (and a
-// duplicate keeps saying what it copies).
+// A record expanded from a side panel keeps its store, so unsaved edits come along.
 type Handoff = { model: string; id: string; store: RecordStore; duplicate?: DuplicateCopy | null };
 let handoff: Handoff | null = null;
 const handedOff = new WeakSet<RecordStore>();
@@ -185,8 +169,7 @@ export function RecordPage(ctx: AppContext, name: string, idText: string, panel?
         await store.create({ ...remembered, ...addressed, ...(prefill?.values ?? {}), ...(duplicate?.values ?? {}) });
         // Copied values count as the person's own: the form is dirty from the start, and leaving keeps or asks.
         if (duplicate) for (const field of Object.keys(duplicate.values)) if (store.root.fields.has(field)) store.root.field(field).touched = true;
-        // A copy, or values from the address, start with what the server's derive() sets worked out once, before the
-        // form shows (docs/ui.md#duplicate). An outcome's values arrive calculated, and a blank new record asks nothing.
+        // A copy or address values get one derive() preview before the form shows (docs/reference/ui-record-page.md#duplicate).
         if ((duplicate || Object.keys(addressed).length) && model.derives?.length) await store.refreshDerived();
       } else await store.open(id!);
       if (!alive) return;
@@ -238,9 +221,7 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
     return found;
   };
   const has = (field: string) => store.root.fields.has(field);
-  // The model script (Meta.script, model/script.ts), loaded when a record of the model opens. Its calls go through the
-  // page's own paths; the record works the same without it, and a script that fails to load is only logged.
-  // Scripts other apps add to the model (evlet.Extend) start after it, in app install order.
+  // The model script (model/script.ts) and then extension scripts, in app install order. A failed load is only logged.
   const scriptPage: ScriptPage = { api, locked: derive(() => !canWrite || locked.get()),
     call: async (action, values) => { const ok = await store.runAction(action, values); if (ok) await followed(action); return ok; },
     move: (key, remark) => store.move(key, remark === undefined ? {} : { remark }), save: () => save(), reload: () => store.reload(),
@@ -257,8 +238,7 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
   }
   const sequence = sequenceField(model), numbered = numberField(model);
   const stateValue = state ? () => String(store.field(state.field).value.get() ?? '') : () => '';
-  // One record view for the page and a list's side panel, responsive to its width (DocFrame), with Meta.panel hiding
-  // parts of it in the panel.
+  // One view for the page and the side panel, responsive to its width (DocFrame).
 
   // ---------- title and crumbs ----------
 
@@ -337,8 +317,7 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
       if (panel) panel.show(store.id!);
       else void router.go('record', { model: name, id: String(store.id) }, {}, { replace: true });
     } else {
-      // A keep may have completed while Save was pending. Clear only our acknowledged
-      // copy; a changed/deleted copy is left alone by its draft precondition.
+      // A keep may have finished while Save was pending: clear only the copy this view acknowledged.
       void discardKeptChanges(ctx, model, store).catch(() => undefined);
       toast('Saved');
     }
@@ -362,8 +341,7 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
     // What is typed in the focused field could not be read: say so, and leave the focus there to fix it.
     if (!commitTyped()) { toast(notSavedText(), { tone: 'error' }); return false; }
     if (!isNew && !store.dirty.peek()) return true;
-    // A new record's empty required fields are named here, before any request: the schema knows them. The
-    // server still checks everything (and the rules that need data) when the record is sent.
+    // Name a new record's empty required fields before any request; the server still checks everything.
     if (isNew && !requiredFilled()) { toast(notSavedText(), { tone: 'error' }); showErrors(); return false; }
     const created = isNew;
     let ok = false;
@@ -371,9 +349,7 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
     const live = saveViews.get(store);
     if (live) live(ok, created);
     else if (ok) {
-      // The created record's own kept draft goes, so New does not offer to create it again; the
-      // receipt key spares a newer draft made while this request was pending. A notification
-      // acknowledges the server result without changing the page the person chose to visit meanwhile.
+      // Drop the created record's kept draft (not a newer one), and notify without moving a person who left meanwhile.
       if (created && store.lastCreatedKey) ctx.unsaved.remove(name, store.lastCreatedKey);
       toast(created ? `${model.label} created (${store.lastSavedId}). ${store.createReplayed ? `${store.createReplayed} ` : ''}Open ${model.plural.toLowerCase()} to view it.` : `${model.label} saved`, { duration: store.createReplayed ? 12000 : 8000 });
     } else toast(`${model.label} was not saved. ${store.formError.peek() ?? 'Reopen the draft to retry.'}`, { tone: 'error' });
@@ -465,8 +441,7 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
       } catch (error) { close(); toast(error instanceof ApiError ? error.message : 'Not deleted.', { tone: 'error' }); }
     } } }) });
 
-  // Duplicate: a new, unsaved record of this model with this one's values (app/duplicate.ts), where the
-  // source was: on its page or in the side panel. Nothing is saved until Create.
+  // Duplicate: a new, unsaved copy (app/duplicate.ts), opened where the source was.
   const canDuplicate = () => !isNew && canCreate && duplicateAllowed(model);
   const duplicateNow = () => {
     holdDuplicate(name, duplicateOf(model, store.root, titleText.peek()));
@@ -485,21 +460,17 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
     return items;
   };
 
-  // The header's buttons. The State's moves make one split button: the primary move (else the first this person may
-  // take) on it, the others behind its chevron. Actions and Ask Eva are outline
-  // buttons before it, as many as fit (OUTLINE_BUTTONS, one in a side panel); the rest, Print and the record's
-  // own items (Copy link, Duplicate, Delete...) are in More.
+  // Header buttons: the moves as one split button, then up to OUTLINE_BUTTONS actions; the rest go in More.
   type HeaderEntry = MoveEntry;
   const moveEntries = (): HeaderEntry[] => (extras.get()._moves ?? []).map(move => ({ label: move.label, icon: moveIcon(model, move.to), allowed: move.allowed,
     primary: move.primary, blocked: () => blockedMove(move.to), run: () => void runMove(move.to) }));
   const outlineEntries = (): HeaderEntry[] => [
     ...actions().map(action => ({ label: action.label, icon: actionIcon(action), allowed: true, blocked: () => actionBlocked(action), run: () => runAction(action) })),
   ];
-  const askEvaNow = () => openEvaPanel(ctx, ctx.eva, { name, label: model.label }, store.id!, titleText.peek());
+  const askEvaNow = () => withChunk(chunks.eva, ({ openEvaPanel }) => openEvaPanel(ctx, ctx.eva, { name, label: model.label }, store.id!, titleText.peek()));
   /** Outline buttons in the title row: two on the page, one in a side panel; the rest join More. */
   const OUTLINE_BUTTONS = panel ? 1 : 2;
-  // A new record's title row carries Cancel and Create where a saved record keeps its moves. In a side panel only the
-  // sticky create bar carries them, so the narrow panel shows one pair.
+  // A new record's title row carries Cancel and Create; in a side panel only the sticky create bar does.
   const newActions = (): Child => [Button({ label: 'Cancel', onClick: () => void discardNew() }),
     canWrite ? withSaveKeys(Button({ label: () => store.saving.get() ? 'Creating…' : `Create ${model.label.toLowerCase()}`, variant: 'primary', icon: 'check',
       disabled: () => store.saving.get() || !store.ready.get(), onClick: () => void save(), tip: withShortcut(`Create ${model.label.toLowerCase()}`, SCREEN_KEYS.save) })) : null];
@@ -533,16 +504,13 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
   const markName = () => titleText.get();
   // The mark is the model's icon tile, as on the list page (DocHeader's default); a person keeps their avatar.
   const mark = look.person && !isNew ? Avatar({ name: markName, size: 'xl' }) : undefined;
-  // The status badges: the State (show="badge", or named by Meta.status) offers the moves this person may take
-  // now; a Meta.status field that is not the State is shown, never changed, here.
+  // The status badges: the State offers its moves; a Meta.status field that is not the State is only shown.
   const show = state?.show ?? 'badge';
   const statusMeta = model.status ? fieldOf(model, model.status) : undefined;
   const takeable = () => canUpdate ? (extras.get()._moves ?? []).filter(move => move.allowed) : [];
-  // How the State reads (stateLook): cancelled as red text with a ban icon, locked as a lock and grey text, the
-  // starting state as a dashed Draft pill, any other as the coloured pill.
   const lookNow = () => stateLook(model, stateValue());
-  // show="badge" draws it in the header; show="bar" draws the stage bar on the page and the badge in a side panel
-  // (which has no bar); show="none" draws neither, unless Meta.status names the State.
+  // show="bar" draws the stage bar on the page and the badge in a side panel; show="none" draws neither unless
+  // Meta.status names the State.
   const stateBadge = state && !isNew && (show === 'badge' || (panel && show === 'bar') || statusMeta?.name === state.field) ? StatusBadge({
     value: stateValue, ...stateBadgeLook(model),
     moves: () => takeable().map(move => ({ to: move.to, label: move.label })), blocked: to => untrack(() => blockedMove(to)), onMove: to => void runMove(to) }) : null;
@@ -558,8 +526,7 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
     const value = store.field('name').value.get();
     // A title that falls back to the name already shows it as the heading.
     if (value && String(value) === titleText.get()) return null;
-    // Shown once: on the page the breadcrumb ends with it (unless another number field takes that place); in a
-    // side panel the top line has it when it is the number field.
+    // Shown once: in the page's breadcrumb, or the side panel's top line.
     const numberIsName = Boolean(numbered && numbered.name === 'name');
     if (value && (panel ? numberIsName && numbered!.name !== model.title_field : numberIsName || !(numbered && has(numbered.name)))) return null;
     return value ? html`<span class="ev-fact mono" title="Name">${String(value)}</span>`
@@ -569,18 +536,14 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
   const strikeTitle = (head: HTMLElement) => effect(() => { head.classList.toggle('is-cancelled', !isNew && lookNow() === 'cancelled'); });
   // The panel's number goes on the subtitle line (the page's breadcrumb ends with it).
   const numberText = numbered && numbered.name !== model.title_field && has(numbered.name) ? () => String(store.field(numbered.name).value.get() ?? '') : null;
-  // One muted line under the title: in a side panel the record's number, then its first two key fields that have a
-  // value, such as "Desert Rose Retail · 08-11-2026". A value shows once per view: key fields the primary area already
-  // shows are left out of the subtitle.
+  // The muted subtitle, such as "Desert Rose Retail · 08-11-2026", leaving out values the primary area shows.
   const primaryFields = new Set((() => { const all = sections(model); const main = all.find(section => section.main) ?? all[0]; return main ? main.fields.map(meta => meta.name) : []; })());
   const subtitleFacts = factFields.filter(meta => !primaryFields.has(meta.name)).slice(0, 2);
   // A title that is the number itself (no other title source: the title falls back to the name) shows it already.
   const panelNumber = () => { const text = panel && numberText ? numberText() : ''; return text && text !== titleText.get() ? text : ''; };
   const subtitle = (panel && numberText) || subtitleFacts.length
     ? () => [panelNumber(), ...subtitleFacts.map(meta => valueText(view(meta.name), ctx.links))].filter(Boolean).join(' · ') : undefined;
-  // A record image (Meta.image naming a field of type "image") left of the title, in place of the icon tile.
-  // The field's value is an attachment id (docs/model-engine.md#image-fields): a saved image is served by the record's
-  // attachments route, one uploaded but not saved yet by the held image preview.
+  // Meta.image replaces the icon tile. Its value is an attachment id (docs/guides/attachments-and-images.md#image-fields).
   const imageMeta = !isNew && model.image ? fieldOf(model, model.image) : undefined;
   const imageUrl = (field: string) => {
     const value = store.field(field).value.get();
@@ -593,8 +556,7 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
   };
   const image = imageMeta && has(imageMeta.name)
     ? RecordImage(() => imageUrl(imageMeta.name), { round: Boolean(look.person), label: () => titleText.get() }) : undefined;
-  // A lock after the badges while nothing can be changed (locked by its state, or the role can't write), unless the
-  // State already shows one.
+  // A lock after the badges while nothing can change, unless the State already shows one.
   const readOnly = () => !isNew && (locked.get() || !canWrite) && !['locked', 'cancelled'].includes(lookNow() ?? '');
   const lockMark = when(readOnly, () => html`<span class="doc-lock" role="img" aria-label="Read only" title="Read only">${Icon('lock', { size: 'xs' })}</span>`);
   // Filled in below: the side column's drawer button, and in a side panel Expand and Close.
@@ -606,14 +568,12 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
       // A title that is the record's name (no other title source) reads as a document number too.
       || Boolean(naming && store.field('name').value.get() && String(store.field('name').value.get()) === titleText.get()),
     status: [stateBadge, statusBadge, lockMark].filter(Boolean) as Child[],
-    // Under the title row, only when it has something to say: the name or number still to be assigned. Key facts are
-    // the subtitle; Record info is the footer.
+    // Under the title row: the name or number still to be assigned.
     meta: [nameFact, numberFact].filter(Boolean) as Child[],
     actions: [live(headerActions)],
   });
   strikeTitle(header);
-  // A side panel's header ends with the drawer button, Expand and Close. While the panel covers the list (a narrow
-  // window) a line above it has Back to the list instead of Expand and Close.
+  // A side panel's header ends with the drawer button, Expand and Close; covering the list, it shows Back instead.
   const panelTools = (toggle: Node | null): Child[] => panel ? [toggle, when(() => !panel.overlay.get(), () => [
     IconButton({ icon: 'maximize-2', tip: 'Open full page', onClick: () => expand() }),
     IconButton({ icon: 'x', tip: 'Close (Esc)', onClick: () => panel.close() })])] : [];
@@ -622,8 +582,7 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
 
   // ---------- banners ----------
 
-  // When and by whom a cancelled record was cancelled, from its activity: the newest move into its state, with the
-  // reason the move recorded (or a value the move asked for). Nothing without an activity.
+  // When, by whom and why a cancelled record was cancelled: the newest move into its state in its activity.
   const cancelled = cell<{ at: string; by: string | null; reason: string | null } | null>(null);
   if (!isNew && model.activity) effect(() => {
     const value = stateValue();
@@ -664,9 +623,7 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
     ];
   };
 
-  // What the header shows of a saved record, and edits there or nowhere: the form leaves these out. The title
-  // goes when the header edits it in place or nothing can edit it; the name and the State likewise (the State
-  // changes by its moves in the header). Anything the header shows but can't edit stays in the form.
+  // Fields the header shows and edits (or nothing can edit): the form leaves these out.
   const formEditable = (meta: FieldSchema) => !meta.read_only && !meta.compute && meta.type !== 'sequence';
   const titleInHeader = typeof titleProp === 'object' && titleProp !== null && 'meta' in titleProp && titleProp.meta.type !== 'sequence';
   const inHeader = new Set<string>(isNew ? [] : [
@@ -676,14 +633,12 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
     // The record's number, when nothing can edit it: the breadcrumb (in a side panel, the subtitle) shows it.
     ...(numbered && numbered.name !== model.title_field && has(numbered.name) && !formEditable(numbered) ? [numbered.name] : []),
   ]);
-  /** Values shown above the form, by field: the key cards, or the summary strip when there are no cards. A value
-   * shows once per view, so the form leaves these out; while the panel hides the cards or strip, the form keeps them. */
+  /** Values the key cards or summary strip show, so the form leaves them out. */
   const shownAbove = () => !summaryShown ? new Set<string>()
     : new Set(cardNames ? cardStats.length ? cardNames.filter(card => fieldOf(model, card)) : [] : stats.length ? summaryFields(model, new Set(factFields.map(meta => meta.name))).map(meta => meta.name) : []);
   // ---------- what a side panel shows ----------
 
-  // model.panel (panel=False, Meta.panel or the Controls toggles) applies only here; the full page shows everything.
-  // A required field that is empty on a new record always shows, so the record can be saved from the panel.
+  // model.panel applies only here. An empty required field of a new record always shows, so it can be saved.
   const shows = panel ? panelView(model) : null;
   const mustShow = new Set(isNew ? model.fields.filter(meta => meta.required && has(meta.name) && isEmpty(store.field(meta.name).value.peek())).map(meta => meta.name) : []);
   const fieldShown = (section: string, name: string) => !shows || mustShow.has(name) || (shows.section(section) && shows.field(name));
@@ -695,8 +650,7 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
     <button type="button" class="link-q" on:click=${() => expand()}>Open full page</button></p>` : null;
   // ---------- flow and summary ----------
 
-  // The stage bar, for a State declared show="bar", above the key cards on the full page: only the states this person
-  // can move to now are buttons. A side panel has none; its header's status badge does the same.
+  // The stage bar (show="bar"), on the full page only: the states this person can move to now are buttons.
   const flow = state && !isNew && show === 'bar' && !panel ? StageBar(model, { current: stateValue, canMove: to => takeable().some(move => move.to === to),
     blocked: to => untrack(() => blockedMove(to)), onMove: to => void runMove(to) }) : null;
 
@@ -740,8 +694,8 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
   const tables = (model.children ?? []).filter(child => store.root.tables.has(child.name));
   const activity = Boolean(model.activity) && !isNew;
   const relations = !isNew ? (model.relations ?? []).filter(relation => ctx.schema.schema.models.some(item => item.name === relation.model)) : [];
-  // A declared record layout (Meta.layout with Main or blocks, record-blocks.ts). Once it lists related records itself,
-  // the automatic Related row is off, unless Meta.side_blocks names 'related'.
+  // A declared layout (record-blocks.ts) that lists related records turns the automatic Related row off,
+  // unless Meta.side_blocks names 'related'.
   const layout = model.record_layout ?? null;
   const ownRelated = declaresRelated(layout ?? undefined);
   const relatedShown = !ownRelated || (model.side_blocks ?? []).includes('related');
@@ -756,9 +710,8 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
     current: field => has(field) ? view(field).value.get() : (options.detail.get() as Record<string, unknown> | null)?.[field] ?? null,
   };
   /**
-   * The page's blocks, in order: the declared layout's (or, without one, every section), then sections it does not
-   * place (Other, or one a Controls layout added). The primary area is Main, else the first section (a schema section
-   * marked main wins); every Table no block places joins it.
+   * The page's blocks in order: the declared layout's (else every section), then sections it does not place.
+   * The primary area is Main, else the first section; every Table no block places joins it.
    */
   function compactBlocks(): LayoutBlock[] {
     const all = sections(model);
@@ -782,8 +735,7 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
   /** The blocks this record and this view show. */
   const shownBlocks = () => compactBlocks().filter(block => block.kind === 'section' ? sectionShown(block.label) : blockShown(block));
 
-  // Sections people open and close (evlet.Section), remembered per user and model by title; the app's
-  // collapsed value is where they start. In the narrow side panel every section can close.
+  // Open and closed sections, remembered per user and model by title. In a side panel every section can close.
   const folds = new Folds(prefs.formSections(name), isNew);
   const foldOf = (section: { collapsible?: boolean; collapsed?: boolean | 'empty' }, index: number) =>
     ({ collapsible: Boolean(section.collapsible || panel), collapsed: section.collapsible ? section.collapsed ?? false : false, index });
@@ -803,8 +755,7 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
   /** A group of the main zone: open, with a small heading when it has a title (Main(title=...)). */
   const mainGrid = (title: string | null, grid: Child) => html`${title ? html`<h3 class="ev-cmp-mh">${title}</h3>` : null}<div class="ev-cmp-grid">${grid}</div>`;
   const lockedText = () => model.fields.some(field => (field as any).versioned === false) ? `Locked. Lines can’t change while it is ${stepLabel(model, stateValue()).toLowerCase()}.` : 'Locked. Lines can’t change now.';
-  /** A Table's row editor form, laid out as the record itself: the row model's main groups (without one, its first
-   * section) as open grids, the rest as "more information" rows; fields are inputs, since a row is saved with the record. */
+  /** A Table's row editor form, laid out like a record; a row is saved with its record. */
   const rowForm = (child: { name: string; model?: string }) => {
     let groups: ReturnType<typeof sections> = [];
     try { groups = child.model ? sections(screenModel(ctx.schema, child.model)) : []; } catch { groups = []; }
@@ -841,17 +792,13 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
 
   // ---------- a compact record page ----------
 
-  /** A Table on a compact page: its title and a muted row count (with rows selected: "2 selected", Duplicate and
-   * Delete), Focus and Columns on the right, the grid (whose last row adds a row), and a light dashed box while it has
-   * no rows.
-   * withTitle: the table heads the primary area with its title. Otherwise it sits in a "more information" row, whose
-   * heading takes the tools (toolsOut) so the table spans the card's width. */
+  /** A Table on a compact page. withTitle: it heads the primary area; otherwise it sits in a "more information" row,
+   * whose heading takes the tools (toolsOut). */
   const compactTable = (child: { name: string; label: string; model?: string; read_only?: boolean }, withTitle: boolean, toolsOut?: Cell<Child>) => {
     const table = store.table(child.name);
     const count = () => table.rows.get().length;
     const canAdd = () => canWrite && !locked.get() && !child.read_only;
-    // An empty table that can take rows shows its header and Add row placeholder, the click that starts it. One that
-    // can't (and has no section rows) is a quiet "No … yet" box instead.
+    // An empty table that can take rows shows its Add row placeholder; one that can't shows "No … yet".
     const empty = () => count() === 0 && table.sections.get().length === 0 && !canAdd();
     const grid = tablePanel(child, withTitle), controls = tableControls.get(child.name);
     // The selection bar, on the title line while rows are selected (not on a locked record).
@@ -957,8 +904,6 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
     }
     // Related records the layout does not list: a section of its own after more information.
     const relatedGroup = relations.length && relatedShown && tabShown('related') ? RelatedSection(ctx, model, store.id!, relations, related, folds) : null;
-    // The stage bar and the key cards above one white card: the state banner strip, the primary area, then more
-    // information.
     return [flow, summary, html`<div class="ev-cmp-card">${lifecycle ? live(lifecycle) : null}
       <section class="ev-cmp-main" aria-label=${model.label}>${mainParts}</section>
       ${rows.length ? html`<div class="ev-more" role="group" aria-labelledby=${`ev-more-${name}`}><h2 class="ev-more-label" id=${`ev-more-${name}`}>More information</h2>${rows}</div>` : null}
@@ -982,23 +927,18 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
 
   // ---------- side column ----------
 
-  // The same side column on the page and in a list's side panel, less what Meta.panel hides there. A narrow frame
-  // (DocFrame: a side panel, a narrow window) keeps it out of the way, behind the drawer button.
-  // Activity never opens first: in a narrow frame the side column is a drawer the record's content comes before.
+  // The side column, less what Meta.panel hides. A narrow frame puts it behind the drawer button.
   const files = (!shows || shows.block('files')) && (model.side_blocks ?? ['files']).includes('files');
   const side = isNew ? undefined : CompactSide(ctx, model, store, activity && tabShown('activity'), files);
 
-  // A new record focuses its first editable field in an open section, the primary area first: when it opens, and
-  // again once its draft is restored or set aside (the restore bar held the focus).
+  // A new record focuses its first editable field, and again once its draft is restored or set aside.
   const shownSections = () => { const shown = shownBlocks(); return [...shown.filter(block => 'main' in block && block.main), ...shown.filter(block => !('main' in block && block.main))].flatMap(block => block.kind === 'section' ? [block.label] : []); };
   const focusFirst = (before?: Element | null) => onCleanup(autofocusForm(frame, () => initialFocusField(model, layoutFocusOrder(panelSections(), shownSections()).map(section => {
     const index = sections(model).findIndex(group => group.label === section.label);
     const fields = section.fields.filter(meta => !isStateField(model, meta)).map(meta => view(meta.name)), fold = foldOf(section, index);
     return { fields, open: !fold.collapsible || untrack(() => folds.open(section.label, folds.start(fold.collapsed, index, fields)).get()) };
   })), before));
-  // A narrow frame folds the side column away (DocFrame's doc-narrow, screens.css): a button at the end of the
-  // breadcrumb row (in a side panel, of its top line) opens it as a drawer on the right; Esc, a click outside or the
-  // button closes it.
+  // In a narrow frame a button opens the side column as a drawer; Esc, a click outside or the button closes it.
   const sideOpen = cell(false, { name: `${name} side drawer` });
   const sideId = uid('ev-side');
   const sideWhat = [model.attachments && files ? 'attachments' : null, activity && tabShown('activity') ? 'activity' : null].filter(Boolean).join(' and ') || 'side panel';
@@ -1020,8 +960,7 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
   sideToggle?.firstElementChild?.setAttribute('aria-controls', sideId);
   const crumbRow = panel ? null : html`<div class="ev-crumb-row">${ctx.crumbBar?.() ?? null}${sideToggle}</div>`;
   if (panel) headTools.append(html`${panelTools(sideToggle)}`);
-  // The footer under the form: who made and changed it, the record ID and its link. A side panel shows it when its
-  // Record info block is on.
+  // The footer under the form; a side panel shows it when its Record info block is on.
   const footer = isNew || (shows && !shows.block('info')) ? null : RecordFooter(ctx, model, String(store.id));
   const frame = DocFrame({ tint: look.tint, density: prefs.density, sidePosition: 'right', variant: panel ? 'panel' : 'page', narrowWhen: panel ? undefined : SIDE_DRAWER,
     main: [panel ? html`<div class="ev-panel-head">${panelBar()}${header}</div>` : [crumbRow, header], UnsavedBar(ctx, model, store, { isNew, draft: !options.duplicate, onSettled: () => focusFirst() }),
@@ -1034,8 +973,7 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
   if (side) {
     const aside = frame.querySelector<HTMLElement>(':scope > .doc-side');
     if (aside) { aside.id = sideId; aside.tabIndex = -1; }
-    // On a wide frame the side column folds to its edge and back, from a round button on that edge, as the
-    // sidebar does (app/shell.ts); the choice is kept per user. A narrow frame uses the drawer button instead.
+    // On a wide frame the side column folds to its edge, like the sidebar; the choice is kept per user.
     const folded = prefs.sideCollapsed;
     const edge = html`<button type="button" class="side-edge doc-side-edge" aria-controls=${sideId} aria-expanded=${() => String(!folded.get())}
       aria-label=${() => `${folded.get() ? 'Expand' : 'Collapse'} ${sideWhat}`} on:click=${() => folded.set(!folded.peek())}
@@ -1063,11 +1001,9 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
       if (!event.repeat) void save();
     }
   });
-  // Keyboard shortcuts (docs/ui.md#keyboard-shortcuts). In a side panel they act while the focus is inside it;
-  // New then comes from the list, which opens the new record in the panel.
+  // Keyboard shortcuts (docs/reference/ui-shell.md#keyboard-shortcuts). In a side panel they act while the focus is inside it.
   const noun = model.label.toLowerCase();
-  // A new record's Cancel (and Mod+Shift+D): it asks first when something was typed, then leaves and forgets the
-  // kept draft, without keeping it again on the way out.
+  // A new record's Cancel (and Mod+Shift+D): asks when something was typed, then leaves and forgets the kept draft.
   const discardNew = async () => {
     if (changedNew() && !(await confirmDiscard())) return;
     leaving = true;
@@ -1075,7 +1011,6 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
     if (panel) panel.close(); else void router.go('list', { model: name });
   };
   useShortcuts({ root: frame, inner: Boolean(panel), area: panel ? () => frame.parentElement?.closest<HTMLElement>('[role="region"]') ?? frame : undefined, actions: () => ({
-    // Save does what the Save (or Create) button does, with the same checks; with nothing changed it does nothing.
     save: canWrite ? { label: isNew ? `Create the ${noun}` : 'Save changes', run: () => void save() } : null,
     remove: isNew ? { label: `Discard the new ${noun}`, run: () => void discardNew() } : canDelete() ? { label: `Delete this ${noun}`, run: remove } : null,
     create: !panel && canCreate && !isNew ? { label: `New ${noun}`, run: () => void router.go('create', { model: name }) } : null,
@@ -1091,7 +1026,7 @@ function withSaveKeys(button: HTMLButtonElement): HTMLButtonElement {
 }
 
 // ---------- state display ----------
-// The pieces the record page draws its State with, exported so Docs (app/docs.ts) shows them live on sample schemas.
+// Exported so Docs (app/docs.ts) can show them on sample schemas.
 
 /** How the State badge reads for a model: the step label, the step colour, and its look (stateLook). */
 export function stateBadgeLook(model: ScreenModel) {
@@ -1196,8 +1131,7 @@ function CompactSide(ctx: AppContext, model: ScreenModel, store: RecordStore, ac
   ];
 }
 
-/** The record page's footer, under the form: Created and Modified (who and when), the record ID with Copy, and
- * Copy link (the record's own address). Nothing else goes here. */
+/** The record page's footer: Created and Modified, the record ID with Copy, and Copy link. */
 export function RecordFooter(ctx: AppContext, model: ScreenModel, id: string): HTMLElement {
   const audit = () => extrasOf(ctx.api.detail(model.name, id).get())._audit;
   const exact = ctx.prefs.exactTimes;
@@ -1301,8 +1235,7 @@ function Files(ctx: AppContext, model: ScreenModel, store: RecordStore): Child {
 
 // ---------- related ----------
 
-/** A relation named after its model counts in that model's words ('1 invoice', 'No invoices yet'); any other
- * name ('Revisions', 'Open tasks') stays neutral, so its count never reads as something it is not. */
+/** A relation named after its model counts in its words ('1 invoice'); any other name stays neutral. */
 function relatedNoun(label: string, target: ScreenModel) {
   return label === target.plural ? { one: target.label.toLowerCase(), many: target.plural.toLowerCase() } : undefined;
 }
@@ -1315,10 +1248,8 @@ function viewAllHref(ctx: AppContext, target: ScreenModel, link: string, id: str
 }
 
 /**
- * Related, a section after more information with the same grey heading. Closed, each relation is a chip with its
- * name and a count badge; the names come from the schema at once, and the counts from one read once the section
- * first scrolls into view (a placeholder until then). Open, it lists each relation's records. A chip opens the
- * section at its relation.
+ * Related: closed, a chip per relation with a count read once the section scrolls into view; open, each
+ * relation's records.
  */
 function RelatedSection(ctx: AppContext, model: ScreenModel, id: string, relations: NonNullable<ScreenModel['relations']>, related: RelatedPages, folds: Folds): HTMLElement {
   const title = 'Related';
@@ -1394,8 +1325,7 @@ function Related(ctx: AppContext, model: ScreenModel, id: string, relations: Non
 
 // ---------- activity ----------
 
-// Icon, tint and verb per entry kind (docs/activity.md). `changed` also stands for entries the
-// reader may only partly see (a move or void about a State it cannot read).
+// Icon, tint and verb per entry kind (docs/guides/activity.md). `changed` also covers entries the reader only partly sees.
 const KINDS: Record<string, [string, any, string]> = {
   created: ['plus', 'green', 'created this record'], changed: ['pencil', 'blue', 'changed it'], moved: ['arrow-right', 'violet', 'moved it'],
   voided: ['circle-x', 'rose', 'voided it'], revised: ['copy', 'blue', 'revised it'], number: ['hash', 'slate', 'assigned the number'],
@@ -1413,8 +1343,7 @@ function Activity(ctx: AppContext, model: ScreenModel, store: RecordStore, toolb
   load();
   const canNote = Boolean(model.activity?.kinds?.includes('note'));
   const label = (field: string) => fieldOf(model, field)?.label ?? humanize(field);
-  // A Link shows the linked record's title, as on the form; a Link to a ledger row is described as
-  // an integer id (no grouping) by the schema, so it never reads as an amount.
+  // A Link shows the linked record's title. A ledger row's id comes without grouping, so it never reads as an amount.
   const value = (field: string, raw: unknown): Child => {
     const meta = fieldOf(model, field);
     if (raw === '[masked]') return '[masked]';

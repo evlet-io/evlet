@@ -1,4 +1,4 @@
-"""Trusted background work: module-level Task and Schedule objects (docs/jobs-realtime.md#background-work-in-a-flat-app).
+"""Trusted background work: module-level Task and Schedule objects (docs/guides/jobs.md#background-work-in-a-flat-app).
 
 The nightly check runs with the job's database session, not as a role-limited @cron user."""
 from evlet import Schedule, Task

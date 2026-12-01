@@ -1,0 +1,380 @@
+# Benchmarks
+
+## Reproduce
+
+Use Python 3.12+ and the development lock. Build the frontend before collecting
+bundle sizes. Run from the checkout:
+
+```sh
+.venv/bin/python scripts/benchmark.py \
+  --sqlite /tmp/new-evlet-benchmark.sqlite3 --output /tmp/sqlite-result.json
+```
+
+SQLite refuses an existing target file. The benchmark never drops, truncates, or
+replaces existing data.
+Keep generated benchmark state separate from application state; remove it only
+when no longer needed. It does not provision a server or change server settings.
+
+Defaults: 2,000,000 general-ledger rows, 500,000 stock rows, 1,000 account/item keys,
+365 posting days, 50 continuous reader threads, 60 seconds, and one synthetic
+invoice transaction every three seconds (20 during the run). `--gl`, `--stock`,
+`--users`, `--seconds`, and `--requests` adjust the sizes; `--requests` is a minimum
+total attempted request count, divided across readers. GL rows must be at least 20,000.
+Results separate successful-request latency/throughput from all attempts and HTTP503
+counts, and record admission and worker limits. Overloaded readers honor the one-second
+Retry-After instead of spinning or hiding refusals. p95/p99 values describe only the
+recorded sample; short runs do not establish tail-latency targets.
+
+Loading uses deterministic integer minor units and SQLite executemany. It bypasses
+model construction to keep fixture creation separate from runtime measurements. The load
+transaction commits before measurement. Global ledger totals, stock totals, and
+invoice counts are checked. This is synthetic transaction data, not an accounting
+posting engine or inventory valuation implementation.
+
+Requests enter the real authenticated ASGI app, check a synthetic viewer session,
+filter an indexed account, read 20 rows, count matching rows, and serialize records.
+All 50 readers share that test session. There is no socket, proxy, TLS, browser,
+sign-in hashing, per-user scoping, or human think time in measured requests.
+The writer commits an invoice, two balanced ledger entries, and a stock entry in
+one public transaction. Continuous readers overlap all paced writes.
+
+Trial-balance and stock-balance GROUP BY reports are measured three times before
+concurrent requests. A posting-day SUM is measured five times before and after an
+index is added. These reporting samples are isolated, not concurrent report-load
+measurements. Their small sample counts make the reported p95 effectively a maximum.
+For a representative deployment, repeat the run, add the actual reporting mix,
+include network/TLS, and run for longer.
+
+## Facade import measurement
+
+Run `.venv/bin/python scripts/benchmark_imports.py --samples 7 --output /tmp/imports.json`
+on an otherwise quiet machine. It measures model-only imports, all public exports and CLI
+parser startup in fresh processes, with warm filesystem caches. Model build-step modules
+remain eager; optional subsystems without registration side effects load when their public
+name is first used. Public objects, `__all__`, `dir(evlet)` and star imports remain supported.
+
+A five-sample shared Linux workspace comparison on 14 November 2026 reduced model-only
+loaded Evlet modules from 64 to 45, median import time from 0.2866 s to 0.1900 s and median process
+RSS high water from 29,788 KiB to 22,912 KiB. These are diagnostic local results, not guaranteed
+savings for fully featured long-running applications. Compare the full-export/CLI cases too;
+retain a lazy boundary only while it gives a measurable benefit without changing registration.
+
+## Local results, 29 October 2026
+
+Apple M3, 8 CPU cores, 16 GiB RAM, macOS 27.0.1, Python 3.12.11. Runs were sequential,
+with development test/build processes stopped during measurement. The machine was
+not an isolated performance host; other desktop applications could still run.
+SQLite 3.53.1 used WAL, synchronous FULL, and a 5-second busy timeout.
+
+| Metric | SQLite |
+| --- | ---: |
+| Successful requests in about 60 seconds | 53,985 |
+| Requests/second | 899.1 |
+| Request median / p95 | 55.1 / 67.2 ms |
+| Completed invoice transactions | 20 |
+| Invoice transaction median / p95 | 16.3 / 25.7 ms |
+| Trial balance median, 2m rows | 1,520.1 ms |
+| Stock balance median, 500k rows | 338.9 ms |
+| Posting-day SUM median before / after index | 39.6 / 5.3 ms |
+| Fixture load time | 7.34 s |
+| Database size | 85.7 MiB |
+| Client peak RSS | 48.2 MiB |
+| Client CPU during concurrent phase | 181.8 s |
+| Request/write errors | 0 |
+
+The posting-day comparison shows why indexes must follow actual filters, rather than
+being added to every field.
+
+Raw results: [SQLite](benchmarks/2026-10-29-sqlite.json).
+
+The frontend assets total 756,380 bytes, or 167,723 bytes when each asset is gzipped.
+These figures exclude the HTML shell and HTTP headers. Distribution validation and
+final test counts are recorded below. Those figures are from 29 October 2026; see
+"Frontend bundle after removing SolidJS" for the current bundle.
+
+## Busy writing on SQLite
+
+What this measures and its limits: [busy writing on sqlite](../operations/performance.md#busy-writing-on-sqlite).
+
+### Local results, 12-11-2026
+
+Apple M3, Python 3.12, SQLite 3.54.1. 0.4.2 is release `de25c03`.
+
+`scripts/busy_queue_benchmark.py` is the owner's acceptance check. Eight people each open a list of
+customers and save a customer, then pause 0.2 s, for 20 s. Run A has the people alone. Run B adds a
+background job writing customers in back-to-back transactions of 0.1 s or 1 s, like a data
+generator. Run C is run B while sign-in attempts, the tool-call log and Eva write their own files.
+
+| Run | Release | Saves | Failed | Save wait median / p95 | Side files p95 |
+| --- | --- | ---: | ---: | --- | --- |
+| A, people only | 0.4.2 | 768 | 0 | 1 ms / 11 ms | |
+| A, people only | 0.4.3 | 779 | 0 | 0.9 ms / 3.0 ms | |
+| B, 0.1 s steps | 0.4.2 | 42 | 16 ("database is locked") | 3,163 ms / 5,071 ms | |
+| B, 0.1 s steps | 0.4.3 | 768 | 0 | 1.0 ms / 5.9 ms | |
+| C, 0.1 s steps | 0.4.3 | 776 | 0 | 0.8 ms / 4.6 ms | sign-in 2.9 ms, tool log 1.6 ms, Eva 1.0 ms |
+| B, 1 s steps | 0.4.2 | 40 | 19 ("database is locked") | 2,851 ms / 4,718 ms | |
+| B, 1 s steps | 0.4.3 | 394 | 0 | 2.6 ms / 975 ms | |
+| C, 1 s steps | 0.4.3 | 394 | 0 | 2.2 ms / 983 ms | sign-in 4.0 ms, tool log 2.1 ms, Eva 1.4 ms |
+
+On 0.4.2 people managed about one save in twenty and half of those failed. On 0.4.3 nothing
+fails. With 0.1 s steps people work as fast as without the job, and the job still writes about
+half as many rows as it does alone (249,162 in 20 s, against 447,700 before jobs rested). With
+1 s steps a save waits at most the step in progress, and each step logs `A write held
+database.sqlite3 for 1.02 s (job #1 data generator)`. Sign-in, the tool log and Eva never wait on
+the job. Reads never take a turn; under load they slow only by sharing the processor with the job.
+
+`scripts/benchmark_busy_writes.py` runs a resumable job of 20 steps, each saving 50 records and
+holding the database for `--step` seconds, while six threads save one record every 10 ms:
+
+| Step | Release | Saves | Failed | Median wait | 95th percentile | Longest wait | Job |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0.1 s | 0.4.2 | 13 | 0 | 12 ms | 2,222 ms | 2,222 ms | 2.2 s |
+| 0.1 s | 0.4.3 | 1,082 | 0 | 0.8 ms | 104 ms | 112 ms | 4.4 s |
+| 1.0 s | 0.4.2 | 10 | 18 ("database is locked") | 3,568 ms | 4,620 ms | 4,620 ms | 20.2 s |
+| 1.0 s | 0.4.3 | 9,660 | 0 | 0.5 ms | 1.4 ms | 1,014 ms | 40.3 s |
+
+A step that holds the file for a second still makes a save that arrives during it wait up to a
+second: keep job steps short. `tests/data/test_sqlite_files.py` checks both cases in a shorter form.
+
+One record read with `database.get` and one update with `database.update`, 500 times each on one
+thread: 0.4.2 took 680 µs and 957 µs; 0.4.3 takes 67 µs and 164 µs, since it no longer opens a
+new connection for each.
+
+## Owned tables
+
+What this measures and its limits: [owned tables](../operations/performance.md#owned-tables).
+
+### Local results, 1 November 2026
+
+Apple M3, 8 CPU cores, 16 GiB RAM, macOS 27.0.1, Python 3.12.16, SQLite 3.54.1. Counts
+include the session and CSRF checks of each request. Timings are wall time per request;
+20 runs (4 for creates), median and p95. PATCH timings exclude reading the ETag.
+
+| Case | Statements | Median | p95 |
+| --- | ---: | ---: | ---: |
+| Create, 1,000 rows | 1,018 | 82.5 ms | 83.6 ms |
+| GET detail, 1,000 rows (100 embedded, ETag over all) | 9 | 7.9 ms | 11.4 ms |
+| GET one page of 100 lines, 1,000 rows | 8 | 1.9 ms | 2.0 ms |
+| PATCH title, 1,000 rows | 30 | 76.3 ms | 77.8 ms |
+| PATCH one row (change set), 1,000 rows | 32 | 76.0 ms | 77.2 ms |
+| Create, 100 rows x 9 nested | 1,116 | 37.7 ms | 38.0 ms |
+| GET detail, 100 rows x 9 nested | 8 | 5.2 ms | 5.3 ms |
+| GET one page of 100 lines, 100 x 9 nested | 8 | 5.5 ms | 8.9 ms |
+| PATCH title, 100 rows x 9 nested | 29 | 38.5 ms | 39.3 ms |
+| PATCH one row (change set), 100 x 9 nested | 31 | 33.7 ms | 39.5 ms |
+
+Before batching, on the same machine and the same kind of document (counts are exact;
+times are single runs): a detail of 100 linked rows took 607 statements, a title-only
+PATCH 2,021 and a one-row change 2,227. With 100 rows of 9 nested rows, a detail took
+2,407 statements (18 ms) and a title-only PATCH 9,221 (80 ms). Collections above 100 rows
+could not be loaded at all.
+
+A save still settles the whole document in Python (building the calculation session,
+validating every row and comparing the saved tree), so its time grows with the rows even
+though its statement count does not. At 1,000 rows that is about 75 ms on this machine.
+A detail reads every readable row to compute its ETag, then embeds the first 100.
+These are local measurements of one workload, not capacity guarantees.
+
+## Team row scopes
+
+What this measures and its limits: [team row scopes](../operations/performance.md#team-row-scopes).
+
+### Local results, 3 November 2026
+
+Apple M3, 8 CPU cores, 16 GiB RAM, macOS 27.0.1, Python 3.12.16, SQLite 3.54.1. 20 runs per
+case, wall time per request including the session check, median and p95.
+
+| Case | SQLite median | SQLite p95 |
+| --- | ---: | ---: |
+| Deep chain (501 people): leave page of 50 and count | 10.0 ms | 17.0 ms |
+| Deep chain: leave aggregate (count, sum) | 7.5 ms | 20.2 ms |
+| Deep chain: employee page | 7.8 ms | 19.7 ms |
+| Wide tree (5,001 people, 50,010 leave rows): leave page and count | 25.8 ms | 57.1 ms |
+| Wide tree: leave aggregate | 17.9 ms | 31.2 ms |
+| Wide tree: employee page | 21.3 ms | 23.0 ms |
+| Leaf (1 person): leave page and count | 5.6 ms | 7.3 ms |
+
+Before list pages serialized their rows in one batch, each row's Link check recomputed the
+team: the wide tree's leave page took 315 ms on SQLite (50 team computations). These are
+local measurements of one synthetic workload, not capacity guarantees.
+
+## Frontend bundle
+
+Measured on 2 November 2026 with the same method (`frontend/dist/assets`, each file
+gzipped on its own, HTML shell excluded):
+
+| Build | Files | Bytes | Gzipped |
+| --- | ---: | ---: | ---: |
+| SolidJS interface (`ui/03-screens`) | 7 | 318,257 | 93,097 |
+| Evlet UI framework (`ui/05-remove-solid`) | 3 | 321,392 | 97,079 |
+
+The SolidJS build split Accounts and the Projects demo into chunks loaded on demand. The
+new build is one script and one stylesheet, loaded together. The stylesheet still carries
+the Library page's styles, which only the development page uses. The frontend's installed
+npm packages fell from 193 to 73, and its direct dependencies from 14 to 4.
+
+## UI framework
+
+`cd frontend && npm run bench:ui` runs `frontend/scripts/bench-ui.mjs`: the framework's
+TypeScript sources in Node with jsdom, no extra dependencies, production checks off. The budgets:
+
+- A 1,000-row child table renders its first screen in under 100 ms and edits a cell,
+  recalculating totals, in under 16 ms.
+- A list page of 100 rows renders in under 50 ms; scrolling stays at 60 fps.
+- One field edit updates only the DOM nodes bound to the cells it changes.
+- Loading a document with 1,000 rows uses a bounded number of SQL statements per
+  table level, not one per row.
+
+### Local results, 1 November 2026
+
+Apple M3, 8 CPU cores, 16 GiB RAM, macOS 27.0.1, Node 24.16.0, jsdom 30.1.3. Medians of 15
+renders, 25 edits and 10 batches.
+
+| Case | Median | Budget |
+| --- | ---: | ---: |
+| 1,000-row keyed list, first render (3 bound cells per row) | 49.6 ms | 100 ms |
+| 1,000-line record, edit one quantity: engine, totals and DOM | 4.3 ms | 16 ms |
+| 10,000 cells bound to text nodes, one batch update | 8.1 ms | none set |
+
+The 1,000-line record is the recorded `order` model (Link lookups, a date from a lookup, a
+line amount and two totals). Opening it with its calculation session took 56 ms and its
+first render 50 ms. One quantity edit changed exactly three DOM nodes (the quantity, the
+line amount and the total), measured with a MutationObserver; no row was re-rendered.
+Every dynamic value sits between two comment markers, which costs about 15 ms of the
+first render here; it keeps nested content correct when rows move or branches switch.
+
+### Components, 1 November 2026
+
+Same machine and settings, run while other work was using the CPU (load average about 4.5;
+the 1,000-row keyed list above took 77.7 ms in the same run, against 49.6 ms unloaded), so
+these medians are on the high side.
+
+| Case | Median | Budget |
+| --- | ---: | ---: |
+| ChildTable over the 1,000-line record, first render | 21.3 ms | 100 ms |
+| ChildTable, commit one quantity with Enter: engine, line amount, totals row, summary and the next cell's editor | 6.8 ms | 16 ms |
+| DataTable, 100 list rows with a selection column and a status pill per row, all rows in view | 45.0 ms | 50 ms |
+
+The ChildTable keeps only the rows in view in the DOM (21 of 1,000 at a 560 px viewport) and
+renders more as it scrolls, so its first render does not grow with the number of lines. A
+committed edit made 17 DOM changes (MutationObserver records): the quantity cell switching back from its editor, the
+line amount, the footer total, the summary total and the editor opening on the cell below.
+DataTable also virtualizes; the benchmark gives it a viewport tall enough to render all
+100 rows.
+
+### Screens, 2 November 2026
+
+Same machine and settings, `npm run bench:ui`. Both cases are measured from building the page to
+its rows in the DOM, with the fetch answered at once by a stub: the time is the screen's own
+work, parsing included.
+
+| Case | Median | Budget |
+| --- | ---: | ---: |
+| List page of `order`, 100 rows: header, saved views, toolbar, DataTable, load and first render | 8.7 ms | 50 ms |
+| Record view of `order` opened on its 1,000-line table tab: read the detail, attach calculations, header, summary and ChildTable | 50.3 ms | 100 ms |
+
+The list page renders the rows in view (21 of 100 at its 640 px viewport); the record view
+renders 21 of 1,000 lines. Most of the record's time is opening it (parsing 1,000 rows and
+attaching the calculation session); the ChildTable itself renders in about 13 ms.
+
+jsdom is not a browser. Its DOM operations are slower than a browser's and it does no
+layout or paint, so these numbers bound the framework's own work, not frame times. Browser
+timings (first screen, 60 fps scrolling) are measured against testCRM in phase
+`ui/04-testcrm`.
+
+### testCRM, 2 November 2026
+
+testCRM ([testCRM](testcrm.md)) in two settings on the same machine.
+
+In jsdom, `npm run bench:ui` (section 8), over responses recorded from testCRM as the sales
+user `sara`. The 1,000-line deal repeats the recorded lines of the 150-line deal: each line has a
+product Link, three `initial` suggestions from the product, an amount with a discount and a VAT
+amount through `when()` and `parent.vat_rate`; the deal has five sums and totals over them.
+
+| Case | Median | Budget |
+| --- | ---: | ---: |
+| Deals list, 100 deals: build, load and first render | 11.1 ms | 50 ms |
+| Deal opened on its 1,000-line tab: detail, calculations, header, summary and ChildTable | 161.9 ms | 100 ms |
+| Deal, 1,000 lines: commit one quantity with Enter (line amount, VAT, five totals) | 8.8 ms | 16 ms |
+
+Opening the 1,000-line deal missed its budget. A CPU profile (`node --cpu-prof` on the bench)
+showed the calculation engine doing whole-document work once per linked record: each product,
+organization and contact read in the background was handed to the engine in a batch of its own,
+and every batch copied the document for rollback, walked every calculation and every observer.
+In branch `ui-final/06-testcrm-findings`:
+
+* records that arrive together are given to the engine in one batch, and today's date and the
+  records read before go in with the first one;
+* `set`, `setToday` and `setLookups` check everything before they change anything, so inside a
+  batch they no longer copy the whole document;
+* the settle walk keeps each calculation's row, plan field and inputs from the last bind instead
+  of splitting node keys and copying input sets on every batch;
+* observers of removed rows are looked for only when rows were added or removed.
+
+Later, `addRow`, `removeRow` and `reorder` also check before they change anything, so no batch
+copies the document at all any more. On the opt-in engine bench a task edit in a
+1,000-task project went from 2.0 ms to 0.35 ms (median) and an invoice row edit from 0.63 ms
+to 0.36 ms.
+
+Measured with `npm run bench:ui` on the same machine, before and after:
+
+| Case | Before | After | Budget |
+| --- | ---: | ---: | ---: |
+| testCRM deal opened on its 1,000-line tab | 159.4 ms | 80.2 ms | 100 ms |
+| testCRM deal, 1,000 lines: commit one quantity | 8.7 ms | 4.8 ms | 16 ms |
+| 1,000-line `order`: edit one quantity | 4.3 ms | 2.0 ms | 16 ms |
+| ChildTable, 1,000 rows: commit one cell | 4.3 ms | 2.4 ms | 16 ms |
+
+The numbers were measured when the record page had tabs (before 0.4). The rest of the first screen is the engine's first settle of every line and the 21 grid
+rows in view.
+
+In a real browser (Chromium in an embedded browser pane, 1280 x 800, development build
+served by Vite through its proxy to the testCRM backend on loopback, SQLite). The pane was not in
+the foreground, so the browser may have throttled timers; these are upper bounds.
+
+| Case | Measured | Budget |
+| --- | ---: | ---: |
+| Deal with 1,000 lines: link clicked to the 1,000 lines paged in and the first screen shown, network included (one detail and nine line pages) | 433 ms | none for the network |
+| Same deal: commit one quantity with Enter, five edits | 13 to 23 ms (median 18 ms) | 16 ms |
+| Deal with 150 lines: commit one quantity | 9.4 ms | 16 ms |
+| Deals list, 102 deals (50 per page, 23 rows in the DOM): link clicked to rows shown, network included | 23.5 ms | 50 ms |
+| Deals board, 100 cards: link clicked to every card shown, network included | 27.5 ms | 50 ms |
+
+The 1,000-line edit in the browser is near the 16 ms budget and over it in some runs, against
+8.8 ms in jsdom; the development build keeps its checks on. Scrolling at 60 fps was not
+measured: the pane gave no frame timing while it was hidden.
+
+## Record search
+
+What this measures and its limits: [record search](../operations/performance.md#record-search).
+
+### Local results, 20-11-2026
+
+The same benchmark in the cloud container, before and after the bounded queries (no sort):
+
+| Search | p50 before | p50 after |
+|---|---|---|
+| Fuzzy, common text (`box`) | 47.9 ms | 5.4 ms |
+| Fuzzy, characters in order (`bxtp`) | 44.4 ms | 46.6 ms |
+| Fuzzy, no match (`qzx`) | 41.0 ms | 38.8 ms |
+| Fuzzy, a barcode | 51.9 ms | 57.3 ms |
+
+### Local results, 17-11-2026
+
+`.venv/bin/python scripts/benchmark_search.py 100000`: 100,000 records of a model with a title and
+two search fields, three random words per title, through the HTTP route with an admin session, 20
+requests each, on a MacBook (Apple silicon):
+
+| Search | p50 | p95 |
+|---|---|---|
+| Fuzzy, common text (`box`) | 62.3 ms | 64.8 ms |
+| Fuzzy, characters in order (`bxtp`) | 56.6 ms | 59.9 ms |
+| Fuzzy, no match (`qzx`) | 53.4 ms | 57.3 ms |
+| Fuzzy, a barcode | 60.0 ms | 64.8 ms |
+| Model without search fields (`box`) | 0.7 ms | 0.8 ms |
+| Empty text (first 8 in list order) | 0.7 ms | 0.7 ms |
+
+About 0.6 ms per 1,000 records scanned. Keep fuzzy search for masters (items, customers, accounts)
+up to a few hundred thousand rows; for a larger table, leave `Meta.search_fields` out, or narrow the
+Link with filters on indexed fields.
+

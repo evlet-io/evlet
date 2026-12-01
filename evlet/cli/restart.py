@@ -1,7 +1,6 @@
 """evlet restart: check an instance, then restart the systemd service that evlet setup --host --apply installed.
 
-Every check only reads. When one fails, the running service is left alone, so a working site is never
-restarted into a broken one. Nothing runs with sudo without being shown first.
+Checks only read. When one fails the running service is left alone. Nothing runs with sudo without being shown first.
 """
 
 from contextlib import closing
@@ -185,7 +184,7 @@ def run_checks(root, name, *, service, unit_dir, which, out):
             return True, check()
         except Failed as exc:
             return False, str(exc)
-        except Exception as exc:  # any error loading trusted project code means: do not restart
+        except Exception as exc:  # Any error loading trusted project code means: do not restart.
             return False, str(exc).strip() or type(exc).__name__
     # The unit is read first, since the instance loads with the port it serves on; its line comes last.
     service_ok, service_line = attempt(lambda: check_service(root, name, state, service=service, unit_dir=unit_dir,
@@ -259,7 +258,7 @@ def journal(service, run, out):
 
 
 def yes_no(interactive, ask):
-    """The confirm callable of the old interactive=/ask= pair: None without a terminal, else a [y/N] question."""
+    """A confirm callable from interactive= and ask=: None without a terminal, else a [y/N] question."""
     interactive = sys.stdin.isatty() if interactive is None else interactive
     if not interactive:
         return None
@@ -278,7 +277,7 @@ def restart_service(root, name, *, service=None, check_only=False, yes=False, co
                     run=None, which=None, fetch=None, sleep=time.sleep, clock=time.monotonic, out=print, capture=False):
     """restart without reading stdin: confirm(question) -> bool decides unless yes; None means no one can answer.
 
-    capture=True runs systemctl with its output captured and passed to out, so nothing reaches stdout."""
+    capture=True passes systemctl's output to out instead of stdout."""
     from . import site
     service = service_name(name, service)
     root = Path(root)

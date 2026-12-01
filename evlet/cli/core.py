@@ -1,12 +1,7 @@
-"""The lifecycle core: what the evlet lifecycle commands do, without prompts or printing (docs/cli.md#lifecycle-core).
+"""The lifecycle core: the evlet lifecycle commands without prompts or printing.
 
-Each function returns an Outcome and never reads stdin or writes stdout. A question goes to confirm(question),
-which returns True to go on; a command given neither yes=True nor confirm refuses, as the CLI does without a
-terminal. Each output line goes to out(line) as it happens, when out is given, and into Outcome.messages. An error
-that stops a command is raised, as the CLI raises it (ValueError, OSError, sqlite3.Error and the others
-evlet.cli.main reports); a command that ran its checks but did not go ahead, such as a failed restart check or a
-declined upgrade, returns Outcome(ok=False). The evlet commands are these functions with out=print and their
-prompts at the CLI edge.
+Functions return an Outcome and never touch stdin or stdout; questions go to confirm(question).
+See docs/internal/architecture.md#lifecycle-core.
 """
 
 from dataclasses import dataclass
@@ -14,17 +9,15 @@ from pathlib import Path
 import time
 
 from .oplog import logged
-from .project import child
+from .project import child, instance_guard
 
 
 @dataclass(frozen=True)
 class Outcome:
     """What a lifecycle function did.
 
-    steps are the stages it completed in order: shell commands it ran (without the '$ '), or names such as
-    'backup', 'migrations', 'framework' and 'host <name>'. messages are the lines the CLI prints. backup is the main
-    file of the backup it wrote. before and after are the instance's apps.lock state ({'apps': ..., 'evlet': ...})
-    around the change, or None when there is no instance or lock. value is the function's own result."""
+    steps: completed stages in order (shell commands, or names such as 'backup' and 'host <name>').
+    before and after: apps.lock state around the change, or None. value: the function's own result."""
     ok: bool
     steps: tuple = ()
     messages: tuple = ()
@@ -75,9 +68,7 @@ def _agreed(yes, confirm, question):
 def install_app(root, instance, app, *, trust=False, confirm=None, hosts='offer', ask=None, out=None):
     """evlet install APP --instance INSTANCE: install a trusted app and its app dependencies, then offer hosts.
 
-    confirm(question) is asked to trust changed app source unless trust. hosts is 'offer' (ask(question) -> answer
-    for each new frontend with a suggested host; without ask only the evlet host add command is shown), 'take'
-    (--yes) or 'skip' (--no-host). value is the installer's result with 'hosts', the hosts added to routes.py."""
+    hosts is 'offer' (ask each new frontend's host), 'take' (--yes) or 'skip' (--no-host)."""
     if hosts not in ('offer', 'take', 'skip'):
         raise ValueError("hosts is 'offer', 'take' or 'skip'")
     return _install(root, instance, app, trust=trust, confirm=confirm, hosts=hosts, ask=ask, out=out)
@@ -196,9 +187,7 @@ def backup_create(root, instance, *, to=None, with_files=False, out=None):
 
 
 def backup_list(root, instance, *, out=None):
-    """The main files of the backup sets in the instance's data/backups, newest first; value is their paths.
-
-    Only names are read. Each main file is what backup_restore takes; its side files sit next to it."""
+    """The main files of the instance's backup sets, newest first. Only names are read."""
     from ..writes import STORES
     log = _Log(out)
     folder = child(Path(root), 'instances', instance) / 'data' / 'backups'
@@ -216,7 +205,6 @@ def backup_list(root, instance, *, out=None):
 def backup_restore(root, instance, source, *, yes=False, confirm=None, out=None):
     """evlet restore SOURCE --instance INSTANCE: replace the database files with a backup set. Needs the server stopped.
 
-    Without yes, confirm(question) must return True: the CLI asks for the instance name to be typed.
     value is (safety copy of the replaced files or None, whether evlet migrate must move the side tables)."""
     from .backup import restore
     log, root = _Log(out), Path(root)
@@ -245,9 +233,7 @@ def restart_instance(root, instance, *, service=None, check_only=False, yes=Fals
                      clock=time.monotonic):
     """evlet restart INSTANCE: run the read-only checks, then sudo systemctl restart and wait for /health.
 
-    ok is False when a check failed, nobody confirmed, or the service did not come back. capture=False lets
-    systemctl write to the terminal, as the CLI does. unit_dir, run, which, fetch, sleep and clock replace the
-    system for tests."""
+    unit_dir, run, which, fetch, sleep and clock are replaced in tests."""
     from .restart import restart_service
     if not 1 <= timeout <= 3600:
         raise ValueError('Use a --timeout between 1 and 3600 seconds')
@@ -264,10 +250,8 @@ def upgrade_evlet(root, instance, *, to=None, service=None, yes=False, confirm=N
                   out=None, unit_dir=None, run=None, which=None, supervised=False):
     """evlet upgrade INSTANCE: stage a newer Evlet, plan, stop, back up, migrate and restart the instances.
 
-    confirm is asked once, after the staged plans and before anything stops; a confirm that answers False is a plan
-    only, with the plans in messages and nothing changed. backup is the instance's backup and value every backup
-    written, by instance. capture=False lets the commands write to the terminal, as the CLI does. supervised: the
-    project endpoint stopped the instances and starts them again, so no systemd unit is needed or used."""
+    confirm is asked once, before anything stops; False leaves only the plans. supervised: the project
+    endpoint stops and starts the instances, so systemd is not used."""
     from .upgrade import upgrade_project
     log, root = _Log(out), Path(root)
     before = lock_state(root, instance)
@@ -371,8 +355,7 @@ def instance_create(root, name, *, out=None):
 
 @logged('instance_delete', instance='name')
 def instance_delete(root, name, *, yes=False, confirm=None, out=None):
-    """Delete an instance: its folder moves to .evlet/deleted/<name>-<time>/, whole (database, files, secret.key), so
-    it can still be moved back by hand. The instance must not be running. value is where it went."""
+    """Move a stopped instance's folder to .evlet/deleted/<name>-<time>/. value is where it went."""
     import shutil
     log, root = _Log(out), Path(root)
     path = child(root, 'instances', name)
@@ -383,9 +366,9 @@ def instance_delete(root, name, *, yes=False, confirm=None, out=None):
     target = root / '.evlet' / 'deleted' / f'{name}-{time.strftime("%Y%m%d-%H%M%S")}'
     target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     before = lock_state(root, name)
-    shutil.move(str(path), str(target))
-    for token in (root / '.evlet' / 'control' / f'{name}.token',):
-        token.unlink(missing_ok=True)
+    with instance_guard(path):  # refuses while a server or another command uses the instance
+        shutil.move(str(path), str(target))
+    (root / '.evlet' / 'control' / f'{name}.token').unlink(missing_ok=True)
     log.step('delete')
     log(f'Instance {name} deleted; its folder is in {target}')
     return log.outcome(before=before, value=target)
@@ -397,9 +380,9 @@ TESTS_LINES = 400
 
 @logged('tests_run', instance=None)
 def tests_run(root, target='', *, seconds=TESTS_SECONDS, out=None):
-    """pytest in the project's .venv, from the project folder, on apps/ or one app (target: an app name or a test
-    path inside apps/). It stops after seconds; the output kept is its last TESTS_LINES lines. ok is whether pytest
-    passed; value is its exit code (None when it ran out of time)."""
+    """Run pytest in the project's .venv on apps/ or one app, for at most `seconds`.
+
+    Keeps the last TESTS_LINES lines of output. value is the exit code, or None on timeout."""
     import os
     import subprocess
     from .setup import python_in
@@ -474,9 +457,7 @@ def _app_target(root, instance, app, ref):
 
 @logged('app_update_plan')
 def app_update_plan(root, instance, app, ref, *, trust=False, confirm=None, out=None):
-    """What updating app to ref would do in instance: the commits, then the migration plan worked out on the new
-    source. The app's folder is back on its current commit afterwards; nothing else is written. value is
-    {'current', 'target', 'commits'}."""
+    """The commits and migration plan for updating app to ref. Writes nothing; the app stays on its commit."""
     log = _Log(out)
     path, current, target, commits = _app_target(root, instance, app, ref)
     log(f'{app}: {current[:12]} -> {target[:12]} ({ref})')
@@ -497,12 +478,10 @@ def app_update_plan(root, instance, app, ref, *, trust=False, confirm=None, out=
 
 @logged('app_update')
 def app_update(root, instance, app, ref, *, trust=False, confirm=None, stop=None, start=None, healthy=None, out=None):
-    """Update an installed app to ref from its recorded Git source: plan the migration first, then back up, stop,
-    migrate, start and check /health. When a step after the backup fails, the app's previous commit and the backup
-    come back and the instance starts again on them.
+    """Update an installed app to ref from its Git source: plan, back up, stop, migrate, start, check /health.
 
-    stop(), start() and healthy() -> bool run the instance; without them the instance must not be served (migrate
-    needs its exclusive lock). value is {'current', 'target', 'backup', 'restored'}."""
+    A failure after the backup restores the previous commit and the backup. Without stop/start/healthy the
+    instance must not be served, since migrate needs its exclusive lock."""
     log = _Log(out)
     path, current, target, commits = _app_target(root, instance, app, ref)
     value = {'current': current, 'target': target, 'backup': None, 'restored': False}
@@ -535,13 +514,15 @@ def app_update(root, instance, app, ref, *, trust=False, confirm=None, stop=None
         log.step('health')
     except Exception as exc:
         log(f'The update failed: {exc}. Restoring {app} {current[:12]} and the backup {saved}.')
-        if stop is not None:
-            stop()
-        _git(path, 'checkout', '--quiet', '--detach', current)
-        backup_restore(root, instance, saved, yes=True, out=log)
-        value['restored'] = True
-        if start is not None:
-            start()
+        try:
+            if stop is not None:
+                stop()
+            _git(path, 'checkout', '--quiet', '--detach', current)
+            backup_restore(root, instance, saved, yes=True, out=log)
+            value['restored'] = True
+        finally:
+            if start is not None:
+                start()  # whatever the rollback reached, the instance runs again
         return log.outcome(False, backup=saved, before=before, after=lock_state(root, instance), value=value)
     log(f'{app} in {instance} runs {ref} ({target[:12]}).')
     return log.outcome(backup=saved, before=before, after=lock_state(root, instance), value=value)

@@ -50,19 +50,19 @@ export interface FieldOverride {
   default?: unknown; options_add?: string[]; options_hidden?: string[];
 }
 export interface LayoutSection { title: string; fields: Array<{ name: string; width: 6 | 12 }>;
-  /** Whether people can open and close the section, and how it starts (absent in layouts saved before them). */
+  /** Whether people can open and close the section, and how it starts. */
   collapsible?: boolean; collapsed?: boolean | 'empty';
   /** columns: fields go down the left column, then the right (absent: rows). */ flow?: 'columns' }
 /** What a list's side panel hides, by kind (an empty object shows everything). Display only. */
 /** A saved form layout: its sections, or its sections with the record tab order and default tab. */
 export interface PanelHidden { sections?: string[]; fields?: string[]; tabs?: string[]; blocks?: string[] }
 export type LayoutValue = LayoutSection[] | { sections: LayoutSection[]; panel?: PanelHidden }
-/** Both legacy section arrays and layouts with side-panel visibility share this shape. */
+/** A layout as a plain section list, or with side-panel visibility. */
 export function layoutValue(value: LayoutValue | null | undefined): { sections: LayoutSection[]; panel: PanelHidden | null } {
   if (Array.isArray(value)) return { sections: value, panel: null };
   return { sections: value?.sections ?? [], panel: value?.panel ?? null };
 }
-export interface ListValue { columns: string[]; page_size: number; sort: string; /** How the list opens a record (absent in list views saved before it existed). */ open_in?: 'page' | 'panel';
+export interface ListValue { columns: string[]; page_size: number; sort: string; /** How the list opens a record. */ open_in?: 'page' | 'panel';
   /** The field whose values are the list's tabs (a State, Select or Link field), or null for none; absent keeps the app's. */ list_tabs?: string | null;
   /** The tab the list opens on: "all", a value, or a linked record's title. */ list_tab?: string }
 export interface SeriesValue { id: string; label: string; format: string; when: string }
@@ -72,7 +72,7 @@ export interface FieldInfo {
 export interface ModelInfo {
   name: string; label: string; app: string | null; fields: Array<{ name: string; label: string; read_only: boolean }>; scopes: Array<string | null>;
   table: string; records: number; fields_detail: FieldInfo[];
-  /** Record page tabs the form layout can order (older servers send none). */ tabs?: Array<{ name: string; label: string }>; naming: { field: string; date_field: string | null } | null;
+  /** Record page tabs the form layout can order. */ tabs?: Array<{ name: string; label: string }>; naming: { field: string; date_field: string | null } | null;
 }
 export interface Counter {
   prefix: string; value: number; last_name: string | null; how: 'issued' | 'set' | null; note: string | null;
@@ -211,10 +211,7 @@ export interface ToolCall {
 export const VERIFY = 'VERIFY_TWO_STEP';
 
 export class ControlsClient extends ApiClient implements KeysApi {
-  /**
-   * Asks the person for a two-step code and resolves once the server accepted it, or rejects when they
-   * cancel. Controls sets it to its code dialog; without it a change that needs a code fails as usual.
-   */
+  /** Asks for a two-step code; resolves once accepted, rejects on cancel. Without it such a change just fails. */
   verify: (() => Promise<void>) | null = null;
   private verifying: Promise<void> | null = null;
 

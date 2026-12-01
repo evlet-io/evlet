@@ -42,9 +42,9 @@ def trusted():
 
 
 def surface(registry, model, operation):
-    """The one rule over what may be done to a model before any role is asked, so no Rule or Controls
-    override can grant it back. While a caller is served, Meta.api = "read" refuses every write and
-    Meta.api = None refuses everything."""
+    """Meta.api, checked before any role, so no Rule or Controls override can grant it back.
+
+    While a caller is served, "read" refuses every write and None refuses everything."""
     if not CALLER.get():
         return True
     api = getattr(registry, 'api', {}).get(model, 'full')
@@ -58,9 +58,9 @@ def read_only(model):
 
 @build_step('api')
 def compile_api(registry):
-    """{model: Meta.api} for every registered model; owned rows follow their document. A Link from a model
-    callers reach to an api=None model must be hidden, and so must an effect target's source when the
-    posting document is api=None, so ids and titles of such records never reach a caller."""
+    """{model: Meta.api} for every registered model; owned rows follow their document.
+
+    Links into api=None models, and effect sources from them, must be hidden so their ids never reach a caller."""
     result = {}
     for model in registry.models.values():
         root = registry.root_of(model)
@@ -107,9 +107,8 @@ def own_customer(field='customer', model='customer'):
 class Hierarchy:
     """A tree of records of one model through a Link to the same model, such as employees by reports_to.
 
-    team() is a row scope over the tree below the user's linked records of the model (LocalAuth.link_user),
-    resolved inside SQL with a recursive query, so a team has no size limit. Declare the parent Link with
-    index=True so each level is an index lookup.
+    team() is a row scope over the tree below the user's linked records, resolved in SQL, so a team has no size
+    limit. Declare the parent Link with index=True so each level is an index lookup.
     """
 
     def __init__(self, model, *, parent):
@@ -182,11 +181,9 @@ def team_target(registry, model, team):
 
 
 def scope_condition(registry, model, condition):
-    """A query builder condition (evlet/qb.py) over the alias "record" for what a row scope returned;
-    qb.always() is true of it when the scope lets every row through.
+    """A query builder condition over the alias "record" for what a row scope returned.
 
-    A filter object combines its filters with AND, AnyOf its conditions with OR, and Team selects the
-    hierarchy below the linked records (qb.in_tree).
+    Filter objects combine with AND, AnyOf with OR, and Team selects the tree below the linked records.
     """
     if isinstance(condition, dict):
         return SqlQuery(registry, model).where(condition)
@@ -233,13 +230,11 @@ class Policy:
     def __init__(self, registry, *, rules=None, roles=None, overrides=None, read_only=None):
         """rules are the app files' rules; overrides (Controls) replace a role's rule on a model.
 
-        roles maps each role to its base framework role; a custom role without its own rule on a
-        model inherits the base role's rule from the files. read_only ({model: names}) are fields no
-        role may write, from Controls; a naming field is always among them, because the server fills it.
+        roles maps each role to its base role, whose file rule a custom role inherits. read_only ({model: names})
+        are fields no role may write; a naming field is always among them, because the server fills it.
         """
         self.registry = registry
-        # The field an older Naming("field", ...) fills stays read only; the standard name is writable once
-        # assigned, which the document pipeline checks (evlet/naming.py).
+        # A Naming("field", ...) target stays read only; the standard name is writable once assigned (evlet/naming.py).
         locked = {model: {rules.field} for model, rules in getattr(registry, 'naming', {}).items() if rules.field != 'name'}
         for model, names in (read_only or {}).items():
             locked.setdefault(model, set()).update(names)
@@ -280,10 +275,8 @@ class Policy:
             for role, base in self.roles.items():
                 if role != base and (role, model) not in self.rules and (base, model) in self.rules:
                     self.rules[role, model] = self.rules[base, model]
-        # Instance fields (x_, added in Controls) follow the record for staff: a desk role that reads it reads
-        # them and one that creates or updates it writes them, also when the app lists the fields a role may read
-        # or write. Portal and public roles get them only through a Controls override. Overrides narrow them per
-        # role like any other field.
+        # Instance fields (x_, added in Controls) follow the record for desk roles. Portal and public roles get
+        # them only through a Controls override.
         for (role, model), rule in list(self.rules.items()):
             added = tuple(name for name, field in model.__declared_fields__.items() if getattr(field, 'instance', None))
             if not added or 'read' not in rule.operations or self.roles.get(role) not in ROLES:
@@ -305,7 +298,7 @@ class Policy:
         for (role, model), rule in self.rules.items():
             registry.name_for(model)
             if isinstance(rule, Rule) and 'journal' in rule.operations:
-                raise ValueError(f"{model.__name__}: the Rule operation 'journal' was renamed; use 'activity' (docs/activity.md)")
+                raise ValueError(f"{model.__name__}: the Rule operation 'journal' was renamed; use 'activity' (docs/guides/activity.md)")
             if role not in (*self.roles, PUBLIC) or not isinstance(rule, Rule) or set(rule.operations) - {'read', 'create', 'update', 'delete', 'activity', 'print', *CORRECTIONS}:
                 raise ValueError('Invalid permission rule')
             if 'activity' in rule.operations and model not in registry.activities:
@@ -448,11 +441,7 @@ class Policy:
     def derivation_allowed(self, user, model, name, visiting=frozenset()):
         """Whether this role may read a derived field: every path its formula or query reads is readable.
 
-        The answer depends only on the role (and API key), whether a caller is being served (Meta.api limits
-        callers, not trusted code), the registry and these fixed rules, so it is memoised per policy (Controls
-        builds a new policy when permissions change). Each formula is walked once
-        per role; formulas that read other formulas reuse the stored answers instead of walking every path
-        again, which grew exponentially with chained formulas.
+        Memoised per policy, so each formula is walked once per role; chained formulas reuse stored answers.
         """
         cache = self.__dict__.setdefault('_derivations', {})
         key = (user.role, is_administrator(user), getattr(user, 'access', None), CALLER.get(), model, name)
@@ -509,8 +498,7 @@ class Policy:
     def expression_allowed(self, user, model, name, kind=None):
         """Whether this role may read every input of a field's finite calculation, initial or rule.
 
-        Finite plans are acyclic and rules depend only on the role and whether a caller is being served,
-        so results are cached.
+        Cached: plans are acyclic and rules depend only on the role and whether a caller is served.
         """
         cache = self.__dict__.setdefault('_derived', {})
         key = (user.role, is_administrator(user), getattr(user, 'access', None), CALLER.get(), model, name, kind)
@@ -531,10 +519,8 @@ class Policy:
             for scope, target, read in reads)
 
     def intermediate(self, user, model, name):
-        """Whether a field is a hidden intermediate for this role: hidden=True, unstored and finite-calculated,
-        on a governed model, in the role's read fields, and every input it reads readable. It stays out of
-        records, lists and the schema, but formulas that read it are readable, and the browser computes it
-        from the shipped plan (its formula reads only what the role can read already)."""
+        """Whether a field is a hidden intermediate for this role: hidden=True, unstored, calculated, readable,
+        with every input readable. It stays out of records, lists and the schema; the browser computes it."""
         from .calc import is_finite
         field = model.__declared_fields__.get(name)
         if field is None or not field.hidden or field.stored or not is_finite(field) or model not in self.governed:
@@ -565,8 +551,7 @@ class Policy:
     def records(self, tx, user, model, record_ids, operation='read'):
         """Batched record(): {id: record} for the IDs this user may access, one statement per chunk.
 
-        Same rules as record() (operation permission and row scope); IDs that fail are left out
-        instead of raising, and an operation the role lacks returns nothing.
+        Same rules as record(); IDs that fail are left out instead of raising.
         """
         return self._scoped(tx, user, model, record_ids, operation, 'record.*')
 
@@ -640,9 +625,8 @@ class Policy:
     def hide_unfollowable(self, tx, user, model, results):
         """Empty the Links and References in serialized values of one model that this user cannot follow.
 
-        Every read path that sends Link or Reference values calls this, so a record the user may not read never
-        shows its id. `results` are dicts keyed by field name; they are changed in place. Targets are checked in
-        batches (one statement per target model and chunk), not per row.
+        Every read path that sends Link values calls this, so an unreadable record never shows its id. `results`
+        are dicts keyed by field name, changed in place. Targets are checked in batches, not per row.
         """
         for name, field in model.__fields__.items():
             if isinstance(field, Link) and field.ledger_target:
@@ -668,8 +652,9 @@ class Policy:
                         result[name] = None
 
     def _readable_ids(self, database, user, target, operator, value):
-        """Whether an eq or in filter on a row-scoped Link names only records this user can read. `database` is a
-        Database, or an open connection to read with (a route already inside its transaction)."""
+        """Whether an eq or in filter on a row-scoped Link names only records this user can read.
+
+        `database` is a Database or an open connection."""
         if database is None or operator not in ('eq', 'in'):
             return False
         ids = value if operator == 'in' else [value]
@@ -685,11 +670,10 @@ class Policy:
             return set(ids) <= self.visible(SimpleNamespace(connection=connection), user, target, ids)
 
     def query_fields(self, user, model, filters, order_by, *, database=None, children=()):
-        """Refuse query fields that could disclose rows or fields: the same 403 for unknown and unreadable
-        fields and child tables, so a filter never answers about what the role cannot read. With database,
-        eq and in filters on a row-scoped Link are allowed when every id is a record the user can read,
-        such as a portal user's customer (database may also be an open connection). children: ChildTables beyond the
-        registry's Table declarations."""
+        """Refuse query fields that could disclose rows or fields, with the same 403 for unknown and unreadable ones.
+
+        With database, eq and in filters on a row-scoped Link pass when every id is readable (a portal user's
+        customer). children: ChildTables beyond the registry's Table declarations."""
         items = conditions(filters)
         readable = {'id', *self.fields(user, model)}
         for key in order_by or ():
@@ -728,9 +712,9 @@ class Policy:
 
 
 def refuse_fields(refused, readable):
-    """Refuse a write of fields that cannot be written (403), naming them. A name the person cannot read gets the
-    same answer as a misspelt one, so a write never tells whether a hidden field exists; a readable field the
-    person may not change is named as such."""
+    """Refuse a write of fields that cannot be written (403), naming them.
+
+    An unreadable name gets the same answer as a misspelt one, so a write never reveals a hidden field."""
     unknown = sorted(name for name in refused if name not in readable)[:20]
     if unknown:
         raise AccessError(403, ('Unknown field or not yours to write: ' if len(unknown) == 1 else

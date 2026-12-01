@@ -1,8 +1,7 @@
 """Finite calculation language (finite-v1): authoring, typed plans and exact evaluation.
 
-Python declarations build immutable expressions. The compiler turns one root document
-and its owned tables into a versioned plan. The same plan runs here (authoritative) and
-in the browser (preview). Evaluation is pure: no database, clock, network or callbacks.
+One plan per root document runs here (authoritative) and in the browser (preview). Evaluation is pure: no
+database, clock, network or callbacks. See docs/concepts/calculations.md.
 """
 
 from dataclasses import dataclass
@@ -41,7 +40,7 @@ class CalcError(ValueError):
 
 
 class TruthTestError(CalcError, TypeError):
-    """Truth-testing an expression; also a TypeError so sorting fields fails as before."""
+    """Truth-testing an expression; also a TypeError, so sorting fields raises TypeError."""
 
 
 # Exact numbers: (coefficient, scale) with value coefficient * 10**-scale.
@@ -77,8 +76,7 @@ def integer(value):
 
 
 def link_id(value):
-    """A Link value as a RecordId: an id from storage, its text form from JSON, or a whole number from
-    older fixtures. Booleans and anything else are not ids."""
+    """A Link value as a RecordId: an id from storage, its text form, or a whole number. Booleans are not ids."""
     if isinstance(value, RecordId):
         return value
     if isinstance(value, str) and value.isdigit() and len(value) < 13:
@@ -363,7 +361,7 @@ def today():
 
 
 def month_start():
-    """The first day of the current month, for a measure's where= only (measures.md)."""
+    """The first day of the current month, for a measure's where= only (docs/guides/measures.md)."""
     return Expr('month_start')
 
 
@@ -732,8 +730,7 @@ def compile_expression(expr, context, target):
 def compile_plan(registry, root, *, force=False):
     """Compile the finite plan for a root model, or return None for legacy documents.
 
-    `force` compiles a plan for a legacy root too, so move guards and action availability can be
-    evaluated over its saved values; such a plan does not make the document finite-v1.
+    `force` compiles one for a legacy root too, so guards can be evaluated over its saved values.
     """
     from .fields import Decimal as DecimalField, Integer, MISSING
     language = root_language(root)
@@ -802,8 +799,7 @@ def compile_plan(registry, root, *, force=False):
                 if field.kind == 'currency' and option in ('compute', 'initial'):
                     money = money_source(field, context, label)
                     if money is not None:
-                        # The currency source lists only the reads it adds, so formula_hash can leave exactly those out
-                        # (a formula may read the same link, for example `customer`, as `customer.currency` does).
+                        # The currency source lists only the reads it adds, so formula_hash can leave exactly those out.
                         if 'reads' in money:
                             money['reads'] = [read for read in money['reads'] if read not in item['reads']]
                             item['reads'] += money['reads']
@@ -839,10 +835,8 @@ def compile_plan(registry, root, *, force=False):
 
 
 def money_source(field, context, label):
-    """Where a calculated Currency field finds the currency it rounds to: {'code'}, {'setting'} (a host input), or
-    {'expression', 'reads'} reading a field of the row or of a linked record. The reads join the item's reads, so a
-    change of currency recalculates the amount; compile_plan keeps only those the formula does not read already, and
-    formula_hash leaves them out."""
+    """Where a calculated Currency field finds its currency: {'code'}, {'setting'} (a host input) or
+    {'expression', 'reads'}. The reads join the item's, so a currency change recalculates the amount."""
     source = field.currency_source()
     if source is None:
         return None
@@ -889,11 +883,8 @@ def template_reads(field):
 def derive_split(plan, derives):
     """Split a finite plan around derive(): (a plan of what runs before it, {formula: the derived name it reads}).
 
-    The plan before derive() holds the formulas and the suggestions (initial=) that read nothing derive() sets,
-    directly or through another entry, with the locks of those suggestions. The map names the formulas that
-    do, which derive() may not read. A field whose only link to a derived value is its own applies_when or
-    initial is not in it: derive() reads the caller's value, and the rule applies after it. Keys are "field" or
-    "table.field"; a derived name may also be "table", a derived Table (docs/model-engine.md#derived-values)."""
+    The first plan holds what reads nothing derive() sets, directly or indirectly; the map names the formulas
+    that do, which derive() may not read. Keys are "field" or "table.field" (docs/guides/derived-values.md)."""
     def keys(field):
         path = list(field['path'])
         for scope, table, name in field['reads']:
@@ -1040,13 +1031,10 @@ def default_rounding(kind):
 def formula_hash(plan):
     """Hash of only what decides calculated results: the formulas and the fields they read or write.
 
-    Saved documents record this hash, so unrelated model edits (a new text field, a changed
-    default or label) do not force every saved document to be recalculated. Initial suggestions
-    and required or locked rules never change a saved result, so they are left out; applies_when
-    can clear a value calculations read, so it counts.
+    Saved documents record it, so unrelated model edits do not force a recalculation. Initials and
+    required or locked rules never change a saved result, so they are left out; applies_when counts.
     """
-    # Currency fields hash as they did before amounts were stored at 6 places and rounded to their own currency:
-    # the currency table is site data, not a formula, so saved documents keep their recorded hash.
+    # Currency fields hash with scale 2 and no currency: the currency table is site data, so saved hashes stay valid.
     deciding = [legacy_money(field) for field in plan['fields'] if field.get('kind') in (None, 'applies_when')]
     used = {(tuple(field['path']), field['field']) for field in deciding}
     for field in deciding:
@@ -1064,7 +1052,7 @@ def formula_hash(plan):
             if (tuple(table['path']), name) in used:
                 fields[address(tuple(table['path']), name)] = {key: 2 if key == 'scale' and meta['kind'] == 'currency' else meta[key] for key in keys}
     body = {key: plan[key] for key in ('plan_version', 'language', 'numeric_profile', 'expression_version', 'compiler_version')}
-    # A field's rounding counts only when it differs from its type default, so plans that predate it keep their hash.
+    # Rounding counts only when it differs from the type default, so existing hashes stay valid.
     formulas = [{key: value for key, value in field.items() if key != 'rounding' or value not in (None, default_rounding(field['target_type']))}
                 for field in deciding]
     body.update(formulas=formulas, fields=fields)
@@ -1608,11 +1596,9 @@ class Document:
     def _settle(self, changed, fresh, touched=frozenset(), arm=frozenset()):
         """Visit the global order once; evaluate a node only if an input changed.
 
-        An initial is armed when its row is new or an input it reads changed through a write: a value the
-        host set, a row added or removed, or an initial written, and what follows from those. A result that
-        is new, or moved only by a host input (a lookup, today()), does not arm it. A field touched in the
-        last write disarms it. An armed initial writes its first ready result unless the field is locked.
-        applies_when clears its field.
+        An initial is armed when its row is new or an input changed through a write; host inputs alone (a
+        lookup, today()) do not arm it, and a field touched in the last write disarms it. An armed initial
+        writes its first ready result unless the field is locked. applies_when clears its field.
         """
         budget = Budget(self.budget_limit)
         changed, updated, evaluated, skipped = set(changed), set(), 0, 0
@@ -1634,7 +1620,7 @@ class Document:
             outcome = evaluate(field['expression'], scope, budget)
             places = None
             if field.get('target_type') == 'currency' and kind in (None, 'initial') and outcome.state == 'ready' and outcome.value is not None:
-                # A Currency target without a currency source has 2 places, as before amounts were stored at 6.
+                # A Currency target without a currency source has 2 places.
                 places = self.money_places(field.get('currency') or {}, scope, budget)
                 if isinstance(places, Result):
                     outcome, places = places, None
@@ -1678,10 +1664,9 @@ class Document:
     def batch(self, run):
         """Run commands as one batch; the document settles once at the end.
 
-        Every command checks its input before it changes anything, so a refused command
-        leaves the document as it was. If `run` raises after some commands ran, those
-        commands are kept and settled, and the error is raised again. If settling itself
-        fails (an engine limit), the document is broken and refuses further commands.
+        A refused command leaves the document as it was. If `run` raises midway, the commands that ran are kept
+        and settled, and the error is raised again. If settling fails (an engine limit), the document refuses
+        further commands.
         """
         self._usable()
         if self._batch is not None:
@@ -1914,10 +1899,8 @@ class Document:
     def rule_states(self, handle):
         """{field: {applies, required, locked, visible}} for fields of this row that declare rules.
 
-        Undecided rules (pending, error or null) fail closed: the field applies, is required and is locked.
-        visible is whether the field shows: it applies and its visible_when is not false (undecided shows it).
-        A saved row's lock is decided on the row as loaded, so one write cannot unlock and change a field;
-        a new row has no saved state and nothing on it is locked.
+        Undecided rules fail closed: the field applies, is required and is locked. A saved row's lock is decided
+        on the row as loaded, so one write cannot unlock and change a field; nothing on a new row is locked.
         """
         row = self._row(handle)
         states = {}

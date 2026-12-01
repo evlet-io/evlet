@@ -1,6 +1,5 @@
-// The API client the screens use: the framework client plus the routes the screens need and a
-// cell per record holding its last detail, so the availability keys of a detail (_moves,
-// _actions, _locked, _effects) are at hand next to the record store.
+// The screens' API client: the framework client, the screen routes, and a cell per record with its last detail
+// (_moves, _actions, _locked, _effects).
 
 import { ApiClient, type ApiResponse, type ClientOptions, type Page, type RecordData, type RequestOptions, type Session } from '../api';
 import type { Cell } from '../reactive';
@@ -8,7 +7,7 @@ import { CellCache } from '../cache';
 import { isRecordId } from '../ids';
 import type { NodeChanges } from '../model/unsaved';
 
-// A record id in a path: the 13-character text id (any case, as ids.ts reads it), or a decimal id from an older link.
+// A record id in a path: the 13-character text id (any case), or a decimal id.
 const ID = '(?:[0-7IiLlOo][0-9A-HJKMNP-TV-Za-hjkmnp-tv-zIiLlOo]{12}|[1-9][0-9]{0,11})';
 const DETAIL = new RegExp(`^/api/([A-Za-z][A-Za-z0-9_]*)/(${ID})(?:/(?:moves/[^/]+|actions/[^/]+))?$`);
 const READ = new RegExp(`^/api/[A-Za-z][A-Za-z0-9_]*/${ID}$`);
@@ -25,8 +24,7 @@ export class AppClient extends ApiClient {
   private readonly details = new CellCache<RecordData | null>(null);
   private generation = 0;
   private sequence = 0;
-  // The ticket of the newest reply applied to each detail cell: an older reply never replaces a newer one,
-  // and a later request that fails or is aborted does not hold back an earlier one that succeeded.
+  // The newest reply applied to each detail cell, so an older reply never replaces a newer one.
   private readonly applied = new WeakMap<Cell<RecordData | null>, number>();
   private readonly listeners = new Set<(model: string, id: string, data: RecordData | null) => void>();
   private readonly inflight = new Map<string, Promise<ApiResponse<RecordData>>>();
@@ -102,8 +100,8 @@ export class AppClient extends ApiClient {
   }
 
   /**
-   * Declared model-level measures (Phase 9), following the list's filters and search text. `currencies` names the
-   * currency of each money result whose records share one (docs/measures.md); counts never have one.
+   * Declared model-level measures, following the list's filters and search. `currencies` names the code of each
+   * money result whose records share one (docs/guides/measures.md).
    */
   async measures(model: string, filters?: Record<string, unknown> | unknown[], q?: string): Promise<MeasureValues> {
     const data = (await this.request<{ measures: Record<string, unknown>; currencies?: Record<string, string> }>('GET', `/api/${model}/measures`,
@@ -111,13 +109,13 @@ export class AppClient extends ApiClient {
     return { values: data.measures, currencies: data.currencies ?? {} };
   }
 
-  /** Declared per-record measures (Phase 9), with the currency of each money result as for measures(). */
+  /** Declared per-record measures, with currencies as for measures(). */
   async recordMeasures(model: string, id: string): Promise<MeasureValues> {
     const data = (await this.request<{ measures: Record<string, unknown>; currencies?: Record<string, string> }>('GET', `/api/${model}/${id}/measures`)).data;
     return { values: data.measures, currencies: data.currencies ?? {} };
   }
 
-  /** An ad hoc aggregate (Phase 9): measures as `name:function:field`, grouped by fields. */
+  /** An ad hoc aggregate: measures as `name:function:field`, grouped by fields. */
   async aggregate(model: string, measures: string[], groupBy: string[] = [], filters?: Record<string, unknown> | unknown[], q?: string) {
     return (await this.request<{ group_by: string[]; measures: string[]; items: Array<Record<string, unknown>>; currencies?: Record<string, string> }>('GET', `/api/${model}/aggregate`, { query: {
       measures: measures.join(','), group_by: groupBy.length ? groupBy.join(',') : undefined,
@@ -132,7 +130,7 @@ export class AppClient extends ApiClient {
     } })).data;
   }
 
-  /** One page of a relation (Phase 10): records of another model that link to this one. */
+  /** One page of a relation: records of another model that link to this one. */
   async related(model: string, id: string, relation: string, page: { limit?: number; offset?: number } = {}) {
     if (!NAME.test(relation)) throw new Error(`Unknown relation ${relation}`);
     return (await this.request<Page<RecordData>>('GET', `/api/${model}/${id}/related/${relation}`, { query: page })).data;
@@ -143,7 +141,7 @@ export class AppClient extends ApiClient {
     return (await this.request<{ counts: Record<string, number> }>('GET', `/api/${model}/${id}/related`)).data.counts;
   }
 
-  /** One page of the record's activity, newest first (docs/activity.md), with the names of its actors and assignees. */
+  /** One page of the record's activity, newest first (docs/guides/activity.md), with the names of its actors and assignees. */
   async activity(model: string, id: string, page: { limit?: number; offset?: number } = {}) {
     return (await this.request<ActivityPage>('GET', `/api/${model}/${id}/activity`, { query: page })).data;
   }
@@ -153,7 +151,7 @@ export class AppClient extends ApiClient {
     return (await this.request<ActivityEntry>('POST', `/api/${model}/${id}/activity`, { body: { kind: 'note', text } })).data;
   }
 
-  /** Add a note written with the rich text composer: sanitised HTML, mentions kept (docs/activity.md). */
+  /** Add a note written with the rich text composer: sanitised HTML, mentions kept (docs/guides/activity.md). */
   async addRichNote(model: string, id: string, html: string) {
     return (await this.request<ActivityEntry>('POST', `/api/${model}/${id}/activity`, { body: { kind: 'note', html } })).data;
   }
@@ -201,8 +199,7 @@ export class AppClient extends ApiClient {
     return (await this.request<{ values: Record<string, unknown> }>('GET', `/api/${model}/remembered`, { signal })).data.values;
   }
 
-  /** CSV import (Meta.importable): what a CSV can fill, then a dry run (check) or the import. A file the server
-   * read answers with its errors and error CSV; nothing is created while any record fails (all or nothing). */
+  /** CSV import (Meta.importable): the columns, then a dry run or the import. All or nothing. */
   async importInfo(model: string) {
     if (!NAME.test(model)) throw new Error('Unknown model');
     return (await this.request<ImportInfo>('GET', `/api/${model}/import`)).data;
@@ -233,7 +230,7 @@ export class AppClient extends ApiClient {
     await this.request('DELETE', `/api/${model}/${id}/attachments/${file}`);
   }
 
-  // ---------- unsaved changes (docs/ui.md, Unsaved changes) ----------
+  // ---------- unsaved changes (docs/concepts/generated-ui.md, Unsaved changes) ----------
 
   /** The person's limits, how many entries they have, and whether they keep unsaved changes. */
   async unsavedInfo() { return (await this.request<UnsavedInfo>('GET', '/api/_unsaved')).data; }
@@ -285,7 +282,7 @@ export interface ImportResult { dry_run: boolean; records: number; rows: number;
   errors: Array<{ line: number; column: string | null; message: string }>; error_csv: string | null }
 export interface ImportBody { csv: string; mapping: Record<string, string>; key?: string | null; save_mapping?: boolean; all_or_nothing?: boolean }
 
-/** An activity entry (docs/activity.md). `actor` is a user id, or null for the engine; `partial` marks an entry
+/** An activity entry (docs/guides/activity.md). `actor` is a user id, or null for the engine; `partial` marks an entry
  * the caller sees only in part; `done` is set on follow ups (the completing entry's id, or null). */
 /** `via` names the AI assistant a person's write came through; `actor` stays the person. */
 export interface ActivityEntry { id: number; kind: string; actor: number | null; at: string; data: Record<string, any>; partial?: true; done?: number | null; via?: string }

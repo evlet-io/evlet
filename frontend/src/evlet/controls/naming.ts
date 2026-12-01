@@ -1,6 +1,5 @@
-// Naming: the series list is a draft behind the change bar; counters are instance data and save at
-// once with a reason. Conditions and formats are checked by the server, through Try it, so the page
-// and the create path share one parser.
+// Naming: the series list is a draft; counters save at once with a reason. Try it checks on the server, so the
+// page and the create path share one parser.
 
 import { html, when } from '../dom';
 import { ValidationError } from '../api';

@@ -18,12 +18,11 @@ export interface FieldSchema {
   /** remember=True: a new record suggests the person's last saved value (GET /api/<model>/remembered). */
   remember?: boolean;
   help_text?: string;
-  /** The fields help_text names, as "per {uom}" names uom ({parent.currency}: a field of the record that owns a
-   * Table row). The browser fills them in as the values change; a Table row shows such help as subtext. */
+  /** The fields help_text names, as "per {uom}" names uom; filled in as the values change. */
   help_fields?: string[];
   /** Text behind a ? icon at the right end of the input. */
   tooltip?: string;
-  /** The model script's methods for this field (docs/model-scripts.md). */
+  /** The model script's methods for this field (docs/guides/model-scripts.md). */
   script?: { on_change?: string; tooltip?: string; look?: string; control?: string };
   /** A fixed look for the value. */
   look?: Look;
@@ -90,7 +89,7 @@ export interface ChildSchema { name: string; model: string; label: string; link:
 export const isSectionRow = (item: Record<string, unknown>) => typeof item.section === 'string' && Object.keys(item).every(key => key === 'id' || key === 'section' || key === '_key');
 export interface ActionSchema { name: string; label: string; arguments?: Array<{ name: string; type: string; required: boolean; default?: unknown }> }
 
-/** A State (docs/states-actions.md): its steps in order and the rules between them, keyed for the move route. */
+/** A State (docs/guides/states-and-moves.md): its steps in order and the rules between them, keyed for the move route. */
 export interface StateSchema {
   field: string;
   default?: string;
@@ -126,7 +125,7 @@ export interface ModelSchema {
   fields: FieldSchema[];
   list_fields: string[];
   search_fields?: string[];
-  /** Form sections. collapsible and collapsed come from evlet.Section or a Controls layout (absent from older servers). */
+  /** Form sections. collapsible and collapsed come from evlet.Section or a Controls layout. */
   layout?: Array<{ label: string; fields: string[]; wide?: string[]; collapsible?: boolean; collapsed?: boolean | 'empty';
     /** rows: across then down; columns: down the left column, then the right. */ flow?: 'rows' | 'columns';
     /** evlet.Main: a group of the record page's main zone, which never collapses. */ main?: boolean;
@@ -144,8 +143,7 @@ export interface ModelSchema {
   board?: string;
   /** Meta.autosave: false keeps the "Discard your changes?" prompt instead of keeping unsaved changes. */
   autosave?: boolean;
-  /** Fields and Tables declared derived=True: what the server's derive() fills ("field", "table" or "table.field"). The form previews them on the
-   * server when the person pauses. Absent when the model derives nothing. */
+  /** What the server's derive() fills ("field", "table" or "table.field"); previewed when the person pauses. */
   derives?: string[];
   /** Meta.summary: false leaves the record page's summary strip out. Absent means shown when it has values. */
   summary?: boolean;
@@ -161,8 +159,8 @@ export interface ModelSchema {
   /** What a record opened in a list's side panel leaves out, by kind: panel=False flags, Meta.panel or the Controls
    * toggles. order is the order Meta.panel names tabs and blocks in. Absent means the panel shows everything. */
   panel?: PanelSchema;
-  /** Every block of the record page in drawing order (Meta.layout). Absent from older servers: the first section is the
-   * main zone, the other sections follow, and every Table joins the main zone. */
+  /** Every block of the record page in drawing order (Meta.layout). Absent: the first section is the main
+   * zone, the other sections follow, and every Table joins the main zone. */
   record_layout?: RecordLayout;
   /** The model script (Meta.script): its address and the method run when a record opens. */
   script?: { url: string; on_open?: string };
@@ -193,8 +191,8 @@ export interface ModelSchema {
  * `{"$expr": "ref", "args": ["field"]}` for that field of the record. */
 export type LayoutCondition = [string, string, unknown];
 
-/** One block of a record layout, in drawing order, with its stable name (absent from older servers). Sections are
- * named by title; their fields are in the model's layout. A table that is not main is a TableSection. */
+/** One block of a record layout, in drawing order, with its stable name. Sections are named by title; their
+ * fields are in the model's layout. */
 export type LayoutBlock = { name?: string } & (
   | { kind: 'section'; label: string; main?: boolean }
   | { kind: 'table'; name: string; main?: boolean; collapsible?: boolean; collapsed?: boolean | 'empty' }
@@ -218,8 +216,8 @@ export interface AppSchema { version: number; ui_version: number; models: ModelS
   currency_display?: Record<string, CurrencyDisplay>;
   /** Decimal places of every currency code that does not have 2 (ISO 4217 with the site's changes); others have 2. */
   currency_decimals?: Record<string, number>;
-  /** Named sidebars (evlet.Workspace), with only what this role can open; docs/ui.md#workspaces. */ workspaces?: WorkspaceSchema[];
-  /** The IANA zone the server dates today() in (Instance.timezone, UTC by default). Absent from older servers. */
+  /** Named sidebars (evlet.Workspace), with only what this role can open; docs/guides/workspaces.md. */ workspaces?: WorkspaceSchema[];
+  /** The IANA zone the server dates today() in (Instance.timezone, UTC by default). */
   timezone?: string }
 
 /** A workspace: declared by an app, or the automatic one of an app that declares none. */
@@ -231,15 +229,13 @@ export interface WorkspaceSchema {
   app: string | null;
   /** custom: added on this site (Controls workspace overrides). */
   source: 'declared' | 'automatic' | 'custom';
-  /** Home, directly under the switcher above every section (Workspace(home=...)): kind 'home' opens the start
-   * page, any other kind its target. Absent from older servers. */
+  /** Home, under the switcher (Workspace(home=...)): kind 'home' opens the start page, any other its target. */
   home?: WorkspaceItem | null;
   groups: WorkspaceGroup[];
 }
 
-/** A parent of a workspace's sidebar; never empty. Its section is the bold title above it (NavSection), its colour one
- * of the tints (null: a stable one from its key). A link (`link`) is a parent that opens its one item. The colour,
- * section and link are absent from older servers. */
+/** A parent of a workspace's sidebar; never empty. `section` is the bold title above it, `color` a tint (null: one
+ * picked from its key), and `link` a parent that opens its one item. */
 export interface WorkspaceGroup { key: string; label: string; icon: string | null; color?: string | null;
   section?: { key: string; label: string } | null; link?: boolean; items: WorkspaceItem[] }
 
@@ -267,7 +263,7 @@ export interface ReportColumn { name: string; type: 'text' | 'integer' | 'decima
 export interface ReportSchema {
   name: string;
   label: string;
-  /** Shown on the report's Explorer card when the server sends one (none does yet). */
+  /** Shown on the report's Explorer card when sent. */
   description?: string;
   fields: Array<FieldSchema & { calculated?: boolean }>;
   autorun: boolean;
@@ -324,8 +320,7 @@ export const isCalculated = (field: FieldSchema) => field.compute !== null && fi
 /** A write a person may be offered on a model's screens. */
 export type Verb = 'create' | 'update' | 'delete';
 
-/** Whether screens offer this write on the model: never for Meta.api = "read", and only when the server's
- * permissions for the signed-in person grant it. The server always sends permissions, so absent means no.
- * Display only: the backend checks every write again. */
+/** Whether screens offer this write: never for Meta.api = "read", and only when the sent permissions grant it
+ * (absent means no). Display only: the backend checks every write. */
 export const can = (model: Pick<ModelSchema, 'api' | 'permissions'> | null | undefined, verb: Verb): boolean =>
   Boolean(model && model.api !== 'read' && model.permissions?.[verb] === true);

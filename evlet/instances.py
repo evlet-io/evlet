@@ -103,7 +103,7 @@ class AppDefinition:
     extensions: tuple = ()
 
     def __post_init__(self):
-        # Python pages were removed in 0.4. Older app scaffolds still pass views=() and that keeps working.
+        # Kept so app definitions that pass views=() still work.
         if tuple(self.views) or self.ui is not None:
             raise ValueError('Python pages (views and ui) were removed in Evlet 0.4: delete them from AppDefinition')
         for name in ('models', 'views', 'children', 'attachments', 'migrations', 'tasks', 'schedules', 'reports', 'apis', 'frontends', 'api_scopes', 'connectors', 'workspaces', 'extensions'):
@@ -202,8 +202,7 @@ def read_lock(path):
     return value
 
 
-# The project id: project.json at the project root, committed with the project, so a clone has the same id on
-# purpose (evlet project new-id gives a fork its own). evlet.cli.project writes it; this only reads it.
+# The project id lives in the committed project.json, so a clone shares it; evlet project new-id gives a fork its own.
 PROJECT_FILE = 'project.json'
 PROJECT_MODES = ('development', 'production')
 
@@ -231,8 +230,7 @@ def read_project(root):
 
 
 def instance_identity(path):
-    """{'id', 'name', 'created'} of the instance in instances/<name>, read from its database without writing,
-    or None when it has no database or no id yet (not installed, or not migrated since 0018_instance_id)."""
+    """{'id', 'name', 'created'} of the instance, read without writing, or None when it has no id yet."""
     database = Path(path) / 'data/database.sqlite3'
     if not database.is_file() or database.is_symlink():
         return None
@@ -242,8 +240,7 @@ def instance_identity(path):
 
 
 def check_identity(root, name):
-    """Refuse to serve a copy: when another instance of the project has the same id, the one whose id was made
-    for another folder is the copy (both, when neither folder holds its own id)."""
+    """Refuse to serve a copied instance: one whose id was made for another folder."""
     mine = instance_identity(Path(root) / 'instances' / name)
     if mine is None or mine['name'] == name:
         return
@@ -319,8 +316,7 @@ class _AppImports(MetaPathFinder):
         return spec
 
 
-# This finder retains no app paths. Loaded package specs identify its scope,
-# including helpers first imported from an action or a background task.
+# This finder keeps no app paths; loaded package specs define its scope.
 _runtime_imports = _AppImports()
 
 from threading import RLock
@@ -411,7 +407,7 @@ def migration_plan(definitions, database):
                 existing = [row[0] for row in connection.run(qb.select('evlet_migrations', 'name').order_by('position'))]
     if set(existing) - available.keys():
         raise ValueError('An installed app removed migration history')
-    # Interleaved releases of several apps retain the database's applied prefix.
+    # Interleaved releases of several apps keep the database's applied prefix.
     for name, definition in definitions:
         prefix = f'app{len(name)}_{name}__'
         declared = [prefix + item.name for item in definition.migrations]
@@ -433,8 +429,7 @@ def build_instance(config, path, packages, *, port=8000, database_path=None, sto
     database = Database(database_path, registry, migrations=migrations)
     routes = resolve_routes(definitions, config, read_routes(path), port=port, roots={package.name: package.source_root for package in pinned})
     secure = routes.primary is not None
-    # A public instance's cookies carry the __Host- prefix, so a sibling subdomain cannot set or shadow them.
-    # Browsers holding a session under the plain name from an earlier release sign in again once.
+    # __Host- cookies on a public instance, so a sibling subdomain cannot set or shadow them.
     auth = LocalAuth(database, origins=routes.origins(), realms=routes.realms(), secure_cookies=secure, allow_setup=development and not secure,
                      cookie_name='__Host-evlet_session' if secure else 'evlet_session',
                      trusted_proxies=config.trusted_proxies, security=config.security,
@@ -486,14 +481,14 @@ def build_instance(config, path, packages, *, port=8000, database_path=None, sto
     # The project endpoint's management channel: answers only once the endpoint has written control.key.
     from .manage import Manage
     project = path.parent.parent
-    app.manage = Manage(path / 'control.key', mode=lambda: (read_project(project) or {}).get('mode', 'development'),
+    app.manage = Manage(path / 'control.key', mode=lambda: (read_project(project) or {}).get('mode', 'production'),
                         lock=path / 'apps.lock')
     app.business.build_directory = path.parent.parent / '.evlet' / 'builds' / manifest['fingerprint']
     return app, tuple(schedules)
 
 
-# Interval schedules that flat apps declare in services/. Written only while an app is installed or reloaded, never at
-# startup: retired=1 marks one disabled because its declaration was removed, not by an operator.
+# Interval schedules flat apps declare in services/. Written on install or reload, never at startup.
+# retired=1: disabled because the declaration was removed, not by an operator.
 APP_SCHEDULES = TableDefinition('evlet_app_schedules', (
     Column('name', 'TEXT', primary=True), Column('app', 'TEXT', required=True),
     Column('retired', 'INTEGER', required=True, default=0),
@@ -545,8 +540,7 @@ def register_schedules(app, schedules):
         tx.connection.ensure_table(APP_SCHEDULES)
         for row in tx.connection.run(qb.select('evlet_app_schedules', 'name').where(retired=0)).all():
             if row['name'] not in app_names:
-                # Removed from the app: disabled and kept with its history. Only an active one is marked retired,
-                # so one an operator disabled stays disabled if the app declares it again.
+                # Removed from the app: disabled, history kept. Only an active one is marked retired.
                 tx.connection.run(qb.update('evlet_app_schedules', retired=1).where(
                     qb.eq('name', row['name']), qb.exists(qb.select('evlet_schedules', qb.value(1)).where(name=row['name'], enabled=1))))
                 tx.connection.run(qb.update('evlet_schedules', enabled=0).where(name=row['name']))

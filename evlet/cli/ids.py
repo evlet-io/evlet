@@ -5,10 +5,9 @@ from .project import child, instance_guard
 
 
 def check_instance(root, name):
-    """Problem lines for one instance (see evlet.identity.check_ids); nothing is written.
+    """Problem lines for one instance (see evlet.identity.check_ids); writes nothing.
 
-    The instance lock is shared, like a running server's, so the check may run while the instance serves.
-    It runs before `evlet migrate` too, so it reports the missing id guard instead of refusing to start.
+    Takes the shared instance lock, so it runs beside a live server, and before `evlet migrate` too.
     """
     from ..identity import check_ids
     path = child(root, 'instances', name)

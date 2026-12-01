@@ -75,11 +75,7 @@ function decimal(scale: (meta: FieldSchema) => number, money = false) {
 
 const scaleOf = (meta: FieldSchema, fallback: number) => typeof meta.scale === 'number' ? meta.scale : fallback;
 const fixedCode = (meta: FieldSchema) => typeof meta.currency === 'string' && /^[A-Z]{3}$/.test(meta.currency) ? meta.currency : null;
-/**
- * The decimal places of a Currency field's amounts: those of its currency code on this site (KWD 3, JPY 0),
- * or 2 when the field has no code. Never the schema scale, which is the storage scale (6). A field whose code
- * comes from the record is resolved first (fields.ts, currencyPlaces) and passed here with that code.
- */
+/** The decimal places of a Currency field's amounts: its code's (KWD 3), else 2. Never the schema (storage) scale. */
 export const moneyPlaces = (meta: FieldSchema) => { const code = fixedCode(meta); return code ? currencyDecimals(code) : 2; };
 /** The fixed currency code of a Currency field (AED unless the schema names one). */
 export const currencyOf = (meta: FieldSchema) => {
