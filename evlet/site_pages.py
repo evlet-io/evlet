@@ -180,11 +180,13 @@ def _segment(value):
     return text if SEGMENT.fullmatch(text) else None
 
 
-def render(business, read, collections, *, max_file_bytes):
+def render(business, read, collections, *, max_file_bytes, max_files=None, max_bytes=None):
     """Render every collection. Returns (files {path: bytes}, info [{name, model, records, pages, skipped}],
     model names read). read(path) gives a source file's bytes or None. Raises ValueError (or TemplateError)
-    when a collection cannot be rendered; a record whose page path would not be a valid file name is skipped."""
+    when a collection cannot be rendered, or as soon as the pages pass max_files or max_bytes (the site's limits); a
+    record whose page path would not be a valid file name is skipped."""
     files, info = {}, []
+    written = [0]
     cache = {}
 
     def source(path):
@@ -209,6 +211,9 @@ def render(business, read, collections, *, max_file_bytes):
         if path in files:
             raise ValueError(f'{what}: {path} is written twice')
         files[path] = content
+        written[0] += len(content)
+        if max_files is not None and len(files) > max_files or max_bytes is not None and written[0] > max_bytes:
+            raise ValueError(f'{what}: the pages pass the limits of this site ({max_files} files, {max_bytes} bytes)')
 
     for collection in collections:
         what = f'Collection {collection["name"]}'
