@@ -86,6 +86,7 @@ When the app is built, Evlet imports every module under `models/`, `reports/`,
 | `Frontend` and `ApiScope` objects | `frontends.py` | Browser entry points and the API a sub-host may call ([routing.md](routing.md)); a static frontend's `dist` is a folder in the app |
 | `Connector` objects | `connectors.py` | Connections set up in Controls → Connectors ([controls.md](controls.md#connectors-and-secrets)) |
 | `PrintDesign` classes | `prints.py` | Print designs ([printing.md](printing.md)) |
+| `Page` objects | `pages.py` | Pages drawn inside the desk's main area ([ui.md](ui.md#app-pages)) |
 
 A model's table name is its lowercased class name, and its app-qualified id is
 `notes.NotesItem`. To rename a class without changing either, set `storage_name = 'notesitem'`

@@ -220,7 +220,9 @@ export interface AppSchema { version: number; ui_version: number; models: ModelS
   currency_decimals?: Record<string, number>;
   /** Named sidebars (evlet.Workspace), with only what this role can open; docs/ui.md#workspaces. */ workspaces?: WorkspaceSchema[];
   /** The IANA zone the server dates today() in (Instance.timezone, UTC by default). Absent from older servers. */
-  timezone?: string }
+  timezone?: string;
+  /** App pages this role may open inside the desk (evlet.Page); docs/ui.md#app-pages. */
+  pages?: { key: string; title: string; icon: string | null; url: string }[] }
 
 /** A workspace: declared by an app, or the automatic one of an app that declares none. */
 export interface WorkspaceSchema {

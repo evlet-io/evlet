@@ -670,6 +670,14 @@ class Registry:
             raise ValueError(f'Unknown model: {value}')
         return model
 
+    def script_url(self, folder, path):
+        """Serve a .js file of an app folder beside the model scripts and return its address
+        (/assets/scripts/<hash>/<path>); app pages use it (evlet.workspaces.compile_pages)."""
+        from .ui.scripts import PREFIX, fingerprint
+        digest = fingerprint(folder)
+        self.script_roots[digest] = folder
+        return f'{PREFIX}{digest}/{path}'
+
     def ui_schema(self):
         from .ui.metadata import ui_schema
         from copy import deepcopy

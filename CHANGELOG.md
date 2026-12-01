@@ -25,6 +25,10 @@ first ([docs/api-stability.md](docs/api-stability.md)). The notes below say what
 
 ### Added
 
+- **App pages inside the desk.** `Page(name, script, title, icon=, roles=)` (in `pages.py`, or `AppDefinition(pages=...)`)
+  draws an app's own page in the desk's main area at `/app/_page/<app>.<name>[/<item>]`, with the sidebar, top bar and
+  breadcrumb around it. Its script gets a small frozen `page` object whose calls go through the desk's API client
+  ([docs/ui.md](docs/ui.md#app-pages)). The schema lists the pages a role may open under `pages`.
 - **Flat apps declare roles, frontends, API scopes, connectors and print designs.** `roles.py` holds
   `roles = {'pm': 'editor', 'client': 'portal'}`, `frontends.py` its `Frontend` and `ApiScope` objects, `connectors.py`
   its `Connector` objects and `prints.py` its `PrintDesign` classes, as an `AppDefinition` passes them

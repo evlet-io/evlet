@@ -17,6 +17,7 @@ import { closeDialogs, closePopover, DialogFooter, openModal } from '../ui/layer
 import { quickCreate } from './quick-create';
 import { AppClient } from './client';
 import { docsOn, goSettings, newPageState, settingsHref, type AppContext, type AppRouter } from './context';
+import { AppPage } from './app-page';
 import { DocsPage } from './docs';
 import { ExplorerPage, isExplorer } from './explorer';
 import { ListPage } from './list-page';
@@ -310,6 +311,8 @@ function page(ctx: AppContext): Child {
     case 'login': return html`<div class="page"></div>`;
     case 'docs': return docsOn(ctx.session) ? DocsPage(ctx) : unavailable(ctx);
     case 'topic': return docsOn(ctx.session) ? DocsPage(ctx, route.params.topic) : unavailable(ctx);
+    case 'page': return AppPage(ctx, route.params.page, null);
+    case 'pageItem': return AppPage(ctx, route.params.page, route.params.item);
     case 'list': return known(route.params.model) ? ListPage(ctx, route.params.model) : unavailable(ctx);
     case 'record': case 'view': return known(route.params.model) ? RecordPage(ctx, route.params.model, route.params.id) : unavailable(ctx);
     case 'create': {

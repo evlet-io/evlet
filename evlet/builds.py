@@ -15,9 +15,9 @@ from .models import Child, Model, Registry
 from .permissions import Policy, Rule
 
 VERSION = 1
-# roles.py, frontends.py, connectors.py and prints.py hold what an AppDefinition passes as roles=, frontends= and
+# roles.py, frontends.py, connectors.py, prints.py and pages.py hold what an AppDefinition passes as roles=, frontends= and
 # api_scopes=, connectors= and prints=, so a flat app reaches the same registrations without a hooks file.
-AREAS = ('models', 'reports', 'services', 'migrations', 'workspaces', 'roles', 'frontends', 'connectors', 'prints')
+AREAS = ('models', 'reports', 'services', 'migrations', 'workspaces', 'roles', 'frontends', 'connectors', 'prints', 'pages')
 
 
 def compiler_fingerprint():
@@ -74,7 +74,7 @@ def discover(package, modules=None):
     from .printing import PrintDesign
     from .routing import ApiScope, Frontend
     models, migrations, seen, reports, endpoints, tasks, schedules, workspaces, extensions = [], [], set(), [], [], [], [], [], []
-    roles, frontends, api_scopes, connectors, prints = {}, [], [], [], []
+    roles, frontends, api_scopes, connectors, prints, pages = {}, [], [], [], [], []
     collected_ids = set()
     for name in modules if modules is not None else module_names(package):
         module = import_module(name)
@@ -85,6 +85,11 @@ def discover(package, modules=None):
             if not isinstance(declared_roles, dict):
                 raise ValueError(f'{name}.roles must map new role ids to their base: editor, viewer or portal')
             roles.update(declared_roles)
+        if area == 'pages':
+            from .workspaces import Page
+            foreign = imported_names(package, module)
+            pages.extend(value for key, value in vars(module).items() if isinstance(value, Page) and key not in foreign
+                         and all(value is not other for other in pages))
         if area in ('frontends', 'connectors', 'prints'):
             foreign = imported_names(package, module)
             for key, value in vars(module).items():
@@ -150,7 +155,7 @@ def discover(package, modules=None):
             rules[role, model] = declarations[role]
     return AppDefinition(models=models, reports=reports, apis=endpoints, tasks=tasks, schedules=schedules, extensions=extensions,
                          permissions=rules, migrations=sorted(migrations, key=lambda migration: migration.name), workspaces=workspaces,
-                         roles=roles, frontends=frontends, api_scopes=api_scopes, connectors=connectors, prints=prints)
+                         roles=roles, frontends=frontends, api_scopes=api_scopes, connectors=connectors, prints=prints, pages=pages)
 
 
 def qualified(package, kind, value):

@@ -68,6 +68,7 @@ def dispatch(application, scope):
 # A record segment: new, a 13-character text id (any case), or a decimal id from an older link.
 RECORD = r'new|[0-9A-Za-z]{13}|[1-9][0-9]{0,11}'
 GENERATED = re.compile(rf'/app/([a-z][a-z0-9_]*)(?:/({RECORD})(/view)?)?')
+PAGE_PATH = re.compile(r'/app/_page/([a-z][a-z0-9_]*\.[a-z][a-z0-9_]*)(?:/[0-9A-Za-z_-]{1,64})?/?')
 MODEL_PATH = re.compile(rf'(?:/([a-z][a-z0-9_]*)(?:/({RECORD})(/view)?)?)?/?')
 
 
@@ -84,6 +85,10 @@ def _serves(application, frontend, base, rest):
         if base == '/' and (path == '/eva' or path.startswith('/eva/')) and application.business and application.business.eva is not None:
             return re.fullmatch(r'/eva(/tasks|/[1-9][0-9]{0,15})?', path) is not None
         if base == '/app':
+            # App pages (docs/ui.md#app-pages): /app/_page/<app>.<name> and /app/_page/<app>.<name>/<item>.
+            page = PAGE_PATH.fullmatch(path)
+            if page:
+                return bool(application.business) and page[1] in getattr(application.business, 'pages', {})
             match = GENERATED.fullmatch(path)
             return bool(match) and match[1] in application.registry.exposed and _record_segment(match[2])
         return path == '/'

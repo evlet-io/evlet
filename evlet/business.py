@@ -120,6 +120,8 @@ class Business:
         self.application = None
         # Set by Application: the route table, reports, API endpoints, workspaces, print designs and sign-in flow.
         self.routes = self.forms = self.workspaces = self.prints = self.oidc = None
+        # App pages drawn inside the desk: {"<app>.<name>": {title, icon, url, roles}} (evlet.workspaces.compile_pages).
+        self.pages = {}
         self.apis = ()
         self.jobs, self.events = jobs, events
         if jobs is not None: jobs.business = self
@@ -343,6 +345,17 @@ class Business:
             field['currency_source'] = source
         return field
 
+    def visible_pages(self, user):
+        """The app pages this person's role may open: desk roles only, narrowed by a page's roles (admin sees all)."""
+        from .auth import is_administrator
+        if user is None or not self.pages:
+            return []
+        roles = getattr(getattr(self, 'controls', None), 'roles', None) or {}
+        if (roles.get(user.role) or {}).get('realm', 'desk') != 'desk':
+            return []
+        return [{'key': key, 'title': page['title'], 'icon': page['icon'], 'url': page['url']} for key, page in self.pages.items()
+                if not page['roles'] or user.role in page['roles'] or user.role == 'admin' or is_administrator(user)]
+
     def schema(self, user):
         result = self.registry.ui_schema()
         if self.forms and self.forms.reports:
@@ -355,6 +368,9 @@ class Business:
         if self.prints is not None and self.prints.designs:
             from .printing import available
             result['printing'] = {'available': available()}
+        pages = self.visible_pages(user)
+        if pages:
+            result['pages'] = pages
         if self.events or self.jobs:
             result['capabilities'] = {'events': self.events is not None, 'jobs': self.jobs is not None}
         # How the currency codes an admin changed are shown (evlet.currencies); every other code keeps the default.
