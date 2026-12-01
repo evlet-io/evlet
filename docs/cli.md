@@ -223,8 +223,9 @@ lock, so run `evlet makemigration <app> --instance <instance>` and `evlet migrat
 another terminal while `evlet dev` keeps running; it starts the instance as soon as the migration
 changed the database, and a source fix reloads it as usual. While the instance runs normally,
 `migrate` still refuses with "Instance is in use": stop the server first.
-Under `evlet dev`, logged tracebacks name your own files under `apps/` rather than the
-build copies in `.evlet/builds/` the server imports. When an app fails to import while
+Under `evlet dev` and `evlet serve`, logged tracebacks, and CLI errors, name your own files under
+`apps/` rather than the build copies in `.evlet/builds/` the server imports; HTTP error responses
+carry no paths. When an app fails to import while
 building (`build`, `install`, `migrate`, `makemigration`), the error is one line,
 `apps/<app>/<file>.py:<line>: <Type>: <message>`; set `EVLET_DEBUG=1` for the full traceback
 with the same paths.
