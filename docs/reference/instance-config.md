@@ -45,7 +45,7 @@ security = Security(password_min=15, admin_two_step=True, two_step=False, admin_
 - `admin_two_step`: admins, the built-in Administrator too, must use two-step sign-in (on).
 - `two_step`: everyone else must use it too (off). Controls can turn it on or off.
 - `admin_sign_in`: the sign-in page opens with the username `admin` filled in (off).
-- `session_hours` 1 to 168 (12) and `lockout` 3 to 50 failed sign-ins (5).
+- `session_hours` 1 to 168 (12) and `lockout` 3 to 50 failed sign-ins (5) for one username before it is locked for 15 minutes.
 
 Admins always follow config.py. Controls can change the password minimum and two-step sign-in
 for everyone else in either direction, and can only shorten sessions and the lockout

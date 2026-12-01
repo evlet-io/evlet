@@ -4,6 +4,25 @@ Evlet is pre-1.0 and not production ready. From 0.3, a public name or argument t
 removed or changed keeps working with a `DeprecationWarning` for at least one minor release
 first ([API stability](docs/reference/api-stability.md)). The notes below say what to change.
 
+## Unreleased
+
+### Sign-in limits
+
+- **A username is locked, not a pair.** `Security.lockout` wrong passwords (5 by default, 3 to 50 as before) for one
+  username within 15 minutes, from any address, lock that username for 15 minutes from the last failure. Other
+  people, the instance and the project are not affected. The right password is refused until the lock ends. This
+  replaces the limit per username and network.
+- **A network that keeps failing is blocked.** 30 failed sign-ins from one client network (an IPv4 address or an
+  IPv6 /64) within 15 minutes, across any usernames, block it from signing in for one hour. Successful sign-ins never
+  count. This replaces the limit of 100 attempts per network.
+- **The account-wide slow-down is gone**: no more one attempt every 10 seconds from new networks after 50 failures,
+  and no remembered networks. `evlet.auth` no longer has `ACCOUNT_FAILURES`, `ACCOUNT_SPACING` or `KNOWN_SECONDS`;
+  `NETWORK_FAILURES` is now 30, with new `USER_LOCK` and `NETWORK_BLOCK`.
+- **`evlet unblock <instance>`** clears every lock and block at once (every row of `evlet_login_limits`, which also
+  holds two-step code, single sign-on and assistant counters), prints how many it cleared and writes an audit entry
+  as `cli`. Every process sees it at once. Python code calls `evlet.auth.unblock_sign_ins(database, actor)`.
+- Upgrading needs nothing. Rows kept under the old keys no longer apply and expire on their own; `evlet unblock` clears them at once.
+
 ## 0.4.23 (01-12-2026)
 
 ### Upgrading to 0.4.23
