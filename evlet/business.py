@@ -19,7 +19,7 @@ from .audit import actor_id, detail as audit_detail
 from .auth import ADMINISTRATOR, AccessError, allow, has_role, page_query
 from .identity import RecordId, checked as item_id, path_id
 from .naming import drop_echoes
-from .database import ROW_LIMIT, Session, using
+from .database import ROW_LIMIT, Session, page_total, using
 from .fields import Link, size_text
 from .ui.metadata import view_for
 from .models import ChildTable, ValidationError, identifier
@@ -1700,7 +1700,10 @@ class Business:
                 from .statemanager import awaiting
                 where.append(qb.in_('id', awaiting(Context(self, tx, user, readonly=True), model) or [0]))
             rows = connection.run(qb.select(table).where(*where).order_by(*ordering).limit(limit).offset(offset)).all()
-            total = connection.run(qb.select(table, qb.count()).where(*where)).value()
+            # A short page is its own total, so a search with few matches scans the table once.
+            total = page_total(limit, offset, len(rows))
+            if total is None:
+                total = connection.run(qb.select(table, qb.count()).where(*where)).value()
             # One visibility check per Link target for the page, not per row.
             items = self.policy.serialize_many(tx, user, [model._from_row(row) for row in rows])
         return 200, {'items': items, 'total': total, 'limit': limit, 'offset': offset}, []
