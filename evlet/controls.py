@@ -398,7 +398,10 @@ class Controls:
                     qb.select('evlet_hosts_version', 'version').where(id=1), 'hosts')).where(id=1)).one()
                 return (row[0], row[1]) if row is not None else (None, None)
             except OperationalError:
-                self._hosts_version = False
+                # Only a database before 0019_hosts stops asking; a passing error (locked, I/O) asks again next time.
+                self._hosts_version = connection.table_exists('evlet_hosts_version')
+                if self._hosts_version:
+                    raise
         return connection.run(qb.select('evlet_config', 'version').where(id=1)).value(), None
 
     def apply(self, version, roles, stored, fields=()):

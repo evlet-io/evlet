@@ -241,3 +241,13 @@ def test_apps_instances_and_builds(project):
     built = core.build(project, confirm=lambda question: asked.append(question) or True)
     assert asked == ['Trust and build these local applications: notes, sales?']
     assert built.messages == ('Built generation: ' + built.value['fingerprint'],)
+
+
+def test_instance_delete_refuses_an_instance_in_use(project):
+    from evlet.cli.project import instance_guard
+    path = project / 'instances' / 'acme'
+    with instance_guard(path, serving=True):  # as a running server holds it
+        with pytest.raises(ValueError, match='in use'):
+            core.instance_delete(project, 'acme', yes=True)
+    assert (path / 'config.py').is_file()
+    assert core.instance_delete(project, 'acme', yes=True).ok and not path.exists()

@@ -83,7 +83,8 @@ levels. For MCP clients:
 | Delete, a move into a final step | Approved in Evlet |
 
 A business service declared with `method='GET'` reads (its context is read only), so `call_service` runs it
-without asking, as it runs the other read tools.
+without asking, as it runs the other read tools. The read-only context refuses record writes; a service with any other
+effect (files, network, processes, another transaction) must be declared `POST` so that it asks.
 
 The project endpoint's tools ([project-endpoint.md](project-endpoint.md#approvals)) are services with two more
 hooks, set by the framework, not by `@api`: one leaves a service out of `list_services` and answers a call with 403

@@ -258,17 +258,20 @@ class CaddySync:
             self.stopping.wait(self.poll)
 
     def collect(self):
-        """{name: (port, hosts)}: a running instance is asked; one that restarts keeps its last list; a stopped one
-        has none, so Caddy stops routing to it."""
-        for name, child in list(self.supervisor.children.items()):
+        """{name: (port, hosts)}: a running instance is asked; one that restarts keeps its last list, less the hosts a
+        running instance now serves (a host that moved); a stopped one has none, so Caddy stops routing to it."""
+        children, fresh = self.supervisor.children, set()
+        for name, child in list(children.items()):
             if not child.wanted:
                 self.known.pop(name, None)
             elif child.state == 'running':
                 hosts = served_hosts(self.supervisor.root, name, child.port)
                 if hosts is not None:
                     self.known[name] = hosts
-        return {name: (self.supervisor.children[name].port, hosts) for name, hosts in self.known.items()
-                if name in self.supervisor.children}
+                    fresh.add(name)
+        claimed = {item['host'] for name in fresh for item in self.known[name]}
+        return {name: (children[name].port, hosts if name in fresh else [item for item in hosts if item['host'] not in claimed])
+                for name, hosts in self.known.items() if name in children}
 
     def tick(self):
         route, policy = objects(self.project_id, self.collect())

@@ -37,7 +37,7 @@ from .oplog import CURRENT, Project, Running, begin, end, now, operations
 
 TIERS = {}
 # Tools that always ask for the owner's approval in production; instance_delete and backup_restore in both modes.
-ALWAYS_ASK = frozenset(('app_install', 'app_update', 'evlet_upgrade', 'backup_restore', 'instance_delete'))
+ALWAYS_ASK = frozenset(('app_install', 'app_update_plan', 'app_update', 'evlet_upgrade_plan', 'evlet_upgrade', 'backup_restore', 'instance_delete'))
 ASK_IN_DEVELOPMENT = frozenset(('backup_restore', 'instance_delete'))
 PRODUCTION_REFUSAL = 'Not available in production'
 DELETE_WARNING = ('Deleting {instance} stops it and moves its folder, with its database, files and secret.key, to '
@@ -334,10 +334,11 @@ def endpoints(runtime):
                               lambda out: core.backup_restore(runtime.root, instance, str(source), yes=True, out=out),
                               pause=(instance,))
 
-    @tool('operate', 'GET')
+    @tool('operate')
     def app_update_plan(context, instance: str, app: str, ref: str):
         """What updating an installed app to ref (a tag, branch or commit of its Git source) would do: the new commits
-        and the migration plan. Writes nothing but the app's fetched Git objects. Returns an operation to follow."""
+        and the migration plan. It fetches and builds the app at ref (running its code), so it asks like app_update;
+        the instance's data is not changed. Returns an operation to follow."""
         runtime.instance(instance)
         return runtime.launch(context, 'app_update_plan', instance, {'instance': instance, 'app': app, 'ref': ref},
                               lambda out: core.app_update_plan(runtime.root, instance, app, ref, trust=True, out=out))
@@ -381,10 +382,10 @@ def endpoints(runtime):
         return core.upgrade_evlet(runtime.root, names[0], to=to or None, yes=not plan, confirm=(lambda question: False) if plan else None,
                                   all_instances=True, supervised=True, out=out)
 
-    @tool('operate', 'GET')
+    @tool('operate')
     def evlet_upgrade_plan(context, to: str = ''):
         """Stage a newer Evlet (to: a version; default the newest of this minor) and show each instance's migration
-        plan for it. Nothing is changed. Returns an operation to follow."""
+        plan for it. It downloads and stages packages, so it asks; no instance is changed. Returns an operation to follow."""
         return runtime.launch(context, 'evlet_upgrade_plan', '', {'to': to}, lambda out: upgrade(True, to, out))
 
     @tool('operate')
@@ -643,9 +644,11 @@ def endpoints(runtime):
 
 
 def production(root):
-    """Whether project.json says production, read on every call."""
+    """Whether project.json says production, read on every call. A missing project.json counts as production: every
+    evlet command writes it first, so a missing one was removed, and that must not unlock the develop tools."""
     from ..instances import read_project
-    return (read_project(root) or {}).get('mode') == 'production'
+    record = read_project(root)
+    return record is None or record['mode'] == 'production'
 
 
 def develop_refusal(root):
@@ -682,7 +685,7 @@ def allowed(root, source):
             validate_url(source)
         except ValueError as exc:
             raise ValidationError({'source': str(exc)}) from None
-    if record.get('mode') != 'production':
+    if not production(root):
         if not is_url:
             try:
                 valid_name(source)

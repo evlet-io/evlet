@@ -337,6 +337,19 @@ def test_a_failed_app_update_brings_back_the_old_commit_and_the_backup(from_git)
     assert oplog.operations(root)[0]['result'] == 'failed'
 
 
+
+def test_a_failed_rollback_still_starts_the_instance_and_raises(from_git, monkeypatch):
+    root, _ = from_git
+    events = []
+
+    def broken(*args, **options):
+        raise ValueError('the disk is full')
+    monkeypatch.setattr(core, 'backup_restore', broken)
+    with pytest.raises(ValueError, match='the disk is full'):
+        core.app_update(root, 'acme', 'notes', 'v2', trust=True, stop=lambda: events.append('stop'),
+                        start=lambda: events.append('start'), healthy=lambda: False)
+    assert events == ['stop', 'start', 'stop', 'start']
+
 def test_app_update_refuses_what_it_cannot_update(from_git):
     root, _ = from_git
     with pytest.raises(ValueError, match='Name a tag'):
@@ -397,3 +410,16 @@ def test_mcp_clients_reach_the_operate_tools_as_the_owner(project):
     runtime.wait()
     found = oplog.operation(project, started['operation'])
     assert found['origin'] == 'mcp' and found['result'] == 'ok' and found['kind'] == 'backup_create'
+
+
+def test_a_child_that_cannot_start_is_tried_again_and_the_watcher_lives_on(project):
+    from evlet.cli.channel import token
+    from evlet.cli.supervisor import Supervisor
+    supervisor = Supervisor(project, {'acme': free_port()}, development=False, python=str(project / 'missing-python'),
+                            backoff=(0,))
+    acme = supervisor.child('acme')
+    acme.wanted, acme.next_start = True, 0.0
+    supervisor._check(acme)  # the watcher's step: the spawn fails (no such program) and must not raise
+    assert acme.state == 'restarting' and acme.next_start is not None and 'could not start' in acme.lines[-1]
+    assert not [path for path in (project / '.evlet/control').iterdir() if path.name.endswith('.tmp')]
+    assert token(project, 'acme') == token(project, 'acme')  # the token written before the spawn is kept

@@ -14,7 +14,7 @@ from pathlib import Path
 import time
 
 from .oplog import logged
-from .project import child
+from .project import child, instance_guard
 
 
 @dataclass(frozen=True)
@@ -383,9 +383,9 @@ def instance_delete(root, name, *, yes=False, confirm=None, out=None):
     target = root / '.evlet' / 'deleted' / f'{name}-{time.strftime("%Y%m%d-%H%M%S")}'
     target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     before = lock_state(root, name)
-    shutil.move(str(path), str(target))
-    for token in (root / '.evlet' / 'control' / f'{name}.token',):
-        token.unlink(missing_ok=True)
+    with instance_guard(path):  # refuses while a server or another command uses the instance
+        shutil.move(str(path), str(target))
+    (root / '.evlet' / 'control' / f'{name}.token').unlink(missing_ok=True)
     log.step('delete')
     log(f'Instance {name} deleted; its folder is in {target}')
     return log.outcome(before=before, value=target)
@@ -535,13 +535,15 @@ def app_update(root, instance, app, ref, *, trust=False, confirm=None, stop=None
         log.step('health')
     except Exception as exc:
         log(f'The update failed: {exc}. Restoring {app} {current[:12]} and the backup {saved}.')
-        if stop is not None:
-            stop()
-        _git(path, 'checkout', '--quiet', '--detach', current)
-        backup_restore(root, instance, saved, yes=True, out=log)
-        value['restored'] = True
-        if start is not None:
-            start()
+        try:
+            if stop is not None:
+                stop()
+            _git(path, 'checkout', '--quiet', '--detach', current)
+            backup_restore(root, instance, saved, yes=True, out=log)
+            value['restored'] = True
+        finally:
+            if start is not None:
+                start()  # whatever the rollback reached, the instance runs again
         return log.outcome(False, backup=saved, before=before, after=lock_state(root, instance), value=value)
     log(f'{app} in {instance} runs {ref} ({target[:12]}).')
     return log.outcome(backup=saved, before=before, after=lock_state(root, instance), value=value)
