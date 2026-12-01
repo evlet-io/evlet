@@ -115,8 +115,6 @@
 /* Information callouts take the system accent. */
 .ev-controls .ctl-callout.info{background:var(--accent-soft)}
 
-/* Mono for ids, keys, hosts and releases. */
-.ctl-mono{font-family:var(--mono);font-size:12px}
 .ctl-tag.ov{background:var(--t-violet-bg);color:var(--t-violet)}
 .ctl-tag.app{background:var(--t-blue-bg);color:var(--t-blue)}
 .ctl-tag.def{background:var(--t-slate-bg);color:var(--t-slate)}

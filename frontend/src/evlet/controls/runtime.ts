@@ -6,7 +6,7 @@ import { html } from '../dom';
 import { cell, onCleanup } from '../reactive';
 import { Button, EmptyState, Icon, StatusPill } from '../ui/base';
 import { copyText, toast } from '../ui/layers';
-import { Callout, Head, plural, stamp, type ControlsContext } from './app';
+import { Callout, copyButton, Head, plural, stamp, type ControlsContext } from './app';
 import type { SystemInfo } from './client';
 import { message } from '../ui/settings-helpers';
 import { size } from './sites';
@@ -23,14 +23,11 @@ function useSystem(ctx: ControlsContext) {
   return { info, failed, load };
 }
 
-const copyButton = (value: string, what: string) => html`<button type="button" class="icon-btn" aria-label=${`Copy ${what}`}
-  on:click=${() => void copyText(value, what)}>${Icon('copy', { size: 'sm' })}</button>`;
-
 /** A shell command with a copy button. */
 export const Shell = (command: string) => html`<div class="ctl-line"><pre class="ctl-pre grow"><code>${command}</code></pre>${copyButton(command, 'the command')}</div>`;
 
 const uptime = (started: number) => {
-  const minutes = Math.max(0, Math.floor(Date.now() / 1000 - started) / 60 | 0);
+  const minutes = Math.max(0, Math.floor((Date.now() / 1000 - started) / 60));
   const days = Math.floor(minutes / 1440), hours = Math.floor(minutes % 1440 / 60);
   return days ? `${days} d ${hours} h` : `${hours} h ${String(minutes % 60).padStart(2, '0')} m`;
 };

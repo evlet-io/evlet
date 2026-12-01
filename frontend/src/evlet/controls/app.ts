@@ -106,7 +106,7 @@ export function Head(title: string, sub: string, actions: Child = null, extra: C
   const section = navItem(here.peek());
   const router = shellRouter;
   const tabs = section.tabs;
-  return html`<div class="ctl-head2">
+  return html`<div>
     <p class="ctl-kicker">${section.group || 'Controls'}<span aria-hidden="true">/</span><b>${section.label}</b></p>
     <div class="ph"><span class="ph-icon">${Icon(section.icon)}</span><h1 tabindex="-1">${tabs ? section.label : title}${extra}</h1>
       <span class="grow"></span><div class="ph-actions">${actions}</div></div>
@@ -429,6 +429,10 @@ export function ChangeBar(ctx: ControlsContext): Node {
       tip: `Save (${formatKeys('Mod+S')})`, onClick: () => void ctx.saveDrafts() })}</div>`);
 }
 
+/** An icon button that copies a value (an id, a host, a command). */
+export const copyButton = (value: string, what: string) => html`<button type="button" class="icon-btn" aria-label=${`Copy ${what}`}
+  on:click=${() => void copyText(value, what)}>${Icon('copy', { size: 'sm' })}</button>`;
+
 /** Before and after of one change, as a diff: what is saved now struck through, what will be saved inserted. */
 export const Diff = (from: Child, to: Child) => html`<span class="ctl-diff"><del class="ctl-from">${from}</del><span aria-hidden="true">→</span><ins class="ctl-to">${to}</ins></span>`;
 
@@ -471,7 +475,6 @@ function Overview(ctx: ControlsContext): HTMLElement {
       <span class="v">${value}<small>${note}</small></span></a>`;
   const updates = () => s().apps.filter(app => app.update || app.restart).length;
   const health = (dot: () => string, label: string, value: () => Child) => html`<dt><span class=${() => `ctl-dot ${dot()}`}></span>${label}</dt><dd>${value}</dd><dd></dd>`;
-  const copyButton = (value: string, what: string) => html`<button type="button" class="icon-btn" aria-label=${`Copy ${what}`} on:click=${() => void copyText(value, what)}>${Icon('copy', { size: 'sm' })}</button>`;
   return html`<div>
     ${Head(s().instance.name, 'The control panel of this instance: who can sign in, what they can do, where it is served and how it is running. What you change here is saved to this instance only.',
       [Button({ label: 'Jump to…', icon: 'search', onClick: () => openJump(ctx) }), Button({ label: 'Users', icon: 'users', variant: 'primary', onClick: () => void ctx.router.go('users', {}) })])}
