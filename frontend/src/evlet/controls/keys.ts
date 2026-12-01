@@ -4,9 +4,9 @@
 import { html } from '../dom';
 import { ValidationError } from '../api';
 import { cell, onCleanup } from '../reactive';
-import { Button, IconButton, StatusPill } from '../ui/base';
+import { Button, Icon, IconButton, StatusPill } from '../ui/base';
 import { copyText, DialogFooter, openModal, toast } from '../ui/layers';
-import type { ControlsContext } from './app';
+
 import type { ApiKeyRow, KeyScope, KeysApi, UserPage } from './client';
 import { Callout, Head, stamp, ask, field, message, Select } from '../ui/settings-helpers';
 
@@ -22,6 +22,8 @@ export interface KeysOptions {
   title: string;
   sub: string;
   empty: string;
+  /** The page header: Settings' by default; Controls passes its own (kicker, section icon). */
+  head?: typeof Head;
 }
 
 const STALE = 30 * 24 * 3600;
@@ -61,9 +63,9 @@ export function KeysPage(options: KeysOptions): HTMLElement {
   }, true);
   const columns = controls ? 7 : 5;
   return html`<div>
-    ${Head(options.title, options.sub, Button({ label: 'Create key', icon: 'plus', variant: 'primary', onClick: () => createKey(options, reload) }))}
-    ${controls ? html`<div class="toolbar"><input class="input" aria-label="Search API keys" placeholder="Search name, prefix or user…" prop:value=${query}
-      on:input=${(event: Event) => { query.set((event.target as HTMLInputElement).value); search(); }}>
+    ${(options.head ?? Head)(options.title, options.sub, Button({ label: 'Create key', icon: 'plus', variant: 'primary', onClick: () => createKey(options, reload) }))}
+    ${controls ? html`<div class="toolbar"><label class="search-field">${Icon('search', { size: 'sm' })}<input class="input" aria-label="Search API keys" placeholder="Search name, prefix or user…" prop:value=${query}
+      on:input=${(event: Event) => { query.set((event.target as HTMLInputElement).value); search(); }}></label>
       <input class="input" aria-label="Filter keys by username" placeholder="Exact username" prop:value=${owner}
       on:input=${(event: Event) => { owner.set((event.target as HTMLInputElement).value); search(); }}></div>` : null}
     <div class="table-wrap"><table class="dt ctl-table"><thead><tr><th>Name</th><th>Key</th>${controls ? html`<th>Acts as</th>` : null}
@@ -155,14 +157,4 @@ function createKey(options: KeysOptions, reload: () => Promise<void>) {
       : DialogFooter({ cancel: close, submit: { label: () => busy.get() ? 'Creating…' : 'Create key', disabled: () => busy.get() || userLoading.get(), onClick: () => void submit() } })}`,
     onClose: () => { alive = false; ownerRequest++; clearTimeout(timer); created.set(''); },
   });
-}
-
-export function ApiKeysPage(ctx: ControlsContext): HTMLElement {
-  const users = async (query: string, offset: number) => {
-    const page = await ctx.api.users(offset, { q: query, active: true });
-    return { ...page, items: page.items.filter(item => item.active && (ctx.state.peek().me.role === 'admin' || item.role !== 'admin')) };
-  };
-  return KeysPage({ api: ctx.api, users, models: () => ctx.state.get().models.map(item => ({ name: item.name, label: item.label })),
-    title: 'API keys', sub: "Keys let scripts and other systems call the API as a user. Each key has that user's permissions, narrowed to its scope.",
-    empty: 'No keys yet.' });
 }

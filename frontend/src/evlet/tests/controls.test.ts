@@ -99,7 +99,10 @@ describe('controls', () => {
 
       click(checkbox(host, 'Create Customer'));
       await until(() => expect(text(bar())).toContain('1 unsaved change'));
-      expect(text(host.querySelector('.ctl-tag'))).toBe('Unsaved');
+      expect(text(host.querySelector('.ctl-tag.dirty'))).toBe('Unsaved');
+      // The cell that changed is marked, and the role tab shows it has unsaved changes.
+      expect(checkbox(host, 'Create Customer').closest('td')!.classList.contains('dirty')).toBe(true);
+      expect(byText(host, '.ctl-roletabs button', /^editor/)!.querySelector('.ctl-dot.warn')).toBeTruthy();
       click(byText(bar()!, 'button', 'Review'));
       await until(() => expect(text(document.querySelector('.modal'))).toContain('editor · Customer'));
       expect(text(document.querySelector('.modal .ctl-from'))).toBe('Read, Create, Update, Delete · all records (file)');
@@ -185,7 +188,7 @@ describe('controls', () => {
       await until(() => expect(host.querySelector('[role="switch"][aria-label="Opens Controls for editor"]')).toBeTruthy());
       expect(host.querySelector<HTMLButtonElement>('[role="switch"][aria-label="Opens Controls for editor"]')!.disabled).toBe(true);
       expect(byText(host, 'button', 'New role')).toBeNull();
-      click(byText(host, '.ctl-nav-item', /^Users/));
+      click(byText(host, '.ctl-ritem', /^Users/));
       await until(() => expect(byText(host, 'tr', /owner/)).toBeTruthy());
       click(byText(host, 'tr', /owner/));
       await until(() => expect(text(document.querySelector('.drawer'))).toContain('Only an admin can change an admin account.'));
@@ -251,9 +254,14 @@ describe('controls', () => {
     it('turns Customize workspaces on for a desk role', async () => {
       const { host, sent } = open('/controls/roles', () => ({ status: 200, body: {} }));
       const toggle = (role: string) => host.querySelector<HTMLButtonElement>(`[role="switch"][aria-label="Customize workspaces for ${role}"]`);
+      const tab = (role: string) => click(byText(host, '.ctl-roletabs button', new RegExp(`^${role}`))!);
       await until(() => expect(toggle('editor')).toBeTruthy());
-      expect(toggle('admin')!.disabled).toBe(true);
-      expect(toggle('portal')!.disabled).toBe(true);
+      tab('admin');
+      await until(() => expect(toggle('admin')!.disabled).toBe(true));
+      tab('portal');
+      await until(() => expect(toggle('portal')!.disabled).toBe(true));
+      tab('editor');
+      await until(() => expect(toggle('editor')).toBeTruthy());
       click(toggle('editor')!);
       await until(() => expect(sent.find(item => item.method === 'PATCH')).toBeTruthy());
       const change = sent.find(item => item.method === 'PATCH')!;
@@ -262,7 +270,7 @@ describe('controls', () => {
     });
 
     it('creates a portal role that starts from portal and never opens Controls', async () => {
-      const { host, sent } = open('/controls/roles', () => ({ status: 200, body: {} }));
+      const { host, sent } = open('/controls/roles?role=portal', () => ({ status: 200, body: {} }));
       await until(() => expect(host.querySelector('[role="switch"][aria-label="Opens Controls for portal"]')).toBeTruthy());
       expect(host.querySelector<HTMLButtonElement>('[role="switch"][aria-label="Opens Controls for portal"]')!.disabled).toBe(true);
       click(byText(host, 'button', 'New role'));
@@ -278,11 +286,11 @@ describe('controls', () => {
     });
   });
 
-  // The sidebar keeps its head (brand, workspace) and foot (account) in place; only the nav list
-  // scrolls, like the app sidebar. jsdom has no layout, so the markup and the CSS source are checked.
-  describe('Controls sidebar', () => {
+  // The section rail keeps the signed-in person at its foot; only the list of sections scrolls. jsdom has no layout,
+  // so the markup and the CSS source are checked.
+  describe('Controls rail', () => {
     const node = (globalThis as any).process;
-    const css = node.getBuiltinModule('node:fs').readFileSync(`${node.cwd()}/src/evlet/controls/controls.css`, 'utf8')
+    const css = node.getBuiltinModule('node:fs').readFileSync(`${node.cwd()}/src/evlet/controls/shell.css`, 'utf8')
       .replace(/\/\*[\s\S]*?\*\//g, '') as string;
     const rule = (selector: string) => [...css.matchAll(/([^{}@]+)\{([^{}]*)\}/g)]
       .filter(m => m[1].split(',').map(s => s.trim()).includes(selector)).map(m => m[2]).join(';');
@@ -293,29 +301,30 @@ describe('controls', () => {
       const input = host.querySelector<HTMLInputElement>('input[aria-label="Search users"]')!;
       input.value = 'RA'; input.dispatchEvent(new Event('input'));
       await until(() => expect(sent.some(item => item.method === 'GET' && item.url.includes('/api/_controls/users') && item.url.includes('q=RA'))).toBe(true));
-      click(byText(host, '.ctl-tabs button', /^Inactive/));
+      click(byText(host, '.tabs button', /^Inactive/));
       await until(() => expect(sent.some(item => item.url.includes('/api/_controls/users') && item.url.includes('active=false') && item.url.includes('q=RA'))).toBe(true));
     });
 
-    it('scrolls only the nav list between a fixed head and foot', async () => {
+    it('groups the sections, marks the current one and scrolls only the list', async () => {
       const { host } = open('/controls/users', () => ({ status: 200, body: {} }));
-      await until(() => expect(host.querySelector('.ctl-side .ctl-nav-item')).toBeTruthy());
-      const side = host.querySelector('.ctl-side')!;
-      expect([...side.children].map(child => child.className)).toEqual(['ctl-side-head', 'ctl-nav', 'ctl-side-foot']);
-      const nav = side.querySelector('.ctl-nav')!;
-      expect(nav.querySelector('.ctl-brand, .ctl-ws, .ctl-side-foot')).toBeNull();
-      expect(side.querySelector('.ctl-side-head .ctl-brand')).toBeTruthy();
-      expect(side.querySelector('.ctl-side-head .ctl-ws')).toBeTruthy();
-      expect(nav.querySelector('.ctl-nav-item.on')?.getAttribute('aria-current')).toBe('page');
+      await until(() => expect(host.querySelector('.ctl-rail .ctl-ritem')).toBeTruthy());
+      const rail = host.querySelector('.ctl-rail')!;
+      expect([...rail.children].map(child => child.tagName === 'NAV' ? 'nav' : child.className)).toEqual(['nav', 'ctl-rail-foot']);
+      expect([...rail.querySelectorAll('.ctl-rlabel')].map(text)).toEqual(['People & access', 'Configuration', 'Infrastructure', 'AI & integrations', 'Audit & logs', 'System']);
+      expect(text(rail.querySelector('.ctl-ritem.on'))).toMatch(/^Users/);
+      expect(rail.querySelector('.ctl-ritem.on')!.getAttribute('aria-current')).toBe('page');
+      // One avatar at the foot, with the person's initials, and the name beside it.
+      const foot = rail.querySelector('.ctl-rail-foot')!;
+      expect(foot.querySelectorAll('.avatar')).toHaveLength(1);
+      expect(text(foot.querySelector('.avatar'))).toBe('O');
+      expect(text(foot.querySelector('b'))).toBe('owner');
 
-      expect(rule('.ctl-side')).toMatch(/overflow:hidden/);
-      expect(rule('.ctl-side')).not.toMatch(/overflow-y:auto/);
-      expect(rule('.ctl-nav')).toMatch(/flex:1/);
-      expect(rule('.ctl-nav')).toMatch(/min-height:0/);
-      expect(rule('.ctl-nav')).toMatch(/overflow-y:auto/);
-      expect(rule('.ctl-side-head')).toMatch(/flex:none/);
-      expect(rule('.ctl-side-foot')).toMatch(/flex:none/);
-      expect(css).toMatch(/\.ctl-side-foot\{padding-bottom:max\(16px,env\(safe-area-inset-bottom/);
+      expect(rule('.ctl-rail')).toMatch(/min-height:0/);
+      expect(rule('.ctl-rail nav')).toMatch(/flex:1/);
+      expect(rule('.ctl-rail nav')).toMatch(/overflow-y:auto/);
+      // The foot's text rules reach its own name and role only, never the avatar.
+      expect(css).not.toMatch(/\.ctl-rail-foot span\{/);
+      expect(css).toMatch(/\.ctl-rail-foot\{padding-bottom:max\(10px,env\(safe-area-inset-bottom/);
     });
   });
 });
@@ -350,7 +359,7 @@ describe('back to the app', () => {
     running.push(() => { dispose(); stop(); host.remove(); });
     return { host, router };
   }
-  const backLink = (host: Element) => host.querySelector<HTMLAnchorElement>('.ctl-side > .ctl-side-head > a.ctl-back');
+  const backLink = (host: Element) => host.querySelector<HTMLAnchorElement>('.ctl-strip > a.ctl-back');
 
   describe('the remembered app page', () => {
     it('keeps the last app path per person and falls back to the start page', () => {
@@ -380,16 +389,16 @@ describe('back to the app', () => {
   });
 
   describe('Back to app in Controls', () => {
-    it('sits in the fixed sidebar head and goes to the start page when no app page is known', async () => {
+    it('ends the system strip and goes to the start page when no app page is known', async () => {
       const { host } = openControls();
       await until(() => expect(backLink(host)).not.toBeNull());
       const link = backLink(host)!;
       expect(link.getAttribute('href')).toBe('/');
       expect(text(link)).toBe('Back to app');
       expect(link.querySelector('svg, .icon, [data-icon]')).not.toBeNull();
-      // Head first, above the brand; the nav keeps scrolling alone.
-      expect(link.parentElement!.firstElementChild).toBe(link);
-      expect([...host.querySelector('.ctl-side')!.children].map(child => child.className)).toEqual(['ctl-side-head', 'ctl-nav', 'ctl-side-foot']);
+      // Last in the strip, the way out; at phone width only its arrow shows, so it keeps a title.
+      expect(link.parentElement!.lastElementChild).toBe(link);
+      expect(link.title).toBe('Back to app');
     });
 
     it('goes to the last app page and names the app', async () => {

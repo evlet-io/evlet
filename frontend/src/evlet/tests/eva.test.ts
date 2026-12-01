@@ -418,7 +418,9 @@ describe('assistants', () => {
       const { host } = openAt('/controls/eva', [['GET', /\/api\/_controls\/eva$/, () => reply({ configured: false, active_users: 4, allowed_users: 0, jobs: true, settings: {} })]]);
       await until(() => expect(text(host)).toContain("Turned off in the application's configuration."));
       expect(host.querySelector('[aria-label="Eva"]')).toBeNull();
-      expect(text(byText(host, '.ctl-nav-label', 'AI'))).toBe('AI');
+      expect(text(byText(host, '.ctl-rlabel', 'AI & integrations'))).toBe('AI & integrations');
+      // Eva, MCP and Usage are tabs of one section.
+      expect([...host.querySelectorAll('.ctl-pagetabs button')].map(text)).toEqual(['Eva', 'MCP', 'Usage']);
     });
 
     it('turns Eva on and asks before confirming documents, as drafts behind the change bar', async () => {

@@ -28,7 +28,8 @@ KINDS = ('perm', 'field', 'custom', 'layout', 'list', 'naming', 'setting', 'stat
 # Workspace overrides share the table but have their own routes (/api/_controls/workspaces), not POST /overrides.
 OVERRIDE_KINDS = ('perm', 'field', 'custom', 'layout', 'list', 'naming', 'setting', 'workspace', 'state', 'rule')
 WORKSPACE_ACCESS = 'Customizing workspaces needs an admin, or a role with "Customize workspaces" on.'
-PAGES = ('overview', 'users', 'roles', 'permissions', 'security', 'connectors', 'email', 'mcp', 'eva', 'usage', 'log', 'keys', 'models', 'naming', 'periods', 'prints', 'currencies', 'apps', 'routing', 'jobs', 'overrides', 'audit')
+PAGES = ('overview', 'attention', 'users', 'roles', 'permissions', 'security', 'settings', 'connectors', 'email', 'mcp', 'eva', 'usage', 'log', 'keys',
+         'models', 'naming', 'periods', 'prints', 'currencies', 'apps', 'routing', 'sites', 'proxy', 'jobs', 'backups', 'overrides', 'audit', 'system')
 SETTINGS = MappingProxyType({
     # Password minimum and two-step sign-in apply to everyone but admins, whose rules come only from config.py.
     'security.password_min': 15, 'security.session_hours': 12, 'security.lockout': 5,
@@ -1290,7 +1291,9 @@ class Controls:
                          'host': self.routes.primary or host_name(dict(scope.get('headers', [])).get(b'host', b'')) or 'localhost', 'evlet': version, 'version': self.version,
                          'slug': self.system.instance_name(), 'managed': self.system.path is not None,
                          # Admins on a Controls host only, like the rest of this state; never on a public page.
-                         'id': identity['id'] if identity else None, 'project': self.system.project_id()},
+                         'id': identity['id'] if identity else None, 'project': self.system.project_id(),
+                         # The project's mode (project.json), or None outside a project.
+                         'mode': self.system.project_mode()},
             'me': user.public(), 'apps': apps, 'models': models, 'roles': self.role_list(), 'jobs': {'failed': failed},
             'routes': [{'host': row.host, 'path': row.path, 'serves': row.serves, 'realm': row.realm, 'source': row.source, 'locked': row.locked} for row in self.routes.rows()],
             'scopes': {key or '': label for key, label in LABELS.items()} | {key: key.replace('_', ' ').capitalize() for key in self.scopes},
@@ -1483,6 +1486,8 @@ class Controls:
             return 200, export(self, params(scope, 'kind', 'key')), []
         if path == '/audit' and method == 'GET':
             return 200, self.system.audit(params(scope, 'area', 'q', 'before')), []
+        if path == '/system' and method == 'GET':
+            return 200, self.system.overview(), []
         if path == '/routing' and method == 'GET':
             return 200, self.system.routing(), []
         if path == '/routing/check' and method == 'POST':

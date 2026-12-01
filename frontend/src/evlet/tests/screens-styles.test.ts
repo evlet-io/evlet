@@ -71,6 +71,7 @@ describe('theme tokens', () => {
         let css = text.replace(/\/\*[\s\S]*?\*\//g, '');
         // The token blocks are the one place colours are written.
         if (path === 'ui/styles.css') css = css.slice(css.indexOf('color-scheme:dark}', css.indexOf(':root[data-theme="dark"]{')));
+        if (path === 'controls/theme.css') continue;  // a token file too
         for (const match of css.matchAll(literal)) found.push(`${path}: ${match[0]}`);
       } else if (!['ui/icon-data.ts', 'ui/theme.ts'].includes(path)) {
         for (const match of text.matchAll(/style=\S*?["'`][^"'`]*["'`]|\.style\.[a-zA-Z]+\s*=\s*[^;\n]+/g)) {
@@ -80,6 +81,42 @@ describe('theme tokens', () => {
     }
     expect(Object.keys(sources)).toEqual(expect.arrayContaining(['ui/styles.css', 'app/screens.css', 'app/settings.css', 'controls/controls.css', 'app/shell.ts']));
     expect(found).toEqual([]);
+  });
+  // Controls' theme (controls/theme.css): overrides only, checked over the base tokens.
+  describe('the Controls theme', () => {
+    const css = source('controls/theme.css').replace(/\/\*[\s\S]*?\*\//g, '');
+    const light = tokens(block(css, ':root.ev-controls{'));
+    const systemDark = tokens(block(css, '@media (prefers-color-scheme: dark){:root.ev-controls:not([data-theme="light"]){'));
+    const dark = tokens(block(css, ':root.ev-controls[data-theme="dark"]{'));
+    // Each token's value, with var(...) resolved.
+    const theme = (base: Record<string, string>, own: Record<string, string>) => {
+      const all: Record<string, string> = { ...base, ...own };
+      const resolve = (value: string): string => { const ref = /^var\((--[a-z0-9-]+)\)$/.exec(value.trim()); return ref ? resolve(all[ref[1]]) : value; };
+      return Object.fromEntries(Object.entries(all).map(([name, value]) => [name, resolve(value)]));
+    };
+    const THEMES = { light: theme(LIGHT, light), dark: theme({ ...LIGHT, ...DARK }, { ...light, ...dark }) };
+    const SHELL = ['--ctl-shell-bg', '--ctl-shell-bg-2', '--ctl-shell-hover', '--ctl-shell-on'];
+    const pairs: Array<[string, string, number]> = [
+      ...PAIRS,
+      // The graphite strip, rail and change bar.
+      ...['--ctl-shell-fg', '--ctl-shell-fg-2', '--ctl-shell-fg-3', '--ctl-signal', '--ctl-shell-amber', '--ctl-shell-rose', '--ctl-shell-green']
+        .flatMap(fg => SHELL.map(bg => [fg, bg, 4.5] as [string, string, number])),
+      ['--ctl-shell-bg', '--ctl-shell-amber', 4.5], ['--ctl-shell-bg', '--ctl-signal', 4.5],
+      ['--ctl-dirty', '--ctl-dirty-bg', 4.5], ['--fg', '--ctl-dirty-bg', 4.5],
+    ];
+
+    it('overrides only, with the two dark blocks the same', () => {
+      expect(systemDark).toEqual(dark);
+      expect(Object.keys(light).filter(name => !name.startsWith('--ctl-') && !(name in LIGHT))).toEqual([]);
+      expect(Object.keys(dark).filter(name => !(name in light))).toEqual([]);
+      expect(light['--accent']).not.toBe(LIGHT['--accent']);
+    });
+
+    it.each(Object.entries(THEMES))('meets WCAG AA in the %s theme, the graphite shell too', (_, values) => {
+      const failing = pairs.map(([fg, bg, min]) => ({ pair: `${fg} on ${bg}`, ratio: Math.round(contrast(values[fg], values[bg]) * 100) / 100, min }))
+        .filter(item => item.ratio < item.min);
+      expect(failing).toEqual([]);
+    });
   });
 });
 

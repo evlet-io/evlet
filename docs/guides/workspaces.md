@@ -321,7 +321,7 @@ Site overrides of the app's workspaces. They are stored in
 Reset to the declared workspace, Removed, with the value before and after). They have their own
 routes and are not part of `POST /api/_controls/overrides`, the Overrides page or Export as code.
 
-**Who.** Admins, and desk roles with **Customize workspaces** on (Roles page, `PATCH
+**Who.** Admins, and desk roles with **Customize workspaces** on (Roles & permissions, `PATCH
 /api/_controls/roles/<id>` `{"customize_workspaces": true}`). Only admins turn it on or off; admin
 always has it and portal roles never do. It works like "Opens Controls" but is separate from it: a
 role with only Customize workspaces reaches the workspace routes and nothing else in Controls, and

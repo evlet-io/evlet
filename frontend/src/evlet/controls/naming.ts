@@ -59,7 +59,7 @@ function Series(ctx: ControlsContext, model: ModelInfo): HTMLElement {
     const last = index === all.length - 1;
     return html`<div class="ctl-ser" class:hit=${() => result.get()?.match === series.id}><span class="ctl-ser-n">${index + 1}</span>
       <div class="grow"><div class="ctl-line"><strong>${series.label}</strong><code>${series.format}</code>
-        ${() => result.get()?.match === series.id ? html`<span class="ctl-badge green">Matches the test record</span>` : null}</div>
+        ${() => result.get()?.match === series.id ? html`<span class="chip b-green">Matches the test record</span>` : null}</div>
         <div class="ctl-when">${() => last ? html`<span class="muted">${all.length > 1 ? 'Everything else' : 'Every record'}</span>`
           : problem(index)() ? html`<span class="ctl-err">${Icon('info', { size: 'xs' })} ${problem(index)()}</span>`
           : html`<span class="muted">when</span> <code>${series.when}</code>`}</div>
@@ -95,9 +95,9 @@ function Series(ctx: ControlsContext, model: ModelInfo): HTMLElement {
     <section class="ctl-card"><div class="ctl-card-head"><div><h2>Counters</h2><p>One counter per prefix. A new year or month starts a new counter at 1.</p></div></div>
       <div class="table-wrap"><table class="dt ctl-table"><thead><tr><th>Prefix</th><th class="r">Current</th><th>Next name</th><th>Last change</th><th></th></tr></thead>
         <tbody>${() => counters.get().length ? counters.get().map(counter => html`<tr><td class="mono"><strong>${counter.prefix || '(none)'}</strong>
-          ${counter.series ? null : html` <span class="ctl-badge">No series uses it</span>`}</td><td class="r num"><strong>${counter.value.toLocaleString('en')}</strong></td>
+          ${counter.series ? null : html` <span class="chip">No series uses it</span>`}</td><td class="r num"><strong>${counter.value.toLocaleString('en')}</strong></td>
           <td class="mono">${counter.next}</td>
-          <td>${counter.how === 'set' ? html`<span class="ctl-badge orange">Set by hand</span> ${counter.note ?? ''}` : counter.last_name ? html`<span class="mono">${counter.last_name}</span> issued` : 'Counter set'}
+          <td>${counter.how === 'set' ? html`<span class="chip b-amber">Set by hand</span> ${counter.note ?? ''}` : counter.last_name ? html`<span class="mono">${counter.last_name}</span> issued` : 'Counter set'}
             ${counter.changed_by ? html` by <strong>${counter.changed_by}</strong>` : null}<span class="ctl-sub num">${stamp(counter.changed_at)}</span></td>
           <td class="r">${counter.series ? Button({ label: 'Set counter', size: 'small', onClick: () => setCounter(ctx, model, counter, loadCounters) }) : null}</td></tr>`)
           : html`<tr><td colspan="5"><div class="ctl-empty">No names issued yet.</div></td></tr>`}</tbody></table>

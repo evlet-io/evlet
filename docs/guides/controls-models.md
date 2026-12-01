@@ -30,7 +30,7 @@ writable fields must stay within the file rule. Stricter only applies to the fie
 app files. An instance field (`x_`, added by Controls) follows the record for every signed-in
 staff role, that is every desk role: each one that reads the model reads it, and each one that
 creates or updates the model writes it, also when the app rule lists `read_fields` or
-`write_fields`. The file value on the Permissions page includes it, so an override can hide it
+`write_fields`. The file value on Roles & permissions includes it, so an override can hide it
 from a role or make it read only, like any field. Adding a field also adds it to the field lists
 of existing desk-role overrides, so it stays hidden from staff only where an admin unticks it.
 Portal roles (customers) and public endpoints never get an instance field by default: an admin
@@ -233,10 +233,10 @@ runs the version it started with, the page says to restart it.
 
 ## Routing
 
-Read only. The route table (`RouteTable.rows()`) with each row's sign-in realm, source and
+Hosts & routing, read only. The route table (`RouteTable.rows()`) with each row's sign-in realm, source and
 locked state, and the hosts: the primary host, each sub-host and the sign-in realm it serves
 (`RouteTable.realm`). Proxy config and the host check (DNS, the same report as
-`evlet proxy --check`, and the certificate of each host that points here) use `evlet proxy`.
+`evlet proxy --check`, and the certificate of each host that points here) are on Proxy & TLS and use `evlet proxy`.
 Both need a primary host (`routes.py` or `Instance.domain`); without one the page shows why.
 Each person can check hosts once every 10 seconds, and each DNS lookup gives up after 5 seconds.
 Change routes in the instance's `routes.py`.

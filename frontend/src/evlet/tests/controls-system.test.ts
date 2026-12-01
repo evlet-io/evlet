@@ -126,7 +126,7 @@ describe('system pages', () => {
   it('shows a waiting migration with the shell command and no browser migrate', async () => {
     const { host } = open('/controls/apps');
     await until(() => expect(byText(host, '.ctl-app', /Notes/)).toBeTruthy());
-    expect(text(byText(host, '.ctl-nav-item', /^Apps/))).toBe('Apps 1');
+    expect(text(byText(host, '.ctl-ritem', /^Apps/))).toBe('Apps & models 1');
     expect(text(host.querySelector('.ctl-app'))).toContain('Migration waiting');
     click(byText(host, 'button', 'Install app'));
     await until(() => expect(text(document.querySelector('.modal'))).toContain('evlet install <app> --instance acme --trust'));
@@ -145,10 +145,14 @@ describe('system pages', () => {
     expect(text(byText(host, 'tr', /\/notes/))).toContain('App notes');
     expect(text(byText(host, 'tr', /erp\.acme\.com/))).toContain('Primary');
     expect(text(byText(host, 'tr', /portal\.acme\.com/))).toMatch(/Sub-host\s*portal/);
-    expect(byText<HTMLButtonElement>(host, 'button', 'Check hosts')!.disabled).toBe(false);
     expect(text(byText(host, 'tr', /Reserved/))).toContain('/report, /print');
-    click(byText(host, 'button', 'Proxy config'));
-    await until(() => expect(text(document.querySelector('.modal pre'))).toContain('respond @primary_only 404'));
+    // DNS, certificates and the proxy config are on Proxy & TLS, read only.
+    click(byText(host, 'button', 'DNS and certificates'));
+    await until(() => expect(text(host.querySelector('h1'))).toBe('Proxy & TLS'));
+    await until(() => expect(text(host.querySelector('.ctl-pad pre'))).toContain('respond @primary_only 404'));
+    expect(byText<HTMLButtonElement>(host, 'button', 'Check hosts')!.disabled).toBe(false);
+    click(byText(host, '.seg button', 'nginx'));
+    await until(() => expect(text(host.querySelector('.ctl-pad pre'))).toContain('server_name erp.acme.com'));
   });
 
   it('adds, checks and removes a host from data without a restart', async () => {
@@ -350,7 +354,7 @@ describe('system pages', () => {
     await until(() => expect(byText(host, 'tr', /Failed sign-ins/)).toBeTruthy());
     expect(host.querySelectorAll('tbody tr')).toHaveLength(2);
     expect(text(byText(host, 'tr', /Failed sign-ins/))).toContain('5 attempts');
-    expect(text(byText(host, 'tr', /nightly schedule/))).toMatch(/Running ?Paused/);
+    expect(text(byText(host, 'tr', /nightly schedule/))).toMatch(/Running\s*→\s*Paused/);
     click(byText(host, 'tr', /nightly schedule/)!.querySelector('button[aria-label="Show code"]'));
     await until(() => expect(text(document.querySelector('.modal'))).toContain('apps/notes/notes/hooks.py'));
     expect(requests(sent, 'GET', /export\?kind=setting&key=schedule\.nightly\.active$/)).toHaveLength(1);
@@ -378,10 +382,15 @@ describe('system pages', () => {
   it('links the overview tiles and attention items to the new pages', async () => {
     const { host } = open('/controls');
     await until(() => expect(text(host)).toContain('Notes 0.2.0 is waiting to be migrated'));
-    expect(text(byText(host, '.ctl-row-btn', /trusted proxy/)!.querySelector('code'))).toBe('trusted_proxies=("127.0.0.1",)');
-    expect(text(byText(host, '.ctl-nav-item', /^Jobs/))).toBe('Jobs 1');
-    expect(text(byText(host, '.ctl-nav-item', /^Overrides/))).toBe('Overrides 2');
-    click(byText(host, '.ctl-tile', /Overrides on this instance/));
+    const proxy = byText(host, '.ctl-att', /trusted proxy/)!;
+    expect(text(proxy.querySelector('code'))).toBe('trusted_proxies=("127.0.0.1",)');
+    // Each item names and links the section that fixes it.
+    expect(text(proxy.querySelector('.where'))).toBe('Sign-in & security');
+    expect(proxy.getAttribute('href')).toBe('/controls/security');
+    expect(text(byText(host, '.ctl-ritem', /^Jobs/))).toBe('Jobs 1');
+    expect(text(byText(host, '.ctl-ritem', /^Overrides/))).toBe('Overrides 2');
+    expect(text(byText(host, '.ctl-ritem', /^Needs attention/))).toMatch(/^Needs attention \d+$/);
+    click(byText(host, '.ctl-stat', /Overrides/));
     await until(() => expect(text(host.querySelector('h1'))).toBe('Overrides'));
   });
 });
