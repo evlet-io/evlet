@@ -14,7 +14,7 @@ from pathlib import Path
 import time
 
 from .oplog import logged
-from .project import child
+from .project import child, instance_guard
 
 
 @dataclass(frozen=True)
@@ -383,9 +383,9 @@ def instance_delete(root, name, *, yes=False, confirm=None, out=None):
     target = root / '.evlet' / 'deleted' / f'{name}-{time.strftime("%Y%m%d-%H%M%S")}'
     target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     before = lock_state(root, name)
-    shutil.move(str(path), str(target))
-    for token in (root / '.evlet' / 'control' / f'{name}.token',):
-        token.unlink(missing_ok=True)
+    with instance_guard(path):  # refuses while a server or another command uses the instance
+        shutil.move(str(path), str(target))
+    (root / '.evlet' / 'control' / f'{name}.token').unlink(missing_ok=True)
     log.step('delete')
     log(f'Instance {name} deleted; its folder is in {target}')
     return log.outcome(before=before, value=target)
