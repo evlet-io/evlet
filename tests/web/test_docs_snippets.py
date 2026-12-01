@@ -1,4 +1,4 @@
-"""The State Python shown in Docs (frontend/src/evlet/app/docs.ts) runs on the real API and avoids the removed State API."""
+"""The State Python shown in Docs (frontend/src/evlet/app/docs.ts) runs on the real API and avoids removed and deprecated names."""
 import re
 
 import pytest
@@ -50,9 +50,11 @@ def test_screens_snippet_declares_its_state():
     assert list(field.steps) == ['draft', 'issued', 'paid']
 
 
-REMOVED = ('Move(', 'confirmable', 'locked=', 'voidable=', 'before_close', 'changed(', 'moves=', 'final=(')
+# A bare Move( is the removed State API; State.Move( is current, State.Rule( its deprecated name.
+REMOVED = ('Move(', 'State.Rule(', 'confirmable', 'locked=', 'voidable=', 'before_close', 'changed(', 'moves=', 'final=(')
 
 
 def test_no_docs_snippet_uses_the_removed_state_api():
     for code in re.findall(r'^const \w+Code = `(.*?)`;$', SOURCE.read_text(), re.S | re.M) + list(snippets().values()):
+        code = code.replace('State.Move(', '')
         assert not [name for name in REMOVED if name in code], code[:80]

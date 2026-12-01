@@ -35,8 +35,8 @@ class Invoice(Model):
         State.Step("draft", "Draft"),
         State.Step("issued", "Issued", color="blue", lock=True),
         State.Step("paid", "Paid", color="green", lock=True, final=True),
-        rules=(State.Rule("draft", "issued", "Issue", key="issue", primary=True),
-               State.Rule("issued", "paid", "Mark paid", key="pay")),
+        rules=(State.Move("draft", "issued", "Issue", key="issue", primary=True),
+               State.Move("issued", "paid", "Mark paid", key="pay")),
     )
 
     class Meta:
@@ -101,12 +101,12 @@ class Deal(Model):
         State.Step("won", "Won", color="green", final=True),
         State.Step("lost", "Lost", color="rose", final=True),
         rules=(
-            State.Rule("lead", "qualified", "Qualify"),
-            State.Rule("qualified", "proposal", "Send proposal"),
-            State.Rule("proposal", "negotiation", "Negotiate"),
-            State.Rule("negotiation", "proposal", "Revise proposal", key="revise"),
-            State.Rule("negotiation", "won", "Mark won", key="win", when=F("amount") > 0, primary=True),
-            State.Rule(("lead", "qualified", "proposal", "negotiation"), "lost", "Mark lost", key="lose",
+            State.Move("lead", "qualified", "Qualify"),
+            State.Move("qualified", "proposal", "Send proposal"),
+            State.Move("proposal", "negotiation", "Negotiate"),
+            State.Move("negotiation", "proposal", "Revise proposal", key="revise"),
+            State.Move("negotiation", "won", "Mark won", key="win", when=F("amount") > 0, primary=True),
+            State.Move(("lead", "qualified", "proposal", "negotiation"), "lost", "Mark lost", key="lose",
                        remark=State.Remark("required", label="Why was it lost?"), ask=("competitor",)),
         ),
         show="badge",  # the default: a coloured badge in the record header
@@ -130,10 +130,10 @@ class Invoice(Model):
         State.Step("paid", "Paid", color="green", lock=True, final=True),
         State.Step("void", "Void", color="rose", lock=True, final=True),
         rules=(
-            State.Rule("draft", "issued", "Issue", key="issue", primary=True),
-            State.Rule("issued", "paid", "Mark paid", key="pay", by=("admin",)),
-            State.Rule("issued", "draft", "Reopen", key="reopen", by=("admin",)),
-            State.Rule("issued", "void", "Void", key="void", by=("admin",), remark="required"),
+            State.Move("draft", "issued", "Issue", key="issue", primary=True),
+            State.Move("issued", "paid", "Mark paid", key="pay", by=("admin",)),
+            State.Move("issued", "draft", "Reopen", key="reopen", by=("admin",)),
+            State.Move("issued", "void", "Void", key="void", by=("admin",), remark="required"),
         ),
     )`,
   expense: `from evlet import Currency, Model, State, Text
@@ -149,11 +149,11 @@ class Expense(Model):
         State.Step("review", "In review", color="amber", lock=True),
         State.Step("approved", "Approved", color="green", lock=True, final=True),
         rules=(
-            State.Rule("draft", "review", "Submit", key="submit", primary=True),
-            State.Rule("review", "approved", "Approve", key="approve", primary=True, remark="optional",
+            State.Move("draft", "review", "Submit", key="submit", primary=True),
+            State.Move("review", "approved", "Approve", key="approve", primary=True, remark="optional",
                        levels=(Level(by=("manager",), pending="Pending manager approval"),
                                Level(by=("cfo",), when=F("total") >= 10000, pending="Pending CFO approval"))),
-            State.Rule("review", "draft", "Reject", key="reject", reject=True, remark="required"),
+            State.Move("review", "draft", "Reject", key="reject", reject=True, remark="required"),
         ),
         show="bar",
     )`,

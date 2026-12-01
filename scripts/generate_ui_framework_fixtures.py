@@ -15,7 +15,7 @@ from tempfile import TemporaryDirectory
 
 from evlet import (Application, Database, LocalAuth, Registry, Model, Child, Table, Decimal, Currency, Integer, Text,
                    Date, Link, Rule, ValidationError, Select, action, Email, LongText, Attachments, Boolean, Count,
-                   MultiSelect, Naming, Percent, Reference, Related, Sequence, Series, State, Sum, AppSettings, UserPreferences, Prompt, Outcome,
+                   MultiSelect, Naming, Percent, AnyLink, Related, Sequence, Series, State, Sum, AppSettings, UserPreferences, Prompt, Outcome,
                    Report, Column, Chart, Count, Html, Main, Ref, Section, TableSection, release, state, validate)
 from evlet.calc import D, F, round, days
 from evlet.identity import sequential_ids
@@ -105,7 +105,7 @@ class LedgerEntry(Model):
     debit = Currency(default=0)
     credit = Currency(default=0)
     memo = Text(default='')
-    source = Reference(index=True)
+    source = AnyLink(index=True)
     reversal = Boolean(default=False)
 
     class Meta:
