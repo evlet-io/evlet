@@ -15,6 +15,9 @@ first ([docs/api-stability.md](docs/api-stability.md)). The notes below say what
   `permissions`; a static frontend's `dist` is a folder inside the app. Model actions (`@action(roles=...)`) and reports
   (`roles = (...)`) may name app roles too; the build refuses a role no app declares, naming it. An `AppDefinition`
   passes print designs as `prints=(...)`.
+- **New flat apps package every area in their wheel.** The scaffold's `setup.py` lists `workspaces`, `roles`,
+  `frontends`, `connectors` and `prints` beside `models`, `reports`, `services` and `migrations`; an existing app that
+  keeps one of them as a folder adds its name to the set in its own `setup.py`.
 
 ## 0.4.23 (30-11-2026)
 
