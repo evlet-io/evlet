@@ -11,7 +11,7 @@ import type { AppClient } from './client';
 import { readConfig } from './config';
 import type { Prefs } from './prefs';
 import type { LocalUnsaved } from './unsaved';
-import type { Me } from './settings';
+import type { Me } from './account';
 import type { EvaStatus } from '../eva/client';
 
 /** The route table. These are the paths the Python server serves the app for (evlet/ui/routes.py).

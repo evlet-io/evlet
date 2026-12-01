@@ -14,7 +14,7 @@ import { identity, rootModels, stepLabel, type DetailMove, type ScreenModel } fr
 import { openForm } from './prompts';
 import { LockBanner, moveIcon, moveInputs, MovesButton, StageBar, stateBadgeLook, type MoveEntry } from './record-page';
 import type { FieldSchema } from '../model/schema';
-import { chooseTheme } from './settings';
+import { chooseTheme } from './account';
 import { SHORTCUTS } from './shell';
 import { cell, effect, type Cell } from '../reactive';
 import type { Theme } from '../ui/theme';

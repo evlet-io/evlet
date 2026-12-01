@@ -30,9 +30,8 @@ import { DataTable, emptyPrefs, type Column, type Sort, type TablePrefs } from '
 import { can, type FieldSchema } from '../model/schema';
 import type { AppContext } from './context';
 import { compact, filterBuilder, FilterChips, FilterPanel, type SavedFilter } from './filters';
-import { REPORT_ICON, reportsFor } from './report-page';
 import { openImport } from './import-dialog';
-import { displayOf, fieldOf, formatOf, identity, isStateField, keyFields, listFields, measureIcon, measureLabel, measureView, MEASURE_TONES, LIST_KEYS, lockedColor, trendValues, numberField, screenModel, stateLook, stepLabel, stepOf, titleOf, type ScreenModel } from './meta';
+import { displayOf, fieldOf, formatOf, identity, isStateField, keyFields, listFields, measureIcon, measureLabel, measureView, MEASURE_TONES, LIST_KEYS, lockedColor, REPORT_ICON, reportsFor, trendValues, numberField, screenModel, stateLook, stepLabel, stepOf, titleOf, type ScreenModel } from './meta';
 import { RecordPage, type PanelHost } from './record-page';
 import { SCREEN_KEYS, useShortcuts } from './shortcuts';
 import { ariaKeys, withShortcut } from '../ui/shortcuts';

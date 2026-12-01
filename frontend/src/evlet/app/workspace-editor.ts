@@ -33,17 +33,6 @@ export interface Listing { items: ListingItem[]; problems: Array<{ key?: string;
 
 const ROUTE = '/api/_controls/workspaces';
 
-// ---------- access ----------
-
-// GET /api/_settings/me says whether this person may customize workspaces (`customize_workspaces`, the
-// routes' own check), so the switcher never asks the routes just to find out.
-const access = new WeakMap<AppContext, Cell<boolean>>();
-export function customizeAccess(ctx: AppContext): Cell<boolean> {
-  let found = access.get(ctx);
-  if (!found) access.set(ctx, found = cell(ctx.me.peek()?.customize_workspaces === true, { name: 'workspaces.customize' }));
-  return found;
-}
-
 // ---------- the editor's model ----------
 
 export interface EdItem { id: string; key?: string; shortcut?: ShortcutSpec; label: string; base: string | null; hidden: boolean;

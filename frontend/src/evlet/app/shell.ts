@@ -14,15 +14,15 @@ import { mountToasts, openPopover, Menu, closePopover, type MenuItem } from '../
 import { Lockup, Logo } from './login';
 import { resolveTheme, systemScheme } from '../ui/theme';
 import { docsOn, goSettings, type AppContext } from './context';
-import { canChangePassword, displayName, openPasswordDialog, PersonMark } from './settings';
+import { canChangePassword, displayName, openPasswordDialog, PersonMark } from './account';
 import { InboxButton } from './inbox';
 import { RecentsButton } from './recents';
 import { rememberAppPage } from './last-page';
 import { rootModels } from './meta';
-import { activeShortcut, badgeText, BADGE_EVERY, chosenWorkspace, homeWorkspace, modelCounts, navBadges, workspaceNav, workspacesVersion,
+import { chunks, withChunk } from './chunks';
+import { activeShortcut, badgeText, BADGE_EVERY, chosenWorkspace, customizeAccess, homeWorkspace, modelCounts, navBadges, workspaceNav, workspacesVersion,
   type NavBadge, type NavSection, type NavShortcut, type Workspace } from './workspaces';
 import { openService } from './prompts';
-import { customizeAccess, openWorkspaceEditor } from './workspace-editor';
 import { openExplorer } from './explorer';
 import { SHELL_ICONS } from './nav-icons';
 import { openShortcutSheet } from './shortcuts';
@@ -204,7 +204,7 @@ export function Shell(ctx: AppContext, view: () => Child): HTMLElement {
       ${() => current.get() === workspace ? Icon('check', { size: 'sm', className: 'ws-check' }) : null}</button>` as HTMLButtonElement);
     // Admins and roles with "Customize workspaces" edit the site's workspaces from here.
     const customize = () => access.get() ? [html`<hr role="separator">`, html`<button type="button" class="mi ws-edit" role="menuitem" tabindex="-1"
-      on:click=${() => { close(); openWorkspaceEditor(ctx, current.peek()?.key ?? null); }}>${Icon(SHELL_ICONS.customize, { size: 'sm' })}<span>Customize</span></button>`] : null;
+      on:click=${() => { close(); withChunk(chunks.workspaceEditor, ({ openWorkspaceEditor }) => void openWorkspaceEditor(ctx, current.peek()?.key ?? null)); }}>${Icon(SHELL_ICONS.customize, { size: 'sm' })}<span>Customize</span></button>`] : null;
     const list = html`<div class="menu" role="none">${rows}${customize}</div>` as HTMLElement;
     // Arrow keys move through the rows and Customize, wrapping at either end; Home and End jump; Enter picks.
     list.addEventListener('keydown', event => {

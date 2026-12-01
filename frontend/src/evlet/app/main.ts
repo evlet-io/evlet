@@ -1,7 +1,7 @@
 // Entry of the production app (index.html). The Python server serves it for every UI route
 // with a config block saying where the app is mounted and where the API is; in development
-// Vite serves it and proxies /api to the backend. Controls (/controls) and the AI assistant
-// consent page (/_/oauth/authorize) load as their own chunks. The component Library
+// Vite serves it and proxies /api to the backend. Controls (/controls), the AI assistant
+// consent page (/_/oauth/authorize) and a portal host's settings load as their own chunks. The component Library
 // (evlet.html) is a development page and is not part of the build.
 
 import '../ui/styles.css';
@@ -13,7 +13,6 @@ import { App } from './app';
 import { AppClient } from './client';
 import { readConfig } from './config';
 import { appRouter } from './context';
-import { PortalSettings } from './settings';
 import { startPwa } from './pwa';
 
 startPwa();
@@ -28,7 +27,7 @@ if (/^\/controls(\/|$)/.test(window.location.pathname)) {
 } else if (window.location.pathname === '/_/oauth/authorize') {
   void import('../settings/consent').then(({ ConsentPage }) => mount(root, () => ConsentPage({})));
 } else if (readConfig().frontend === 'evlet.settings' && readConfig().realm === 'portal') {
-  mount(root, () => PortalSettings(new AppClient({ api: readConfig().api })));
+  void import('./settings').then(({ PortalSettings }) => mount(root, () => PortalSettings(new AppClient({ api: readConfig().api }))));
 } else {
   const config = readConfig();
   const router = appRouter({ base: config.base, docs: config.docs ?? undefined });

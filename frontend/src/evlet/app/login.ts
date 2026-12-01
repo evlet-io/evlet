@@ -6,7 +6,7 @@ import { html, when } from '../dom';
 import { cell, type Cell } from '../reactive';
 import type { Session } from '../api';
 import { Button } from '../ui/base';
-import { TwoStepSetup } from './settings';
+import { TwoStepSetup } from './account';
 
 export interface LoginProps {
   session: Session | null;

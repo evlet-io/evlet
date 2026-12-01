@@ -23,11 +23,8 @@ import { CHART_ROWS, plotChart } from '../ui/chart';
 import { ColumnsMenu, DataTable, emptyPrefs, type Column, type Sort, type TablePrefs } from '../ui/table';
 import type { ReportPage as Page } from './client';
 import type { AppContext } from './context';
-import { KIND_ICONS } from './nav-icons';
-import { formatOf } from './meta';
+import { formatOf, REPORT_ICON, reportsOf } from './meta';
 
-/** The report icon of the navigation map (app/nav-icons.ts). */
-export const REPORT_ICON = KIND_ICONS.report;
 const PAGE = 50;
 const NUMBERS = ['integer', 'decimal', 'currency'];
 const CODE = /^[A-Z]{3}$/;
@@ -40,12 +37,6 @@ type SavedView = { name: string; query: Record<string, string> };
 const MAX_VIEWS = 20;
 type Local = ReturnType<typeof localField>;
 type Rule = { visible?: boolean; required?: boolean; read_only?: boolean };
-
-/** The reports this role may run, from the schema. */
-export const reportsOf = (ctx: AppContext): ReportSchema[] => ctx.schema.schema.reports ?? [];
-
-/** The reports a model's list offers. */
-export const reportsFor = (ctx: AppContext, model: string) => reportsOf(ctx).filter(report => report.model === model);
 
 /** Reports by sidebar heading, in declaration order; reports without a group come first. */
 export function reportGroups(reports: ReportSchema[]): Array<[string, ReportSchema[]]> {

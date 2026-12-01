@@ -9,6 +9,10 @@ first ([docs/api-stability.md](docs/api-stability.md)). The notes below say what
 - **A smaller project portal page.** The portal loads only the components it uses: 182 KB instead of 459 KB of
   scripts and styles (47 KB instead of 136 KB gzipped). The desk loads the same code in two script files instead
   of four (7 KB less with brotli); every page looks and behaves as before.
+- **A smaller first page for the desk.** Docs, Eva, Reports, Settings and the workspace editor load on first use
+  instead of with the first page: 732 KB instead of 860 KB of scripts and styles (222 KB instead of 258 KB gzipped).
+  The desk fetches them while the browser is idle after sign-in, so they still open at once, and the service worker
+  keeps them for offline use like the rest of the build. A slow connection shows a loading line until the page arrives.
 - The PWA icons are re-encoded losslessly (the same pixels, 17 KB smaller in all), and four CSS selectors that no
   screen produces are gone. No app changes.
 

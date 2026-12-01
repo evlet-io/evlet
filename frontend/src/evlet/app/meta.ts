@@ -6,12 +6,14 @@
 // docs/sequences.md, docs/measures.md, docs/meaning.md and docs/activity.md.
 
 import type { RecordData } from '../api';
-import type { FieldSchema, ModelSchema, SchemaIndex } from '../model/schema';
+import type { FieldSchema, ModelSchema, ReportSchema, SchemaIndex } from '../model/schema';
 import { currencyOf, humanize, kindOf, moneyPlaces } from '../ui/kinds';
 import { currencyDecimals } from '../model/format';
 import { moneyChild } from '../ui/money';
 import type { Child } from '../dom';
 import { tintFor, type Tint } from '../ui/core';
+import type { AppContext } from './context';
+import { KIND_ICONS } from './nav-icons';
 
 export interface RemarkSchema { mode: 'optional' | 'required'; label: string | null }
 /** One State rule (docs/states-actions.md): its stable key names the move route, POST /api/{model}/{id}/moves/{key}. */
@@ -346,4 +348,11 @@ export function panelView(model: ScreenModel): PanelView {
   };
 }
 
+/** The report icon of the navigation map (app/nav-icons.ts). */
+export const REPORT_ICON = KIND_ICONS.report;
 
+/** The reports this role may run, from the schema. */
+export const reportsOf = (ctx: AppContext): ReportSchema[] => ctx.schema.schema.reports ?? [];
+
+/** The reports a model's list offers. */
+export const reportsFor = (ctx: AppContext, model: string) => reportsOf(ctx).filter(report => report.model === model);

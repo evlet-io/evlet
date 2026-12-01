@@ -17,3 +17,7 @@ HTMLDialogElement.prototype.close = function () {
 };
 globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
 Element.prototype.scrollIntoView = vi.fn();
+// The desk's lazily loaded screens (app/chunks.ts), loaded up front so they open at once as in a browser after
+// prefetch; tests/chunks.test.ts covers loading them on first use.
+import { chunks } from '../app/chunks';
+await Promise.all(Object.values(chunks).map(load => load()));

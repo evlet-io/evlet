@@ -276,3 +276,12 @@ export function badgeText(badge: NavBadge | undefined): string | null {
   if (!badge || (!badge.more && badge.count <= 0)) return null;
   return badge.more || badge.count > 99 ? '99+' : String(badge.count);
 }
+
+// GET /api/_settings/me says whether this person may customize workspaces (`customize_workspaces`, the
+// routes' own check), so the switcher never asks the routes just to find out.
+const access = new WeakMap<AppContext, Cell<boolean>>();
+export function customizeAccess(ctx: AppContext): Cell<boolean> {
+  let found = access.get(ctx);
+  if (!found) access.set(ctx, found = cell(ctx.me.peek()?.customize_workspaces === true, { name: 'workspaces.customize' }));
+  return found;
+}
