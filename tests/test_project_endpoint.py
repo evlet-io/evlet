@@ -337,6 +337,19 @@ def test_a_failed_app_update_brings_back_the_old_commit_and_the_backup(from_git)
     assert oplog.operations(root)[0]['result'] == 'failed'
 
 
+
+def test_a_failed_rollback_still_starts_the_instance_and_raises(from_git, monkeypatch):
+    root, _ = from_git
+    events = []
+
+    def broken(*args, **options):
+        raise ValueError('the disk is full')
+    monkeypatch.setattr(core, 'backup_restore', broken)
+    with pytest.raises(ValueError, match='the disk is full'):
+        core.app_update(root, 'acme', 'notes', 'v2', trust=True, stop=lambda: events.append('stop'),
+                        start=lambda: events.append('start'), healthy=lambda: False)
+    assert events == ['stop', 'start', 'stop', 'start']
+
 def test_app_update_refuses_what_it_cannot_update(from_git):
     root, _ = from_git
     with pytest.raises(ValueError, match='Name a tag'):

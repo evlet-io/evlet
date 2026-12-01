@@ -535,13 +535,15 @@ def app_update(root, instance, app, ref, *, trust=False, confirm=None, stop=None
         log.step('health')
     except Exception as exc:
         log(f'The update failed: {exc}. Restoring {app} {current[:12]} and the backup {saved}.')
-        if stop is not None:
-            stop()
-        _git(path, 'checkout', '--quiet', '--detach', current)
-        backup_restore(root, instance, saved, yes=True, out=log)
-        value['restored'] = True
-        if start is not None:
-            start()
+        try:
+            if stop is not None:
+                stop()
+            _git(path, 'checkout', '--quiet', '--detach', current)
+            backup_restore(root, instance, saved, yes=True, out=log)
+            value['restored'] = True
+        finally:
+            if start is not None:
+                start()  # whatever the rollback reached, the instance runs again
         return log.outcome(False, backup=saved, before=before, after=lock_state(root, instance), value=value)
     log(f'{app} in {instance} runs {ref} ({target[:12]}).')
     return log.outcome(backup=saved, before=before, after=lock_state(root, instance), value=value)
