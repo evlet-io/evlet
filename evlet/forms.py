@@ -234,14 +234,16 @@ class Forms:
     def __init__(self, business, reports=()):
         self.business = business
         self.reports = {}
+        # The framework desk roles and the desk roles apps declare (roles.py or AppDefinition(roles=...)).
+        desk = {role for role, base in business.policy.roles.items() if base != 'portal'}
         for report in reports:
             if not isinstance(report, type) or not issubclass(report, Report): raise ValueError('Register Report classes')
             name = getattr(report, '__resource_id__', report.__name__)
             if name in self.reports: raise ValueError('Duplicate report identity: ' + name)
-            # Framework desk roles, and the desk roles apps declare (roles.py or AppDefinition(roles=...)).
-            known = {role for role, base in getattr(getattr(business, 'policy', None), 'roles', {}).items() if base != 'portal'} | {'admin', 'editor', 'viewer'}
-            if type(report.autorun) is not bool or set(report.roles) - known:
-                raise ValueError('Reports require explicit roles and a boolean autorun')
+            if type(report.autorun) is not bool:
+                raise ValueError('Reports require a boolean autorun')
+            if set(report.roles) - desk:
+                raise ValueError(f'Report {name} names roles no app declares as desk roles: {", ".join(sorted(set(report.roles) - desk))}')
             if not report.columns or any(not isinstance(column, Column) for column in report.columns):
                 raise ValueError('Reports require typed columns')
             if len({column.name for column in report.columns}) != len(report.columns): raise ValueError('Duplicate report column')

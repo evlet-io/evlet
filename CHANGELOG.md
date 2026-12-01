@@ -4,6 +4,18 @@ Evlet is pre-1.0 and not production ready. From 0.3, a public name or argument t
 removed or changed keeps working with a `DeprecationWarning` for at least one minor release
 first ([docs/api-stability.md](docs/api-stability.md)). The notes below say what to change.
 
+## Unreleased
+
+### Added
+
+- **Flat apps declare roles, frontends, API scopes, connectors and print designs.** `roles.py` holds
+  `roles = {'pm': 'editor', 'client': 'portal'}`, `frontends.py` its `Frontend` and `ApiScope` objects, `connectors.py`
+  its `Connector` objects and `prints.py` its `PrintDesign` classes, as an `AppDefinition` passes them
+  ([docs/app-layout.md](docs/app-layout.md)). A flat app's models may then name `portal`, `public` and its own roles in
+  `permissions`; a static frontend's `dist` is a folder inside the app. Model actions (`@action(roles=...)`) and reports
+  (`roles = (...)`) may name app roles too; the build refuses a role no app declares, naming it. An `AppDefinition`
+  passes print designs as `prints=(...)`.
+
 ## 0.4.23 (30-11-2026)
 
 ### Upgrading to 0.4.23
@@ -209,12 +221,6 @@ first ([docs/api-stability.md](docs/api-stability.md)). The notes below say what
 
 ### Added
 
-- **Flat apps declare roles, frontends, API scopes, connectors and print designs.** `roles.py` holds
-  `roles = {'pm': 'editor', 'client': 'portal'}`, `frontends.py` its `Frontend` and `ApiScope` objects, `connectors.py`
-  its `Connector` objects and `prints.py` its `PrintDesign` classes, as an `AppDefinition` passes them
-  ([docs/app-layout.md](docs/app-layout.md)). A flat app's models may then name `portal`, `public` and its own roles in
-  `permissions`; a static frontend's `dist` is a folder inside the app. Model actions (`@action(roles=...)`) and reports
-  (`roles = (...)`) may name app roles too; a role no app declares never matches anyone.
 - **Period locks from code.** `evlet.periods.lock_date(context, model, scope_id=None)` reads the lock that applies
   (the later of the instance lock and the scope record's), and `evlet.periods.set_lock(context, model, scope_id,
   date, reason)` sets one from trusted code with the Periods page's rules: it writes the same lock and audit row

@@ -95,7 +95,7 @@ invalid cron expression stop the build with a message.
 ## Permissions live on the model
 
 A flat app's models deny every role they do not name. Besides `admin`, `editor` and `viewer`, a model may
-name `portal` and any role the app declares in `roles.py`; a custom role a model leaves out gets its base
+name `portal`, `public` and any role the app declares in `roles.py`; a custom role a model leaves out gets its base
 role's rule. The starter declares its rules on the
 class:
 
