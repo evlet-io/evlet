@@ -19,7 +19,7 @@ from evlet.cli.project import atomic_json, set_project_mode
 from evlet.cli.project_tools import ALWAYS_ASK, PRODUCTION_REFUSAL, TIERS
 from evlet.instances import read_project
 from support import PASSWORD, client, http
-from support_cli import approve, commit_all, connect, copy_project, git, pending, template, tool, tool_result
+from support_cli import approve, commit_all, connect, copy_project, free_port, git, pending, template, tool, tool_result
 
 DEVELOP = {'files_list', 'file_read', 'file_write', 'file_delete', 'app_create', 'app_fetch', 'makemigration', 'migrate',
            'build', 'tests_run', 'instance_create', 'instance_delete', 'controls_override_set', 'settings_set',
@@ -161,7 +161,8 @@ def test_each_tool_has_a_tier_and_there_is_no_shell_or_mode_tool():
     assert {'host_add', 'host_remove', 'host_check', 'instance_restart', 'app_update', 'app_install'} <= \
         {name for name, tier in TIERS.items() if tier == 'operate'}
     assert not [name for name in TIERS if re.search(r'mode|shell|exec|command|run_|records?$', name)]
-    assert ALWAYS_ASK == {'app_install', 'app_update', 'evlet_upgrade', 'backup_restore', 'instance_delete'}
+    assert ALWAYS_ASK == {'app_install', 'app_update_plan', 'app_update', 'evlet_upgrade_plan', 'evlet_upgrade',
+                          'backup_restore', 'instance_delete'}
 
 
 def test_mcp_clients_reach_the_tools_as_the_owner_and_the_develop_tier_follows_project_json(runtime):
@@ -225,6 +226,40 @@ def test_production_always_asks_for_the_locked_tools_and_never_ask_holds_for_the
     asked = tool(app, token, 'call_service', {'service': 'backup_restore', 'arguments': {'instance': 'acme', 'backup': backup, 'confirm': True}})
     assert asked['isError'] and 'is lost' in pending(owner)[0]['summary']['warning']
 
+
+
+def test_the_plans_run_new_code_so_they_ask_and_are_not_get(runtime):
+    """app_update_plan builds an app at any ref and evlet_upgrade_plan stages packages: they are not reads."""
+    project, app = runtime.root, runtime.app
+    token, owner = connect(app)
+    methods = {item.name: item.method for item in app.business.apis}
+    assert methods['app_update_plan'] == methods['evlet_upgrade_plan'] == 'POST'
+    set_mode(project, 'production')
+    asked = tool(app, token, 'call_service', {'service': 'app_update_plan', 'arguments': {'instance': 'acme', 'app': 'notes', 'ref': 'branch'}})
+    assert asked['isError'] and pending(owner)[0]['summary']['service'] == 'app_update_plan'
+    assert all(row['kind'] != 'app_update_plan' for row in oplog.operations(project, limit=5))  # nothing ran
+
+
+def test_a_missing_project_json_does_not_unlock_the_develop_tools(runtime):
+    project, app = runtime.root, runtime.app
+    token, owner = connect(app)
+    (project / 'project.json').unlink()
+    assert not DEVELOP & services(app, token)
+    status, _, _ = owner('POST', '/api/_services/file_write', {'path': 'apps/notes/x.py', 'text': ''})
+    assert status == 403 and not (project / 'apps/notes/x.py').exists()
+
+
+def test_a_child_that_cannot_start_is_tried_again_and_the_watcher_lives_on(runtime):
+    from evlet.cli.channel import token
+    from evlet.cli.supervisor import Supervisor
+    project = runtime.root
+    supervisor = Supervisor(project, {'acme': free_port()}, development=False, python=str(project / 'missing-python'), backoff=(0,))
+    acme = supervisor.child('acme')
+    acme.wanted, acme.next_start = True, 0.0
+    supervisor._check(acme)  # the spawn fails (no such program) and must not raise
+    assert acme.state == 'restarting' and acme.next_start is not None and 'could not start' in acme.lines[-1]
+    assert not [path for path in (project / '.evlet/control').iterdir() if path.name.endswith('.tmp')]
+    assert token(project, 'acme') == token(project, 'acme')  # the token written before the spawn is kept
 
 REFUSED_PATHS = ['.venv/bin/python', '.evlet/project.sqlite3', '.evlet/control/acme.token', 'instances/acme/data/database.sqlite3',
                  'instances/acme/secret.key', 'instances/acme/control.key', 'instances/acme/apps.lock', 'project.json', '../outside.py',
@@ -348,6 +383,19 @@ def test_a_failed_app_update_brings_back_the_old_commit_and_the_backup(from_git)
     with pytest.raises(ValueError, match='local changes'):
         core.app_update(root, 'acme', 'notes', 'v2')
 
+
+
+def test_a_failed_rollback_still_starts_the_instance_and_raises(from_git, monkeypatch):
+    root, _, _ = from_git
+    events = []
+
+    def broken(*args, **options):
+        raise ValueError('the disk is full')
+    monkeypatch.setattr(core, 'backup_restore', broken)
+    with pytest.raises(ValueError, match='the disk is full'):
+        core.app_update(root, 'acme', 'notes', 'v2', trust=True, stop=lambda: events.append('stop'),
+                        start=lambda: events.append('start'), healthy=lambda: False)
+    assert events == ['stop', 'start', 'stop', 'start']
 
 # ---------- evlet setup --endpoint ----------
 

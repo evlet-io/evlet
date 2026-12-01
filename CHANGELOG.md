@@ -24,9 +24,9 @@ first ([docs/api-stability.md](docs/api-stability.md)). The notes below say what
 - **Project MCP clients see fewer tools in production.** The develop tools (files, apps, migrations, builds, tests,
   instances, Controls overrides, settings, site files) are listed and callable in development only; in production a
   call gets 403 `Not available in production`. Switch with `evlet project mode` on the server, then restart the
-  endpoint. In production `app_install`, `app_update`, `evlet_upgrade`, `backup_restore` and `instance_delete`
-  always ask for the owner's approval; list other tools under `never_ask` in `.evlet/endpoint.json` to run them
-  without one.
+  endpoint. In production `app_install`, `app_update_plan`, `app_update`, `evlet_upgrade_plan`, `evlet_upgrade`,
+  `backup_restore` and `instance_delete` always ask for the owner's approval; list other tools under `never_ask` in
+  `.evlet/endpoint.json` to run them without one. A missing `project.json` counts as production.
 - An endpoint writes `instances/<name>/control.key` (the SHA-256 of the instance's management token) and
   `.evlet/control/`; keep both out of version control as you keep `secret.key`. An instance without `control.key`
   answers 404 on `/_/manage/*`, as before.
@@ -172,6 +172,25 @@ first ([docs/api-stability.md](docs/api-stability.md)). The notes below say what
   `site_file_read`, `site_files_write`, `site_publish` and `site_rollback` ([docs/tools.md](docs/tools.md#site-tools));
   publish and rollback are approved in Evlet. Everyone else gets 403, and the tools are not listed for them.
 - The Playground's news site lists finished projects from a collection (`/projects/`, `/data/projects.json`).
+
+### Fixed
+
+Found in review before release; each has a test.
+
+- `app_update_plan` and `evlet_upgrade_plan` fetch and run new code, yet were read tools that an MCP client ran without
+  approval, even in production. They are changes now and always ask in production.
+- A missing `project.json` no longer unlocks the develop tools or the management channel's development writes.
+- The endpoint's supervisor kept restarting crashed instances only until one start failed (no processes or files
+  left); the watcher thread then ended. A failed start is logged and tried again after the backoff.
+- `instance_delete` refuses an instance a server or another command is using, instead of moving its live database.
+- A failed `app_update` rollback still starts the instance again.
+- One failed database read (a locked database, an I/O error) no longer stops a process from following hosts added,
+  disabled or removed from data until it restarts.
+- A host that moved from a restarting instance to a running one is routed by Caddy to the running one.
+- A site collection skips a record whose page path would be too long or inside `_site/`; such a page made every later
+  re-render of the site fail. Rendering stops as soon as the pages pass the site's file or size limit, instead of
+  holding them all in memory first.
+- `evlet sites publish` and `rollback` render with Controls' overrides and settings, as the server's render job does.
 
 ### Internal
 

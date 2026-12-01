@@ -160,8 +160,9 @@ MCP clients get the Tool Engine's approvals ([Approvals](../reference/tools.md#a
 the owner's approval in Settings, under AI (`GET /api/_tools/approvals`, `POST /api/_tools/approvals/<id>`), then the
 client calls it again. Reads never ask.
 
-- In production `app_install`, `app_update`, `evlet_upgrade`, `backup_restore` and `instance_delete` always ask,
-  whatever else is set.
+- In production `app_install`, `app_update_plan`, `app_update`, `evlet_upgrade_plan`, `evlet_upgrade`,
+  `backup_restore` and `instance_delete` always ask, whatever else is set. The two plans fetch and run new code, so
+  they are changes, not reads. A missing `project.json` counts as production.
 - `backup_restore` and `instance_delete` always ask in development too. The approval says what is lost: every change
   since the backup, or the instance's folder moved away.
 - Every other tool may be set never to ask: list it under `never_ask` in `.evlet/endpoint.json`, on the server. The

@@ -621,7 +621,8 @@ def _renderer(business, row):
         collections = site_pages.declared(read)
         if not collections:
             return {}, []
-        files, info, _ = site_pages.render(business, read, collections, max_file_bytes=row['max_file_bytes'])
+        files, info, _ = site_pages.render(business, read, collections, max_file_bytes=row['max_file_bytes'],
+                                           max_files=row['max_files'], max_bytes=row['max_site_bytes'])
         return files, info
     return render
 

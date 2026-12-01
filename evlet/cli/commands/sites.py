@@ -99,6 +99,7 @@ def run_sites(args, context):
     app = load_runtime(context.root, args.instance)
     business, name, verb = app.business, args.instance, args.sites_command
     try:
+        app.initialize()  # Controls' overrides and settings, as the server renders with them
         if verb == 'list':
             found = sites.list_sites(business)
             if not found:

@@ -188,6 +188,31 @@ def test_a_generated_page_cannot_replace_a_draft_file(app):
         sites.publish(app.business, 'blog', actor='admin')
 
 
+def test_a_page_path_made_from_record_values_is_checked_whole(app):
+    """A too-long segment or a page inside _site/ is skipped; later renders still work."""
+    base = {**COLLECTIONS['collections'][0], 'index': None, 'json': None}
+    collections = {'collections': [{**base, 'name': 'folders', 'page': '{slug}/index.html'},
+                                   {**base, 'name': 'pages', 'page': 'p/{slug}.html'}]}
+    [long, sources, _] = posts(app, ('Long', 'x' * 125, True), ('Sources', '_site', True), ('Fine', 'fine', True))
+    site(app, {**SOURCES, '_site/collections.json': json.dumps(collections)})
+    release = sites.publish(app.business, 'blog', actor='admin')
+    folders, pages = release['collections']
+    assert [item['id'] for item in folders['skipped']] == [sources] and [item['id'] for item in pages['skipped']] == [long]
+    assert get(app, '/fine/')[0] == 200 and get(app, '/p/fine.html')[0] == 200 and get(app, '/p/_site.html')[0] == 200
+    with app.business.context(admin(app)) as context:
+        context.update(Post, long, slug='long')
+    run_jobs(app)
+    assert get(app, '/p/long.html')[0] == 200
+
+
+def test_rendering_stops_as_soon_as_the_pages_pass_the_site_limits(app):
+    posts(app, *((f'Post {number}', f'post-{number}', True) for number in range(8)))
+    site(app)
+    sites.update_site(app.business, 'blog', actor='admin', max_files=6)
+    with pytest.raises(ValueError, match='the pages pass the limits of this site'):
+        sites.publish(app.business, 'blog', actor='admin')
+
+
 def test_a_record_change_renders_the_site_again_after_a_short_wait(tmp_path):
     app, other = build(tmp_path), build(tmp_path)
     try:

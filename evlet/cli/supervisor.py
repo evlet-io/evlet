@@ -183,4 +183,10 @@ class Supervisor:
         elif now >= child.next_start:
             child.next_start = None
             child.restarts += 1
-            self._spawn(child)
+            try:
+                self._spawn(child)
+            except Exception as exc:  # out of processes or files: try again later, never end the watcher
+                pause = self.backoff[min(child.crashes, len(self.backoff) - 1)]
+                child.crashes += 1
+                child.next_start = now + pause
+                child.lines.append(f'[endpoint] {child.name} could not start ({exc}); trying again in {pause} s')

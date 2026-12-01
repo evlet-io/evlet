@@ -132,6 +132,22 @@ def test_push_touches_only_its_own_objects(fake):
                for _, path, _ in fake.requests)
 
 
+
+def test_a_host_that_moved_goes_to_the_running_instance_not_the_restarting_ones_last_list(monkeypatch):
+    from pathlib import Path
+    from types import SimpleNamespace
+    from evlet.cli.supervisor import Child
+    alpha, beta = Child('alpha', 8001), Child('beta', 8002)
+    alpha.wanted = beta.wanted = True
+    beta.process = SimpleNamespace(poll=lambda: None)  # running; alpha restarts and keeps its last list
+    sync = caddy.CaddySync(SimpleNamespace(root=Path('.'), children={'alpha': alpha, 'beta': beta}), 'p', 'http://127.0.0.1:2019')
+    entry = {'host': 'shop.acme.com', 'sub': True, 'public': True}
+    sync.known['alpha'] = [entry, {**entry, 'host': 'alpha.acme.com'}]
+    monkeypatch.setattr(caddy, 'served_hosts', lambda root, name, port: [entry])
+    collected = sync.collect()
+    assert [item['host'] for item in collected['alpha'][1]] == ['alpha.acme.com']
+    assert [item['host'] for item in collected['beta'][1]] == ['shop.acme.com']
+
 def test_push_says_what_to_do_when_caddy_has_no_https_server_or_does_not_answer():
     server = FakeCaddy({'apps': {}})
     try:

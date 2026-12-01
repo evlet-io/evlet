@@ -297,3 +297,32 @@ def test_controls_adds_checks_and_removes_hosts_from_data_for_admins(secured, mo
     attention = admin('GET', '/api/_controls/state')[1]['attention']
     assert {'tone': 'amber', 'icon': 'globe', 'page': 'routing', 'title': 'gone.localhost is not served',
             'text': 'old.site is not a frontend of an installed app. Fix or remove it with evlet host remove, or in Controls, Routing.'} in attention
+
+
+def test_a_passing_database_error_does_not_turn_off_live_hosts(tmp_path):
+    from evlet.adapter import OperationalError
+    writer, reader = build(tmp_path), build(tmp_path)
+
+    class Locked:  # one read fails as a locked or failing disk would; the table is there all along
+        def __init__(self, connection):
+            self.connection = connection
+
+        def run(self, query):
+            raise OperationalError('database is locked')
+
+        def table_exists(self, name):
+            return self.connection.table_exists(name)
+    try:
+        controls = reader.business.controls
+        with reader.database._connection() as connection:
+            with pytest.raises(OperationalError):
+                controls._versions(Locked(connection))
+        hosts.add_host(writer.business, 'www.acme.com', 'shop.shop', actor='admin')
+        hosts.check_hosts(writer.business, ['www.acme.com'], actor='admin', addresses=['203.0.113.7'], resolve=here)
+        started = time.monotonic()
+        while http(reader, 'GET', '/', headers=on('www.acme.com'))[0] != 200:
+            assert time.monotonic() - started < 2, 'live hosts stopped after one failed read'
+            time.sleep(0.05)
+    finally:
+        writer.database.close()
+        reader.database.close()
