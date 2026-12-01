@@ -78,7 +78,9 @@ first ([API stability](docs/reference/api-stability.md)). The notes below say wh
   passes print designs as `prints=(...)`.
 - **New flat apps package every area in their wheel.** The scaffold's `setup.py` lists `workspaces`, `roles`,
   `frontends`, `connectors` and `prints` beside `models`, `reports`, `services` and `migrations`; an existing app that
-  keeps one of them as a folder adds its name to the set in its own `setup.py`.
+  keeps one of them as a folder adds its name to the set in its own `setup.py`. The scaffold's `setup.py` also ships
+  the non-Python files in the app's folders (a static frontend's `dist`, print assets); an existing flat app copies
+  `data_files()` and `package_data` from a new scaffold to ship them.
 - **Project and instance ids** ([docs/reference/cli.md](docs/reference/cli.md#project-and-instance-ids)), in the record id format:
   13 lowercase Crockford base32 characters, DNS-label safe, time ordered. The project id lives in `project.json`
   (`{"id", "created", "mode"}`), which `evlet setup` writes; the instance id lives in the instance database and

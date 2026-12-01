@@ -8,7 +8,7 @@ update and no hooks file to edit.
 apps/notes/
   __init__.py
   pyproject.toml        name, version, title and Python dependencies
-  setup.py              packages the folders below; leave it as generated
+  setup.py              packages the folders below and their non-Python files; leave it as generated
   models/
     __init__.py
     item.py             NotesItem, the starter model
@@ -82,7 +82,7 @@ When the app is built, Evlet imports every module under `models/`, `reports/`,
 | A module with `migration = Migration(...)` | `migrations/` | One step of the app's migration history |
 | `Workspace` objects | `workspaces.py` | Sidebar workspaces ([Workspaces](../guides/workspaces.md)) |
 | `roles = {'pm': 'editor', 'client': 'portal'}` | `roles.py` | New roles with their base, which models may name in `permissions` ([Roles](../guides/controls.md#roles)) |
-| `Frontend` and `ApiScope` objects | `frontends.py` | Browser entry points and the API a sub-host may call ([Routing](../concepts/routing.md)); a static frontend's `dist` is a folder in the app |
+| `Frontend` and `ApiScope` objects | `frontends.py` | Browser entry points and the API a sub-host may call ([Routing](../concepts/routing.md)); a static frontend's `dist` is a folder in the app, shipped in its wheel (any name but `build`, `dist`, `tests` or `node_modules`) |
 | `Connector` objects | `connectors.py` | Connections set up in Controls → Connectors ([Connectors and secrets](../guides/connectors-and-mailboxes.md#connectors-and-secrets)) |
 | `PrintDesign` classes | `prints.py` | Print designs ([Printing](../guides/printing.md)) |
 
