@@ -204,6 +204,10 @@ def install(root, name, *, app_name=None, app_names=(), trust=False, confirm=Non
                 if current.exists():
                     settle(current)
             publish_set(path, stage, after)
+        # The migrated database is in place: only now go the files of attachments a DeleteModel removed.
+        if applied.files:
+            from ..storage import LocalFileStorage
+            LocalFileStorage(path / 'files/private').discard(applied.files)
         return {'apps': [package.name for package in packages], 'migrations': applied, 'framework': framework, 'backup': str(backup) if backup else None,
                 'posted': getattr(applied, 'posted', 0)}
 
@@ -228,6 +232,31 @@ def migration_label(name):
         if rest[size:size + 2] == '__':
             return f'{rest[:size]} {rest[size + 2:]}'
     return name
+
+
+def removed_tables(app, packages, planned):
+    """{table: app name} for the models the migrations still produce but no app defines any more.
+
+    A table belongs to the app whose migrations created or changed it; with one app installed, to that app. A
+    table no app claims is left out, and `evlet migrate --plan` still suggests its DeleteModel."""
+    from ..migrations import AddTable, CreateModel
+    from ..models import storage_name
+    if not planned:
+        return {}
+    gone = {model['name'] for model in planned['models']} - set(app.registry.models)
+    claims = {}
+    for package in packages:
+        for migration in app.database.migrations:
+            if not migration.name.startswith(app_prefix(package.name)):
+                continue
+            for operation in migration.operations:
+                table = storage_name(operation.model) if isinstance(operation, CreateModel) else \
+                    operation.table() if isinstance(operation, AddTable) else getattr(operation, 'table', None)
+                if table in gone:
+                    claims.setdefault(table, package.name)
+    if len(packages) == 1:
+        claims.update({table: packages[0].name for table in gone - claims.keys()})
+    return claims
 
 
 def plan(root, name, *, trust=False, confirm=None, label='changes'):
@@ -268,11 +297,13 @@ def plan(root, name, *, trust=False, confirm=None, label='changes'):
                 app.database.close()
         from ..migrations import suggest
         suggestions = {}
+        removed = removed_tables(app, packages, result.planned)
         for package in packages:
             prefix = app_prefix(package.name)
             number = sum(1 for migration in app.database.migrations if migration.name.startswith(prefix)) + 1
             tables = {table for table, model in app.registry.models.items()
                       if getattr(model, '__resource_id__', '').startswith(package.name + '.')}
+            tables |= {table for table, owner in removed.items() if owner == package.name}
             migration = f'{number:04d}_{label}'
             code = suggest(app.registry, result.planned, migration, tables) if result.differences and result.planned and tables else ''
             suggestions[package.name] = (migration, code)

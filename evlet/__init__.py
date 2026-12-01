@@ -12,11 +12,21 @@ models.STEPS = models.BuildSteps(
     kept_plan=guards.kept_plan, sequences=sequences.compile_sequences, namings=sequences.compile_namings,
     measures=measures.compile_declared, cards=meaning.cards_for, posted_reads=guards.posted_reads,
     activities=activity.compile_activities, api=permissions.compile_api, ledger_schema=ledger.schema)
+
+
+def _load_model_keyed():
+    """Import the owners of model-keyed tables that load on first use, so DeleteModel clears them too
+    (evlet/model_keyed.py; tests/guards/test_model_keyed.py checks this list)."""
+    from . import controls, customization, eva, mailboxes, mentions, settings, tools, unsaved  # noqa: F401
+
+
+from . import model_keyed as _model_keyed  # noqa: E402
+_model_keyed.LOAD = _load_model_keyed
 from .app import Application
 from .database import ConflictError, Database, NotFoundError
 from .fields import (AnyLink, Boolean, Currency, CurrentUser, Date, DateTime, Decimal, Duration, Email, Integer,
                      Image, Js, Link, LongText, MultiSelect, Percent, Phone, RichText, Select, Tags, Text, Time, URL)
-from .migrations import (AddField, AddIndex, AddTable, AlterField, CreateModel, DropField, Migration, MigrationPlan, Recompute,
+from .migrations import (AddField, AddIndex, AddTable, AlterField, CreateModel, DeleteModel, DropField, Migration, MigrationPlan, Recompute,
                          RenameField, RetireField, RunData, SchemaError)
 from .models import Model, Registry, ValidationError, Child
 from .declarations import Extend, Option, Ref, Table, Query, action, depends
@@ -24,7 +34,7 @@ from .sequences import Naming, Sequence, Series
 from .statemanager import State, release, state, validate
 
 __all__ = [
-    "AddField", "AnyLink", "AddIndex", "AddTable", "AlterField", "Application", "Boolean", "ConflictError", "CreateModel", "DropField",
+    "AddField", "AnyLink", "AddIndex", "AddTable", "AlterField", "Application", "Boolean", "ConflictError", "CreateModel", "DeleteModel", "DropField",
     "Currency", "CurrentUser", "Database", "Date", "DateTime", "Decimal", "Email", "Image", "Integer", "Js", "Link",
     "LongText", "Migration", "MigrationPlan", "Model", "MultiSelect", "NotFoundError", "Registry", "RenameField",
     "SchemaError", "Select", "Text", "URL", "ValidationError",

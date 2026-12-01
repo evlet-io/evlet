@@ -6,6 +6,7 @@ import re
 import secrets
 import stat
 
+from . import model_keyed
 from . import qb
 from .adapter import Column, TableDefinition
 from .writes import sync_directory
@@ -28,6 +29,8 @@ ATTACHMENTS = TableDefinition('evlet_attachments', (
     Column('name', 'TEXT', required=True),
     Column('content', 'BLOB', required=True),
 ), numbered=True)
+# DeleteModel deletes these rows, then the files whose keys they held once the change is saved (migrate()).
+model_keyed.register('evlet_attachments', 'model')
 # Existing tables gain these columns on start.
 ADDED = (Column('storage_key', 'TEXT'), Column('file_size', 'INTEGER'), Column('storage_kind', 'TEXT'))
 FILE_STORE = TableDefinition('evlet_file_store', (
@@ -55,6 +58,15 @@ class SQLiteStorage:
         if row['storage_key'] is not None:
             raise StorageError('This attachment requires its file storage adapter')
         return row['content']
+
+    def discard(self, files):
+        """Delete the files of attachment rows a saved migration deleted (DeleteModel): (storage kind, key) pairs.
+        Bytes kept in the database went with their rows."""
+
+    def _discard(self, files, kinds):
+        for kind, key in files:
+            if kind in kinds:
+                self.remove(key)
 
 
 class ExternalStorage(SQLiteStorage):
@@ -164,6 +176,22 @@ class LocalFileStorage(ExternalStorage):
             self._check_binding()
             if not self._referenced(key):
                 self._path(key).unlink(missing_ok=True)
+        except (OSError, UnicodeError) as exc:
+            raise StorageError('Private file storage is unavailable') from exc
+
+    def discard(self, files):
+        """Delete local files whose attachment rows a saved migration deleted; a file already gone is fine.
+
+        Works on a storage not yet bound to its database, such as the instance's files after evlet migrate
+        published the migrated copy: migrate() passes only keys no remaining row points at."""
+        if self.database is not None:
+            return self._discard(files, (None, 'local'))
+        try:
+            if self.root.is_symlink() or not self.root.is_dir():
+                return
+            for kind, key in files:
+                if kind in (None, 'local'):
+                    self._path(key).unlink(missing_ok=True)
         except (OSError, UnicodeError) as exc:
             raise StorageError('Private file storage is unavailable') from exc
 

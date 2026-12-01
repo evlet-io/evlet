@@ -3,6 +3,7 @@
 import re
 import secrets
 
+from . import model_keyed
 from . import qb
 from .adapter import Column, TableDefinition
 from .auth import AccessError
@@ -15,6 +16,7 @@ TABLE = TableDefinition('evlet_events', (
     Column('token', 'TEXT', required=True), Column('model', 'TEXT', required=True),
     Column('record_id', 'INTEGER', required=True), Column('deleted', 'INTEGER', required=True),
 ), numbered=True, unique=(('token',),))
+model_keyed.register('evlet_events', 'model')
 
 
 class EventStore:

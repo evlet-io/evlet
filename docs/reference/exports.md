@@ -85,6 +85,7 @@ App test helpers are imported from `evlet.testing` instead ([testing an app](../
 | `Migration`, `MigrationPlan` | A migration, and what `migrate()` would do. | [Migrations](migrations.md) |
 | `CreateModel`, `AddField`, `AddTable`, `AlterField`, `RenameField` | Schema operations. | [Migrations](migrations.md) |
 | `RetireField`, `DropField` | Retire or drop a field. | [Migrations](migrations.md#retiring-and-dropping-fields) |
+| `DeleteModel` | Delete a removed model with its rows and framework data. | [Migrations](migrations.md#deleting-a-model) |
 | `AddIndex`, `DropIndex`, `SetAppendOnly` | Index and append-only operations. | [Migrations](migrations.md) |
 | `RunData`, `Recompute` | Data steps. | [Migrations](migrations.md#data-steps) |
 

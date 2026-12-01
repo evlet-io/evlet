@@ -9,7 +9,7 @@ from uuid import uuid4
 
 from .identity import RecordId, new_id, sequential
 from .models import ValidationError
-from . import qb
+from . import model_keyed, qb
 from .adapter import Column, TableDefinition
 
 STORE = 'evlet_sections'
@@ -171,6 +171,10 @@ def sums(rows, fields):
 
 
 # Storage
+
+# A collection is the storage name of a Table's row model; DeleteModel clears the rows of the tables it deletes.
+model_keyed.register(STORE, 'collection')
+
 
 def create_store(connection):
     connection.ensure_table(TableDefinition(STORE, (

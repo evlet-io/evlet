@@ -17,6 +17,7 @@ from threading import BoundedSemaphore, Lock
 from types import MappingProxyType
 from urllib.parse import parse_qs, urlsplit
 
+from . import model_keyed
 from . import qb
 from .adapter import Column, TableDefinition
 from .models import ValidationError
@@ -404,6 +405,7 @@ FORWARDED_PEERS = TableDefinition('evlet_forwarded_peers', (Column('peer', 'TEXT
 USER_LINKS = TableDefinition('evlet_user_links', (
     Column('user_id', 'INTEGER', required=True, references='evlet_users', on_delete='cascade'), Column('model', 'TEXT', required=True),
     Column('record_id', 'INTEGER', required=True)), primary_key=('user_id', 'model', 'record_id'))
+model_keyed.register('evlet_user_links', 'model')
 API_KEYS = TableDefinition('evlet_api_keys', (
     Column('user_id', 'INTEGER', required=True, references='evlet_users', on_delete='cascade'), Column('name', 'TEXT', required=True),
     Column('prefix', 'TEXT', required=True), Column('hash', 'TEXT', required=True), Column('scope', 'TEXT', required=True),

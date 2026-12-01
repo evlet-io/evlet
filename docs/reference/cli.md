@@ -240,7 +240,8 @@ are behaviour, not schema). Review the file, fill in any `...` or `#` note, then
 `migrate`; a line still marked `# copy what ... stands for from models.py` is refused with its
 file and line before anything is imported. Like `migrate`, both import the apps, so changed sources need `--trust`.
 `migrate --allow-destructive` lets `DropField` delete the columns and values of retired
-fields; without it such a migration is refused. The backup `migrate` writes before every change
+fields, and `DeleteModel` delete a removed model with its rows and attachment files; without it
+such a migration is refused. The backup `migrate` writes before every change
 holds the deleted values. `migrate --allow-maintenance` lets `RunData` steps declared with
 `maintenance=True` write confirmed, tracked and posted records; each one is recorded in the Controls
 audit log ([Data steps](migrations.md#data-steps)).

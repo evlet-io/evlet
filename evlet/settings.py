@@ -12,7 +12,7 @@ import time
 from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
-from . import qb, secrets as vault
+from . import model_keyed, qb, secrets as vault
 from .adapter import Column, TableDefinition
 from .auth import (ADMINISTRATOR, ADMINISTRATOR_NAME, AccessError, User, _encode, _scrypt, hashing_slot, is_administrator,
                    password_hash)
@@ -67,6 +67,18 @@ TABLES = (
         Column('session_generation', 'INTEGER', required=True, default=0),
     )),
 )
+
+
+def remove_model_preferences(connection, names, labels):
+    """DeleteModel: delete people's saved import mappings ("import", keyed by the storage name) and remembered
+    values ("remember", keyed "<storage name>.<field>") of deleted models."""
+    for name in sorted(names):
+        connection.run(qb.delete('evlet_user_prefs').where(scope='import', key=name))
+        connection.run(qb.delete('evlet_user_prefs').where(qb.starts_with('key', name + '.'), scope='remember'))
+
+
+model_keyed.register('evlet_user_prefs', 'key', remove=remove_model_preferences)
+
 
 PAGES = ('profile', 'appearance', 'security', 'notifications', 'email', 'ai', 'keys')
 PORTAL_PAGES = ('profile', 'security', 'notifications')

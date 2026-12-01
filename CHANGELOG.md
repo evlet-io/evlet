@@ -4,6 +4,30 @@ Evlet is pre-1.0 and not production ready. From 0.3, a public name or argument t
 removed or changed keeps working with a `DeprecationWarning` for at least one minor release
 first ([API stability](docs/reference/api-stability.md)). The notes below say what to change.
 
+## Unreleased
+
+- **New migration operation `DeleteModel("table")`** ([Deleting a model](docs/reference/migrations.md#deleting-a-model)).
+  It deletes a model in one step: its table, its `Table` row tables and their indexes, and every framework row
+  keyed by its name in all four SQLite files (attachments, Activity, mentions, releases, sequence counters, custom
+  fields, Controls overrides and workspace shortcuts, drafts, preferences, user links, jobs, schedules, events,
+  mail links, retired fields, prompt tickets). Eva chats and the tool call log keep their rows without the record.
+  Attachment files are deleted after the change is saved. Like `DropField` it needs `--allow-destructive`
+  (`allow_destructive=True`), and it is refused while the app still defines the model, while a field that is not
+  retired links to it, while a Reference holds one of its records, or for an append-only ledger.
+- `evlet makemigration` now writes `DeleteModel` for a model removed from an app, with a `# WARNING` note and a
+  printed warning that it deletes data, instead of the comment that removing a model is not supported.
+- `database.migrate()` and `migrations.migrate()` take `storage=` (the attachment storage) to delete those files
+  after the commit; `Applied.files` lists them otherwise.
+- Framework tables that hold model names register in `evlet/model_keyed.py`; a guard test fails when a new one is
+  not registered.
+- Public API: `DeleteModel` is exported from `evlet`.
+
+### Upgrading
+
+- Nothing to change. An app that kept a retired model registered (for example with `Meta.api = None`) only because
+  it could not be removed can now delete the class and add `DeleteModel` (`evlet makemigration` writes it), then run
+  `evlet migrate <instance> --allow-destructive`.
+
 ## 0.4.23 (01-12-2026)
 
 ### Upgrading to 0.4.23

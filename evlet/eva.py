@@ -22,6 +22,7 @@ import zipfile
 from zoneinfo import ZoneInfo
 from xml.etree import ElementTree
 
+from . import model_keyed
 from . import qb
 from .adapter import Column, TableDefinition
 from .auth import AccessError, KeyAccess, User
@@ -539,6 +540,8 @@ CONVERSATIONS = TableDefinition('evlet_eva_conversations', (
     Column('user_id', 'INTEGER', required=True, references='evlet_users', on_delete='cascade'), Column('title', 'TEXT', required=True),
     Column('created_at', 'INTEGER', required=True), Column('updated_at', 'INTEGER', required=True), Column('archived_at', 'INTEGER'),
     Column('task_id', 'INTEGER'), Column('context_model', 'TEXT'), Column('context_id', 'INTEGER')), numbered=True)
+# A chat opened from a record outlives the model: it loses the record it was opened from.
+model_keyed.register('evlet_eva_conversations', 'context_model', store='eva', clear=('context_model', 'context_id'))
 RUNS = TableDefinition('evlet_eva_runs', (
     Column('conversation_id', 'INTEGER', required=True, references='evlet_eva_conversations', on_delete='cascade'),
     Column('user_id', 'INTEGER', required=True), Column('origin', 'TEXT', required=True), Column('model', 'TEXT', required=True),

@@ -104,6 +104,10 @@ class S3Storage(ExternalStorage):
         except Exception as exc:
             raise StorageError('Private object removal failed') from exc
 
+    def discard(self, files):
+        """Delete the objects whose attachment rows a saved migration deleted (DeleteModel)."""
+        self._discard(files, ('s3',))
+
     def collect(self):
         """Collect unused objects under the same writer lock as attachment creation."""
         try:

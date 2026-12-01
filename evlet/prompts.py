@@ -10,6 +10,7 @@ import re
 import secrets
 import time
 
+from . import model_keyed
 from . import qb
 from .adapter import Column, TableDefinition
 from .auth import AccessError, allow, has_role
@@ -31,6 +32,7 @@ TICKETS = TableDefinition('evlet_prompt_tickets', (
     Column('revision', 'TEXT'), Column('origin', 'TEXT', required=True), Column('starting', 'TEXT', required=True),
     Column('expires', 'INTEGER', required=True), Column('result', 'TEXT'),
 ))
+model_keyed.register('evlet_prompt_tickets', 'model')
 
 
 def ensure_tickets(connection):

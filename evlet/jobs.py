@@ -9,7 +9,7 @@ import secrets
 import threading
 import time
 
-from . import qb
+from . import model_keyed, qb
 from .adapter import Column, OperationalError, TableDefinition
 from .auth import AccessError, User
 from .identity import RecordId, text as text_id
@@ -186,6 +186,19 @@ CALENDAR_SCHEDULES = TableDefinition('evlet_calendar_schedules', (
 ))
 # The tables holding who a job runs as, and the column each keeps.
 JOB_IDENTITY = (('evlet_job_identities', 'role'), ('evlet_job_keys', 'key_id'), ('evlet_job_assistants', 'client_id'))
+
+
+def remove_model_jobs(connection, names, labels):
+    """DeleteModel: delete the jobs queued for records of deleted models, with their progress and identity rows."""
+    jobs = qb.select('evlet_jobs', 'id').where(qb.in_('model', sorted(names)))
+    for table in ('evlet_job_progress', *(table for table, _ in JOB_IDENTITY)):
+        if connection.table_exists(table):
+            connection.run(qb.delete(table).where(qb.in_('job_id', jobs)))
+    connection.run(qb.delete('evlet_jobs').where(qb.in_('model', sorted(names))))
+
+
+model_keyed.register('evlet_jobs', 'model', remove=remove_model_jobs)
+model_keyed.register('evlet_schedules', 'model')
 
 
 class _Validated(Exception):

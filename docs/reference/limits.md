@@ -3,7 +3,7 @@
 What Evlet does not do today, in one place. Each feature page lists its own limits too.
 
 - Create, read, update, delete, typed queries, and explicit additive/rename/index
-  migrations are supported. Explicit `DropField` requires `--allow-destructive` and the
+  migrations are supported. Explicit `DropField` and `DeleteModel` require `--allow-destructive` and the
   migration backup safeguards; arbitrary field-type conversions remain unsupported.
   Startup rejects schema drift. See [migrations](migrations.md).
 - Local accounts and backend model/record/field permissions are implemented.

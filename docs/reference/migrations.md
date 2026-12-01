@@ -117,7 +117,8 @@ current models, for example `employee.days: type is 'integer' after the migratio
 'decimal' in the models`. `suggestion` is Python for one migration covering what can be
 inferred: new models (`CreateModel` with a frozen class), new child tables (`AddTable`),
 new fields (`AddField` with a frozen copy of the field), a single renamed field
-(`RenameField`), removed fields (`RetireField`), safe type changes (`AlterField`), removed
+(`RenameField`), removed fields (`RetireField`), removed models (`DeleteModel`, with a warning), safe type
+changes (`AlterField`), removed
 indexes (`DropIndex`, written first) and new indexes (`AddIndex`). A required field without a fixed default gets `backfill=...`, and changes
 it cannot write become `#` comments; fill both in by hand. A removed field's values are not
 moved anywhere: add a `RunData` step when they belong in new fields.
@@ -152,9 +153,9 @@ A legacy database without schema metadata must first be initialized with its
 original models, then explicitly upgraded.
 
 Supported operations are deliberately bounded: add a model (or adopt its existing table), add a child
-table, add a field, rename a field, add an index, retire or drop a field, convert a field safely, make
+table, add a field, rename a field, add an index, retire or drop a field, delete a model, convert a field safely, make
 a field required or optional, run a data step, and recalculate stored values. Fixed backfills are validated; required added fields need a value. Callable or
-NUL-containing backfills, non-null Link backfills, removing a model, other type changes, narrowing
+NUL-containing backfills, non-null Link backfills, other type changes, narrowing
 changes, and reverse migrations are not supported. They fail instead of rebuilding tables or guessing
 how to transform existing data. Changes to runtime defaults alone do not require a database migration.
 
@@ -172,6 +173,48 @@ after writing the usual backup to `data/backups/`.
 
 A retired Link loses its foreign key, so the records it pointed at can be deleted later; its
 stored ids stay as they were.
+
+## Deleting a model
+
+`DeleteModel(model)` deletes a whole model in one step: remove its class (and its registration) from
+the app, then add the operation with the model's storage name:
+
+```python
+from evlet import DeleteModel, Migration
+
+migration = Migration("0007_remove_transit_arrival", DeleteModel("transitarrival"))
+```
+
+It deletes, in one migration transaction:
+
+- the model's table, the tables of its `Table` rows (nested ones too), and their indexes;
+- every framework row keyed by the model's name, in all four SQLite files: attachments, Activity
+  entries and comments, mentions, release snapshots, sequence counters, custom fields, Controls
+  overrides (field, list, layout, naming, permission, state and rule) and workspace shortcuts to it,
+  unsaved drafts, saved import mappings and remembered values, linked users, queued jobs and
+  schedules, record events, mail links, retired fields and prompt tickets. Eva chats opened from one
+  of its records and the tool call log keep their rows and lose the record they named.
+
+Attachment files on disk are deleted only after the database change is saved: `evlet migrate` deletes
+them once the migrated database is in place, and `database.migrate(migrations, storage=storage)` once its
+transaction commits (without `storage`, `Applied.files` lists them). A file that is already missing is
+fine. The Controls audit log keeps its entries and gains one recording the deletion.
+
+It destroys data, so like `DropField` it needs `allow_destructive=True` (`evlet migrate <instance>
+--allow-destructive`, which writes the usual backup first). It is refused, with a message naming the
+cause, while:
+
+- the app still defines the model or one of its row models;
+- another model, another model's `Table` rows or a field not yet retired links to it (retire the
+  field with `RetireField` first; a retired link keeps its column, not its foreign key);
+- a Reference (`AnyLink`) field of another model still holds one of its records (clear those values
+  with a `RunData` step in an earlier migration);
+- the model is an append-only ledger (turn that off with `SetAppendOnly` in an earlier migration).
+
+`evlet makemigration` writes `DeleteModel` when a model disappears from an app, with a `# WARNING`
+note saying what it deletes, and prints the same warning. A row model removed together with its
+document goes with the document's `DeleteModel`. Framework tables that hold model names register
+themselves in `evlet/model_keyed.py`; `tests/guards/test_model_keyed.py` fails when one is missing.
 
 On SQLite, retiring a field and dropping a Link field edit the table's stored definition with
 SQLite's documented in-place procedure for constraint changes (`writable_schema` with a schema
