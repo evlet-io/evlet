@@ -124,6 +124,5 @@ Pages for people who work on Evlet itself.
 - [Declarative application amendment](docs/internal/amendment-v2.md): Design note: the decisions behind the flat app layout.
 - [Calendar engine](docs/internal/calendar.md): Design for a calendar engine; not built yet.
 - [testCRM](docs/internal/testcrm.md): The model-only CRM that tests the engine and the UI.
-- [Project MCP session](docs/internal/project-mcp-demo.md): A recorded MCP session against a real project endpoint.
 - [UI design](docs/internal/ui-design/design.md): The approved design of the browser interface.
 - [UI design changelog](docs/internal/ui-design/reference/changelog.md): Approved changes to the reference mockup.

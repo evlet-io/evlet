@@ -273,9 +273,6 @@ This table is the whole difference between the modes.
 Everything else is the same code, files and processes. Cookies, allowed origins and trusted proxies follow from
 having a public host, not from the mode.
 
-A recorded session of an MCP client against a real endpoint, in both modes, is in
-[Project MCP: a recorded session](../internal/project-mcp-demo.md) (made by `docs/internal/project_mcp_demo.py`).
-
 Caddy's routes come from the instances' running route tables, so a `routes.py` change reaches Caddy once the
 instance restarts.
 
