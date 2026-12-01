@@ -15,6 +15,7 @@ public role can't read never reaches a template or a JSON file, and a filter or 
 """
 
 import json
+import re
 from urllib.parse import urlencode
 
 from . import templates
@@ -68,12 +69,12 @@ def declared(read):
         if not isinstance(item, dict) or set(item) - KEYS:
             raise ValueError(f'{where}: use ' + ', '.join(sorted(KEYS)))
         name = item.get('name')
-        if not isinstance(name, str) or not templates.re.fullmatch(templates.NAME, name) or name in names:
+        if not isinstance(name, str) or not re.fullmatch(templates.NAME, name) or name in names:
             raise ValueError(f'{where}: name is a unique identifier such as posts')
         names.add(name)
         where = f'{DECLARATION}, collection {name}'
         model = item.get('model')
-        if not isinstance(model, str) or not templates.re.fullmatch(r'[a-z][a-z0-9_]{0,127}', model):
+        if not isinstance(model, str) or not re.fullmatch(r'[a-z][a-z0-9_]{0,127}', model):
             raise ValueError(f'{where}: model is the API name of a model, such as post')
         limit = item.get('limit', DEFAULT_LIMIT)
         if type(limit) is not int or not 1 <= limit <= MAX_LIMIT:
@@ -86,14 +87,14 @@ def declared(read):
             raise ValueError(f'{where}: order_by is text such as -published_on')
         fields = item.get('fields')
         if fields is not None and (not isinstance(fields, list) or not fields or len(fields) > 200
-                                   or any(not isinstance(field, str) or not templates.re.fullmatch(templates.NAME, field) for field in fields)):
+                                   or any(not isinstance(field, str) or not re.fullmatch(templates.NAME, field) for field in fields)):
             raise ValueError(f'{where}: fields is a list of field names')
         page = item.get('page')
         template = item.get('template')
         if page is not None:
             page = _target(page, f'{where}: page')
-            placeholders = templates.re.findall(r'\{([^{}]*)\}', page)
-            if not placeholders or any(not templates.re.fullmatch(templates.NAME, field) for field in placeholders):
+            placeholders = re.findall(r'\{([^{}]*)\}', page)
+            if not placeholders or any(not re.fullmatch(templates.NAME, field) for field in placeholders):
                 raise ValueError(f'{where}: page names a field in braces, such as blog/{{slug}}.html')
             if not isinstance(template, str):
                 raise ValueError(f'{where}: a page needs a template, a file of _site/ such as post.html')
@@ -223,7 +224,7 @@ def render(business, read, collections, *, max_file_bytes, max_files=None, max_b
             taken = set(files)
             for record in items:
                 path, missing = collection['page'], None
-                for field in templates.re.findall(r'\{([A-Za-z_][A-Za-z0-9_]*)\}', collection['page']):
+                for field in re.findall(r'\{([A-Za-z_][A-Za-z0-9_]*)\}', collection['page']):
                     segment = _segment(record.get(field))
                     if segment is None:
                         missing = field

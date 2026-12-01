@@ -274,8 +274,7 @@ def add_host(business, host, target, *, actor):
         business.controls.audit(tx.connection, actor, 'Hosts', host, f'Added, serving {target}', None,
                                 {'target': target, 'status': 'pending'})
     schedule_checks(business)
-    live.refresh(force=True)
-    return next(item for item in list_hosts(business) if item['host'] == host)
+    return next(item for item in list_hosts(business) if item['host'] == host)  # list_hosts refreshes the table
 
 
 def remove_host(business, host, *, actor):
@@ -297,7 +296,6 @@ def set_host_status(business, host, status, *, actor):
     make it active again. Returns the row."""
     if status not in ('pending', 'disabled'):
         raise ValueError('Set a host to pending or disabled; a passing DNS check makes it active')
-    live = _live(business)
     with business.database.transaction() as tx:
         row = _row(tx.connection, host)
         if row is None:
@@ -309,7 +307,6 @@ def set_host_status(business, host, status, *, actor):
                                     {'status': row['status']}, {'status': status})
     if status == 'pending':
         schedule_checks(business)
-    live.refresh(force=True)
     return next(item for item in list_hosts(business) if item['host'] == host)
 
 
@@ -348,7 +345,6 @@ def check_hosts(business, hosts=None, *, actor, addresses=None, resolve=None, pe
                 business.controls.audit(tx.connection, actor, 'Hosts', row['host'], f'Active: DNS {status}',
                                         {'status': current['status']}, {'status': becomes})
         checked.append(row['host'])
-    live.refresh(force=True)
     return [item for item in list_hosts(business) if item['host'] in checked]
 
 
