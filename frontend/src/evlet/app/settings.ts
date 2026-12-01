@@ -1,7 +1,6 @@
-// Settings (/settings): the personal pages, each app's settings and the settings search. The desk
-// shows it inside the shell; a portal host shows the portal subset (profile, password and
-// notifications) on its own. The server checks every change; this page only shows its answers. It loads
-// when first opened (app/chunks.ts); what every page needs is in app/account.ts.
+// Settings (/settings): the personal pages, each app's settings and the settings search. A portal host shows
+// only profile, password and notifications. The server checks every change. Loads on first use (chunks.ts);
+// what every page needs is in account.ts.
 
 import { html, match, when, type Child } from '../dom';
 import { ApiError, ValidationError, type ApiClient, type User } from '../api';
@@ -231,7 +230,7 @@ function ProfilePage(ctx: SettingsContext): Node {
     ${me.portal ? null : section('Your role', '', row(badge(me.user.role, 'violet'), `Your admin decides what you can see and change. ${me.controls ? 'You can open Controls to manage users and access.' : 'Ask an admin if you need more access.'}`, null))}`;
 }
 
-/** The System Administrator's email for notifications: saved at once on any instance, after its current password (and a code with two-step on). */
+/** The System Administrator's notification email, saved after its current password (and a code with two-step on). */
 function administratorEmail(ctx: SettingsContext) {
   const address = cell(ctx.me.peek().profile.email), password = cell(''), code = cell(''), error = cell(''), busy = cell(false);
   const enrolled = ctx.me.peek().security.two_step.on;
@@ -275,8 +274,8 @@ function changeEmail(ctx: SettingsContext) {
 }
 
 /**
- * Sensitive changes ask who you are again: with two-step sign-in on, only a code from the app or a
- * backup code; without it, the password. body() adds the change's own values, or returns a message to show.
+ * Sensitive changes ask again: a code with two-step sign-in on, else the password. body() adds the change's
+ * values, or returns a message to show.
  */
 function confirmIdentity<T>(ctx: SettingsContext, options: { title: string; icon: string; yes: string; path: string; danger?: boolean; text?: string;
   before?: (error: Cell<string>) => Child; body?: () => Record<string, unknown> | string; done: (data: T) => void }) {

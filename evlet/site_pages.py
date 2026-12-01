@@ -1,20 +1,11 @@
-"""Site collections: pages and JSON files generated from records at publish (docs/sites.md#collections).
+"""Site collections: pages and JSON files generated from records at publish (docs/guides/sites.md#collections).
 
-A site declares its collections in _site/collections.json in its draft. The _site/ folder holds the
-declaration, the templates and the partials; it is published with the release (releases/<id>/source/) and is
-never served. Each collection reads one model as the public role, with the same permission machinery as the
-list route (Business.page): the role's Rule, its row scope and its readable fields, and Meta.api. A field the
-public role can't read never reaches a template or a JSON file, and a filter or order on one is refused.
-
-    {"collections": [{
-        "name": "posts", "model": "post", "filter": {"published": true}, "order_by": "-published_on", "limit": 100,
-        "fields": ["title", "slug", "summary", "published_on"],
-        "page": "blog/{slug}.html", "template": "post.html",
-        "index": {"path": "blog/index.html", "template": "blog.html"},
-        "json": "data/posts.json"}]}
+Each collection reads one model as the public role, with the list route's permission checks.
+_site/ is published with the release and never served.
 """
 
 import json
+import re
 from urllib.parse import urlencode
 
 from . import templates
@@ -68,12 +59,12 @@ def declared(read):
         if not isinstance(item, dict) or set(item) - KEYS:
             raise ValueError(f'{where}: use ' + ', '.join(sorted(KEYS)))
         name = item.get('name')
-        if not isinstance(name, str) or not templates.re.fullmatch(templates.NAME, name) or name in names:
+        if not isinstance(name, str) or not re.fullmatch(templates.NAME, name) or name in names:
             raise ValueError(f'{where}: name is a unique identifier such as posts')
         names.add(name)
         where = f'{DECLARATION}, collection {name}'
         model = item.get('model')
-        if not isinstance(model, str) or not templates.re.fullmatch(r'[a-z][a-z0-9_]{0,127}', model):
+        if not isinstance(model, str) or not re.fullmatch(r'[a-z][a-z0-9_]{0,127}', model):
             raise ValueError(f'{where}: model is the API name of a model, such as post')
         limit = item.get('limit', DEFAULT_LIMIT)
         if type(limit) is not int or not 1 <= limit <= MAX_LIMIT:
@@ -86,14 +77,14 @@ def declared(read):
             raise ValueError(f'{where}: order_by is text such as -published_on')
         fields = item.get('fields')
         if fields is not None and (not isinstance(fields, list) or not fields or len(fields) > 200
-                                   or any(not isinstance(field, str) or not templates.re.fullmatch(templates.NAME, field) for field in fields)):
+                                   or any(not isinstance(field, str) or not re.fullmatch(templates.NAME, field) for field in fields)):
             raise ValueError(f'{where}: fields is a list of field names')
         page = item.get('page')
         template = item.get('template')
         if page is not None:
             page = _target(page, f'{where}: page')
-            placeholders = templates.re.findall(r'\{([^{}]*)\}', page)
-            if not placeholders or any(not templates.re.fullmatch(templates.NAME, field) for field in placeholders):
+            placeholders = re.findall(r'\{([^{}]*)\}', page)
+            if not placeholders or any(not re.fullmatch(templates.NAME, field) for field in placeholders):
                 raise ValueError(f'{where}: page names a field in braces, such as blog/{{slug}}.html')
             if not isinstance(template, str):
                 raise ValueError(f'{where}: a page needs a template, a file of _site/ such as post.html')
@@ -136,8 +127,7 @@ def _model(business, name):
 
 
 def records(business, collection):
-    """The collection's records as the public role reads them on the list route: up to its limit, each with
-    the public role's readable fields only (and only the declared ones when fields is given)."""
+    """The collection's records as the public role reads them on the list route, up to its limit."""
     model = _model(business, collection['model'])
     found = []
     with calling(), business.gate.shared(), using(business.database):
@@ -180,11 +170,13 @@ def _segment(value):
     return text if SEGMENT.fullmatch(text) else None
 
 
-def render(business, read, collections, *, max_file_bytes):
-    """Render every collection. Returns (files {path: bytes}, info [{name, model, records, pages, skipped}],
-    model names read). read(path) gives a source file's bytes or None. Raises ValueError (or TemplateError)
-    when a collection cannot be rendered; a record whose page path would not be a valid file name is skipped."""
+def render(business, read, collections, *, max_file_bytes, max_files=None, max_bytes=None):
+    """Render every collection. Returns (files {path: bytes}, info, model names read).
+
+    Raises ValueError or TemplateError, also once the pages pass max_files or max_bytes; a record with an
+    invalid page path is skipped."""
     files, info = {}, []
+    written = [0]
     cache = {}
 
     def source(path):
@@ -209,6 +201,9 @@ def render(business, read, collections, *, max_file_bytes):
         if path in files:
             raise ValueError(f'{what}: {path} is written twice')
         files[path] = content
+        written[0] += len(content)
+        if max_files is not None and len(files) > max_files or max_bytes is not None and written[0] > max_bytes:
+            raise ValueError(f'{what}: the pages pass the limits of this site ({max_files} files, {max_bytes} bytes)')
 
     for collection in collections:
         what = f'Collection {collection["name"]}'
@@ -218,7 +213,7 @@ def render(business, read, collections, *, max_file_bytes):
             taken = set(files)
             for record in items:
                 path, missing = collection['page'], None
-                for field in templates.re.findall(r'\{([A-Za-z_][A-Za-z0-9_]*)\}', collection['page']):
+                for field in re.findall(r'\{([A-Za-z_][A-Za-z0-9_]*)\}', collection['page']):
                     segment = _segment(record.get(field))
                     if segment is None:
                         missing = field
@@ -226,6 +221,11 @@ def render(business, read, collections, *, max_file_bytes):
                     path = path.replace('{' + field + '}', segment)
                 if missing is not None:
                     skipped.append({'id': record.get('id'), 'reason': f'{missing} is empty or not a file name'})
+                    continue
+                try:  # the values can make a segment or the path too long, or land in _site/
+                    _target(path, 'The page')
+                except ValueError as exc:
+                    skipped.append({'id': record.get('id'), 'reason': str(exc)})
                     continue
                 if path in taken:
                     skipped.append({'id': record.get('id'), 'reason': f'{path} is written by another record'})

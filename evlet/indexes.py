@@ -1,17 +1,6 @@
 """Composite and unique indexes declared in Meta.indexes, on normal and ledger models.
 
-    class Rate(Model):
-        unit = Text(max_length=10, required=True)
-        on_date = Date(required=True)
-        kind = Select(('spot', 'average'), required=True)
-
-        class Meta:
-            indexes = [(('unit', 'on_date', 'kind'), {'unique': True}), ('on_date',)]
-
-An entry is a tuple of field names, or (field names, {"unique": True}). The database enforces a unique
-entry; a write that breaks one raises ValidationError naming the fields. The
-saved schema records the entries (a ledger model under "ledger", a normal model under "indexes"), the
-schema check compares them with the database, and AddIndex(table, (fields...), unique=...) adds one.
+An entry is a tuple of field names, or (field names, {"unique": True}).
 """
 
 
@@ -20,8 +9,7 @@ from .models import ValidationError
 
 
 def normalize(name, value, fields):
-    """Meta.indexes as a tuple of (field names, unique). `fields` are the model's stored fields; the
-    row `id` may be named too, such as ("serial", "id") to read the latest row per serial."""
+    """Meta.indexes as a tuple of (field names, unique). The row `id` may be named too, as in ("serial", "id")."""
     if not isinstance(value, (list, tuple)):
         raise ValueError(f'{name}: Meta.indexes is a list such as [("member", "on_date"), (("member",), {{"unique": True}})]')
     result = []
@@ -73,8 +61,7 @@ def of(entry):
 
 
 def violated(registry, table, columns):
-    """ValidationError for a unique violation of `columns` of `table` (from the connection's integrity_failure)
-    that broke a unique Meta.indexes entry, else None. The values are never repeated."""
+    """ValidationError for a unique Meta.indexes violation on `columns`, else None. Values are never repeated."""
     model = registry.models.get(table) if table else None
     if model is None or columns not in declared(model, unique=True):
         return None
@@ -90,8 +77,7 @@ def violated(registry, table, columns):
 
 
 def entry(model):
-    """What a normal model's saved schema entry adds for Meta.indexes: nothing when it declares none, so
-    definitions saved before Meta.indexes worked on normal models stay the same."""
+    """What a normal model's saved schema entry adds for Meta.indexes; nothing when it declares none."""
     if getattr(model, '__ledger__', False) or not getattr(model, '__indexes__', ()):
         return {}
     return {'indexes': schema(model)}

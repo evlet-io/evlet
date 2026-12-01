@@ -185,3 +185,4 @@ or discards everything.
 
 * The safe maximums in the Limits table.
 * Whether Controls should also offer "Clear all for one person" (not built; counts only).
+

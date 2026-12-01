@@ -1,8 +1,5 @@
-// The project portal: the owner's page on the project endpoint (docs/project-endpoint.md#portal).
-//
-// One static page that calls the project services (/api/_services/<tool>) the way MCP clients call them as tools.
-// It shows the project id and mode, the instances, the operation log with live output and the MCP address, and a
-// button for each operate tool. Signed out it shows only the way to sign in: no id, no instance.
+// The project portal: the owner's page on the project endpoint (docs/operations/project-endpoint.md#the-portal).
+// It calls the project services (/api/_services/<tool>) like an MCP client. Signed out it shows only sign-in.
 
 import { ApiError, createClient } from '../evlet/api';
 import { html, mount } from '../evlet/dom';
@@ -19,7 +16,7 @@ export interface Operation { id: number; kind: string; instance: string; origin:
 
 type Client = ReturnType<typeof createClient>;
 
-/** The project services, as the portal calls them. */
+/** The project services the portal calls. */
 export function projectApi(client: Client) {
   const get = async <T>(tool: string, query: Record<string, string | number | undefined> = {}) =>
     (await client.request<T>('GET', `/api/_services/${tool}`, { query })).data;

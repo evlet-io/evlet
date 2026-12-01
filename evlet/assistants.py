@@ -1,8 +1,6 @@
 """AI assistants: OAuth 2.1 sign-in for MCP clients and the remote MCP endpoint at /_/mcp.
 
-A client registers itself, a person approves it on the consent page, and every tool call then runs as
-that person through Business.dispatch, with the same account, tenant, row, field and action checks as
-the browser. Tokens and client secrets are stored as SHA-256 hashes only.
+Every tool call runs as the approving person through Business.dispatch. Tokens and secrets are stored as SHA-256.
 """
 
 import base64
@@ -93,8 +91,7 @@ class RemoteServer(MCPServer):
         pass
 
     def call(self, name, values):
-        # Unlike stdio, this server is recreated for each request. Admission and all
-        # authorization/argument checks belong to the shared Tool Engine.
+        # Recreated per request; admission and all checks belong to the Tool Engine.
         return self.invoke(name, values)
 
 
@@ -110,8 +107,7 @@ class Assistants:
         self.prune()
 
     def prune(self):
-        """Remove signed-out connections after 30 days, and registrations nobody connected within a day (calls: evlet.tools).
-        Runs at start and at most once an hour after that, whether or not assistants are used."""
+        """Remove signed-out connections after 30 days and unused registrations after a day; at most once an hour."""
         now = time.time()
         if now - getattr(self, 'pruned', 0.0) < 3600:
             return
@@ -267,9 +263,7 @@ class Assistants:
                 qb.eq('c.oauth_client', qb.col('evlet_oauth_clients.id')), qb.is_null('c.revoked_at'))
             tx.connection.run(qb.delete('evlet_oauth_clients').where(qb.lt('created_at', now - 86400), qb.not_exists(connected)))
             if tx.connection.run(qb.select('evlet_oauth_clients', qb.count())).value() >= MAX_CLIENTS:
-                # Full: make room by removing the oldest registration that never connected, has no sign-in in
-                # progress and is at least STALE_REGISTRATION seconds old, so registrations from many networks
-                # cannot keep the table full for a day.
+                # Full: drop the oldest never-connected registration past STALE_REGISTRATION, so floods can't hold the table.
                 pending = qb.select(qb.table('evlet_oauth_codes', 'o'), qb.value(1)).where(
                     qb.eq('o.oauth_client', qb.col('evlet_oauth_clients.id')), qb.gt('o.expires', now))
                 oldest = qb.select('evlet_oauth_clients', 'id').where(
@@ -467,9 +461,7 @@ class Assistants:
         if body['approve'] and not self.allowed(user.id):
             raise AccessError(403, NOT_ALLOWED)
         if not body['approve']:
-            # Registration is open to anyone, so a client that never connected could name any address as its
-            # redirect URI: cancelling its request goes back to the workspace instead of to that address
-            # (RFC 9700, section 4.11). So does cancelling for someone who may not use assistants at all.
+            # Registration is open, so an unproven redirect URI is never followed on cancel (RFC 9700, 4.11).
             with self.database._connection() as connection:
                 known = connection.run(qb.select('evlet_mcp_clients', 'id').where(oauth_client=client['id']).limit(1)).one() is not None
             if not known or not self.allowed(user.id):
@@ -590,8 +582,7 @@ class Assistants:
                 return exc.code, {key.lower(): value for key, value in exc.headers.items()}, exc.read(65536)
 
     def reach(self, scope, user):
-        """Whether the public address reaches /_/mcp: its discovery document, then an unsigned call that must get 401
-        with a Bearer challenge. Admins only, on demand, and kept for REACH_SECONDS so a busy button can't flood it."""
+        """Whether the public address reaches /_/mcp (discovery, then a 401 Bearer challenge). Cached for REACH_SECONDS."""
         if user.role != 'admin':
             raise AccessError(403, ADMIN_ONLY)
         origin = self.origin(scope)

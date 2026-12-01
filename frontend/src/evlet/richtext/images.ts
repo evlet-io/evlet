@@ -1,8 +1,6 @@
 // Images for the rich text editor: what may be added, downscaling before upload, and the upload itself.
 //
-// An image is a private attachment of the record (evlet/images.py). The browser shrinks it to at most
-// 2000 px on the long side and re-encodes it (WebP when the browser can, else JPEG, or PNG when it has
-// transparency) before upload; the server checks the type and size again whatever arrives.
+// An image is a private attachment of the record (evlet/images.py), shrunk before upload; the server checks again.
 
 import type { ApiClient } from '../api';
 
@@ -51,9 +49,8 @@ function transparent(context: CanvasRenderingContext2D | OffscreenCanvasRenderin
 }
 
 /**
- * Shrink and re-encode an image for upload: at most 2000 px on the long side, WebP when the browser
- * encodes it (keeping transparency), else JPEG, or PNG for a transparent image. A GIF that needs no
- * shrinking is kept as it is, so it stays animated. Without canvas support the file goes as it is.
+ * Shrink and re-encode an image to at most 2000 px: WebP when possible, else JPEG, or PNG with transparency.
+ * A GIF that needs no shrinking stays as it is, so it stays animated.
  */
 export async function prepareImage(file: Blob & { name?: string }): Promise<{ blob: Blob; name: string }> {
   checkImage(file);
@@ -86,10 +83,7 @@ async function base64(blob: Blob): Promise<string> {
   return btoa(text);
 }
 
-/**
- * Images of a record: uploads to `/api/{model}/{id}/attachments` (purpose image) once the record has
- * an id, and to the person's holding area `/api/{model}/_images` before that. id() is read at each call.
- */
+/** Images of a record: its attachments once it has an id, else the holding area `/api/{model}/_images`. */
 export function recordImages(api: ApiClient, model: string, id: () => string | null): ImageSource {
   const base = () => { const record = id(); return record ? `/api/${model}/${record}/attachments` : `/api/${model}/_images`; };
   return {

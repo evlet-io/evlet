@@ -1,9 +1,6 @@
-// The workspace editor (docs/ui.md, Customizing workspaces): admins and roles with "Customize workspaces"
-// reorder, hide and rename a workspace's groups and items, add shortcuts and whole workspaces, and reset
-// to the declared workspace. It edits the site overrides through the Controls routes
-// (GET /api/_controls/workspaces, PUT and DELETE /api/_controls/workspaces/<key>), which check everything
-// again; a 422 names each problem by its path (groups.0.items.2.shortcut) and shows beside that row.
-// Nothing here widens access: the schema filters every item for each role after the override.
+// The workspace editor (docs/guides/workspaces.md): edits the site overrides through /api/_controls/workspaces,
+// which checks everything. A 422 names each problem by path (groups.0.items.2.shortcut). The schema still filters
+// every item per role.
 
 import { html } from '../dom';
 import { cell, type Cell } from '../reactive';
@@ -52,11 +49,7 @@ export function shortcutLabel(spec: ShortcutSpec, schema?: AppSchema): string {
   return spec.url ?? 'Shortcut';
 }
 
-/**
- * The editor's view of a workspace: its saved override laid over the declared groups the way the server applies
- * it, but with hidden groups and items kept (so they can be shown again) and with each declared label kept for
- * comparison.
- */
+/** The editor's view: the override over the declared groups, keeping hidden entries and declared labels. */
 export function editable(entry: ListingItem, schema?: AppSchema): EdWorkspace {
   const declared: WorkspaceGroup[] = entry.declared?.groups ?? [];
   const override: Override = entry.override ?? {};
@@ -220,8 +213,7 @@ export function WorkspaceEditor(ctx: AppContext, start: Listing, key: string | n
 
   // ---------- moving ----------
 
-  // A move changes the model and moves the row itself, so a keyboard move keeps its lifted row and focus; the
-  // rows are drawn again on the next structural change (hide, add, save).
+  // A move shifts the row element itself, so keyboard focus stays; rows redraw on the next hide, add or save.
   let rootEl: HTMLElement | null = null;
   const placeRow = (kind: string, id: string, zone: string, before: string | null) => {
     const row = rootEl?.querySelector<HTMLElement>(`[data-drag-item="${kind}"][data-drag-id="${id}"]`);

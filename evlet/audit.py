@@ -1,16 +1,6 @@
-"""When and by whom each record was created and last changed (docs/model-engine.md, "Record times").
+"""Record times: evlet_created_at/by and evlet_modified_at/by on every model table.
 
-Every model table has four framework columns, filled on every write in the same statement as the
-write itself:
-
-    evlet_created_at   TEXT     UTC time, for example 2026-11-04T08:15:30.125Z
-    evlet_created_by   INTEGER  the user id, or NULL for the engine (jobs, schedules, trusted Python)
-    evlet_modified_at  TEXT
-    evlet_modified_by  INTEGER
-
-They are not fields: they never appear in a model's fields, forms, imports or field lists, and no
-client can write them. A Session carries the acting user in `session.actor`; a document Context and
-the record routes set it, and raw trusted Python leaves it None.
+Times are UTC text, users are ids (NULL for the engine). See docs/reference/models.md#record-times.
 """
 
 from contextlib import contextmanager
@@ -37,8 +27,7 @@ def now():
 
 @contextmanager
 def fixed_times(start=datetime(2026, 11, 4, 6, 0, tzinfo=timezone.utc), step=timedelta(minutes=1)):
-    """Stamp writes from a clock that starts at `start` and moves `step` per stamp, so recorded fixtures
-    stay the same between runs (see identity.sequential_ids). Process-wide; tests and fixture scripts only."""
+    """Stamp writes from a fixed clock (start, plus step per stamp). Process-wide; tests and fixtures only."""
     global _clock
     previous, _clock = _clock, (start + step * index for index in itertools.count())
     try:
@@ -95,11 +84,9 @@ def add_columns(connection, table):
 
 
 def backfill(connection, table):
-    """Fill rows that have no times: from the record's Activity where it has one (the first and the last
-    entry that changed the record, with their actors), otherwise from the time in the id with no actor.
-    Rows whose id holds no time (made before time-ordered ids) stay empty."""
+    """Fill missing times from the record's Activity, else from the time in its id. Old ids stay empty."""
     found = {}
-    # evlet_journal is the Activity table's name before framework step 0016_activity; step 0004 runs before it.
+    # Step 0004 runs before 0016_activity renames evlet_journal.
     stored = next((name for name in ('evlet_journal', 'evlet_activity') if connection.table_exists(name)), None)
     if stored is not None:
         entries = qb.select(stored, 'record_id', 'actor', 'at').where(qb.in_('kind', CHANGES), model=table).order_by('id')
@@ -128,8 +115,7 @@ def backfill(connection, table):
 
 
 def detail(business, tx, user, record):
-    """`_audit` of a record detail: the times, and who as {"id", "name"} for viewers who may see other
-    users (desk roles). Portal roles get the times only. Engine writes have no who."""
+    """`_audit` of a record detail. Only desk roles see who ({"id", "name"}); portal roles get times only."""
     stored = getattr(record, '_audit', None)
     if stored is None:
         return None
@@ -138,7 +124,7 @@ def detail(business, tx, user, record):
     role = business.controls.roles.get(user.role) or {} if getattr(business, 'controls', None) is not None else {}
     if role.get('realm', 'desk') != 'desk' or created_by is None and modified_by is None:
         return result
-    # A write reads its record's detail more than once; the names are looked up once per transaction.
+    # Names are cached per transaction; a write reads its detail more than once.
     names = tx.__dict__.setdefault('_audit_names', {})
     ids = sorted({value for value in (created_by, modified_by) if value is not None} - names.keys())
     if ids:

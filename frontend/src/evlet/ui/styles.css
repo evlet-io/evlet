@@ -1,12 +1,7 @@
-/* Evlet UI styles, ported from docs/ui-design/reference/styles.css (the approved design): the
-   tokens for both themes, then component styles with the mockup's class names. Additions for the
-   framework components are at the end. Import this file once per page. A few token values are
-   darker or lighter than the mockup so small text meets WCAG AA contrast; docs/ui-framework.md
-   lists them under "Deviations from the mockup". */
-/* Fonts bundled from frontend/fonts (SIL OFL 1.1, license files beside them): IBM Plex Sans, regular 400, 500,
-   600 and 700 and italic 400, in its Latin and Latin Extended subsets, copied from @fontsource/ibm-plex-sans 5.2.8
-   (IBM/plex, OFL-1.1; the package is not a dependency), and JetBrains Mono 2.304 regular and medium. Served from
-   /assets; the system fonts stand in until they load, and a subset loads only when the page shows its characters. */
+/* Evlet UI styles from docs/internal/ui-design/reference/styles.css: tokens for both themes, then components.
+   Import once per page. Token changes for WCAG AA contrast: docs/reference/ui-components.md#deviations-from-the-mockup. */
+/* Fonts bundled from frontend/fonts (SIL OFL 1.1, license files beside them): IBM Plex Sans from
+   @fontsource/ibm-plex-sans 5.2.8 (not a dependency) and JetBrains Mono 2.304. */
 @font-face{font-family:"IBM Plex Sans";font-style:normal;font-weight:400;font-display:swap;src:url("../../../fonts/ibm-plex-sans-latin-400-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 @font-face{font-family:"IBM Plex Sans";font-style:normal;font-weight:500;font-display:swap;src:url("../../../fonts/ibm-plex-sans-latin-500-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 @font-face{font-family:"IBM Plex Sans";font-style:normal;font-weight:600;font-display:swap;src:url("../../../fonts/ibm-plex-sans-latin-600-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
@@ -19,13 +14,10 @@
 @font-face{font-family:"IBM Plex Sans";font-style:italic;font-weight:400;font-display:swap;src:url("../../../fonts/ibm-plex-sans-latin-ext-400-italic.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
 @font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:400;font-display:swap;src:url("../../../fonts/JetBrainsMono-Regular.woff2") format("woff2")}
 @font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:500;font-display:swap;src:url("../../../fonts/JetBrainsMono-Medium.woff2") format("woff2")}
-/* Layout: fixed sidebar + topbar shell, one scrolling view region. White ground, cool slate neutrals, one blue accent, soft tinted icons.
-   Theme tokens: light on :root, dark under the system query (unless the page says light) and again under
-   [data-theme="dark"], so a chosen theme wins in both directions. The two dark blocks must stay identical
-   (theme.test.ts checks it, and the contrast of the token pairs). Components use tokens only: no colour
-   literals below this block. --accent is for text, rings and marks; --accent-solid is a fill behind
-   --accent-fg. --on-tint is text on a solid --t-* fill. --page-bg is the main area's ground under the cards; the
-   top bar and the sidebar are --surface. --inverse-* is the toast, tooltip and bulk bar. */
+/* Theme tokens: light on :root, dark under the system query (unless the page says light) and under
+   [data-theme="dark"]. The two dark blocks must stay identical (theme.test.ts checks it and the contrast).
+   No colour literals below this block. --accent is for text, rings and marks; --accent-solid is a fill behind
+   --accent-fg; --on-tint is text on a solid --t-* fill; --inverse-* is the toast, tooltip and bulk bar. */
 :root{
   --bg:#ffffff; --bg-subtle:#f8f9fb; --bg-muted:#f2f4f7; --side-bg:#f4f5f8; --page-bg:#f4f5f8; --surface:#ffffff; --overlay:rgba(16,20,30,.32);
   --border:#e8eaef; --border-strong:#d8dce3; --divider:#eef0f3;
@@ -119,8 +111,7 @@ svg.i.lg{width:18px;height:18px}
 .b-slate{background:var(--t-slate-bg);color:var(--t-slate)}
 
 /* ---------- shell ---------- */
-/* The shell fills the window and never scrolls, not even from a focus or scrollIntoView call:
-   one row as tall as the window, clipped. Only the view (and the sidebar's nav, and side panels) scroll. */
+/* The shell never scrolls, even from focus or scrollIntoView; only the view, the nav and side panels do. */
 /* The top bar is the first row, across both columns; the sidebar and the main column share the second. */
 .app{display:grid;grid-template-columns:var(--sidebar-w) 1fr;grid-template-rows:var(--topbar-h) minmax(0,1fr);height:100%;overflow:hidden;overflow:clip;transition:grid-template-columns .2s ease}
 .app.collapsed{grid-template-columns:60px 1fr}
@@ -237,8 +228,7 @@ textarea.input{height:auto;padding:8px 10px;resize:vertical;min-height:72px;line
 .tabs button.on::after{content:"";position:absolute;left:8px;right:8px;bottom:-1px;height:2px;background:var(--accent);border-radius:2px}
 .tabs .n{font-size:11.5px;color:var(--fg-3);background:var(--bg-muted);border-radius:5px;padding:0 5px;line-height:17px}
 .tabs .add{color:var(--fg-4)}
-/* Pill tabs (Tabs({ pills: true }), a list's tabs): a coloured dot, the label and a count chip; the chosen one on a
-   light accent fill with a solid chip. Tabs that don't fit wait in More, a dashed button at the row's end. */
+/* Pill tabs (Tabs({ pills: true })); tabs that don't fit wait in More at the row's end. */
 .pill-row{display:flex;align-items:center;gap:8px;min-width:0;padding:8px 12px;border-bottom:1px solid var(--divider)}
 .pill-row>.tabs.pill-tabs{flex:1;min-width:0;margin:0;border-bottom:0;gap:4px;overflow:hidden}
 .pill-tabs button{height:30px;padding:0 10px;border-radius:var(--r);gap:7px;color:var(--fg-2)}
@@ -351,8 +341,7 @@ textarea.input{height:auto;padding:8px 10px;resize:vertical;min-height:72px;line
 
 /* ---------- table ---------- */
 .table-wrap{border:1px solid var(--border);border-radius:var(--r-lg);overflow:auto;background:var(--surface)}
-/* The edge of pinned table columns while the table scrolls sideways: four unblurred 1px steps fading out, drawn by
-   every pinned cell at its full height, so the edge is one even line down the table whatever the row's background. */
+/* The edge of pinned columns while scrolled sideways: drawn by every pinned cell, so it is one even line. */
 table.dt,table.g{--pin-shade:1px 0 0 var(--shadow-edge),2px 0 0 color-mix(in srgb,var(--shadow-edge) 60%,transparent),
   3px 0 0 color-mix(in srgb,var(--shadow-edge) 30%,transparent),4px 0 0 color-mix(in srgb,var(--shadow-edge) 15%,transparent)}
 table.dt{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
@@ -635,8 +624,7 @@ table.dt{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
 .sidebar{background:var(--bg-subtle)}
 .ab-more>span{color:var(--fg-3)}
 .side-body{flex:1;display:flex;flex-direction:column;min-height:0;background:var(--bg-subtle)}
-/* Top bar left: the Evlet brand. As wide as the expanded sidebar, so the history button and the breadcrumb start
-   over the main column; just as wide as it needs when collapsed. */
+/* Top bar left: the brand, as wide as the expanded sidebar. */
 .sidebar{grid-row:2}
 .app>.main{grid-row:2}
 .top-left{display:flex;align-items:center;gap:12px;min-width:0;flex:none;width:calc(var(--sidebar-w) - 16px);padding-right:8px}
@@ -660,8 +648,7 @@ table.dt{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
 .ws-item.on{color:var(--accent);font-weight:550}
 .ws-check{flex:none;margin-left:8px;color:var(--accent)}
 .ws-pop .mi:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-/* The Workspace switcher at the top of the sidebar, as wide as it, above Home and the sections. In the drawer the
-   brand sits above it (below). Collapsed, it keeps its chevrons only. */
+/* The Workspace switcher at the top of the sidebar; collapsed, it keeps its chevrons only. */
 .side-head{display:flex;flex-direction:column;align-items:stretch;gap:12px;padding:10px 8px 2px;background:var(--bg-subtle)}
 .side-head .brand{display:none}
 .side-head .app-switch{width:100%;justify-content:space-between;gap:8px;border-radius:var(--r-card);box-shadow:var(--shadow-sm)}
@@ -689,8 +676,7 @@ table.dt{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
 .nav-home{margin-bottom:2px}
 /* A closed parent holding the page keeps a bolder label, so the person still sees where they are. */
 .nav-sec.on:not(.open) .nav-sec-h .lbl{font-weight:600}
-/* Level three: the children on a vertical guide line under the parent's tile, each with its icon in the parent's
-   colour. The active child is the white card, marked on the line at its own height in the parent's colour. */
+/* Level three: the children on a guide line under the parent's tile, in the parent's colour. */
 .nav-sec-items{display:none;margin:2px 0 6px 19px;padding-left:10px;border-left:1px solid var(--border-strong)}
 .nav-sec.open .nav-sec-items{display:block}
 .nav-item.nav-sc{position:relative;height:33px;gap:8px;padding-left:8px;font-weight:400;font-size:13px;color:var(--fg-2)}
@@ -742,8 +728,7 @@ table.dt{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
 .doc-main{padding:22px var(--page-gutter) 96px;min-width:0}
 .doc.no-side .doc-main{max-width:1120px;margin:0 auto;width:100%}
 .doc-side{border-left:1px solid var(--border);background:var(--bg-subtle);padding:20px 20px 96px;min-width:0}
-/* The record's title row: mark, title and status pills, the actions on the right centred on the row; the key facts
-   on a small line under the title. A narrow header (side panel, phone) puts the actions on their own line. */
+/* The record's title row; a narrow header puts the actions on their own line. */
 .doc-head{margin-bottom:18px;container-type:inline-size}
 .doc-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;column-gap:12px;row-gap:4px;align-items:center}
 .doc-mark{grid-row:1;grid-column:1;display:flex}
@@ -781,9 +766,7 @@ table.dt{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
 .doc .step.won.cur{background:var(--t-green)}
 .doc .step.lost.cur{background:var(--t-rose)}
 .doc-tabs button.on::after{background:var(--acc)}
-/* Stat cards (StatCard, SummaryStrip): thin cards, at most four to a row, wrapping below 180 px a card.
-   One band: the icon chip on the left, the label (and its caption) over the value, the trend on the right.
-   --stat-c and --stat-bg are the accent; a tone-* class sets them from the tints. */
+/* Stat cards (StatCard, SummaryStrip): at most four to a row. --stat-c and --stat-bg are the accent; tone-* sets them. */
 .sum{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(180px,calc((100% - 24px) / 4)),1fr));gap:8px;margin-bottom:12px}
 .stat-card{--stat-c:var(--fg-3);--stat-bg:var(--bg-muted);display:grid;grid-template-columns:auto minmax(0,max-content) minmax(0,1fr) auto;grid-template-areas:"ic l n tr" "ic v v tr";
   align-items:center;align-content:center;padding:8px 12px;min-width:0;border:1px solid var(--border);border-radius:var(--r-lg);background:var(--surface);container-type:inline-size}
@@ -818,8 +801,7 @@ table.dt{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
 .fs-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 28px}
 .ff{min-width:0;display:flex;flex-direction:column;gap:1px;padding:3px 0}
 .ff.full{grid-column:1/-1}
-/* A hint (from customer, calculated, locked) follows the label as a small note and wraps under it as one piece when
-   the column is narrow, so the label itself never breaks to make room. */
+/* A hint follows the label and wraps under it as one piece, so the label never breaks. */
 .ff label{font-size:12px;color:var(--fg-3);font-weight:500;display:flex;flex-wrap:wrap;gap:0 8px;align-items:center}
 .ff-hint{display:inline-flex;align-items:center;gap:3px;color:var(--fg-3);font-weight:400;white-space:nowrap}
 .ff .fval{min-height:34px;border:1px solid transparent}
@@ -933,10 +915,9 @@ body.has-fab .toasts{right:auto;left:50%;transform:translateX(-50%);align-items:
 .g-selinfo{color:var(--accent);margin-left:6px;font-size:12.5px}
 .g-scroll{overflow:auto;max-height:min(62vh,560px);position:relative;overscroll-behavior-x:contain}
 .grid.max .g-scroll{max-height:none;flex:1}
-/* The row editor (a row's Edit, in focus view): the rows as a narrow list on the left, the row's fields as one form on
-   the right, in the table's own frame. A narrow window shows the form alone. */
+/* The row editor: rows on the left, the row's form on the right; a narrow window shows the form alone. */
 .g-body{display:contents}
-/* The row editor: the table cut down to its first column on the left (a quarter of the width), the row's card on the right. The table's bar becomes a plain title line with square icon buttons. */
+/* The table cut down to its first column (a quarter of the width) beside the row's card. */
 .grid.g-editing .g-body{display:flex;gap:12px;flex:1;min-height:0;padding:0 16px 16px;align-items:stretch}
 .grid.g-editing .g-scroll{flex:0 0 25%;min-width:200px;max-height:none;border:1px solid var(--border);border-radius:var(--r-lg);background:var(--surface)}
 .grid.g-editing tr.g-addrow,.grid.g-editing .g-under,.grid.g-editing .g-drag,.grid.g-editing .g-sec-l .icon-btn{display:none}
@@ -1088,8 +1069,7 @@ th:hover>.rz::after{background:var(--border-strong)}
 
 /* ---------- list tables ---------- */
 .dt.fixed{table-layout:fixed}
-/* Columns keep their set widths; when the frame is wider than their total, the last column takes the rest,
-   so the header band and row rules reach the right edge. */
+/* The last column takes any spare width, so the header band and row rules reach the right edge. */
 .dt.fixed,table.g{min-width:100%}
 .dt.fixed col:last-child,table.g col:last-child{width:auto!important}
 .dt.fixed td,.dt.fixed th{overflow:hidden;text-overflow:ellipsis}
@@ -1099,8 +1079,7 @@ th:hover>.rz::after{background:var(--border-strong)}
 .dt .stk-last{--edge:inset -1px 0 0 var(--divider);box-shadow:var(--edge)}
 .table-wrap{max-height:calc(100vh - 230px)}
 
-/* A frame narrower than DOC_NARROW (doc.ts measures it: a side panel, a narrow window) has one column; the side column
-   stacks under the main one (records make it a drawer, app/screens.css). */
+/* Under DOC_NARROW (doc.ts) the side column stacks under the main one (records make it a drawer, app/screens.css). */
 .doc.doc-narrow,.doc.doc-narrow.side-left{grid-template-columns:1fr}
 .doc.doc-narrow>.doc-side,.doc.doc-narrow.side-left>.doc-side{order:0;border-left:0;border-right:0;border-top:1px solid var(--border)}
 @media (max-width:760px){
@@ -1180,9 +1159,7 @@ th:hover>.rz::after{background:var(--border-strong)}
   .rec{grid-template-columns:1fr}
   .rec-side{border-left:0;border-top:1px solid var(--border)}
 }
-/* Step 1 of keeping the main column wide (1220 px and under): the sidebar and the Workspace switcher leave the
-   page. The menu button at the top bar's left opens them as a drawer over it: the brand as the top bar draws it,
-   the switcher, then the navigation. The collapsed rail is a wide-window choice only (app/shell.ts). */
+/* 1220 px and under (NAV_DRAWER, app/shell.ts): the sidebar and switcher become a drawer from the menu button. */
 .nav-menu-btn{display:none}
 @media (max-width:1220px){
   .app,.app.collapsed{grid-template-columns:minmax(0,1fr)}
@@ -1394,8 +1371,7 @@ mark.hit{background:color-mix(in srgb,var(--accent) 15%,transparent);color:inher
   .range-presets{flex-direction:row;flex-wrap:wrap;border-right:0;border-bottom:1px solid var(--divider);padding:0 0 8px;min-width:0}
   .range-presets .mi{width:auto}
 }
-/* form fields (BaseField): 40px inputs, a flat 1px accent border on focus (no glow), hint under the input, ? tooltip icon.
-   Compact places keep their own sizes: the record sidebar (.fields), child table cells, filters, quick add. */
+/* form fields (BaseField): 40px inputs. Compact places (.fields, child table cells, filters) keep their own sizes. */
 .fld{gap:6px}
 .fld>label{font-size:14px;font-weight:500;color:var(--fg-2)}
 .fld>label .req{color:var(--accent)}
@@ -1429,8 +1405,7 @@ mark.hit{background:color-mix(in srgb,var(--accent) 15%,transparent);color:inher
 .fld-ctl.tip-area .input{padding-right:40px}
 .fld-ctl.tip-end>.fld-tip{right:10px}
 .fld .in-affix>.fld-tip{align-self:center;margin:0 10px 0 2px}
-/* filter builder (app/filters.ts): a panel under the list toolbar with rows of field, condition,
-   value and remove; child table rows sit in a group with its Any / No row choice. */
+/* filter builder (app/filters.ts) */
 .ph-actions .badge{font-size:11px;font-weight:600;background:var(--accent);color:var(--accent-fg);border-radius:10px;padding:0 6px;line-height:17px;margin-left:2px}
 .ph-actions button:not(.has-filters)>.badge{display:none}
 .fb{border:1px solid var(--border);border-radius:var(--r-lg);background:var(--bg-subtle);padding:12px;margin:-6px 0 16px;display:flex;flex-direction:column;gap:8px}
@@ -1497,8 +1472,7 @@ mark.hit{background:color-mix(in srgb,var(--accent) 15%,transparent);color:inher
 @media print{.fs-fold .fs-body[hidden],.ev-more-body[hidden]{display:block!important}.fs-fold .fs-chev,.fs-fold .fs-sum,.fs-fold .fs-err,.ev-more-sum{display:none!important}}
 
 /* ---------- DocFrame panel variant: a record beside a list ---------- */
-/* The same frame as a record page; only its padding and title size differ. Its width classes do the rest.
-   The save bar sits at the bottom of the panel, even under a short record. */
+/* Only padding and title size differ from the page; the save bar sits at the bottom of the panel. */
 .doc-panel .doc-main{padding:12px 18px 0;max-width:none;margin:0;display:flex;flex-direction:column}
 .doc-panel .doc-main > *{flex:none}
 .doc-panel .doc-main > [role="tabpanel"]{margin-bottom:16px}
@@ -1550,8 +1524,7 @@ mark.hit{background:color-mix(in srgb,var(--accent) 15%,transparent);color:inher
   .g-rec-mark,.g-rec-type{display:none}
 }
 
-/* Money with an image currency symbol (ui/money.ts): text height, on the number's baseline. "tint" paints the
-   image's shape in the text colour, so a one-colour symbol reads in light and dark themes. */
+/* Money with an image currency symbol (ui/money.ts). "tint" paints the image's shape in the text colour. */
 .money{white-space:nowrap}
 .money-img{display:inline;height:.8em;width:auto;vertical-align:baseline;user-select:all}
 .money-img.tint{object-position:-9999px 0;background:currentColor;-webkit-mask:var(--money-mask) center/contain no-repeat;mask:var(--money-mask) center/contain no-repeat}

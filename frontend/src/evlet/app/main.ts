@@ -1,11 +1,7 @@
-// Entry of the production app (index.html). The Python server serves it for every UI route
-// with a config block saying where the app is mounted and where the API is; in development
-// Vite serves it and proxies /api to the backend. Controls (/controls), the AI assistant
-// consent page (/_/oauth/authorize) and a portal host's settings load as their own chunks. The component Library
-// (evlet.html) is a development page and is not part of the build.
+// Entry of the production app (index.html). Controls, the AI consent page and the screens in chunks.ts load as their own chunks.
 
 import '../ui/styles.css';
-// Rich text's styles come before the screens' (which restyle .rt-view), as when they shared a chunk with the portal.
+// Rich text styles go before screens.css, which restyles .rt-view.
 import '../richtext/richtext.css';
 import './screens.css';
 import { mount } from '../dom';

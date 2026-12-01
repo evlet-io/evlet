@@ -1,7 +1,5 @@
-// Read first, edit in place: InlineValue shows a field as text and turns into its input on
-// click. Enter saves, Esc cancels, leaving the field saves. Saving one field needs no Save
-// button: the change is written and the record saved at once, with Undo in the toast.
-// KeyValueList and FormSection lay InlineValues out for side panels and the Details tab.
+// InlineValue: a field as text that becomes its input on click. Enter or leaving saves the record at once, with
+// Undo in the toast; Esc cancels. KeyValueList and FormSection lay them out.
 
 import { html, when, type Child } from '../dom';
 import { batch, cell, onCleanup, untrack } from '../reactive';
@@ -84,16 +82,14 @@ export function InlineValue(props: InlineValueProps): HTMLElement {
     document.addEventListener('focusin', away, true);
     document.addEventListener('mousedown', away, true);
   };
-  // Focus or a press somewhere else (not the field, not its picker) ends the edit, as leaving the input does: a
-  // picker that held the focus closes without the input ever losing it.
+  // Focus or a press outside the field and its picker ends the edit.
   const away = (event: Event) => {
     const target = event.target as Element | null;
     if (!editing.peek() || busy.peek() || !target || !(target instanceof Node) || wrapper.contains(target) || target.closest?.('.pop')) return;
     if (textual) { if (control?.commit()) void finish(false); }
     else void finish(false);
   };
-  // Back to rest. Focus returns to the value only after Enter or Esc; when the user left the
-  // field (Tab, a click elsewhere) focus stays where they sent it.
+  // Back to rest. Focus returns to the value only after Enter or Esc.
   const stop = (focus: boolean) => {
     document.removeEventListener('focusin', away, true);
     document.removeEventListener('mousedown', away, true);
@@ -165,8 +161,7 @@ export function InlineValue(props: InlineValueProps): HTMLElement {
   };
 
   onCleanup(() => { document.removeEventListener('focusin', away, true); document.removeEventListener('mousedown', away, true); });
-  // A Boolean is its switch, at rest and while editing: no text, no edit button, no input box. Flipping it
-  // saves at once, with Undo; a value that can't change shows the switch disabled, with the reason on hover.
+  // A Boolean is just its switch; flipping it saves at once, with Undo.
   if (kind.control === 'switch' && !field.calculated && !props.display) {
     const toggle = Switch({ on: () => field.value.get() === true, ariaLabel: props.labelledBy ? undefined : meta.label,
       // Not while its own save runs (the record reads as locked then): a disabled button would drop the focus.
@@ -196,8 +191,7 @@ export function InlineValue(props: InlineValueProps): HTMLElement {
     }}
     on:focusout=${(event: FocusEvent) => {
       const next = event.relatedTarget as Node | null;
-      // Only focus leaving the input counts. The value at rest held the focus from the click and
-      // Chrome reports it leaving (with no next element) as the input replaces it.
+      // Only focus leaving the input counts: Chrome reports a blur as the input replaces the value.
       if (!(event.target as Element).closest?.('.fval-edit')) return;
       if (!editing.peek() || busy.peek() || (next && (wrapper.contains(next) || (next as Element).closest?.('.pop')))) return;
       if (textual) { if (control?.commit()) void finish(false); }

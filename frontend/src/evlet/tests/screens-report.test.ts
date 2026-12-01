@@ -1,37 +1,46 @@
+// Report pages: filters, runs, totals, grouping, drill-down links, units, cells by label and PDF previews.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { byText, click, lastToast, requests, screen, start, stopAll, text, typeInto, until, type Route } from './screens-helpers';
 import { copy } from './server';
+import { openReportPrint, cellText } from '../app/report-page';
+import { closeDialogs } from '../ui/layers';
+import { type AppContext } from '../app/context';
+import { SchemaIndex, type AppSchema, type ReportColumn } from '../model/schema';
+import { flush, deferred } from './app-helpers';
+
+// jsdom has no object URLs: tests that stub them take them away again.
+afterEach(() => { delete (URL as any).createObjectURL; delete (URL as any).revokeObjectURL; });
 
 // Responses recorded from the real report routes (record_reports in scripts/generate_ui_framework_fixtures.py):
 // CustomerRates, a manual report with two filters, a link column, a total over every row and a bar chart.
-const customer = (id: string, title: string) => ({ status: 200, etag: null, body: { id, title, rate: '0.00', credit_days: 30 } });
-const routes = (extra: Route[] = [], schema = screen.report_schema): Route[] => [
-  ...extra,
-  ['GET', /\/api\/auth\/session$/, screen.report_session],
-  ['GET', /\/api\/schema$/, schema],
-  ['POST', /\/api\/_reports\/CustomerRates\/evaluate$/, screen.report_evaluate],
-  ['POST', /\/api\/_reports\/CustomerRates$/, sent => sent.body.sort === '-rate' ? screen.report_run_sorted : screen.report_run],
-  ['GET', /\/api\/customer\/0000000000001$/, customer('0000000000001', 'Corniche Foods')],
-  ['GET', /\/api\/customer\/0000000000002$/, customer('0000000000002', 'Al Noor Trading')],
-  ['GET', /\/api\/customer\/0000000000003$/, customer('0000000000003', 'Blue Dune Interiors')],
-  ['GET', /\/api\/customer\/0000000000004$/, customer('0000000000004', 'Oasis Water')],
-  ['POST', /\/api\/_reports\/RatesByTerms\/evaluate$/, screen.report_evaluate],
-  ['POST', /\/api\/_reports\/RatesByTerms$/, screen.report_grouped_run],
-  ['GET', /\/api\/customer\?limit=\d+&offset=0$/, { status: 200, etag: null, body: { items: [], total: 0, limit: 50, offset: 0 } }],
-];
-const page = () => document.querySelector<HTMLElement>('.ev-report')!;
-const field = (name: string) => page().querySelector<HTMLElement>(`.fld[data-field="${name}"]`)!;
-const cells = () => [...page().querySelectorAll('tbody tr:not(.spacer)')].map(row => [...row.querySelectorAll('td')].map(text));
-const run = () => click(byText(page(), 'button', 'Run'));
+describe('report pages', () => {
+  const customer = (id: string, title: string) => ({ status: 200, etag: null, body: { id, title, rate: '0.00', credit_days: 30 } });
+  const routes = (extra: Route[] = [], schema = screen.report_schema): Route[] => [
+    ...extra,
+    ['GET', /\/api\/auth\/session$/, screen.report_session],
+    ['GET', /\/api\/schema$/, schema],
+    ['POST', /\/api\/_reports\/CustomerRates\/evaluate$/, screen.report_evaluate],
+    ['POST', /\/api\/_reports\/CustomerRates$/, sent => sent.body.sort === '-rate' ? screen.report_run_sorted : screen.report_run],
+    ['GET', /\/api\/customer\/0000000000001$/, customer('0000000000001', 'Corniche Foods')],
+    ['GET', /\/api\/customer\/0000000000002$/, customer('0000000000002', 'Al Noor Trading')],
+    ['GET', /\/api\/customer\/0000000000003$/, customer('0000000000003', 'Blue Dune Interiors')],
+    ['GET', /\/api\/customer\/0000000000004$/, customer('0000000000004', 'Oasis Water')],
+    ['POST', /\/api\/_reports\/RatesByTerms\/evaluate$/, screen.report_evaluate],
+    ['POST', /\/api\/_reports\/RatesByTerms$/, screen.report_grouped_run],
+    ['GET', /\/api\/customer\?limit=\d+&offset=0$/, { status: 200, etag: null, body: { items: [], total: 0, limit: 50, offset: 0 } }],
+  ];
+  const page = () => document.querySelector<HTMLElement>('.ev-report')!;
+  const field = (name: string) => page().querySelector<HTMLElement>(`.fld[data-field="${name}"]`)!;
+  const cells = () => [...page().querySelectorAll('tbody tr:not(.spacer)')].map(row => [...row.querySelectorAll('td')].map(text));
+  const run = () => click(byText(page(), 'button', 'Run'));
 
-beforeEach(() => {
-  // jsdom has no object URLs; the page only hands them to a link or a frame.
-  (URL as any).createObjectURL = vi.fn(() => 'blob:report-file');
-  (URL as any).revokeObjectURL = vi.fn();
-});
-afterEach(() => stopAll());
+  beforeEach(() => {
+    // jsdom has no object URLs; the page only hands them to a link or a frame.
+    (URL as any).createObjectURL = vi.fn(() => 'blob:report-file');
+    (URL as any).revokeObjectURL = vi.fn();
+  });
+  afterEach(() => stopAll());
 
-describe('reports', () => {
   it('lists the reports a role may run in the sidebar and on /reports', async () => {
     const { host } = start(routes(), '/reports');
     await until(() => expect(byText(host, '.ev-report-card', /Customer rates/)).not.toBeNull());
@@ -173,5 +182,109 @@ describe('reports', () => {
     expect(requests(sent, 'POST', /CustomerRates$/).at(-1)!.body).toMatchObject({ filters: { min_days: 20, search: '' }, sort: '-rate' });
     click(page().querySelector('.ev-report-view [aria-label="Remove Long terms"]'));
     await until(() => expect(page().querySelector('.ev-report-view')).toBeNull());
+  });
+});
+
+describe('drill-down and units', () => {
+  afterEach(() => stopAll());
+
+  const customer = (id: string, title: string) => ({ status: 200, etag: null, body: { id, title, rate: '0.00', credit_days: 30 } });
+
+  /** The recorded report schema with CustomerRates' first column drilling down to RatesByTerms and its rate total
+   * taking its unit from the filters. */
+  function drillSchema() {
+    const schema = copy(screen.report_schema);
+    const report = schema.body.reports.find((item: any) => item.name === 'CustomerRates');
+    report.columns[0] = { ...report.columns[0], report: 'RatesByTerms', filters: { min_days: 'credit_days', search: 'search' } };
+    report.columns[3] = { ...report.columns[3], unit: null, unit_from_filters: true };
+    return schema;
+  }
+
+  const reportRoutes = (run: any): Route[] => [
+    ['GET', /\/api\/auth\/session$/, screen.report_session],
+    ['GET', /\/api\/schema$/, drillSchema()],
+    ['POST', /\/api\/_reports\/CustomerRates\/evaluate$/, screen.report_evaluate],
+    ['POST', /\/api\/_reports\/CustomerRates$/, run],
+    ['POST', /\/api\/_reports\/RatesByTerms\/evaluate$/, screen.report_evaluate],
+    ['POST', /\/api\/_reports\/RatesByTerms$/, screen.report_grouped_run],
+    ['GET', /\/api\/customer\/0000000000001$/, customer('0000000000001', 'Corniche Foods')],
+    ['GET', /\/api\/customer\/0000000000002$/, customer('0000000000002', 'Al Noor Trading')],
+    ['GET', /\/api\/customer\/0000000000004$/, customer('0000000000004', 'Oasis Water')],
+  ];
+  const page = () => document.querySelector<HTMLElement>('.ev-report')!;
+
+  it('link each cell to another report with filters from the row and the run', async () => {
+    const run = copy(screen.report_run);
+    run.body.units = { rate: 'KWD' };
+    start(reportRoutes(run), '/reports/CustomerRates?min_days=20&search=a');
+    await until(() => expect(page().querySelectorAll('a.ev-report-drill')).toHaveLength(3));
+    const link = page().querySelector<HTMLAnchorElement>('a.ev-report-drill')!;
+    // credit_days comes from the row (45); search is no column, so it comes from the filters the report ran with.
+    expect(link.getAttribute('href')).toBe('/reports/RatesByTerms?min_days=45&search=a');
+    // The rate total takes the unit this run worked out.
+    await until(() => expect(text(page().querySelector('tfoot'))).toContain('KWD'));
+    click(link);
+    await until(() => expect(location.pathname).toBe('/reports/RatesByTerms'));
+  });
+
+  it('leave out a total whose unit the run could not work out', async () => {
+    const run = copy(screen.report_run);
+    run.body.units = { rate: null };
+    delete run.body.totals;
+    start(reportRoutes(run), '/reports/CustomerRates?min_days=20');
+    await until(() => expect(page().querySelectorAll('tbody tr:not(.spacer)').length).toBe(3));
+    expect(text(page().querySelector('tfoot'))).not.toContain('AED');
+  });
+});
+
+describe('PDF previews', () => {
+  afterEach(() => { stopAll(); vi.restoreAllMocks(); });
+
+  it('does not create an object URL for a response arriving after the drawer closes', async () => {
+    const answer = deferred<Blob>();
+    const create = vi.fn(() => 'blob:late');
+    (URL as any).createObjectURL = create;
+    (URL as any).revokeObjectURL = vi.fn();
+    let signal!: AbortSignal;
+    openReportPrint({ api: { reportFile: (_name: string, _print: unknown, _body: unknown, passed: AbortSignal) => { signal = passed; return answer.promise; } } } as any,
+      { name: 'Rates', label: 'Rates' } as any, [{ name: 'A', title: 'A', default: true }], {});
+    closeDialogs();
+    expect(signal.aborted).toBe(true);
+    answer.resolve(new Blob(['old PDF']));
+    await answer.promise; await flush();
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('accepts only the latest request even when a design is selected again', async () => {
+    const answers = [deferred<Blob>(), deferred<Blob>(), deferred<Blob>()];
+    const signals: AbortSignal[] = [];
+    const create = vi.fn(() => 'blob:current'), revoke = vi.fn();
+    (URL as any).createObjectURL = create; (URL as any).revokeObjectURL = revoke;
+    openReportPrint({ api: { reportFile: (_name: string, _print: unknown, _body: unknown, signal: AbortSignal) => { signals.push(signal); return answers[signals.length - 1].promise; } } } as any,
+      { name: 'Rates', label: 'Rates' } as any, [{ name: 'A', title: 'A', default: true }, { name: 'B', title: 'B', default: false }], {});
+    const select = document.querySelector<HTMLSelectElement>('.ev-print-design select')!;
+    for (const name of ['B', 'A']) { select.value = name; select.dispatchEvent(new Event('change', { bubbles: true })); }
+    const latest = new Blob(['current PDF']);
+    answers[2].resolve(latest); await flush();
+    answers[0].resolve(new Blob(['stale A'])); answers[1].resolve(new Blob(['stale B'])); await flush();
+    expect(create).toHaveBeenCalledExactlyOnceWith(latest);
+    expect(signals.slice(0, 2).every(signal => signal.aborted)).toBe(true);
+    closeDialogs();
+    expect(revoke).toHaveBeenCalledExactlyOnceWith('blob:current');
+  });
+});
+
+describe('report cells', () => {
+
+  it('show a Select value by its label, from the column source or the report model', () => {
+    const schema = new SchemaIndex({ version: 1, ui_version: 1, models: [{ name: 'invoice', label: 'Invoice', plural: 'Invoices',
+      fields: [{ name: 'status', type: 'select', label: 'Status', choices: ['draft', 'partly_sent'] }] }] } as unknown as AppSchema);
+    const ctx = { schema } as unknown as AppContext;
+    const column: ReportColumn = { name: 'status', type: 'text', label: null, link: null, total: false, unit: null };
+    expect(cellText(ctx, column, 'partly_sent', 'invoice')).toBe('Partly sent');
+    expect(cellText(ctx, { ...column, name: 'state', source: 'invoice.status' }, 'draft')).toBe('Draft');
+    // A plain text column keeps its value.
+    expect(cellText(ctx, { ...column, name: 'reference' }, 'po-1', 'invoice')).toBe('po-1');
+    expect(cellText(ctx, column, 'draft')).toBe('draft');
   });
 });

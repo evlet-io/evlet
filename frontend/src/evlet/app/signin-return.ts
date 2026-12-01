@@ -1,5 +1,4 @@
-// A navigation hint only, never a credential. The provider always returns to /login;
-// the existing Controls/OAuth destination can survive that round trip in this tab.
+// Where to go after a provider sign-in, kept in this tab. A navigation hint only, never a credential.
 const KEY = 'evlet.oidc-next';
 const MAX_AGE = 5 * 60 * 1000;
 export function safeSignInNext(value: unknown): string | null {

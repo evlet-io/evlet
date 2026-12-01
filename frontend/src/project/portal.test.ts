@@ -1,3 +1,4 @@
+// The project portal: what shows signed out and signed in, the Caddy push, running tools, restore, develop tools.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../evlet/api';
 import { mount } from '../evlet/dom';
@@ -29,31 +30,35 @@ function stub(signedIn = true, status: Status = STATUS): ProjectApi & { started:
   } as ProjectApi & { started: Array<[string, Record<string, unknown>]> };
 }
 
+// Each portal refreshes on a timer: stop every one after its test, also when the test fails.
+const running: Array<() => void> = [];
+afterEach(() => running.splice(0).forEach(stop => stop()));
+
 async function render(api: ProjectApi) {
   const root = document.createElement('div');
   document.body.append(root);
   const portal = Portal(api, { refresh: 60_000 });
   const dispose = mount(root, () => portal.view);
   await vi.waitFor(() => expect(root.querySelector('[data-signed-out], [data-project-id]')).not.toBeNull());
-  return { root, dispose: () => { portal.stop(); dispose(); root.remove(); } };
+  running.push(() => { portal.stop(); dispose(); root.remove(); });
+  return { root };
 }
 
 const button = (root: ParentNode, label: string) =>
   [...root.querySelectorAll<HTMLButtonElement>('button')].find(item => item.textContent?.trim() === label)!;
 
-afterEach(() => { document.body.innerHTML = ''; });
+
 
 describe('project portal', () => {
   it('shows no ids or instances signed out', async () => {
-    const { root, dispose } = await render(stub(false));
+    const { root } = await render(stub(false));
     expect(root.textContent).toContain('Sign in');
     expect(root.textContent).not.toContain(STATUS.id);
     expect(root.textContent).not.toContain('acme');
-    dispose();
   });
 
   it('shows the project, its instances, the log and the MCP address', async () => {
-    const { root, dispose } = await render(stub());
+    const { root } = await render(stub());
     expect(root.querySelector('[data-project-id]')!.textContent).toBe(STATUS.id);
     expect(root.querySelector('[data-mcp]')!.textContent).toBe(STATUS.mcp);
     expect(root.querySelector('[data-caddy]')).toBeNull();
@@ -62,31 +67,28 @@ describe('project portal', () => {
     expect(row.textContent).toContain('notes 0.1.0');
     expect(row.textContent).toContain('healthy');
     expect(root.querySelector('[data-log]')!.textContent).toContain('backup_create');
-    dispose();
   });
 
   it('shows the Caddy push and its error', async () => {
     const api = stub();
     const caddy = { admin: 'http://localhost:2019', state: 'failed', error: 'Caddy refused PATCH /id/evlet-x (400): bad host; trying again in 5 s', pushed_at: null, hosts: 0 };
     api.status = () => Promise.resolve({ ...STATUS, caddy });
-    const { root, dispose } = await render(api);
+    const { root } = await render(api);
     expect(root.querySelector('[data-caddy]')!.textContent).toContain('http://localhost:2019');
     expect(root.querySelector('[data-caddy-error]')!.textContent).toContain('trying again in 5 s');
-    dispose();
   });
 
   it('runs a tool and follows its output', async () => {
     const api = stub();
-    const { root, dispose } = await render(api);
+    const { root } = await render(api);
     button(root.querySelector('[data-instance="acme"]')!, 'Back up').click();
     await vi.waitFor(() => expect(document.querySelector('[data-output]')?.textContent).toContain('Backup: /x.sqlite3'));
     expect(api.started).toEqual([['backup_create', { instance: 'acme' }]]);
-    dispose();
   });
 
   it('asks before a restore and says what is lost', async () => {
     const api = stub();
-    const { root, dispose } = await render(api);
+    const { root } = await render(api);
     button(root.querySelector('[data-instance="acme"]')!, 'Backups').click();
     await vi.waitFor(() => expect(button(document, 'Restore…')).toBeTruthy());
     button(document, 'Restore…').click();
@@ -94,20 +96,18 @@ describe('project portal', () => {
     expect(api.started).toEqual([]);
     button(document, 'Restore and lose later changes').click();
     await vi.waitFor(() => expect(api.started).toEqual([['backup_restore', { instance: 'acme', backup: '20261126T100101Z.sqlite3', confirm: true }]]));
-    dispose();
   });
 
   it('shows the develop tools in development and hides them in production', async () => {
     const api = stub();
-    const { root, dispose } = await render(api);
+    const { root } = await render(api);
     expect(root.querySelector('[data-develop]')).not.toBeNull();
     button(root.querySelector('[data-develop]')!, 'Build').click();
     await vi.waitFor(() => expect(api.started).toEqual([['build', {}]]));
-    dispose();
+    running.splice(0).forEach(stop => stop());
     const production = await render(stub(true, { ...STATUS, mode: 'production', tools: { project_status: 'operate' } }));
     expect(production.root.querySelector('[data-project-id]')).not.toBeNull();
     expect(production.root.querySelector('[data-develop]')).toBeNull();
     expect(production.root.textContent).not.toContain('Run tests');
-    production.dispose();
   });
 });

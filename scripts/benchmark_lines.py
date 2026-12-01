@@ -18,7 +18,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / 'tests')]
 from evlet import Application, Database, LocalAuth, Registry, Model, Child, Table, Decimal, Currency, Integer, Text, Link, Rule
 from evlet.calc import round
 from finite_fixtures import FiniteMeta
-from test_business import http, client, PASSWORD
+from support import http, client, PASSWORD
 
 ALL = {'admin': Rule(('read', 'create', 'update', 'delete'))}
 

@@ -1,6 +1,5 @@
-// The signed-in person's settings that the desk needs on every page: loading and applying them, the theme
-// choice, the account menu's password dialog and the two-step steps sign-in shares. The Settings pages
-// themselves (app/settings.ts) load when first opened.
+// The signed-in person's settings every page needs: loading and applying them, the theme choice, the
+// account menu's password dialog and the two-step steps sign-in shares. Settings itself loads on first use.
 
 import { html, type Child } from '../dom';
 import { ApiError, ValidationError, type ApiClient, type User } from '../api';
@@ -50,20 +49,17 @@ export const PAGES: Record<string, [title: string, icon: string, group: string]>
   email: ['Your email', 'mail', 'Connections'], ai: ['AI', 'sparkles', 'Connections'], keys: ['API keys', 'hash', 'Connections'],
 };
 
-/** Read the signed-in person's settings; null when the server has none (an older server). */
+/** Read the signed-in person's settings; null when the server has none. */
 export async function loadMe(api: ApiClient): Promise<Me | null> {
   try { return (await api.request<Me>('GET', '/api/_settings/me')).data; }
   catch { return null; }
 }
 
-/** Apply the theme, region and language everywhere: lists, forms and the page direction. Without a
- * person (signed out) the theme stays as it is, so the sign-in page keeps this device's theme. */
+/** Apply the theme, region and language everywhere. Signed out, the theme stays this device's. */
 export function applyMe(me: Me | null) {
   if (me) applyTheme(me.prefs.theme);
   setRegion(me ? { date: me.prefs.date, number: me.prefs.num, zone: me.prefs.tz, week: me.prefs.week as WeekStart } : {});
-  // The page's language and direction follow the text actually shown: a language without a
-  // translation keeps English text, so the page stays lang="en", left to right (no Arabic voice or
-  // mirrored layout over English words). The saved choice applies once its translation ships.
+  // Language and direction follow the text actually shown: an untranslated language stays lang="en", left to right.
   const root = document.documentElement, lang = me?.prefs.lang ?? 'en';
   root.lang = TRANSLATED.has(lang) ? lang : 'en';
   if (root.lang === 'ar') root.dir = 'rtl'; else root.removeAttribute('dir');
@@ -80,8 +76,7 @@ export function PersonMark(name: () => string, photo: () => boolean, version: Ce
   return html`${() => photo() ? html`<img class=${`avatar ${size === 'md' ? '' : size} set-photo`} alt="" src=${photoUrl(version.get())}>` : Avatar({ name: name(), size })}`;
 }
 
-/** Choose a theme from the account menu, the sidebar or the palette: it shows at once and is saved like
- * the Appearance page saves it. A refused save puts the earlier theme back. */
+/** Choose a theme: it shows at once and is saved; a refused save puts the earlier theme back. */
 export async function chooseTheme(api: ApiClient, me: Cell<Me | null>, theme: Theme) {
   const before = me.peek();
   if (!before || before.prefs.theme === theme) return;
@@ -124,11 +119,7 @@ const PASSWORD_FIELDS: Record<string, [id: string, label: string]> = {
   current: ['pw-cur', 'Current password'], new: ['pw-new', 'New password'], again: ['pw-again', 'Type it again'], code: ['pw-code', 'Code from your app'],
 };
 
-/**
- * The change-password form Settings and the account menu share: current, new and again, a code when
- * two-step sign-in is on, and the choice to revoke API keys. It checks the workspace's minimum length
- * and the repeat before sending, and shows the server's answer under the field it names.
- */
+/** The change-password form Settings and the account menu share. Checks length and repeat before sending. */
 export function passwordForm(api: ApiClient, me: Me, done: () => void) {
   const minimum = me.security.password_min;
   const enrolled = me.security.two_step.on, keys = me.security.api_keys ?? 0;

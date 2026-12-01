@@ -33,7 +33,7 @@ def instance_link(root, name, port, user):
     name = name or choose_instance(root, 'dev-link')
     path = child(root, 'instances', name)
     config = read_instance(path)
-    # The same rule as evlet dev: links are for local instances that evlet dev can serve.
+    # Same rule as evlet dev: only local instances get links.
     if config.domain or declares_primary(path):
         raise ValueError('Sign-in links are for local instances served with evlet dev')
     if not (path / 'data/database.sqlite3').is_file():

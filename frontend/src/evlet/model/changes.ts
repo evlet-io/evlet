@@ -1,14 +1,7 @@
-// Build the body of a create (POST) or update (PATCH) from a record's draft.
-//
-// A new record sends every value and its rows as full lists. A saved record sends only
-// changed values, and each Table as a change set:
+// The body of a create (POST) or update (PATCH) from a record's draft.
+// A new record sends everything; a saved one sends changed values and each Table as a change set:
 //   children: {lines: {create: [{_key, ...}], update: [{id, ...}], delete: [ids], order: [ids and _keys]}}
-// `order` is sent only when saved rows changed places or a new row is not at the end.
-// A table with sections (schema "sections": true) sends its section rows the same way, as {_key, section}
-// to create, {id, section} to rename and ids to delete, and `order` (rows and sections) whenever a section changed.
-// A table whose schema says row_changes: false (a ChildTable on a plain model) takes only a full
-// list: saved rows as {id, ...changed values}, new rows without _key, rows left out are deleted.
-// A read-only Table (one the record fills itself, derived=True) is never sent.
+// Section rows travel the same way. A row_changes: false table takes only a full list; a derived Table is never sent.
 
 import type { Field, Row, Table } from './record';
 

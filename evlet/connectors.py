@@ -1,7 +1,6 @@
 """Connectors to other services: declarations, settings, encrypted secrets, tests and shared email accounts.
 
-Secrets are sealed with evlet.secrets (AES-GCM) under the instance key kept outside the database:
-instances/<name>/secret.key, or EVLET_SECRET_KEY. No API ever returns a secret.
+Secrets are sealed with the instance key kept outside the database. No API ever returns a secret.
 """
 
 from dataclasses import dataclass
@@ -133,10 +132,8 @@ SECURITY = (('starttls', 'STARTTLS'), ('ssl', 'SSL/TLS'), ('none', 'None (this s
 def safe_address(host, port, *, local=False, public=False):
     """Resolve host once and refuse link-local, metadata, multicast, unspecified and reserved addresses.
 
-    Loopback is allowed only for a local connection, and a local connection only reaches loopback.
-    With public=True (a person's own mailbox) only public internet addresses pass: no loopback and no
-    private ranges such as 10/8, 192.168/16, 100.64/10 or fc00::/7. Admin connectors keep private ranges.
-    Returns the (address, port) to connect to, so the checked address is the one used.
+    Loopback only for a local connection, which reaches nothing else. public=True (a person's mailbox) also
+    refuses private ranges. Returns the checked (address, port), so that address is the one used.
     """
     try:
         found = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
@@ -271,9 +268,9 @@ def xoauth2(address, token):
 
 
 def open_imap(values):
-    """Sign in to an IMAP server with a password, or with an OAuth token (XOAUTH2). Raises ConnectionFailed.
+    """Sign in to an IMAP server with a password or an OAuth token (XOAUTH2). Raises ConnectionFailed.
 
-    values['deadline'] (time.monotonic()) closes the connection at that time, however slowly the server answers.
+    values['deadline'] (time.monotonic()) closes the connection at that time.
     """
     host, port, security = values['host'], int(values['port']), values['security']
     address = safe_address(host, port, local=security == 'none', public=values.get('public', False))
@@ -336,8 +333,7 @@ class Connectors:
     def __init__(self, business):
         self.business, self.database = business, business.database
         self.declared, self.app_of = {}, {}
-        # An application built in code without a secret key keeps connector secrets in a key file next
-        # to its SQLite file (Application sets it); instances use business.secret_key, shared with two-step sign-in.
+        # Without an instance key, a key file next to the SQLite file (Application sets it).
         self.fallback = None
         self._key = None
         # Connection tests run on at most two threads; an abandoned test keeps its slot until it ends.
@@ -437,8 +433,7 @@ class Connectors:
     def clean(self, connector, account, body, saved_settings, saved_secrets, *, partial):
         """Check settings and new secrets. Returns (settings, new secrets, saved secret names still usable).
 
-        Saved secrets are usable only while every identifying setting (host, URL, port, username...)
-        is unchanged, so a saved password is never sent to a different server.
+        Saved secrets stay usable only while every identifying setting is unchanged, so they never go to another server.
         """
         checked_body(body, {'settings', 'secrets'}, 'Send settings and secrets.')
         given, replaced = body.get('settings', {}), body.get('secrets', {})
@@ -719,8 +714,7 @@ def scrub(message, hidden):
 
 
 def run_with_timeout(check, values, slots):
-    """None when check(values) passes; a plain error otherwise. A check still running after TIMEOUT is
-    abandoned but keeps its slot until it ends, so at most as many test threads as slots ever run."""
+    """None when check(values) passes; a plain error otherwise. A check past TIMEOUT keeps its slot until it ends."""
     if not slots.acquire(blocking=False):
         raise AccessError(429, BUSY)
     outcome = []

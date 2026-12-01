@@ -75,8 +75,7 @@
 /* ---------- lists ---------- */
 .ev-row-link{font-weight:550;color:var(--fg)}
 .ev-row-link:hover{color:var(--accent);text-decoration:underline}
-/* A cancelled record in a list: the first cell struck through in grey after a ban icon, the row's text, avatars and
-   chips a little muted; the status badge keeps its colour. */
+/* A cancelled record in a list: struck through and muted; the status badge keeps its colour. */
 .ev-first{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%}
 .ev-state-ic{display:inline-flex;flex:none;width:12px;color:var(--fg-4)}
 .ev-row-cancelled>td{color:var(--fg-3)}
@@ -96,17 +95,14 @@
 /* The measure cards: as far from the title above and the list card below as from each other. */
 .ev-list .sum{gap:var(--page-gap);margin:0 0 var(--page-gap)}
 .ev-list>.ph:has(+.sum){margin-bottom:var(--page-gap)}
-/* The list card: the tabs, the search row and the table in one white card on the grey main area. Scrolled up, it
-   sticks --ev-card-top below the top of the list's scrolling area and fills the rest of its height, so its tabs,
-   search row and table header stay in view; only the table scrolls, down and sideways, inside it. Its height is the
-   area's content box plus the list's top padding, less the top offset; the bottom padding is the gap under it. */
+/* The list card sticks --ev-card-top below the top and fills the rest of the height, so only the table scrolls
+   inside it. Height: the content box plus the top padding, less the top offset. */
 .ev-list{--ev-gut:16px;--ev-pad-top:20px;--ev-card-top:12px}
 .ev-list.page{max-width:none;padding:var(--ev-pad-top) var(--page-gutter) 16px}
 .ev-list-card{position:sticky;top:var(--ev-card-top);z-index:2;display:flex;flex-direction:column;min-width:0;height:calc(100% + var(--ev-pad-top) - var(--ev-card-top));
   border:1px solid var(--border);border-radius:var(--r-card);background:var(--surface);box-shadow:var(--shadow-sm);overflow:hidden}
 .ev-list-card > .tabs{flex:none;margin:0;padding:0 8px}
-/* The tab row: the state tabs and their More menu, then the search box at its right end, 8px after More. The
-   tabs keep their own row's padding, so More counts the room the search box leaves as before. */
+/* The tab row: the tabs and More, then the search box 8px after More. */
 .ev-list-card > .ev-tab-row{flex:none;display:flex;align-items:center;min-width:0;border-bottom:1px solid var(--divider)}
 .ev-tab-row > .pill-row{flex:1;padding-right:8px;border-bottom:0}
 .ev-tab-row > .search-field{flex:none;margin:0 12px 0 auto}
@@ -194,26 +190,21 @@ tr.ev-report-sub td{background:var(--bg-subtle);font-weight:550}
 
 /* ---------- records ---------- */
 .ev-record{min-height:100%}
-/* A record page's side column stays put while the main column scrolls: it is as tall as the view
-   and scrolls on its own. Stacked under the main column (narrow windows, phones) it scrolls with it. */
+/* The side column scrolls on its own; stacked under the main column it scrolls with it. */
 .view>.ev-record .doc:not(.no-side)>.doc-side{position:sticky;top:0;align-self:start;height:calc(100vh - var(--topbar-h));height:calc(100dvh - var(--topbar-h));
   overflow-y:auto;overscroll-behavior:contain}
-/* A wide record frame folds its side column to its edge (app/record-page.ts), from a round button on that edge that
-   looks and moves like the sidebar's (.side-edge, ui/styles.css). It stays in view as the page scrolls. */
+/* A wide frame folds its side column to its edge from a button like the sidebar's (.side-edge). */
 .doc>.doc-side-edge{display:none}
 .doc:not(.doc-narrow):not(.no-side):not(.side-left)>.doc-side-edge{display:grid;position:sticky;left:auto;bottom:auto;top:16px;grid-column:2;grid-row:1;
   align-self:start;justify-self:start;margin-left:-12px;transition:margin-left .2s ease}
 .doc:not(.doc-narrow):not(.no-side):not(.side-left):has(>.doc-side-edge)>.doc-main{grid-column:1;grid-row:1}
 .doc:not(.doc-narrow):not(.no-side):not(.side-left):has(>.doc-side-edge)>.doc-side{grid-column:2;grid-row:1}
-/* Folded, the column leaves the page and a button that names it ("Activity", at the end of the breadcrumb row, as
-   on a narrow frame) brings it back. */
+/* Folded, a button that names the column brings it back. */
 .doc.side-collapsed:not(.doc-narrow):not(.no-side):not(.side-left){grid-template-columns:minmax(0,1fr)}
 .doc.side-collapsed:not(.doc-narrow):not(.no-side):not(.side-left)>.doc-side,
 .doc.side-collapsed:not(.doc-narrow):not(.no-side):not(.side-left)>.doc-side-edge{display:none}
 .doc.side-collapsed:not(.doc-narrow):not(.no-side):not(.side-left) .ev-side-toggle{display:grid}
-/* A narrow record frame (DocFrame's doc-narrow: a side panel, or a window of about 980 px and under, after the sidebar
-   drawer of ui/styles.css) keeps its side column out of the main column's way. The button at the end of the breadcrumb
-   row (in a side panel, of its top line) opens it as a drawer on the right. The page and the panel share these rules. */
+/* A narrow record frame (doc-narrow) opens its side column as a drawer on the right. */
 .ev-crumb-row{display:flex;align-items:center;gap:8px;min-width:0;margin:0 0 6px}
 .ev-crumb-row>.crumbs{flex:1;margin:0}
 .ev-crumb-row>.crumbs[hidden]{display:block;visibility:hidden}
@@ -332,8 +323,7 @@ tr.ev-report-sub td{background:var(--bg-subtle);font-weight:550}
 
 /* ---------- a list with a record in its side panel ---------- */
 .ev-list-split{position:absolute;inset:0}
-/* A record opened from the list is its own card beside the list card, a 13 px gap between them (the list's 8 px
-   padding, the 1 px divider and 4 px), on the grey ground; it fills the visible height and scrolls inside. */
+/* The record panel is its own card beside the list card (a 13 px gap: 8 px padding, 1 px divider, 4 px). */
 .ev-list-narrow{--ev-pad-top:12px}
 .ev-list-narrow.page{padding:var(--ev-pad-top) 8px 16px 18px}
 .ev-list-split > .split-side{margin:12px 16px 16px 4px;border:1px solid var(--border);border-radius:var(--r-lg);background:var(--surface)}
@@ -382,8 +372,7 @@ tr.ev-report-sub td{background:var(--bg-subtle);font-weight:550}
 .rec-at{flex:none;font-size:12px;color:var(--fg-3);white-space:nowrap}
 .rec-empty{padding:16px 12px;margin:0}
 
-/* The notification centre: the bell and its count in the top bar, a panel along the right edge under
-   the top bar (the top bar stays usable), and popups for new items at the top right. */
+/* The notification centre: the bell, a panel under the top bar, and popups at the top right. */
 .inbox-btn{position:relative}
 .inbox-count{position:absolute;top:2px;right:2px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--t-rose);color:var(--on-tint, var(--accent-fg));
   font-size:10.5px;font-weight:600;line-height:16px;text-align:center}
@@ -462,9 +451,8 @@ tr.ev-report-sub td{background:var(--bg-subtle);font-weight:550}
 .wse-more { display: flex; gap: 6px; flex-wrap: wrap; }
 @media (max-width: 560px) { .wse-top { grid-template-columns: 1fr; } }
 
-/* A compact record page (Meta.layout starting with Main; record-page.ts and record-compact.ts): one white card with a
-   thin border on the page background, under the key cards. Inside it, top to bottom: the state banner strip (the only
-   tinted area), the Main fields and tables, then "more information" rows separated by thin full-width lines. No grey fills, shadows or inner boxes. */
+/* A compact record page (record-page.ts, record-compact.ts): one white card under the key cards, with the state
+   banner (the only tinted area), the main area and "more information" rows. No grey fills, shadows or inner boxes. */
 .doc-compact{--cmp-pad:14px}
 .doc-compact .doc-main{padding-top:12px;background:var(--page-bg)}
 .doc-compact .doc-side{background:var(--surface);padding:12px 12px 96px}
@@ -477,8 +465,7 @@ tr.ev-report-sub td{background:var(--bg-subtle);font-weight:550}
 .ev-cmp-card>.inv-banner svg{color:var(--fg-3)}
 .ev-cmp-card>.inv-banner.b-rose{background:var(--t-rose-bg);color:var(--t-rose)}
 .ev-cmp-card>.inv-banner.b-rose svg{color:var(--t-rose)}
-/* Key cards: the list page's number cards (.sum, .stat-card) above the white card, spaced as on the list page. Wide,
-   one row of as many cards as there are. */
+/* Key cards: the list page's number cards (.sum, .stat-card), one row when wide. */
 .doc-compact .ev-cards{grid-template-columns:repeat(var(--cards,4),minmax(0,1fr));gap:var(--page-gap);margin:0 0 var(--page-gap)}
 /* Main fields and tables */
 .ev-cmp-main{padding:12px var(--cmp-pad) 14px}
@@ -488,8 +475,7 @@ tr.ev-report-sub td{background:var(--bg-subtle);font-weight:550}
 .ev-cmp-mh{margin:14px 0 6px;font-size:13.5px;font-weight:600}
 .ev-cmp-mh:first-child{margin-top:0}
 .ev-cmp-grid + .ev-cmp-grid,.ev-cmp-table + .ev-cmp-grid{margin-top:14px}
-/* The row editor's form: four columns of labelled inputs where the card has room, fewer where it has not, so a currency
-   input keeps room for its value. */
+/* The row editor's form: up to four columns, fewer when narrow. */
 .g-ed-body .ev-cmp-grid .fs-g{grid-template-columns:repeat(auto-fill,minmax(max(160px,calc(25% - 11px)),1fr))}
 .ev-more-body .fs-g{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 14px}
 .ev-more-body .fs-cols .fs-colrun{gap:10px 14px}
@@ -551,8 +537,7 @@ tr.ev-report-sub td{background:var(--bg-subtle);font-weight:550}
 .ev-more-body .ev-related>.panel-h{padding:0 0 6px;border:0;justify-content:flex-end}
 .ev-more-body .ev-related>.panel-h:not(:has(.ev-view-all)){display:none}
 .ev-more-body .ev-related>.panel-h h3,.ev-more-body .ev-related>.panel-h .num{display:none}
-/* Related: a section after more information with the same grey heading. Closed, a chip per relation with a count
-   badge (a placeholder until the counts come); open, each relation's records under its own small heading. */
+/* Related: chips with counts while closed, each relation's records while open. */
 .ev-rel-label{padding:0}
 .ev-rel-toggle{display:flex;align-items:center;gap:6px;width:100%;padding:8px var(--cmp-pad);font:inherit;letter-spacing:inherit;text-transform:inherit;color:inherit;text-align:left}
 .ev-rel-toggle:hover{color:var(--fg-2)}
@@ -588,8 +573,7 @@ tr.ev-report-sub td{background:var(--bg-subtle);font-weight:550}
 .rt-toolbar-compact{padding:2px 4px;gap:0}
 .rt-toolbar-compact .rt-tool{width:26px;height:26px}
 .ev-cmp-activity .composer:not(:focus-within) .rt-surface{min-height:38px}
-/* The compact view steps down with its main column's width (DocFrame's doc-m, doc-s and doc-xs), on the page and in
-   a side panel alike: three field columns, then the phone layout, then one column. */
+/* The compact view steps down with its main column (doc-m, doc-s, doc-xs). */
 .doc.doc-m .ev-cmp-grid .fs-g{grid-template-columns:repeat(3,minmax(0,1fr))}
 .doc.doc-m .ev-more-body .fs-g{grid-template-columns:repeat(2,minmax(0,1fr))}
 .doc-compact.doc-s{--cmp-pad:10px}
@@ -597,8 +581,7 @@ tr.ev-report-sub td{background:var(--bg-subtle);font-weight:550}
 .doc.doc-m .ev-cards[data-count="5"]{grid-template-columns:repeat(6,minmax(0,1fr))}
 .doc.doc-m .ev-cards[data-count="5"]>.stat-card{grid-column:span 2}
 .doc.doc-m .ev-cards[data-count="5"]>.stat-card:nth-child(n+4){grid-column:span 3}
-/* Narrow (a side panel, a phone): two cards a row, three when there are three; an odd last card takes the whole row.
-   Values keep one size (a card across the row would scale its value up) and wrap rather than being cut short. */
+/* Narrow: two cards a row (three when there are three), an odd last card across the row; values keep one size. */
 .doc.doc-s .ev-cards,.doc.doc-s .ev-cards[data-count="5"]{grid-template-columns:repeat(2,minmax(0,1fr))}
 .doc.doc-s .ev-cards[data-count="5"]>.stat-card:nth-child(n){grid-column:auto}
 .doc.doc-s .ev-cards[data-count="3"]{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -610,10 +593,7 @@ tr.ev-report-sub td{background:var(--bg-subtle);font-weight:550}
 .doc.doc-s .ev-more-desc{display:none}
 .doc.doc-s .ev-cmp-grid .fs-g,.doc.doc-s .ev-more-body .fs-g{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .doc.doc-xs .ev-cmp-grid .fs-g,.doc.doc-xs .ev-more-body .fs-g{grid-template-columns:1fr}
-/* A compact record in a list's side panel reads as one white section, like a document preview: the header (image,
-   title, badges, lock and subtitle, then the panel buttons), a thin line, the key cards as plain label-over-value
-   pairs, then the fields two to a row and the tables, with no boxes inside. The same view as the page; only the panel
-   variant (DocFrame's doc-panel) styles it so. */
+/* A compact record in a side panel (doc-panel) reads as one white section, with no boxes inside. */
 .doc-panel .ev-panel-bar{margin:0 0 6px}
 .doc-panel .doc-mark:not(:has(.doc-img-pic)):has(> .doc-tile){display:none}
 .doc-panel .doc-row:has(> .doc-mark > .doc-tile):not(:has(.doc-img-pic)) .ttl{grid-column:1/3}
@@ -628,8 +608,7 @@ tr.ev-report-sub td{background:var(--bg-subtle);font-weight:550}
 .doc-panel .ev-cmp-grid .fs-g{grid-template-columns:repeat(2,minmax(0,1fr))}
 .doc-panel.doc-xs .ev-cmp-grid .fs-g{grid-template-columns:1fr}
 .doc-panel .ev-cmp-card+.ev-rec-foot,.doc-panel .ev-cmp-card~.ev-panel-more{border-top:1px solid var(--border);margin:0 -18px;padding:10px 18px}
-/* Phones (max-width 640px, app/list-page.ts PHONE_LIST): a list is stacked cards, not the desktop table; each card adds
-   two key fields on a third line. A record reads in one column, whatever its main column's width step. */
+/* Phones (PHONE_LIST, app/list-page.ts): lists are stacked cards and records one column. */
 .ev-cards-list .ev-crow{padding-block:11px}
 .ev-crow .l3{display:flex;flex-wrap:wrap;gap:2px 14px;min-width:0;font-size:13px}
 .ev-card-kv{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}

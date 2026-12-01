@@ -1,7 +1,6 @@
 import { cell, type Cell } from './reactive';
 
-/** A bounded cache of cells. A caller holding a cell keeps its identity across eviction; the cache
- * keeps only weak references to evicted cells, so an open view still receives subsequent updates. */
+/** A bounded cache of cells. Evicted cells are held weakly, so an open view keeps getting updates. */
 export class CellCache<T> {
   private readonly retained = new Map<string, { cell: Cell<T>; bytes: number }>();
   private readonly live = new Map<string, WeakRef<Cell<T>>>();
@@ -52,8 +51,7 @@ export class CellCache<T> {
   }
 }
 
-// Approximate retained JSON memory without allocating a second serialized copy. Stop at the cap;
-// this is a cache budget, not a claim about a browser's exact object/heap representation.
+// Approximate JSON size without serializing, stopping at the cap. A budget, not a heap measure.
 function weight(value: unknown, cap: number): number {
   let bytes = 0;
   const pending = [value], seen = new Set<object>();

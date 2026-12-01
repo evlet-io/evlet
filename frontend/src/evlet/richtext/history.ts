@@ -1,6 +1,5 @@
-// Undo and redo for the rich text editor. Each step keeps the state before a change. Changes of the
-// same group (typing, deleting) within a second of each other are one step, so undo takes back a burst
-// of typing rather than one letter; a new word, a format change, a paste or a caret move starts a step.
+// Undo and redo for the rich text editor. Changes of the same group within a second are one step; a new word,
+// a format change, a paste or a caret move starts a new one.
 
 import type { State } from './ops';
 

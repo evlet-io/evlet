@@ -1,5 +1,10 @@
 include README.md CHANGELOG.md build_support.py
-include docs/*.md
+include docs/llms.txt docs/index.md
+recursive-include docs/start *.md
+recursive-include docs/concepts *.md
+recursive-include docs/guides *.md
+recursive-include docs/reference *.md
+recursive-include docs/operations *.md
 include examples/playground/*.py examples/playground/*.js
 recursive-include examples/playground/portal *.html *.css *.js
 recursive-include examples/playground/site *.html *.css *.txt *.xml

@@ -1,7 +1,6 @@
 """evlet setup in one go: project, apps, instance, install, then evlet dev or a Caddy site.
 
-Every step calls the code of its own command and skips work that is already done, so
-running the same command again resumes after a failure.
+Each step skips work already done, so running it again resumes after a failure.
 """
 
 from contextlib import closing, contextmanager
@@ -25,7 +24,7 @@ STEP_OPTIONS = ('app', 'get', 'instance', 'dev', 'host', 'trust', 'apply', 'ip',
 
 
 def wanted(args):
-    """Whether evlet setup was given any one-go option; without them it keeps its original behaviour."""
+    """Whether evlet setup was given any one-go option."""
     return any(getattr(args, name, None) for name in STEP_OPTIONS) or getattr(args, 'port', 8000) != 8000
 
 
@@ -217,8 +216,7 @@ def installed_user(name):
 def service_account(name, user=None):
     """The account the service runs as, and whether it was chosen on purpose.
 
-    An explicit user or EVLET_SERVICE_USER wins and must not be root or a sudoer. Otherwise the account of
-    the unit already installed stays, and a first install uses the login user running setup, as before."""
+    An explicit user or EVLET_SERVICE_USER wins; else the installed unit's account, else the login user."""
     import getpass
     import os
     chosen = user or os.environ.get('EVLET_SERVICE_USER', '').strip()
@@ -235,17 +233,15 @@ def account_note(user, chosen):
     reason = None if chosen else privileged_account(user)
     if reason:
         return (f'Note: the service runs as {user}, and {reason}. A bug in an app then reaches root. Prefer a dedicated '
-                'account: see "Service account" in docs/production-operations.md, then set EVLET_SERVICE_USER.')
+                'account: see "Service account" in docs/operations/production.md, then set EVLET_SERVICE_USER.')
     return None
 
 
 def privileged_steps(root, name, texts, restart=False):
     """The sudo commands that install the service and the Caddy site. Shown first; run only with --apply.
 
-    texts holds the unit, site and global options rendered by this command (keys unit, site, options). --apply
-    installs that text through standard input, never a file from deploy/, which the service account may be able to
-    rewrite. Every step runs again on each --apply, so a file that changed since the last install is replaced and
-    Caddy reloads it. restart also restarts a service that was already running with an older unit."""
+    texts holds the rendered unit, site and options. They go in through standard input, never from deploy/,
+    which the service account may be able to rewrite."""
     deploy = root / 'deploy'
     unit, site = installed(name)
     options = Path(CADDY_DIR) / GLOBAL_FILE
@@ -276,9 +272,9 @@ def save_addresses(root, ips):
 
 
 def site_answers(host, fetch=None, attempts=4, pause=5.0, sleep=None):
-    """One line saying whether https://host answers from outside, after Caddy reloads. Information only, never a failure.
+    """One line saying whether https://host answers from outside; never a failure.
 
-    It tries for about half a minute, since Caddy may still be getting the certificate."""
+    Tries for about half a minute while Caddy may still be getting the certificate."""
     import time
     from ..assistants import Assistants
     fetch, sleep = fetch or Assistants.fetch, sleep or time.sleep
@@ -476,8 +472,7 @@ def run(root, args, *, confirm=None, ask=None):
 
 
 def endpoint_site(root, args, *, ask=None, run=None):
-    """--endpoint: make project.db, then serve the endpoint in development, or prepare its Caddy site and its one
-    systemd unit for --endpoint-host (docs/project-endpoint.md)."""
+    """--endpoint: make project.db, then serve it in development or prepare its Caddy site and unit (docs/operations/project-endpoint.md)."""
     from . import endpoint
     host = getattr(args, 'endpoint_host', None)
     with step('endpoint'):

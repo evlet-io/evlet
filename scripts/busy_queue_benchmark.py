@@ -1,4 +1,4 @@
-"""Does a busy background job affect people using the app? (docs/performance.md, Busy writing on SQLite)
+"""Does a busy background job affect people using the app? (docs/operations/performance.md, Busy writing on SQLite)
 
     PYTHONPATH=. .venv/bin/python scripts/busy_queue_benchmark.py --step 0.1
 
@@ -11,7 +11,7 @@ Eight simulated people each open a list of customers and save a customer, then p
   (sessions.sqlite3, logs.sqlite3, eva.sqlite3) on three more threads. They must not wait on the job.
 
 Prints each run's tries, failures and waits, whether a slow-write warning named the job, and a last JSON line.
-A measurement on a temporary Playground database, not a pass/fail check; tests/test_sqlite_files.py has the check.
+A measurement on a temporary Playground database, not a pass/fail check; tests/data/test_sqlite_files.py has the check.
 """
 import argparse
 import json

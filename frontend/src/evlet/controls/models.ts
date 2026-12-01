@@ -285,8 +285,8 @@ function addField(ctx: ControlsContext, model: ModelInfo) {
 
 // ---------- form layout ----------
 
-/** A layout value as sections plus what a list's side panel hides: layouts without it are a plain list. panel is null
- * when the layout leaves the side panel to the app. A record tab order saved before 0.4 is read past and not saved again. */
+/** A layout value as sections plus what a list's side panel hides; panel is null when left to the app.
+ * A saved record tab order is ignored and not saved again. */
 export { layoutValue } from './client';
 
 /** The value to save: a plain list unless it sets the side panel, so other layouts keep their old shape. */
@@ -356,13 +356,12 @@ export const startsOf = (section: LayoutSection) => !section.collapsible ? 'open
 /** How a section orders its fields, on screen and for Tab. */
 export const FLOWS: Array<[string, string]> = [['rows', 'Across, then down'], ['columns', 'Down each column']];
 
-/** Can collapse, how the section starts, and how its fields flow. Layouts saved before these options read as
- * sections that always show and fill across. */
+/** Can collapse, how the section starts, and how its fields flow; absent options read as always shown, across. */
 function sectionOptions(section: LayoutSection, index: number, change: (fn: (draft: LayoutSection[]) => void) => void): HTMLElement {
   const starts = `ctl-ls-starts-${index}`, flow = `ctl-ls-flow-${index}`;
   return html`<div class="ctl-lsec-fold">${Switch({ on: Boolean(section.collapsible), label: 'Can collapse',
     onChange: next => change(draft => {
-      // A section that always shows carries neither option, as layouts saved before them.
+      // A section that always shows carries neither option.
       if (next) { draft[index].collapsible = true; draft[index].collapsed = draft[index].collapsed ?? false; }
       else { delete draft[index].collapsible; delete draft[index].collapsed; }
     }) })}
@@ -463,8 +462,7 @@ function PanelCard(toggle: (kind: PanelKind, name: string, what: string) => HTML
 }
 
 type PanelToggle = (kind: PanelKind, name: string, what: string) => HTMLElement;
-/** The record's parts besides its sections (Activity, Revisions, child tables, Related), each with its side
- * panel button. Record pages have no tabs, so there is no order to set. */
+/** The record's parts besides its sections, each with its side panel button. */
 function PartsCard(model: ModelInfo, toggle: PanelToggle): HTMLElement | null {
   const known = (model.tabs ?? []).filter(part => part.name !== 'details');
   if (!known.length) return null;

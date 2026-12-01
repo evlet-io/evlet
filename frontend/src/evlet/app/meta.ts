@@ -1,9 +1,5 @@
 // What the screens read from /api/schema and record details.
-//
-// The keys of later engine phases (State steps and rules, Sequence, measures, key
-// fields, relations, attachments, activity) are optional here: a screen shows a section
-// only when the schema or the detail carries its key. Shapes follow docs/states-actions.md,
-// docs/sequences.md, docs/measures.md, docs/meaning.md and docs/activity.md.
+// Optional keys: a screen shows a section only when the schema or detail carries its key.
 
 import type { RecordData } from '../api';
 import type { FieldSchema, ModelSchema, ReportSchema, SchemaIndex } from '../model/schema';
@@ -16,15 +12,14 @@ import type { AppContext } from './context';
 import { KIND_ICONS } from './nav-icons';
 
 export interface RemarkSchema { mode: 'optional' | 'required'; label: string | null }
-/** One State rule (docs/states-actions.md): its stable key names the move route, POST /api/{model}/{id}/moves/{key}. */
+/** One State rule (docs/guides/states-and-moves.md): its stable key names the move route, POST /api/{model}/{id}/moves/{key}. */
 export interface MoveSchema { key: string; from: string[]; to: string; label: string; by?: string[]; guarded?: boolean; when?: unknown; primary?: boolean; reject?: boolean; remark?: RemarkSchema | null; asks?: string[] }
 export interface StepSchema { key: string; label: string; color: Tint | null; lock: boolean; release: boolean; final: boolean }
 /** show: how the record page draws the State, a header badge (the default), the stage bar, or neither. */
 export interface StateMeta { field: string; default?: string; steps: StepSchema[]; rules: MoveSchema[]; show?: StateShow }
 export type StateShow = 'badge' | 'bar' | 'none';
-/** A declared measure's trend (docs/measures.md#trends): read the series from GET /api/{model}/aggregate with
- * measures=<name>, group_by=<field>:<grain> and the list filters plus <field>__gte the start of the first of the
- * last `points` periods. Periods without records are not returned. */
+/** A measure's trend (docs/guides/measures.md#trends-and-colours): the last `points` periods of an aggregate
+ * grouped by <field>:<grain>. Periods without records are not returned. */
 export interface MeasureTrend { field: string; grain: 'day' | 'month' | 'year'; points: number }
 export interface MeasureSchema {
   name: string; function: string; field: string | null; per_record: boolean; model: string | null; link: string | null; where?: unknown;
@@ -33,7 +28,7 @@ export interface MeasureSchema {
 export interface RelationSchema { name: string; label: string; model: string; link: string; limit: number; order?: string[] }
 export interface ActionMeta {
   name: string; label: string; roles?: string[]; guarded?: boolean; available_when?: unknown;
-  /** Field schemas of declared inputs (Phase 4). */
+  /** Field schemas of declared inputs. */
   inputs?: FieldSchema[];
   /** Scalar arguments of actions without declared inputs. */
   arguments?: Array<{ name: string; type: string; required: boolean; default?: unknown }>;
@@ -41,7 +36,7 @@ export interface ActionMeta {
   dialog?: boolean;
 }
 
-/** A model entry with the optional keys of later phases. */
+/** A model entry with its optional screen keys. */
 export interface ScreenModel extends Omit<ModelSchema, 'state' | 'actions'> {
   state?: StateMeta;
   /** Meta.status: the Select or State shown as the record's status badge. */
@@ -50,19 +45,17 @@ export interface ScreenModel extends Omit<ModelSchema, 'state' | 'actions'> {
   permissions?: { create: boolean; update: boolean; delete: boolean };
   measures?: MeasureSchema[];
   key_fields?: string[];
-  /** Meta.cards: up to five derived values for the top of a compact record page, each a field (compute, fetch or
-   * query) or a per-record measure, cut to what this role may read. Absent: the automatic summary strip. */
+  /** Meta.cards: up to five derived values above the record, cut to what this role may read. Absent: the summary strip. */
   cards?: string[];
-  /** The field (type "image") whose picture shows left of the record's title. Read defensively: absent, or naming a
-   * field this role does not read, shows nothing. */
+  /** The image field shown left of the record's title; one this role cannot read shows nothing. */
   image?: string;
   relations?: RelationSchema[];
   attachments?: boolean;
   attachment_limits?: { max_files: number; max_size: number };
   effect_target?: boolean;
-  /** The record has an activity (Phase 8): whether entries are hash chained and the kinds this role may post. */
+  /** The record has an activity: whether entries are hash chained and the kinds this role may post. */
   activity?: { tamper_evident: boolean; kinds: string[] };
-  /** The field naming fills (the standard `name`, or an older target field), when, and what it shows until then. */
+  /** The field naming fills, when, and what it shows until then. */
   naming?: { field: string; assign_on?: string; manual?: boolean; placeholder?: string | null };
 }
 
@@ -92,11 +85,8 @@ export const fieldOf = (model: ScreenModel, name: string): FieldSchema | undefin
 export const isStateField = (model: ScreenModel, field: FieldSchema) => model.state?.field === field.name || (field as any).state === true;
 
 /**
- * How a record's State reads in lists and headers, from its steps alone (never from state names):
- * - `cancelled`: a `final` step coloured rose. Struck-through title, red "Cancelled" text, a soft red banner.
- * - `locked`: any other `final` or `lock` step, such as Confirmed or Done: a lock and the step label in grey.
- * - `draft`: the State's default step (else its first) while it is not locked: a dashed pill with a pencil.
- * - `open`: everything else, the coloured badge as before. Null without a State or a value.
+ * How a record's State reads, from its steps alone (never from state names): `cancelled` (a rose `final` step),
+ * `locked` (any other `final` or `lock` step), `draft` (the default step, else the first) or `open`.
  */
 export type StateLook = 'cancelled' | 'locked' | 'draft' | 'open';
 export function stateLook(model: ScreenModel, value: unknown): StateLook | null {
@@ -107,8 +97,7 @@ export function stateLook(model: ScreenModel, value: unknown): StateLook | null 
   if (step?.final || step?.lock) return 'locked';
   return name === (state.default ?? state.steps[0]?.key) ? 'draft' : 'open';
 }
-/** The colour a locked step keeps: a `lock`/`final` step that declares a colour and is not cancelled draws as its
- * coloured pill with a small lock. Null for every other step, which draws as stateLook says. */
+/** The colour of a locked, not cancelled step that declares one (drawn as a pill with a lock); else null. */
 export function lockedColor(model: ScreenModel, value: unknown): Tint | null {
   if (stateLook(model, value) !== 'locked') return null;
   return model.state?.steps.find(item => item.key === String(value))?.color ?? null;
@@ -183,8 +172,7 @@ export function headerFacts(model: ScreenModel, has: (name: string) => boolean =
   return keyFields(model).filter(meta => meta.name !== model.title_field && meta.name !== 'name' && has(meta.name) && !isStateField(model, meta) && meta.name !== model.status).slice(0, 3);
 }
 
-/** Summary strip stats: calculated values the header doesn't show, at most four. Key fields belong to the
- * header; per-record measures follow these on the page. Meta.summary = False leaves the strip out. */
+/** Summary strip stats: up to four calculated values the header doesn't show. */
 export function summaryFields(model: ScreenModel, shown: ReadonlySet<string> = new Set(headerFacts(model).map(meta => meta.name))): FieldSchema[] {
   if (model.summary === false) return [];
   return model.fields.filter(field => field.compute && !field.hidden && !shown.has(field.name) && field.type !== 'longtext' && field.type !== 'richtext' && field.type !== 'image').slice(0, 4);
@@ -195,10 +183,8 @@ export function summaryFields(model: ScreenModel, shown: ReadonlySet<string> = n
 export const formatOf = (meta: FieldSchema, value: unknown) => value === null || value === undefined || value === '' ? '' : kindOf(meta.type).format(value, meta);
 
 /**
- * A value to show on screen: money with the site's currency symbol (an image when the site set one), anything
- * else as formatOf's text. `code` is the currency when it comes from the record; the field's fixed code otherwise.
- * Money shows `places` decimals when given (the record's currency, fields.ts placesIn), else those of `code`,
- * else those of the field's fixed code (2 without one): never the schema scale, which is the storage scale.
+ * A value to show on screen: money with the site's currency symbol, anything else as formatOf's text. Money uses
+ * `places`, else the places of `code`, else of the field's code; never the schema (storage) scale.
  */
 export function displayOf(meta: FieldSchema, value: unknown, code?: string, places?: number): Child {
   if (meta.type === 'currency') return moneyChild(value, code ?? currencyOf(meta), places ?? (code ? currencyDecimals(code) : moneyPlaces(meta)));
@@ -229,11 +215,8 @@ export function measureText(index: SchemaIndex, model: ScreenModel, measure: Mea
 }
 
 /**
- * A Currency field whose code comes from each record (currency_source), as a measure's money result shows it: with
- * the route's code (a SAR record's sum shows SAR), else as a plain amount without a symbol, since no one code covers
- * rows in several currencies. Without the route's `currencies`, a field with a fallback code keeps it (null).
- * The plain amount keeps the places the server sent ("0.00"), never the schema scale, which is the storage scale
- * (6): 2 when the value carries none. A field with no currency source keeps its own code (null).
+ * A per-record currency field in a measure: the route's code, else a plain amount with the places the server
+ * sent, since no one code covers rows in several currencies. Null keeps the field's own code.
  */
 function moneyField(field: FieldSchema, measure: MeasureSchema, value: unknown, currencies?: Record<string, string>): FieldSchema | null {
   if (field.type !== 'currency' || !field.currency_source) return null;
@@ -245,10 +228,8 @@ function moneyField(field: FieldSchema, measure: MeasureSchema, value: unknown, 
 }
 
 /**
- * A measure's value on screen: money shows the site's currency symbol, an image when the site set one.
- * `currencies` is what the measures route answered (docs/measures.md): a money result in it takes that code, and one
- * missing from it (rows in several currencies, or none the caller may read) shows as a plain amount, never in the
- * default currency. Without `currencies` the field's own currency applies.
+ * A measure's value on screen. A money result takes its code from `currencies` (the measures route's answer); one
+ * missing there shows as a plain amount, never in the default currency.
  */
 export function measureView(index: SchemaIndex, model: ScreenModel, measure: MeasureSchema, value: unknown,
   currencies?: Record<string, string>): Child {
@@ -283,10 +264,8 @@ function previousBucket(bucket: string, grain: MeasureTrend['grain']): string {
 }
 
 /**
- * A measure's trend line from an aggregate grouped by its trend field and grain: the last `points` periods up to
- * the latest one with records, in date order. Periods without records count 0 for a count or a sum, and are
- * left as gaps (NaN) for a lowest, highest or average value. Records without a date are left out. Null when no
- * period has records.
+ * A measure's trend line: the last `points` periods up to the latest with records. Empty periods are 0 for a count
+ * or sum and gaps (NaN) otherwise. Null when no period has records.
  */
 export function trendValues(items: Array<Record<string, unknown>>, key: string, measure: Pick<MeasureSchema, 'name' | 'function'>, trend: MeasureTrend): number[] | null {
   const byBucket = new Map<string, number>();
@@ -320,10 +299,7 @@ export function measureIcon(model: ScreenModel, measure: MeasureSchema): string 
 
 export const measureLabel = (measure: MeasureSchema) => measure.name.replace(/_/g, ' ').replace(/^./, char => char.toUpperCase());
 
-/**
- * What a record opened in a list's side panel shows (model.panel: panel=False flags, Meta.panel or the Controls
- * toggles). The full page ignores it.
- */
+/** What a record opened in a list's side panel shows; the full page ignores it. */
 export interface PanelView {
   /** True when the panel leaves anything out: it then offers the full page. */
   hides: boolean;

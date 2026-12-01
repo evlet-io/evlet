@@ -1,18 +1,7 @@
-"""Images in rich text and Image fields: private attachments that RichText values and Image fields refer to
-(docs/internal/rich-text.md, docs/model-engine.md).
+"""Images in rich text and Image fields: private attachments with purpose 'image'.
 
-An image is a row of evlet_attachments with purpose 'image'. The HTML holds only its id
-(`<img data-attachment="12">`); the browser loads it through the record's permission-checked download
-route, so whoever cannot read the record cannot load its images.
-
-- An Image field holds the id of one such image; Meta.image names the one shown as the record's avatar.
-- Uploading needs write access to a RichText or Image field of the model. A saved record's image is attached to it
-  at once; an unsaved record's image goes to a holding area (record_id 0) owned by the person.
-- Saving a record links each held image its rich text or Image fields refer to, refuses an image of another
-  record, and deletes the record's images nothing refers to any more (a replaced or cleared Image too), all in
-  the save transaction. Deleting a record deletes its images.
-- Held images nobody saved are purged after a day: on each upload, and by an hourly framework schedule
-  when the application runs jobs.
+HTML holds only the id (`<img data-attachment="12">`), loaded through the record's permission-checked route.
+Unsaved records' images wait in a holding area for a day. See docs/internal/rich-text.md.
 """
 
 import base64
@@ -65,8 +54,8 @@ def image_type(content):
     return None
 
 
-# The most pixels an uploaded image may declare. A small file can declare a huge picture (a decompression bomb)
-# that every viewer's browser and the PDF renderer would decode in full, so the header is read before storing.
+# The most pixels an uploaded image may declare: a small file can declare a huge picture (a decompression bomb),
+# so the header is checked before storing.
 MAX_PIXELS = 40_000_000
 
 
@@ -149,8 +138,8 @@ def holders(model):
 
 
 def readable(business, user, model, record, image_id):
-    """Whether the person may see this image of the record: an image an Image field holds needs read access to
-    one such field. Rich text images follow the record (they are referred to inside the text)."""
+    """Whether the person may see this image: an Image field's image needs read access to that field; rich text
+    images follow the record."""
     holding = [name for name in image_fields(model) if record._values.get(name) == image_id]
     if not holding:
         return True
@@ -321,8 +310,7 @@ def purge(tx, now=None):
 def purge_job(business):
     """The hourly framework task: purge held images, then reclaim unreferenced private files.
 
-    It is an external task (Task(..., external=True)): the jobs runner calls it as run(context, payload) with no
-    transaction open, so it commits its own delete before the storage collects the files nothing references.
+    An external task with no transaction open, so it commits its delete before storage collects the files.
     """
     def run(context, payload):
         with business.database.transaction() as tx:
@@ -355,8 +343,9 @@ def _owned(business, tx, model, record_id, html):
 
 
 def embed(business, tx, model, record_id, html):
-    """Sanitised rich text with the record's images as data: URIs, for Print Design. Images of other
-    records, or missing ones, keep no source and print as their alt text's space."""
+    """Sanitised rich text with the record's images as data: URIs, for Print Design.
+
+    Other records' images and missing ones get no source."""
     found = _owned(business, tx, model, record_id, html)
 
     def source(match):

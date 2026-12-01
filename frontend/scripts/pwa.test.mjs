@@ -1,3 +1,4 @@
+// The service worker's opt-in static cache (public/assets/evlet-sw.js), run in a VM as vite build writes it.
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
@@ -80,10 +81,6 @@ describe('opt-in PWA static cache', () => {
     expect(source).not.toMatch(/\bskipWaiting\s*\(|\bclients\.claim\s*\(/);
   });
 
-  it('the source worker lists no build files until vite build writes them in', () => {
-    expect(original.split('[/* evlet:build-assets */]')).toHaveLength(2);
-  });
-
   it('keeps fingerprinted build files cache-first but always revalidates the icon', async () => {
     const w = worker();
     await w.request('/assets/app-12345678.js'); await w.request('/assets/app-12345678.js');
@@ -151,7 +148,8 @@ describe('opt-in PWA static cache', () => {
     expect(w.caches.delete.mock.calls.map(call => call[0]).sort()).toEqual(['evlet-offline-old', 'evlet-static-old']);
   });
 
-  it('the source worker carries exactly one build marker for vite build', () => {
+  it('the source worker carries one build marker and lists no build files until vite build writes them in', () => {
     expect(original.split("/* evlet:build */'dev'")).toHaveLength(2);
+    expect(original.split('[/* evlet:build-assets */]')).toHaveLength(2);
   });
 });

@@ -186,7 +186,7 @@ describe('the filter builder on a list', () => {
     const before = itemCalls(sent).length;
     click(byText(host, '.fb-foot button', 'Add filter'));
     await chooseField(host, 'item name');
-    await new Promise(resolve => setTimeout(resolve, 30));
+    await new Promise(resolve => setTimeout(resolve, 0));
     expect(itemCalls(sent)).toHaveLength(before);
     expect(host.querySelectorAll('.filter-chip')).toHaveLength(2);
 

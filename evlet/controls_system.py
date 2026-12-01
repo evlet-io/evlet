@@ -100,7 +100,7 @@ class System:
 
     @staticmethod
     def proxy():
-        """evlet proxy, when this release has it (it arrives with sub-hosts)."""
+        """evlet proxy, when this release has it."""
         try:
             from .cli import proxy
         except ImportError:
@@ -134,9 +134,10 @@ class System:
         return list_hosts(self.controls.business) if self.controls.business.live_routes is not None else []
 
     def data_host(self, actor, method, host, action, body):
-        """/api/_controls/routing/hosts[/<host>[/check|/status]]: hosts from data (evlet.hosts), for admins only.
-        GET lists them; POST adds {host, target}; DELETE removes one; POST .../check checks its DNS; POST .../status
-        sets {status: "disabled" | "pending"}. Each change is audited. Returns the list."""
+        """/api/_controls/routing/hosts[/<host>[/check|/status]]: hosts kept as data (evlet.hosts), admins only.
+
+        GET lists, POST adds {host, target}, DELETE removes, POST .../check checks DNS, POST .../status sets
+        {status: "disabled" | "pending"}. Changes are audited. Returns the list."""
         from . import hosts
         if actor.role != 'admin':
             raise AccessError(403, 'Only admins change hosts.')
@@ -229,7 +230,7 @@ class System:
             rows = connection.run(qb.select(qb.table('evlet_schedules', 's'), 's.name', 's.task', 's.interval', 's.next_run', 's.enabled', 'c.expression', 'c.timezone')
                                   .join('evlet_calendar_schedules', qb.eq('c.name', qb.col('s.name')), alias='c', left=True)
                                   .where(qb.or_(qb.is_null('c.retired'), qb.eq('c.retired', 0))).order_by('s.name')).all()
-            # Interval schedules an app stopped declaring are retired too; the table exists once an install wrote it.
+            # Interval schedules an app stopped declaring are retired too.
             retired = {row[0] for row in connection.run(qb.select('evlet_app_schedules', 'name').where(retired=1)).all()} \
                 if connection.table_exists('evlet_app_schedules') else set()
         rows = [row for row in rows if row['name'] not in retired]

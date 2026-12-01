@@ -1,8 +1,6 @@
-"""Print designs: records and reports rendered to PDF through WeasyPrint.
+"""Print designs: records and reports rendered to PDF through WeasyPrint (docs/guides/printing.md).
 
-A design is ordered blocks in five regions (header, main, footnote, footer, watermark). Text in
-any block is a Jinja template filled in a sandbox with autoescape on, and any block can be
-switched to HTML. WeasyPrint and Jinja2 come with the optional extra: pip install evlet[print].
+Block text is a sandboxed, autoescaped Jinja template. Needs the optional extra: pip install evlet[print].
 """
 
 from dataclasses import dataclass
@@ -812,9 +810,8 @@ def numeric(field):
 
 # ---- compiling and rendering -----------------------------------------------------------------
 
-# Bounds for one document, so a print design cannot hold the process's CPU or memory for everyone.
-# Templates share RENDER_SECONDS and TEMPLATE_OUTPUT across all their blocks; a value made by * or a width-taking
-# filter holds at most SEQUENCE items; the finished HTML handed to WeasyPrint is at most MAX_HTML characters.
+# Bounds for one document, so a design cannot hold the process's CPU or memory. Time and output are shared
+# by all blocks; SEQUENCE caps * and width-taking filters; MAX_HTML caps what WeasyPrint gets.
 RENDER_SECONDS = 30.0
 TEMPLATE_OUTPUT = 8_000_000
 SEQUENCE = 1_000_000
@@ -1179,8 +1176,7 @@ class Compiler:
         if design.footnote is not None:
             content = self.region(design.footnote.blocks)
             if design.footnote.place == 'last_page':
-                # The call sits in a line at the end of the flow; footnote-policy: block moves that line
-                # (and the block before it) to the next page with the footnote when it does not fit.
+                # footnote-policy: block moves the calling line to the next page with the footnote when it does not fit.
                 footnote = f'<div class="evlet-end">​<div class="evlet-footnote">{content}</div></div>'
             else:
                 footer_extra = f'<div class="evlet-footnote-every">{content}</div>'

@@ -15,8 +15,7 @@ MAX_CONDITIONS = 50
 # Most values one `in` or `nin` condition takes from HTTP, Eva, tools and permission-aware Context.
 MAX_IN_VALUES = 100
 # Most `in` and `nin` values one trusted session query takes in all (tx.list, tx.count, tx.aggregate).
-# Each value is one bound parameter, so this stays below SQLite's 32,766 parameters per statement (and the
-# 65,535 of common server databases) with room for the query's other values.
+# One bound parameter per value: stays below SQLite's 32,766 per statement with room for the rest.
 TRUSTED_IN_VALUES = 30_000
 MATCHES = ('any', 'none')
 _TEXT = ('eq', 'ne', 'in', 'nin', 'contains', 'icontains', 'nicontains', 'startswith', 'isnull')
@@ -95,12 +94,9 @@ def _condition(entry, label):
 
 
 def conditions(filters):
-    """Filters as a list of Condition and ChildGroup, in order.
+    """Filters as a list of Condition and ChildGroup, in order (docs/reference/queries.md).
 
-    A filter object maps "field__operator" to a value (eq when the operator is left out). A filter
-    list holds [field, operator, value] conditions and child groups
-    {"child": table, "match": "any" | "none", "where": [[field, operator, value], ...]};
-    ["table.field", operator, value] is a group of one condition that any row meets."""
+    Takes a {"field__operator": value} object or a list of [field, operator, value] and child groups."""
     if filters is None:
         return []
     items = []
@@ -138,13 +134,10 @@ def conditions(filters):
 
 
 class SqlQuery:
-    """Turns filters, search and ordering into query builder conditions and orders (evlet/qb.py), for the
-    records of one model under the alias "record". Not the `evlet.Query` field source.
+    """Filters, search and ordering as query builder conditions and orders, under the alias "record".
 
-    children: ChildTables (beyond the registry's Table declarations) that child groups may name.
-    trusted: the query comes from trusted Python code in a Session (tx.list, tx.count, tx.aggregate), so
-    `in` and `nin` take up to TRUSTED_IN_VALUES values in all instead of MAX_IN_VALUES per condition.
-    Permission-aware callers (HTTP, Eva, tools, MCP, Connector and Context) never set it."""
+    trusted: a Session query, where `in` and `nin` take TRUSTED_IN_VALUES in all instead of MAX_IN_VALUES
+    each. Permission-aware callers never set it. Not the `evlet.Query` field source."""
 
     def __init__(self, registry, model, *, children=(), trusted=False):
         self.registry = registry
@@ -156,8 +149,7 @@ class SqlQuery:
         registry.name_for(model)
 
     def reference(self, path, model=None, alias='record'):
-        """(expression, field) for a field path; a Reference gives its two columns as a tuple. A Link path
-        reads the target's field with a subquery, at most three hops."""
+        """(expression, field) for a field path. A Reference gives two columns; a Link path is a subquery, at most three hops."""
         model = self.model if model is None else model
         parts = path.split('__')
         if not 1 <= len(parts) <= 4:
@@ -237,8 +229,7 @@ class SqlQuery:
         return qb.and_(*clauses)
 
     def child_clause(self, group):
-        """EXISTS (any row) or NOT EXISTS (no row) over the child table, correlated on its parent Link:
-        one row must meet every condition, and parent rows are never repeated."""
+        """EXISTS or NOT EXISTS over the child table: one row must meet every condition."""
         child = self.children.get((self.model, group.child))
         if child is None:
             raise ValueError(f'Unknown child table: {group.child}')
@@ -343,5 +334,5 @@ class SqlQuery:
         return tuple(orders)
 
 
-# Earlier name, kept so existing imports of evlet.query.Query keep working.
+# Old name, kept for imports of evlet.query.Query.
 Query = SqlQuery

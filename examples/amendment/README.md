@@ -38,5 +38,5 @@ The nested warehouse service demonstrates a read-only custom API and daily
 cron declaration. Installing registers the schedule but does not start a
 worker. Use the normal `serve --jobs` option when intentionally running tasks.
 
-See `docs/amendment-v2.md` in the framework for authoring, numeric, permission,
+See `docs/internal/amendment-v2.md` in the framework for authoring, numeric, permission,
 packaging and migration contracts.

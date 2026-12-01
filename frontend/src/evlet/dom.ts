@@ -6,10 +6,9 @@
 //       <td><button on:click=${() => remove(item())}>Remove</button></td>
 //     </tr>`;
 //
-// Values are never parsed as HTML: text goes through Text nodes, attributes through
-// setAttribute, and URLs through safeUrl(). A function, cell or derive in a hole is
-// reactive; anything else is set once. Dynamic content always sits between two comment
-// markers, so replacing, moving or removing it takes everything it added later too.
+// Values are never parsed as HTML: text goes through Text nodes, attributes through setAttribute,
+// URLs through safeUrl(). A function, cell or derive in a hole is reactive; anything else is set once.
+// Dynamic content sits between two comment markers.
 
 import { cell, effect, getOwner, isReadable, onCleanup, runWithOwner, scope, untrack, type Cell, type Readable, derive } from './reactive';
 
@@ -30,10 +29,8 @@ const ALLOWED_SCHEMES = new Set(['http', 'https', 'mailto', 'tel']);
 const BLOCKED = 'about:blank';
 
 /**
- * A URL that is safe to put in href, src and similar: http, https, mailto and tel URLs, and
- * relative or fragment URLs. Anything else becomes about:blank. The check strips what the
- * browser's URL parser ignores (leading and trailing controls and spaces, tabs and newlines
- * anywhere), so "java\tscript:" and "\x01javascript:" are caught.
+ * A URL safe for href, src and similar: http, https, mailto, tel, relative or fragment; anything else is
+ * about:blank. Strips what the URL parser ignores first, so "java\tscript:" is caught.
  */
 export function safeUrl(value: unknown): string {
   const text = String(value).replace(/^[\u0000- ]+|[\u0000- ]+$/g, '').replace(/[\t\n\r]/g, '');
@@ -88,9 +85,8 @@ function checkAttribute(hole: AttributeHole) {
   if (ANIMATIONS.has(tag)) throw new Error(`Values cannot go into <${tag}> attributes: SVG animations can set links`);
 }
 
-// A small scanner that finds where each hole sits: as a child, or inside an attribute value.
-// Child holes become <!--evlet:N--> comments; dynamic attributes become evlet-aK markers.
-// Attribute names keep their written case (prop:textContent), which the HTML parser would lose.
+// Finds where each hole sits. Child holes become <!--evlet:N--> comments, dynamic attributes evlet-aK
+// markers. Attribute names keep their written case (prop:textContent), which the HTML parser would lose.
 function compile(strings: readonly string[]): Compiled {
   type State = 'text' | 'comment' | 'raw' | 'tagName' | 'tag' | 'name' | 'afterName' | 'beforeValue' | 'value';
   let out = '', state = 'text' as State, name = '', quote = '', tag = '', raw = '';
@@ -410,10 +406,9 @@ interface Row<T> { key: unknown; item: Cell<T>; index: Cell<number>; first: Node
 export interface EachOptions { fallback?: () => Child }
 
 /**
- * A keyed list. Rows are created once per key and reused when the list changes; reordering
- * moves only the rows outside the longest run that kept its order. render gets accessors,
- * so a row whose item changes updates in place. A duplicate key is an error and leaves the
- * list as it was.
+ * A keyed list. Rows are created once per key and reused; reordering moves only rows outside the longest
+ * run that kept its order. render gets accessors, so a changed item updates in place. A duplicate key is
+ * an error and leaves the list as it was.
  */
 export function each<T>(list: Value<readonly T[]>, key: (item: T, index: number) => unknown,
   render: (item: () => T, index: () => number) => Child, options: EachOptions = {}): Node {
@@ -521,8 +516,8 @@ function longestRun(sources: number[]): Set<number> {
 // ---------- portal ----------
 
 /**
- * Render somewhere else (for example document.body for a modal). The content is removed
- * when the current scope is disposed. Returns an empty placeholder to leave where it was called.
+ * Render somewhere else, such as document.body for a modal; removed with the current scope.
+ * Returns an empty placeholder.
  */
 export function portal(target: Element, render: () => Child): Node {
   scope(() => {

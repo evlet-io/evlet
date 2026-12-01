@@ -34,7 +34,7 @@ Scheduling that is decent by default and open to change by apps. No dependency o
 | Need | Existing mechanism | Where |
 |---|---|---|
 | Writes, validation, locked states | The document write pipeline (`documents.operate`, `Session.update`) | states-actions.md |
-| Closed periods | `Meta.period`, `evlet_period_locks`, enforced in the storage layer | PR #100, `docs/internal/archive/api-surface-period-lock.md` |
+| Closed periods | `Meta.period`, `evlet_period_locks`, enforced in the storage layer | PR #100 |
 | Read-only and hidden models | `Meta.api` (`"full"`, `"read"`, `None`) | PR #100 |
 | Row and field rules | `Rule(operations, read_fields, write_fields, scope)` and scope forms (`any_of`, `Hierarchy`, `own_customer`) | business-capabilities.md |
 | Links to any record | `Reference()` field | model-engine.md |
@@ -455,7 +455,7 @@ rooms, at most 20,000 busy intervals read, a step of at least 5 minutes, at most
 Over a limit is a 422 naming the input.
 
 **Performance targets**, measured by a new `scripts/benchmark_calendar.py` and recorded in
-`docs/performance.md`: 10 people and 5 rooms over 14 days, each with 40 events a week including
+[benchmarks](benchmarks.md): 10 people and 5 rooms over 14 days, each with 40 events a week including
 repeats, answers in 150 ms or less at the 95th percentile on SQLite on the reference laptop, and
 400 ms or less at the limits. PostgreSQL is measured in CI and reported, not gated.
 
@@ -916,3 +916,4 @@ The owner decided all fifteen points on 04-11-2026, accepting each recommendatio
     `resource` field. Record sources without `resource` can't be dropped there.
 15. **Free and busy detail.** Overlapping and touching intervals are merged, with no further
     rounding.
+

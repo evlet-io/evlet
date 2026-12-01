@@ -1,14 +1,19 @@
-import { afterEach, describe, expect, it } from 'vitest';
+// Field components: parsing and display per type, BaseField (labels, required, errors, aria, locks), fields bound to
+// the record store, help text and tooltips, and the Image field.
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { FieldSchema } from '../model/schema';
 import { formula, phrase } from '../ui/explain';
-import { apiLinks, BaseField, ComputedField, CurrencyField, fieldFor, localField, setLinkSource, TextField } from '../ui/fields';
-import { durationText, InputError, KINDS, parseDateTime, parseDuration, parseTime } from '../ui/kinds';
+import { apiLinks, BaseField, ComputedField, CurrencyField, FieldControl, fieldFor, ImageControl, localField, setLinkSource, TextField } from '../ui/fields';
+import { durationText, formatValue, InputError, KINDS, parseDateTime, parseDuration, parseTime } from '../ui/kinds';
+import { conditionsFor } from '../app/filters';
+import type { ImageSource } from '../richtext/images';
 import { SchemaIndex } from '../model/schema';
 import { tipText } from '../ui/tooltip';
 import { setRegion } from '../model/format';
 import { backend, id, bigOrder, change, cleanup, key, pick, render, schema, watch } from './ui-helpers';
 
 afterEach(() => { setLinkSource(null); cleanup(); });
+const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 const meta = (type: string, extra: Partial<FieldSchema> = {}): FieldSchema => ({ name: type, type, label: type, required: false, read_only: false, ...extra });
 const parse = (type: string, text: string, extra: Partial<FieldSchema> = {}) => KINDS[type].parse!(text, meta(type, extra));
 const fails = (type: string, text: string, extra: Partial<FieldSchema> = {}) => { try { parse(type, text, extra); return null; } catch (error) { expect(error).toBeInstanceOf(InputError); return (error as Error).message; } };
@@ -229,11 +234,11 @@ describe('fields bound to the record store', () => {
     setLinkSource(apiLinks(api, new SchemaIndex(schema)));
     const line = store.table('lines').rows.peek()[0];
     const host = render(() => BaseField({ field: line.field('product') }));
-    await new Promise(resolve => setTimeout(resolve, 0));
+    await settle();
     const button = host.querySelector<HTMLButtonElement>('.in-link')!;
     expect(button.textContent).toContain('Support hours');
     button.click();
-    await new Promise(resolve => setTimeout(resolve, 0));
+    await settle();
     const input = document.querySelector<HTMLInputElement>('.link-search input')!;
     expect(input.getAttribute('role')).toBe('combobox');
     expect(document.activeElement).toBe(input);
@@ -296,3 +301,57 @@ describe('hint and tooltip', () => {
   });
 });
 
+
+const photo = { name: 'photo', type: 'image', label: 'Photo' };
+const source = (): ImageSource & { upload: ReturnType<typeof vi.fn> } => ({
+  url: id => `/api/item/01/attachments/${id}`,
+  key: () => 'item/01/attachments',
+  copy: async () => null,
+  upload: vi.fn(async () => '42'),
+});
+const pickFile = (control: HTMLElement, file: File) => {
+  const input = control.querySelector<HTMLInputElement>('input[type=file]')!;
+  Object.defineProperty(input, 'files', { value: [file], configurable: true });
+  input.dispatchEvent(new Event('change'));
+};
+
+describe('Image field', () => {
+  it('uploads a picked image and writes its id, then shows it with Replace and Remove', async () => {
+    const field = localField(photo, null), images = source();
+    const control = ImageControl(field, 'f1', {}, images);
+    render(() => control.element);
+    expect(control.element.querySelector('button')!.textContent).toBe('Upload');
+    expect(control.element.querySelector<HTMLInputElement>('input[type=file]')!.accept).toBe('image/png,image/jpeg,image/gif,image/webp');
+    pickFile(control.element, new File([new Uint8Array([137, 80])], 'shelf.png', { type: 'image/png' }));
+    await settle(); await settle();
+    expect(images.upload).toHaveBeenCalledOnce();
+    expect(field.value.get()).toBe('42');
+    expect(control.element.querySelector('img')!.getAttribute('src')).toBe('/api/item/01/attachments/42');
+    const buttons = [...control.element.querySelectorAll('button')].map(button => button.textContent);
+    expect(buttons).toEqual(['Replace', 'Remove']);
+    control.element.querySelectorAll('button')[1].click();
+    expect(field.value.get()).toBeNull();
+  });
+  it('refuses SVG before anything is uploaded', async () => {
+    const field = localField(photo, null), images = source();
+    const control = ImageControl(field, 'f2', {}, images);
+    render(() => control.element);
+    pickFile(control.element, new File(['<svg/>'], 'logo.svg', { type: 'image/svg+xml' }));
+    await settle();
+    expect(images.upload).not.toHaveBeenCalled();
+    expect(field.error.get()).toMatch(/SVG/);
+  });
+  it('cannot upload outside a record, and says when it is required', () => {
+    const field = localField({ ...photo, required: true }, null);
+    const control = FieldControl(field, {});
+    render(() => control.element);
+    expect(control.element.querySelector<HTMLButtonElement>('button')!.disabled).toBe(true);
+    expect(control.commit()).toBe(false);
+    expect(field.error.get()).toBe('Photo is required');
+  });
+  it('reads "Image" in lists and filters on is set', () => {
+    expect(formatValue(photo as any, '7')).toBe('Image');
+    expect(formatValue(photo as any, null)).toBe('');
+    expect(conditionsFor({ ...photo, required: false, read_only: false, operators: ['isnull'] } as any).map(item => item.op)).toEqual(['set', 'notset']);
+  });
+});

@@ -1,8 +1,5 @@
-// Small helpers shared by the components.
-//
-// A property is a plain value, an accessor function, or a cell/derive (`Prop<T>`). Components
-// read properties with `read()` inside bindings, so a plain value is set once and a reactive
-// one updates only the node bound to it.
+// Small helpers shared by the components. A `Prop<T>` is a plain value, an accessor or a cell; read() it
+// inside bindings.
 
 import { read } from '../dom';
 import { effect, type Readable } from '../reactive';
@@ -67,8 +64,8 @@ export function compact(value: number): string {
 }
 
 /**
- * Where typed text matches a value, as the search ranks it (evlet/search.py): the text itself, ignoring case,
- * or else its characters in order (spaces dropped), in the shortest stretch that holds them. [start, end) pairs.
+ * Where typed text matches a value, as evlet/search.py ranks it: the text ignoring case, else its characters in
+ * order in the shortest stretch. [start, end) pairs.
  */
 export function matchRanges(value: string, typed: string): Array<[number, number]> {
   const text = typed.trim().toLowerCase(), lower = value.toLowerCase();

@@ -1,10 +1,6 @@
-// The Explorer (docs/ui.md#explorer): every report and every model this person can open, from every
-// app, as searchable cards, and a Dashboards view. It reads only /api/schema, so it costs no request.
-//
-// It lives at /?explorer=<view>: the root path is the one desk path the server always serves, and the
-// query names the view, so a link or a refresh opens the same view without a server route. ?q= fills its
-// search box (the palette's "Search all reports for ..."). It opens from the Explorer part of the top bar's
-// search box, on the view the person used last.
+// The Explorer (docs/reference/ui-shell.md#explorer): every report and model this person can open, as searchable
+// cards. It reads only /api/schema. It lives at /?explorer=<view>, since the server always serves the root path;
+// ?q= fills its search box.
 
 import { html } from '../dom';
 import { cell, derive, effect, untrack } from '../reactive';
@@ -18,8 +14,7 @@ import type { Tint } from '../ui/core';
 
 export type ExplorerView = 'reports' | 'ledger' | 'data' | 'dashboards';
 
-// The views in order. Ledger reports (source_kind "ledger": reports over a ledger model, which the schema
-// never lists as a model) show as their own view when this person may run at least one.
+// The views in order. Ledger reports get their own view when this person may run one.
 export const EXPLORER_VIEWS: ReadonlyArray<{ value: ExplorerView; label: string; icon: string }> = [
   { value: 'reports', label: 'Reports', icon: EXPLORER_ICONS.reports },
   { value: 'ledger', label: 'Ledger reports', icon: EXPLORER_ICONS.ledger },
