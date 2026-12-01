@@ -58,7 +58,8 @@ function gridKeys(event: KeyboardEvent) {
   let row = rows.indexOf(cell.parentElement as HTMLTableRowElement), column = [...cell.parentElement!.querySelectorAll('td.c')].indexOf(cell);
   for (;;) {
     row += move[0]; column += move[1];
-    const target = rows[row]?.querySelectorAll('td.c')[column]?.querySelector<HTMLElement>('[role="checkbox"]');
+    // A box the app files do not allow can't take focus: skip it.
+    const target = rows[row]?.querySelectorAll('td.c')[column]?.querySelector<HTMLElement>('[role="checkbox"]:not(:disabled)');
     if (!rows[row] || column < 0 || column >= rows[row].querySelectorAll('td.c').length) return;
     if (target) { event.preventDefault(); target.focus(); return; }
   }

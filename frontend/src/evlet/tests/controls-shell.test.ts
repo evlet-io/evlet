@@ -203,6 +203,10 @@ describe('Roles & permissions', () => {
     press(document.activeElement!, 'ArrowUp');
     press(document.activeElement!, 'ArrowLeft');
     expect(document.activeElement).toBe(checkbox(host, 'Read invoice'));
+    // A box the app files do not allow is skipped, not a dead end.
+    checkbox(host, 'Create invoice').disabled = true;
+    press(checkbox(host, 'Read invoice'), 'ArrowRight');
+    expect(document.activeElement).toBe(checkbox(host, 'Update invoice'));
   });
 
   it('turns a model\'s actions on and off together, and has none where the app files allow none', async () => {
