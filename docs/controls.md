@@ -11,6 +11,11 @@ must use two-step sign-in but can't because the `cryptography` package is
 missing or the secret key file is refused. An application without a secret key (not an instance)
 has no two-step sign-in, and nothing is listed for it.
 
+Its Instance card shows the instance's name, primary host, Evlet version and, for an instance of a
+project, its **Instance id** and **Project id** ([cli.md](cli.md#project-and-instance-ids)). An
+application built in Python has an instance id too, made when its database is first set up. The ids
+are in the Controls state only, which signed-out visitors and sub-hosts never get.
+
 ## Access
 
 - Served on the primary host only. Sub-hosts get 404 for the page, every
@@ -167,6 +172,18 @@ app = AppDefinition(models=(Lead,), roles={"sales": "editor"},
 An app may declare a portal role too, `roles={"reseller": "portal"}`. Declared roles are
 created on start when missing and can't be deleted in Controls. A role
 that users still have can't be deleted; deleting one removes its permission overrides.
+
+### Manage sites
+
+**Manage sites** is a role flag like "Customize workspaces": admin always has it, portal roles
+never do, and only admins turn it on or off for a desk role (Roles page, `PATCH
+/api/_controls/roles/<id>` `{"manage_sites": true}`, audited under Roles; the column `evlet_roles.manage_sites` comes with the framework migration `0022_manage_sites`). It gives the instance's
+sites ([sites.md](sites.md#site-tools-and-manage-sites)): the `/api/_sites` routes and the site
+tools of the instance MCP and Eva (`site_list`, `site_files_list`, `site_file_read`,
+`site_files_write`, `site_publish`, `site_rollback`). It holds for the person's own sessions, their
+API keys and the AI assistants acting for them, and it opens nothing else in Controls. Everyone
+else gets 403 from the site routes, and the site tools are not listed for them. The role listing
+reports it as `manage_sites`.
 
 ## Overrides
 
@@ -488,6 +505,13 @@ locked state, and the hosts: the primary host, each sub-host and the sign-in rea
 Both need a primary host (`routes.py` or `Instance.domain`); without one the page shows why.
 Each person can check hosts once every 10 seconds, and each DNS lookup gives up after 5 seconds.
 Change routes in the instance's `routes.py`.
+
+**Hosts from data** ([routing.md](routing.md#hosts-from-data)) are the one part admins change here:
+Add host (a hostname and the static or server frontend it serves, such as `site.www`), and per host
+Check (its DNS; a pass makes a pending host active), Disable or Enable, and Remove. Each change is
+saved at once, audited under Hosts and served by every process within about a second, without a
+restart. Other roles that open Controls see the hosts but get 403 on these routes. A row the route
+table skips is listed under Needs attention with the reason.
 
 ## Jobs
 
@@ -1040,13 +1064,14 @@ newest first, 50 rows at a time.
 | `GET/POST /api/_controls/overrides` | File value, override, who and when; save changes. `display.currencies` needs an admin |
 | `GET/POST /api/_controls/users`, `PATCH /api/_controls/users/<id>` | Wraps `LocalAuth`: role, active, password, `{"sessions": "end", "revoke_keys": false}`. Each user row counts active `keys`. `GET` takes `offset`, `limit` (1–200, default 100), `q` (username contains), `active` (`true`/`false`) and `role`, and returns `total` for the filter plus `counts` (`all`, `active`, `inactive`) for the search |
 | `/api/auth/users` | The older account routes, kept. They use the same access check, admin rules, fresh two-step code and audit rows; refused access is a 403 there |
-| `GET/POST /api/_controls/roles`, `PATCH/DELETE /api/_controls/roles/<id>` | Roles, "Opens Controls", "Customize workspaces" and descriptions |
+| `GET/POST /api/_controls/roles`, `PATCH/DELETE /api/_controls/roles/<id>` | Roles, "Opens Controls", "Customize workspaces", "Manage sites" and descriptions |
 | `GET /api/_controls/workspaces`, `PUT/DELETE /api/_controls/workspaces/<key>` | Workspace overrides: list, save, reset ([Workspaces](#workspaces)). Admins and roles with "Customize workspaces" |
 | `POST /api/_controls/fields/<Model>`, `DELETE /api/_controls/fields/<Model>/<x_name>` | Add or remove an instance field: `{name, type, label, help_text, tooltip, required, default, options, target}` |
 | `GET/POST /api/_controls/naming/<Model>/counters` | Counters; set one with `{prefix, value, note}` |
 | `POST /api/_controls/naming/<Model>/try` | `{values, series?}`: the matching series and name, and a check of each draft series. No counter changes |
 | `GET /api/_controls/overrides/export?kind=&key=` | Export as code: `[{file, code}]` |
 | `GET /api/_controls/routing`, `POST /api/_controls/routing/check` | Route table, hosts and proxy config; DNS and certificate check |
+| `GET`/`POST /api/_controls/routing/hosts`, `DELETE /api/_controls/routing/hosts/<host>`, `POST .../<host>/check`, `POST .../<host>/status` | Hosts from data, admins only: list, add `{host, target}`, remove, check DNS, set `{status: "disabled" \| "pending"}` |
 | `GET /api/_controls/jobs` | Schedules and recent jobs |
 | `GET /api/_controls/unsaved`, `POST /api/_controls/unsaved/clear` | Unsaved changes: `{entries, bytes, oldest, limits, people}` (counts and sizes only); clear `{"days"}` older than that, audited |
 | `POST /api/_controls/jobs/schedules/<name>` | `{active}`: pause or resume |

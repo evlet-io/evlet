@@ -544,6 +544,9 @@ class LocalAuth:
             # Customize workspaces (Controls, Roles): edit the site's workspace overrides. Admin always may.
             if 'customize_workspaces' not in tx.connection.columns('evlet_roles'):
                 tx.connection.add_column('evlet_roles', Column('customize_workspaces', 'INTEGER', required=True), default=0)
+            # Manage sites (Controls, Roles): the instance's sites, through the site routes and tools. Admin always may.
+            if 'manage_sites' not in tx.connection.columns('evlet_roles'):
+                tx.connection.add_column('evlet_roles', Column('manage_sites', 'INTEGER', required=True), default=0)
             # A role's realm decides where its users sign in: desk roles on desk hosts, portal roles on portal hosts.
             for role, realm, description in (('admin', 'desk', 'Full access to every app. Opens Controls.'), ('editor', 'desk', 'Reads and changes records.'),
                                              ('viewer', 'desk', 'Reads records only.'), (PORTAL, 'portal', 'Signs in on portal hosts. Sees only what an app grants.')):
@@ -559,6 +562,13 @@ class LocalAuth:
     def _role(self, connection, role):
         if not isinstance(role, str) or not connection.run(qb.select('evlet_roles', 'id').where(id=role)).one():
             raise ValidationError({'role': 'Choose an existing role'})
+
+    def reroute(self, origins, realms):
+        """Serve a new set of origins and realms (keyed by Host header bytes): the live route table adds and
+        removes hosts from data with it (evlet.hosts). Each attribute is replaced whole, never changed in place."""
+        from .routing import authority
+        origins = frozenset(origins)
+        self.hosts, self.realms, self.origins = {authority(origin).encode() for origin in origins}, dict(realms), origins
 
     def guard(self, scope, navigation=False):
         """Reject requests from unknown hosts or origins, cross-site requests and unprotected writes.
