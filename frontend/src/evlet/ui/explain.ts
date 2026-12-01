@@ -1,6 +1,5 @@
-// Turn the model's expressions (as /api/schema sends them) into short readable text, so the UI
-// can say why: "= round(qty * rate, 2)" for a calculated value, "Locked when Stage is won" for a
-// rule, "from product" for an initial value. Text only; nothing here evaluates.
+// The schema's expressions as short text: "= round(qty * rate, 2)", "Locked when Stage is won", "from product".
+// Nothing here evaluates.
 
 import type { Expression, FieldSchema } from '../model/schema';
 

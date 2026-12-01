@@ -103,16 +103,16 @@ export function ConnectorsPage(ctx: ControlsContext): HTMLElement {
       ${() => info.accounts ? StatusPill({ label: plural(rows().length, 'account'), tint: rows().length ? 'green' : 'slate' }) : statusPill(row())}</div>
       <p>${info.description}</p>
       ${() => row()?.status === 'error' ? Callout('err', 'info', 'The last test failed. Check the details and test again.') : null}
-      <div class="ctl-conn-foot"><span class="ctl-badge">${info.app === 'evlet' ? 'Evlet' : info.app}</span><span class="grow"></span>
+      <div class="ctl-conn-foot"><span class="chip">${info.app === 'evlet' ? 'Evlet' : info.app}</span><span class="grow"></span>
         ${() => info.accounts ? Button({ label: 'Open Email', size: 'small', onClick: () => void ctx.router.go('email', {}) })
           : Button({ label: set() ? 'Configure' : 'Set up', size: 'small', variant: set() ? 'default' : 'primary', onClick: () => openConnector(ctx, info, row(), load) })}</div></div>`;
   };
   return html`<div>
     ${Head('Connectors', 'Connections to other services. Each installed app can add its own; they appear here automatically.')}
     ${() => listing.get() === null ? html`<div class="ctl-empty">Loading connectors…</div>` : [
-      html`<div class="ctl-tabs" role="tablist">${categories().map(id => html`<button type="button" role="tab" class:on=${() => tab.get() === id}
+      html`<div class="tabs" role="tablist">${categories().map(id => html`<button type="button" role="tab" class:on=${() => tab.get() === id}
         aria-selected=${() => String(tab.get() === id)} on:click=${() => tab.set(id)}>${id === 'all' ? 'All' : id}
-        <span class="tc">${id === 'all' ? declared().length : declared().filter(item => item.category === id).length}</span></button>`)}</div>`,
+        <span class="n">${id === 'all' ? declared().length : declared().filter(item => item.category === id).length}</span></button>`)}</div>`,
       html`<div class="ctl-grid g3">${() => declared().filter(item => tab.get() === 'all' || item.category === tab.get()).map(card)}</div>`]}
   </div>` as HTMLElement;
 }

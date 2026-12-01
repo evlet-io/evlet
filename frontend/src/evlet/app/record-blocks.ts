@@ -1,8 +1,6 @@
-// The blocks of a declared record layout (Meta.layout with evlet.Main, Related, Html, Chart and Table field
-// names; docs/ui.md, Compact record page). Sections and tables are drawn by the record page; this file draws the
-// rest. Related rows come from the list route and charts from the aggregate route, with the block's filters
-// and this record's id, so the server applies the role's row scope and field permissions as for any list.
-// Nothing is asked for until a block scrolls into view, and a save of the record loads shown blocks again.
+// The Related, Html and Chart blocks of a declared record layout (docs/guides/record-layouts.md). Data comes from
+// the list and aggregate routes, so the role's permissions apply. A block loads once it scrolls into view and
+// again after each save.
 
 import { html, when, type Child } from '../dom';
 import { ApiError, type RecordData } from '../api';
@@ -36,8 +34,7 @@ export interface BlockRecord {
 
 // ---------- the layout ----------
 
-/** Whether a layout lists related records itself: then the automatic Related row is off, unless Meta.side_blocks
- * names 'related'. */
+/** Whether a layout lists related records itself. */
 export const declaresRelated = (layout: RecordLayout | undefined) => Boolean(layout?.blocks?.some(block => block.kind === 'related'));
 
 // ---------- filters ----------
@@ -46,9 +43,8 @@ const isRef = (value: unknown): value is { $expr: 'ref'; args: [string] } =>
   Boolean(value && typeof value === 'object' && (value as { $expr?: unknown }).$expr === 'ref' && Array.isArray((value as { args?: unknown }).args));
 
 /**
- * The block's conditions for the list and aggregate routes: its Link equal to this record, then its filters,
- * each Ref('field') replaced by that field's saved value. Null when nothing can match: a gt, gte, lt or lte
- * against a field of the record that is empty.
+ * The block's conditions: its Link equal to this record, then its filters with each Ref('field') as the saved value.
+ * Null when nothing can match (a comparison against an empty field).
  */
 export function blockFilters(block: { link: string; filters: LayoutCondition[] }, record: Pick<BlockRecord, 'id' | 'saved'>): LayoutCondition[] | null {
   const result: LayoutCondition[] = [[block.link, 'eq', record.id]];
@@ -72,8 +68,7 @@ function addressRow(meta: FieldSchema | undefined, [field, op, value]: LayoutCon
   return [field, op, value];
 }
 
-/** The list of the block's model with the same filters (?f=), or null when its filter panel cannot hold them all,
- * so View all never shows more than the block does. */
+/** The list with the same filters (?f=), or null when the filter panel cannot hold them all. */
 export function viewAllHref(ctx: AppContext, target: ScreenModel, conditions: LayoutCondition[]): string | null {
   const fields = new Map(filterFields(ctx.schema, target).map(field => [field.key, field]));
   const rows = conditions.map(condition => addressRow(fields.get(condition[0])?.meta, condition));
@@ -170,8 +165,7 @@ function fillPlaceholders(root: Node, text: (name: string) => string) {
   }
 }
 
-/** The app's static content, kept to the rich text allowlist by the server and parsed here as rich text again;
- * `{field}` shows that field of the record as text. */
+/** The app's static content, parsed as rich text again here; `{field}` shows that field as text. */
 export function HtmlContent(ctx: AppContext, model: ScreenModel, block: HtmlBlock, record: Pick<BlockRecord, 'current'>): Child {
   return html`<div class="ev-block ev-html">${() => {
     const view = RichTextView(block.html);
@@ -190,8 +184,7 @@ function groupText(ctx: AppContext, model: ScreenModel, key: string, value: unkn
   return placeholderText(ctx, model, key, value) || String(value);
 }
 
-/** Declared measures of the block's model over the records that point to this one: stat numbers, or bars or a
- * line by the block's x field. The numbers are the aggregate route's, for this role. */
+/** Declared measures over the records that point to this one: stat numbers, or bars or a line by the x field. */
 export function MeasureChart(ctx: AppContext, block: ChartBlock, record: BlockRecord): Child {
   const model = target(ctx, block.model);
   if (!model) return null;

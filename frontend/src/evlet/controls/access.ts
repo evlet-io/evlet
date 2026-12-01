@@ -1,16 +1,16 @@
-// Permissions and Security: overrides. Each change is a draft until Save; an override can only make
+// Roles & permissions and Sign-in & security: overrides. Each change is a draft until Save; an override can only make
 // a rule stricter than the app files, and the server checks every rule again.
 
 import { html, when, type Child } from '../dom';
 import { cell, derive } from '../reactive';
-import { Button, Checkbox, Icon, IconButton, Switch } from '../ui/base';
+import { Button, Checkbox, Icon, IconButton, SearchInput, Switch } from '../ui/base';
 import { openDrawer, toast } from '../ui/layers';
 import { Dropdown } from '../ui/pickers';
 import { Callout, Head, type ControlsContext } from './app';
 import { OPS, type ModelInfo, type PermValue } from './client';
 import { idOf, SETTING_LABELS } from './drafts';
 import { settingKit } from '../ui/settings-helpers';
-import { RoleChip } from './people';
+import { isAdmin, newRole, removeRole, RoleChip, setRoleFlag } from './people';
 
 const ORDER = ['read', 'create', 'update', 'delete', 'activity', 'print', 'void', 'revise', 'unpost', 'repost'];
 const cap = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -32,8 +32,12 @@ export function toggleOp(value: PermValue, file: PermValue, op: string): PermVal
   return normalize({ ...value, ops: [...ops], read: ops.size ? value.read : null }, file);
 }
 
-const SOURCE: Record<string, [string, string]> = { ov: ['s-ov', 'Override'], app: ['s-app', 'App rule'], framework: ['s-file', 'Framework default'] };
-const Source = (kind: string) => html`<span class=${`ctl-src ${SOURCE[kind][0]}`}><i></i>${SOURCE[kind][1]}</span>`;
+/** Where a rule comes from now: a draft not saved yet, an override saved here, the app files or the framework default. */
+const SOURCE: Record<string, [string, string]> = { draft: ['dirty', 'Draft'], ov: ['ov', 'Override'], app: ['app', 'App'], framework: ['def', 'Default'] };
+const Source = (kind: string) => html`<span class=${`ctl-tag ${SOURCE[kind][0]}`}>${SOURCE[kind][1]}</span>`;
+/** The operations beyond read, create, update and delete that a model offers (print, void, revise ...): the Actions column. */
+const ACTIONS = ORDER.filter(op => !(OPS as readonly string[]).includes(op));
+const TINT: Record<string, string> = { admin: 'violet', portal: 'amber' };
 
 function fieldSummary(model: ModelInfo, value: PermValue) {
   if (!value.ops.length) return '—';
@@ -43,15 +47,38 @@ function fieldSummary(model: ModelInfo, value: PermValue) {
   return writes ? `${read} read · ${write} write` : `${read} of ${all}`;
 }
 
-// ---------- permissions ----------
+/** Arrow keys move between the matrix's checkboxes, like a grid: left and right along a model, up and down along a column. */
+function gridKeys(event: KeyboardEvent) {
+  const moves: Record<string, [number, number]> = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] };
+  const move = moves[event.key];
+  const cell = (event.target as HTMLElement).closest('td.c');
+  if (!move || !cell) return;
+  const table = cell.closest('table')!;
+  const rows = [...table.querySelectorAll('tbody tr')].filter(row => row.querySelector('td.c'));
+  let row = rows.indexOf(cell.parentElement as HTMLTableRowElement), column = [...cell.parentElement!.querySelectorAll('td.c')].indexOf(cell);
+  for (;;) {
+    row += move[0]; column += move[1];
+    // A box the app files do not allow can't take focus: skip it.
+    const target = rows[row]?.querySelectorAll('td.c')[column]?.querySelector<HTMLElement>('[role="checkbox"]:not(:disabled)');
+    if (!rows[row] || column < 0 || column >= rows[row].querySelectorAll('td.c').length) return;
+    if (target) { event.preventDefault(); target.focus(); return; }
+  }
+}
 
-export function PermissionsPage(ctx: ControlsContext): HTMLElement {
+// ---------- roles & permissions ----------
+
+/**
+ * Roles & permissions: one tab per role, its flags, and the permissions matrix of every model. The matrix is a
+ * Controls component (Evlet has no grid of checkboxes with per-cell drafts and the "write needs read" coupling):
+ * built from .dt and .check. Greyed boxes are not allowed by the app files; a change here is a draft until Save.
+ */
+export function RolesPage(ctx: ControlsContext): HTMLElement {
   const { drafts, state } = ctx;
   const roles = () => state.get().roles;
   const asked = ctx.router.route.peek()?.query.role;
   const role = cell(roles().some(item => item.id === asked) ? asked! : roles().find(item => item.id !== 'admin')?.id ?? 'admin', { name: 'permissions.role' });
   const query = cell('');
-  const pick = (id: string) => { role.set(id); void ctx.router.go('permissions', {}, { role: id }, { replace: true }); };
+  const pick = (id: string) => { role.set(id); void ctx.router.go('roles', {}, { role: id }, { replace: true }); };
   const groups = derive(() => {
     const models = state.get().models.filter(model => !query.get() || model.name.toLowerCase().includes(query.get().toLowerCase()));
     const apps = [...new Set(models.map(model => model.app ?? ''))];
@@ -59,41 +86,79 @@ export function PermissionsPage(ctx: ControlsContext): HTMLElement {
   });
   const current = () => roles().find(item => item.id === role.get());
   const locked = () => role.get() === 'admin';
+  const dirtyRole = (id: string) => drafts.changes.get().some(change => change.item.kind === 'perm' && change.item.key.startsWith(`${id}|`));
 
   const row = (model: ModelInfo) => {
     const id = idOf('perm', `${role.peek()}|${model.name}`);
     const item = () => drafts.saved.get().get(id);
     const value = () => drafts.value<PermValue>(id);
+    const saved = () => (item()!.value ?? item()!.file) as PermValue;
     const file = () => item()!.file as PermValue;
-    const source = () => drafts.overridden(id) ? 'ov' : item()?.source ?? 'framework';
+    const source = () => drafts.dirty(id) ? 'draft' : drafts.overridden(id) ? 'ov' : item()?.source ?? 'framework';
     if (!drafts.saved.peek().has(id)) return null;
+    const actions = () => ACTIONS.filter(op => file().ops.includes(op));
+    const has = (ops: string[], value: PermValue) => ops.every(op => value.ops.includes(op));
+    const toggleActions = () => {
+      let next = value();
+      const on = has(actions(), next);
+      for (const op of actions()) if (next.ops.includes(op) === on) next = toggleOp(next, file(), op);
+      drafts.set(id, next);
+    };
+    const cellDirty = (ops: string[]) => () => ops.length > 0 && drafts.dirty(id) && has(ops, value()) !== has(ops, saved());
+    const disabled = () => locked() || !value().ops.length;
     return html`<tr class:ctl-ovrow=${() => drafts.overridden(id)}>
-      <td><strong>${model.name}</strong>${when(() => drafts.dirty(id), () => html` <span class="ctl-tag">Unsaved</span>`)}
+      <td><span class="mname">${model.name}</span>${when(() => drafts.dirty(id), () => html` <span class="ctl-tag dirty">Unsaved</span>`)}
+        ${actions().length ? html`<span class="acts">${actions().join(' · ')}</span>` : null}
         ${when(() => drafts.errors.get().has(id), () => html`<span class="ctl-err">${() => drafts.errors.get().get(id)}</span>`)}</td>
-      ${OPS.map(op => html`<td class="c">${Checkbox({ checked: () => value().ops.includes(op), ariaLabel: `${cap(op)} ${model.name}`,
+      ${OPS.map(op => html`<td class="c" class:dirty=${cellDirty([op])}>${Checkbox({ checked: () => value().ops.includes(op), ariaLabel: `${cap(op)} ${model.name}`,
         disabled: () => locked() || !file().ops.includes(op), onChange: () => drafts.set(id, toggleOp(value(), file(), op)) })}</td>`)}
-      <td><button type="button" class="ctl-cell" disabled=${() => locked() || !value().ops.length} on:click=${() => openRule(ctx, role.peek(), model)}>
-        ${() => fieldSummary(model, value())}${() => !locked() && value().ops.length ? Icon('chevron-right', { size: 'xs' }) : null}</button></td>
-      <td><button type="button" class="ctl-cell" disabled=${() => locked() || !value().ops.length} on:click=${() => openRule(ctx, role.peek(), model)}>
-        ${() => value().ops.length ? state.get().scopes[value().scope ?? ''] ?? value().scope : '—'}${() => !locked() && value().ops.length ? Icon('chevron-right', { size: 'xs' }) : null}</button></td>
+      <td class="c" class:dirty=${() => cellDirty(actions())()}>${Checkbox({ checked: () => actions().length > 0 && has(actions(), value()),
+        mixed: () => !has(actions(), value()) && actions().some(op => value().ops.includes(op)),
+        ariaLabel: `Actions on ${model.name}`, disabled: () => locked() || !actions().length, onChange: toggleActions })}</td>
+      <td><button type="button" class="rule" class:on=${() => Boolean(value().ops.length && value().scope)} disabled=${disabled}
+        aria-label=${() => `Rows of ${model.name}: ${value().ops.length ? state.get().scopes[value().scope ?? ''] ?? value().scope : 'none'}`}
+        on:click=${() => openRule(ctx, role.peek(), model)}>${Icon('filter', { size: 'xs' })}${() => value().ops.length ? state.get().scopes[value().scope ?? ''] ?? value().scope : '—'}</button></td>
+      <td><button type="button" class="rule" class:on=${() => fieldSummary(model, value()) !== 'All fields' && value().ops.length > 0} disabled=${disabled}
+        aria-label=${() => `Fields of ${model.name}: ${fieldSummary(model, value())}`}
+        on:click=${() => openRule(ctx, role.peek(), model)}>${Icon('columns-3', { size: 'xs' })}${() => fieldSummary(model, value())}</button></td>
       <td>${() => Source(source())}</td>
       <td class="r">${() => drafts.overridden(id) && !locked() ? IconButton({ icon: 'rotate-ccw', tip: item()?.source === 'app' ? 'Reset to app rule' : 'Reset to framework default', size: 'small', onClick: () => drafts.reset(id) }) : null}</td></tr>`;
   };
 
+  const flag = (key: 'opens_controls' | 'manage_sites' | 'customize_workspaces', label: string) => html`<span class="ctl-flag">${() => {
+    const row = current()!;
+    const on = key === 'opens_controls' ? row.opens_controls : Boolean(row[key]);
+    return Switch({ on, label, disabled: row.id === 'admin' || row.realm !== 'desk' || !isAdmin(ctx), ariaLabel: `${label} for ${row.id}`,
+      onChange: next => void setRoleFlag(ctx, row, key, next) });
+  }}${() => current()!.id === 'admin' ? html`<span class="muted">Always</span>` : current()!.realm !== 'desk' ? html`<span class="muted">Desk roles only</span>` : null}</span>`;
+
   return html`<div>
-    ${Head('Permissions', "Defaults come from each app's permissions.py. Changes you make are saved to this instance as overrides and checked on the server for every request.")}
-    <div class="toolbar"><div class="seg ctl-roles" role="tablist" aria-label="Role">${() => roles().map(item => html`<button type="button" role="tab"
-      class:on=${() => role.get() === item.id} aria-selected=${() => String(role.get() === item.id)} on:click=${() => pick(item.id)}>${item.id}</button>`)}</div></div>
-    <div class="toolbar"><label class="ctl-search">${Icon('search', { size: 'sm' })}<input class="input" placeholder="Filter models…" aria-label="Filter models"
-      prop:value=${query} on:input=${(event: Event) => query.set((event.target as HTMLInputElement).value)}></label><span class="grow"></span>
-      <div class="ctl-legend">${() => current()?.base ? html`<span class="ctl-line">Inherits from ${RoleChip(current()!.base!)}</span>` : null}
-        ${Source('framework')}${Source('app')}${Source('ov')}</div></div>
-    ${when(locked, () => Callout('info', 'lock', 'Admin always has full access. This keeps at least one role able to fix the instance.'))}
-    <div class="table-wrap"><table class="dt ctl-table ctl-perms"><thead><tr><th>Model</th>${OPS.map(op => html`<th class="c">${cap(op)}</th>`)}<th>Fields</th><th>Rows</th><th>Source</th><th></th></tr></thead>
-      <tbody>${() => { role.get(); return groups.get().length ? groups.get().map(([app, models]) => [
-        html`<tr class="ctl-group"><td colspan="9">${app ? `${app} · permissions.py` : 'Models'}</td></tr>`, models.map(row)])
-        : html`<tr><td colspan="9"><div class="ctl-empty">No models match.</div></td></tr>`; }}</tbody></table></div>
-    <p class="muted ctl-small">Create, update and delete need read access. Turning off read turns them off too. A custom role starts from its base role's app rules; overrides on editor or viewer do not carry over to it.</p>
+    ${Head('Roles & permissions', 'What each role can do, model by model. App files set the most a role can have (greyed boxes are not allowed there); a change here is an override that can only narrow or restore it. The server checks every rule again.',
+      isAdmin(ctx) ? Button({ label: 'New role', icon: 'plus', onClick: () => newRole(ctx, pick) }) : null)}
+    <div class="tabs pill-tabs ctl-roletabs" role="tablist" aria-label="Role">${() => roles().map(item => html`<button type="button" role="tab"
+      class:on=${() => role.get() === item.id} aria-selected=${() => String(role.get() === item.id)} on:click=${() => pick(item.id)}>
+      <span class=${`ctl-dot c-${TINT[item.id] ?? (item.kind === 'custom' ? 'teal' : 'slate')}`} style="background:currentColor" aria-hidden="true"></span>${item.id}<span class="n">${item.users}</span>
+      ${() => dirtyRole(item.id) ? html`<span class="ctl-dot warn" title="Unsaved changes"></span>` : null}</button>`)}</div>
+    <section class="ctl-card">
+      ${() => { const row = current(); if (!row) return null; return html`<div class="ctl-rolehead"><strong class="mono">${row.id}</strong>
+        <span class=${`ctl-tag ${row.kind === 'custom' ? 'ov' : 'def'}`}>${row.kind === 'custom' ? (row.app ? `from ${row.app}` : 'custom') : 'framework'}</span>
+        <span class="muted ctl-small">${[row.base ? `based on ${row.base}` : '', `signs in on ${row.realm}`, row.description].filter(Boolean).join(' · ')}</span>
+        <span class="grow"></span>
+        ${SearchInput({ value: query, placeholder: 'Filter models', label: 'Filter models' })}
+        ${row.kind === 'custom' && !row.declared && isAdmin(ctx) ? Button({ icon: 'trash-2', tip: `Delete ${row.id}`, size: 'small', variant: 'ghost',
+          onClick: () => removeRole(ctx, row, () => pick(roles().find(item => item.id !== 'admin')?.id ?? 'admin')) }) : null}</div>`; }}
+      <div class="ctl-flags">${flag('opens_controls', 'Opens Controls')}${flag('manage_sites', 'Manage sites')}${flag('customize_workspaces', 'Customize workspaces')}</div>
+      ${when(locked, () => html`<div class="ctl-pad">${Callout('info', 'lock', 'Admin always has full access. This keeps at least one role able to fix the instance.')}</div>`)}
+      <div class="table-wrap"><table class="dt ctl-table ctl-matrix" on:keydown=${gridKeys}><thead><tr><th>Model</th>${OPS.map(op => html`<th class="c">${cap(op)}</th>`)}<th class="c">Actions</th>
+        <th>Rows</th><th>Fields</th><th>Source</th><th><span class="sr-only">Reset</span></th></tr></thead>
+        <tbody>${() => { role.get(); return groups.get().length ? groups.get().map(([app, models]) => [
+          html`<tr class="ctl-group"><td colspan="10">${app || 'Models'}</td></tr>`, models.map(row)])
+          : html`<tr><td colspan="10"><div class="ctl-empty">No models match.</div></td></tr>`; }}</tbody></table></div>
+      <div class="ctl-mlegend"><span><i></i>Unsaved change</span><span>${Source('app')} set by the app files</span><span>${Source('ov')} saved on this instance</span>
+        <span>${Source('framework')} framework default</span><span>Greyed: not allowed by the app files</span>
+        ${() => current()?.base ? html`<span>Inherits from ${RoleChip(current()!.base!)}</span>` : null}</div>
+    </section>
+    <p class="muted ctl-small ctl-after">Create, update and delete need read access. Turning off read turns them off too. A custom role starts from its base role's app rules; overrides on editor or viewer do not carry over to it. Opening Controls is a separate right from any model permission; only admins change it, and <code>evlet controls grant &lt;instance&gt; &lt;user&gt;</code> restores access from the server shell.</p>
   </div>` as HTMLElement;
 }
 
@@ -193,7 +258,7 @@ export function SecurityPage(ctx: ControlsContext): HTMLElement {
   const controlsRoles = () => get<boolean | undefined>('security.controls_two_step') ?? true;
   const lengthText = (value: number) => value <= 1 ? 'any password' : `at least ${value} characters`;
   return html`<div>
-    ${Head('Security', 'Sign-in rules for this instance. Rules for admins come from config.py. Here you set them for everyone else.')}
+    ${Head('Sign-in & security', 'Sign-in rules for this instance. Rules for admins come from config.py. Here you set them for everyone else.')}
     <div class="ctl-stack">
       <section class="ctl-card ctl-admin-rules"><div class="ctl-card-head"><div><h2>Admins ${Icon('lock', { size: 'xs' })}</h2>
         <p>Set in config.py with Security(...). Change them there and restart.</p></div></div>

@@ -1,6 +1,6 @@
 // The Evlet component library. Import the stylesheet once per page:
 //   import './evlet/ui/styles.css';
-// Components are plain functions that return DOM bound to cells; see docs/ui-framework.md.
+// Components are plain functions that return DOM bound to cells; see docs/reference/ui-framework.md.
 
 export * from './core';
 export * from './base';

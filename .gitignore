@@ -11,9 +11,11 @@ node_modules/
 .env.*
 !.env.example
 coverage/
+.coverage
+.coverage.*
 *.log
 
 evlet/ui/static/
 # Connector secret keys (instances/<name>/secret.key)
 secret.key
-docs/ui-design/reference/mockup.html
+docs/internal/ui-design/reference/mockup.html

@@ -1,3 +1,4 @@
+// Reading typed dates, times, date-times and lengths of time, in fields and in the date range picker.
 import { afterEach, describe, expect, it } from 'vitest';
 import { DEFAULT_REGION, setRegion } from '../model/format';
 import { clockText, dateOrder, fullYear, parseClock, parseDay, parseDayTime, parseLength } from '../ui/dateparse';

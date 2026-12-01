@@ -5,25 +5,12 @@ import json
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tests'))
-from test_documents import Order
-from test_business import http, client, PASSWORD
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from support_states import Order, collect
+from support import http, PASSWORD
 from evlet import Registry, Database, LocalAuth, Application
 from evlet.identity import sequential_ids
 from evlet.audit import fixed_times
-
-
-def collect(app):
-    c = client(app)
-    models = c('GET', '/api/schema')[1]['models']
-    values = {'title': 'Contract', 'children': {'items': [{'_key': 'first', 'qty': '3', 'rate': '0.10'}, {'_key': 'second', 'qty': '2', 'rate': '1.25'}]}}
-    status, result, _ = c('POST', '/api/_draft/order', {'values': values, 'revision': 4})
-    assert status == 200
-    result['values'].pop('_key')
-    status, created, _ = c('POST', '/api/order', values)
-    assert status == 201
-    _, saved, headers = c('GET', f"/api/order/{created['id']}")
-    return {'models': models, 'input': values, 'preview': result,
-            'saved': saved, 'etag': headers[b'etag'].decode()}
 
 
 def main():

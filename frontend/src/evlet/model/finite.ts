@@ -242,7 +242,7 @@ export function evaluate(node: any, scope: Scope, budget: Budget): Result {
 }
 
 // A Link value as its 13-character text id (as ids.ts writes it; inlined to keep this file pure).
-// The server sends text ids; a whole number reads as a legacy id, so 42 is '000000000001a'.
+// A whole number reads as a decimal id, so 42 is '000000000001a'.
 type RowId = string | number;
 const ID_ALPHABET = '0123456789abcdefghjkmnpqrstvwxyz';
 function linkKey(value: unknown): string | null {
@@ -343,10 +343,7 @@ function sourceValue(meta: any, raw: any, at: string): Result {
 // The places a plan entry's value travels with: a Currency amount keeps at least 2 (as Currency.serialize).
 export const wireScale = (field: any) => field.target_type === 'currency' ? 2 : field.scale;
 
-/**
- * Host input for Currency targets: the decimal places of each code that does not have 2 (/api/schema
- * currency_decimals) and the code each app setting holds ('app.key' -> 'KWD'). A code not listed, or none, has 2.
- */
+/** Host input for Currency targets: places of each code that does not have 2, and each app setting's code ('app.key' -> 'KWD'). */
 export interface CurrencyInput { decimals?: Record<string, number>; settings?: Record<string, string> }
 
 const address = (path: string[], field: string) => path.map(name => name + '[*].').join('') + field;
@@ -483,8 +480,7 @@ export class FiniteDocument {
   private steps: Array<{node: Node; handle: string; name: string; row: Row; field: any; inputs: Set<Node>; target: Node; meta: any}> = [];
   observers = new Map<Node, Array<(result: Result) => void>>();
   ruleObservers = new Map<string, Array<(states: Record<string, RuleState>) => void>>();
-  // Initial suggestions waiting to be written, and the fields the host set in its last write (touched); host
-  // inputs that arrive after a write (lookups, today) never override what it set.
+  // Initials waiting to be written, and the fields the host set in its last write; later host inputs never override those.
   armed = new Set<Node>();
   touched = new Set<Node>();
   // Lock results of the document as loaded (handle -> field -> true, false or null when undecided).
@@ -536,7 +532,7 @@ export class FiniteDocument {
     if (!data || typeof data !== 'object' || Array.isArray(data)) throw new CalcError('DOCUMENT_STRUCTURE_ERROR', 'Rows must be objects');
     const entry = this.schema.get(path.join('/'));
     if (!entry) throw new CalcError('DOCUMENT_STRUCTURE_ERROR', 'Unknown collection ' + address(path, ''));
-    // A row id keeps the form it came in (text from the server, numbers in older fixtures).
+    // A row id keeps the form it came in (text or number).
     const rawId = ownValue(data, 'id') ?? null, id: RowId | null = rawId === null || linkKey(rawId) === null ? null : rawId;
     if (rawId !== null && id === null) throw new CalcError('DOCUMENT_STRUCTURE_ERROR', 'Row IDs must be record ids');
     const handle = this.handle();
@@ -686,10 +682,9 @@ export class FiniteDocument {
     return this.today === null || this.today === undefined ? pending('COMPUTE_INPUT_MISSING', ['@today']) : sourceValue({type: 'date'}, this.today, '@today');
   }
 
-  // An initial is armed when its row is new or an input it reads changed through a write: a value the host set,
-  // a row added or removed, or an initial written, and what follows from those. A result that is new, or moved
-  // only by a host input (a lookup, today()), does not arm it. A field touched in the last write disarms it. An
-  // armed initial writes its first ready result unless the field is locked. applies_when clears its field.
+  // An initial is armed when its row is new or a write changed an input it reads; host inputs alone (a lookup,
+  // today()) do not arm it, and a field touched in the last write disarms it. An armed initial writes its first
+  // ready result unless the field is locked.
   private settle(changed: Set<Node>, fresh: Set<Node>, touched: Set<Node> = new Set(), arm: Set<Node> = new Set()) {
     const budget = new Budget(this.budget), updated = new Set<Node>();
     const written = new Set([...changed].filter(node => !node.startsWith('@')));
@@ -704,7 +699,7 @@ export class FiniteDocument {
       let outcome = evaluate(field.expression, scope, budget);
       let places: number | null = null;
       if (field.target_type === 'currency' && (!field.kind || field.kind === 'initial') && outcome.state === 'ready' && outcome.value !== null) {
-        // A Currency target without a currency source has 2 places, as before amounts were stored at 6.
+        // A Currency target without a currency source has 2 places.
         const found = this.moneyPlaces(field.currency || {}, scope, budget);
         if (typeof found === 'number') places = found; else outcome = found;
       }
@@ -742,10 +737,8 @@ export class FiniteDocument {
     return (this.rows.get(handle)?.label ?? handle + '.') + field;
   }
 
-  // Run commands as one batch; the document settles and publishes once at the end.
-  // Every command checks its input before it changes anything, so a refused command leaves the document as it was.
-  // If `run` throws after some commands ran, those commands are kept, settled and published, and the error is
-  // thrown again. If settling itself fails (an engine limit), the session is broken and the host builds a new one.
+  // Run commands as one batch that settles and publishes once. A refused command changes nothing. If `run` throws,
+  // the commands already run are kept and published, then the error is rethrown. A failed settle breaks the session.
   batch(run: (commands: FiniteDocument) => unknown) {
     this.usable();
     // A nested batch is part of the batch around it.

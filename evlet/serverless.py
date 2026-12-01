@@ -1,7 +1,6 @@
 """Buffered AWS HTTP API v2 / Lambda URL transport for an explicit ASGI app.
 
-This adapter supplies no database, filesystem, worker, or lifespan persistence.
-The application must provide durable state independently of the Lambda process.
+It supplies no database, filesystem, worker or lifespan state; the app keeps durable state elsewhere.
 """
 
 import asyncio

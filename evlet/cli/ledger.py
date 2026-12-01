@@ -5,9 +5,9 @@ from .project import child, instance_guard
 
 
 def list_instance(root, name):
-    """describe() rows for one instance (see evlet.ledger.describe); nothing is written.
+    """describe() rows for one instance (see evlet.ledger.describe); writes nothing.
 
-    The instance lock is shared, like a running server's, so the listing may run while the instance serves.
+    Takes the shared instance lock, so it runs beside a live server.
     """
     from ..ledger import describe
     path = child(root, 'instances', name)

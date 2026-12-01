@@ -1,10 +1,6 @@
-"""Measures: exact aggregates over records, declared in Meta.measures or requested ad hoc.
+"""Measures: exact aggregates over records, declared in Meta.measures or requested ad hoc (docs/guides/measures.md).
 
-One query per call. Sums add stored scaled integers, so Decimal and Currency totals are
-exact; a sum outside the signed 64-bit range is an error, never a float. A measure's
-`where=` is a finite-v1 Boolean expression compiled to a query builder expression. The
-statements avoid dialect differences, so another database adapter returns the same results;
-groups are sorted in Python for the same reason.
+One query per call. Sums add scaled integers, so money totals are exact; a sum past 64 bits is an error, never a float.
 """
 
 from dataclasses import dataclass, replace
@@ -58,9 +54,9 @@ def kind(field):
 
 
 class Measure:
-    """An aggregate over records: a function, a field, an optional where= and, for a
-    per-record measure, the related model and its Link back to the declaring model. A declared model-level
-    measure may name a trend= (a Date field, or (field, grain, points)) and a color= for the browser."""
+    """An aggregate over records: a function, a field, an optional where= and, per record, the related model and its Link.
+
+    A model-level measure may name a trend= and a color= for the browser."""
     function = None
     __slots__ = ('field', 'where', 'model', 'link', 'trend', 'color')
 
@@ -169,8 +165,7 @@ class Compiled:
     color: str | None = None     # one of fields.COLORS
 
     def counted(self, zone):
-        """The where= condition on the alias "record" (rows whose predicate is 1), or None without where=.
-        today() in it is the date in `zone`, so it is built when the statement runs."""
+        """The where= condition on the alias "record", or None. today() is the date in `zone` when the statement runs."""
         if self.where is None:
             return None
         return qb.eq(predicate(self.target, self.where, set(), zone), 1)
@@ -182,8 +177,7 @@ class Compiled:
             return (qb.count() if counted is None else qb.count(qb.when((counted, 1))),)
         column = qb.col(f'record.{self.field}')
         if self.function == 'sum':
-            # Exact sums of 64-bit amounts: each half is summed on its own. Integer division and % truncate toward
-            # zero, so high * SPLIT + low gives the amount back.
+            # Each half is summed on its own; / and % truncate toward zero, so high * SPLIT + low is the amount.
             halves = (column / SPLIT, column % SPLIT)
             return tuple(qb.sum(half if counted is None else qb.when((counted, half))) for half in halves)
         value = column if counted is None else qb.when((counted, column))
@@ -192,8 +186,7 @@ class Compiled:
 
 @dataclass(frozen=True)
 class Today:
-    """A where= parameter decided when the query runs: today in the zone, moved by `days`, or the first
-    day of its month."""
+    """A where= parameter decided when the query runs: today in the zone, moved by `days`, or its month's first day."""
     days: int = 0
     month_start: bool = False
 
@@ -242,8 +235,7 @@ def compile_measure(registry, owner, name, measure):
 
 
 def compile_trend(owner, measure):
-    """(field, grain, points) of a trend=: a Date field of the model, a grain the aggregate route groups by
-    and 2 to 24 points. A string is that field by month with 6 points."""
+    """(field, grain, points) of a trend=, 2 to 24 points. A string is that field by month with 6 points."""
     if measure.link is not None:
         raise ValueError('trend= is for model-level measures; a per-record measure (model= and link=) has no trend')
     spec = (measure.trend, TREND_GRAIN, TREND_POINTS) if isinstance(measure.trend, str) else measure.trend
@@ -283,8 +275,7 @@ def compile_where(registry, model, where):
 
 
 def predicate(model, node, reads, zone='UTC'):
-    """An expression for a finite Boolean: 1 true, 0 false, NULL when finite-v1 leaves it undecided
-    (an ordered comparison or Boolean field with an empty value). Only true rows count."""
+    """An expression for a finite Boolean: 1 true, 0 false, NULL when undecided. Only true rows count."""
     op = node['$expr']
     if op == 'literal' and node['type'] == 'boolean':
         return qb.value(1 if node['value'] else 0)
@@ -334,8 +325,7 @@ def today_value(node):
 
 
 def matches(column, op, value):
-    """1 when the column equals (op 'eq') or differs from (op 'ne') a value or column, else 0; for an ordered
-    op, NULL (undecided) when the column is empty. An empty column equals nothing."""
+    """1 or 0 for eq/ne against a value or column; an ordered op gives NULL on an empty column, which equals nothing."""
     if op == 'eq':
         return qb.when((qb.is_null(column), 0), (qb.eq(column, value), 1), otherwise=0)
     if op == 'ne':
@@ -485,14 +475,11 @@ def combine(*conditions):
 
 
 def execute(connection, registry, model, compiled, groups, where, zone='UTC', page=None):
-    """Run one aggregate statement and convert the results. Groups are sorted with empty keys first.
-    `where` is a tuple of conditions on the alias "record". today() in a where= is the date in `zone` when
-    the statement runs. With `page`, the database orders the groups and returns at most `page` of them (a
-    trusted paged aggregate) instead of refusing more than MAX_GROUPS."""
+    """Run one aggregate statement and convert the results; groups sort with empty keys first.
+
+    With `page`, the database orders the groups and returns at most `page` instead of refusing past MAX_GROUPS."""
     measured = [(item, item.columns(zone)) for item in compiled]
-    # Groups are named group__N and grouped and ordered by that name, so a month or year (substr with bound
-    # positions) is grouped and ordered in one pass. No column is called that: field names have no "__" and
-    # the columns a field adds end in _model, _id or _text.
+    # Groups are named group__N so a month or year groups and orders in one pass; no column has "__".
     keys = [f'group__{index}' for index in range(len(groups))]
     measures = [column for _, parts in measured for column in parts]
     query = qb.select(qb.table(registry.name_for(model), 'record'),
@@ -524,8 +511,7 @@ def execute(connection, registry, model, compiled, groups, where, zone='UTC', pa
 
 
 def keyset(model, groups, after):
-    """The condition that keeps the groups after `after` in the paged order: each group key ascending,
-    empty values first. `after` is a dict holding every group key, normally the previous page's last row."""
+    """The condition for groups after `after` (the previous page's last row) in key order, empty values first."""
     if not isinstance(after, dict) or any(group.key not in after for group in groups):
         raise ValidationError({'after': 'Use the last group of the previous page, a dict with every group key'})
     keys = []
@@ -575,8 +561,7 @@ def value(measure, raw):
 def aggregate(tx, model, measures, group_by=(), filters=None, limit=None, after=None):
     """Trusted aggregate in a session: [{group keys..., measure names...}, ...].
 
-    With `limit`, one page of at most `limit` groups in the database's order of the group keys, starting
-    after the group `after` (None for the first page). Trusted filters take long `in` lists (evlet/query.py)."""
+    With `limit`, one page of at most `limit` groups in key order after the group `after` (None: first page)."""
     model = tx.registry.resolve(model)
     compiled, groups = prepare(tx.registry, model, measures, group_by)
     where = combine(SqlQuery(tx.registry, model, trusted=True).where(filters))
@@ -595,11 +580,9 @@ def aggregate(tx, model, measures, group_by=(), filters=None, limit=None, after=
 
 def values_for(tx, model, items, record_id=None, filters=None, scope_for=None, zone='UTC', search=('', None), children=(),
                currencies=None):
-    """Declared measure values: model-level over the filtered (and searched) records, or per record over related
-    rows. `search` is the list search text and the fields it looks in (None: the model's search fields).
+    """Declared measure values: model-level over the filtered records, or per record over related rows.
 
-    `currencies` is an optional (codes, source_for) pair: `codes` receives the currency code of each money result
-    (see currency_codes), and `source_for(item)` gives the currency source the caller may use, or None."""
+    currencies is an optional (codes, source_for) pair: codes receives each money result's currency code."""
     scope_for = scope_for or (lambda target: qb.TRUE)
     if record_id is None:
         # Filters are checked even when no measure is available.
@@ -632,10 +615,7 @@ def money(item):
 def currency_codes(tx, items, where, zone, record_id, source_for):
     """{measure name: ISO code} for money measures whose counted rows all share one currency.
 
-    A count has no currency. A sum, minimum or maximum of a Currency field takes the field's code: a fixed code
-    or setting as declared, the record's own code when the field reads it through the measure's Link (a per-record
-    measure), and otherwise the one code every counted row with a value has. Rows in different currencies, or a
-    source the caller cannot read, give no code: the amount is then shown without a symbol, never as the default.
+    Mixed currencies or an unreadable source give no code, so the amount shows without a symbol, never the default.
     """
     result = {}
     for item in items:
@@ -722,8 +702,7 @@ def searched(business, user, model, search):
 
 
 def scoped_aggregate(business, tx, user, model, measures, group_by=(), filters=None, search='', currencies=None):
-    """An aggregate with the caller's permissions. A `currencies` dict receives the currency code of each money
-    measure whose counted records share one, over all groups (currency_codes)."""
+    """An aggregate with the caller's permissions. A `currencies` dict receives money measures' codes (currency_codes)."""
     policy, registry = business.policy, business.registry
     policy.require(user, model, 'read')
     readable = policy.fields(user, model)
@@ -785,11 +764,9 @@ def tabs_visible(business, user, model, name):
 
 
 def list_tabs(business, tx, user, model, filters=None, search=''):
-    """Counts for the list tabs: {field, total, items: [{value, count}], more}, over the records this role
-    reads (row scope), matching `filters` and the search text exactly as the list does.
+    """Counts for the list tabs: {field, total, items: [{value, count}], more}, over the records the list shows.
 
-    Items leave out records without a value; total counts them. A Link gives its TAB_LINKS most used
-    values, most used first, and more is True when there are others."""
+    Items leave out empty values; total counts them. A Link gives its TAB_LINKS most used values."""
     policy, registry = business.policy, business.registry
     policy.require(user, model, 'read')
     tabs = list_tabs_of(business, model)
@@ -816,9 +793,7 @@ def available(business, user, model, per_record):
 
 
 def scoped_measures(business, tx, user, model, record_id=None, filters=None, search='', currencies=None):
-    """Declared measures this role may read; others are left out. Row scopes apply to every model.
-
-    A `currencies` dict receives the currency code of each money result the caller may see (currency_codes)."""
+    """Declared measures this role may read; others are left out. Row scopes apply to every model."""
     if currencies is not None:
         currencies = (currencies, lambda item: currency_source(business, user, item))
     policy = business.policy
@@ -836,8 +811,7 @@ def scoped_measures(business, tx, user, model, record_id=None, filters=None, sea
 def currency_source(business, user, item):
     """The currency source of a money measure this caller may use: {'code'}, {'field'} or {'link', 'field'}, or None.
 
-    A setting becomes its code. A field must be readable, and a Link it reads through must lead to a model the
-    caller reads without a row scope, unless it is the measure's own Link back to the record the page shows.
+    A Link it reads through must lead to a model without a row scope, unless it is the measure's own Link.
     """
     policy, target = business.policy, item.target
     source = target.__fields__[item.field].currency_source()
@@ -859,8 +833,7 @@ def currency_source(business, user, item):
 
 
 def schema(business, user, model):
-    """Schema entries for declared measures this role may read. trend and color appear only when declared,
-    and a trend only when the role may group by its field."""
+    """Schema entries for declared measures this role may read; a trend only when the role may group by its field."""
     entries = []
     for item in available(business, user, model, False) + available(business, user, model, True):
         entry = {'name': item.name, 'function': item.function, 'field': item.field, 'where': item.where,

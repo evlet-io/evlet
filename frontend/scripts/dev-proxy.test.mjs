@@ -1,3 +1,4 @@
+// The dev server proxy maps loopback dev-server authorities to the backend port, and nothing else.
 import { describe, expect, it } from 'vitest'
 import { backendAuthority } from './dev-proxy.mjs'
 

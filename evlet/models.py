@@ -13,9 +13,8 @@ from .audit import COLUMNS as AUDIT
 
 @dataclass(frozen=True)
 class BuildSteps:
-    """The parts of building a model class (the first four) and a Registry (the rest) that higher layers own, in the
-    order they run. evlet/__init__.py sets STEPS to the owning modules' functions before any app model class exists;
-    importing any evlet submodule runs it first."""
+    """Build steps owned by higher layers, in run order: the first four build a model class, the rest a Registry.
+    evlet/__init__.py sets STEPS before any app model is defined."""
     ledger_declared: Callable  # evlet/ledger.py
     ledger_class: Callable
     statemanager: Callable  # evlet/statemanager.py
@@ -57,7 +56,7 @@ class ValidationError(ValueError):
         super().__init__("; ".join(f"{key}: {value}" for key, value in errors.items()))
 
 
-# Record ids are made by the framework on every create path and never change (docs/model-engine.md#record-ids).
+# Record ids are made by the framework on every create path and never change (docs/reference/models.md#record-ids).
 ASSIGNED_ID = 'The id is assigned by Evlet when the record is created and never changes; leave it out'
 
 
@@ -76,12 +75,9 @@ def checked_body(body, allowed, message, *, exact=False, nonempty=False, field='
 
 
 def declared_hooks(cls, name, meta, fields, tables, row):
-    """Check derive() with what is declared derived=True; returns the names derive() writes: "field",
-    "table" (it builds the rows) and "table.field" (it fills a field on the rows of a Table callers edit).
+    """Check derive() against derived=True; returns what it writes: "field", "table" or "table.field".
 
-    derive(self) builds stored values that formulas cannot express. It runs on every write and preview of
-    the document, after the formulas that do not read its values and before those that do; callers cannot
-    write what it sets (docs/model-engine.md#derived-values)."""
+    See docs/guides/derived-values.md."""
     import inspect
     from .calc import is_finite
     from .declarations import State
@@ -131,15 +127,14 @@ def declared_hooks(cls, name, meta, fields, tables, row):
     for removed in ('before_close', 'changed', 'check_lifecycle'):
         if inspect.isfunction(getattr(cls, removed, None)):
             raise ValueError(f'{name}.{removed}() was removed in 0.4.6; use @validate, @state(...), @state.exit(...) or '
-                             '@release (docs/states-actions.md#hooks)')
+                             '@release (docs/guides/hooks-and-releases.md#hooks)')
     if inspect.isfunction(vars(cls).get('validate')) and not hasattr(vars(cls)['validate'], '__evlet_hook__'):
         raise ValueError(f'{name}.validate() was removed in 0.4.6; decorate a check with @validate instead')
     return tuple(derives)
 
 
 def check_search_meta(name, meta, fields):
-    """Meta.search_fields and Meta.option, checked when the class is defined. view_for() checks the rest when the
-    app builds its schema (each search field must be a visible short text field)."""
+    """Check Meta.search_fields and Meta.option when the class is defined; view_for() checks the rest."""
     if meta is None:
         return
     search = getattr(meta, 'search_fields', None)
@@ -185,7 +180,7 @@ class ModelType(type):
             tables.update(getattr(base, '__tables__', {}))
             sources.update(getattr(base, '__sources__', {}))
         meta = namespace['Meta'] if 'Meta' in namespace else next((base.Meta for base in bases if hasattr(base, 'Meta')), None)
-        # Record pages have no tabs since 0.4: the old options fail here, with where to go instead.
+        # Record pages have no tabs: the old options fail here, naming the replacement.
         if 'Meta' in namespace:
             from .ui.metadata import refuse_removed
             refuse_removed(name, namespace['Meta'])
@@ -251,10 +246,10 @@ class ModelType(type):
         # The State field is always docstate, so lists, boards, rules and stored settings name it the same way.
         if states and states[0] != STATE_FIELD:
             raise ValueError(f'{name}.{states[0]} is a State: name the State field {STATE_FIELD} '
-                             '(rename it with a migration; docs/states-actions.md)')
+                             '(rename it with a migration; docs/guides/states-and-moves.md)')
         if STATE_FIELD in fields and not states:
             raise ValueError(f'{name}.{STATE_FIELD} is reserved for the State field: declare {STATE_FIELD} = State(...) '
-                             'or rename the field (docs/states-actions.md)')
+                             'or rename the field (docs/guides/states-and-moves.md)')
         if states and fields[STATE_FIELD].label is None:
             fields[STATE_FIELD].label = 'Status'
         # The State field's name; its value changes only through moves, so the model is a document.
@@ -262,7 +257,7 @@ class ModelType(type):
         for removed in ('confirmable', 'track_changes'):
             if namespace.get(removed):
                 raise ValueError(f'{name}: {removed} was removed in 0.4.6; declare a State with rules and a release step '
-                                 '(docs/states-actions.md)')
+                                 '(docs/guides/states-and-moves.md)')
         cls.__ledger__ = ledger
         # Meta.abstract = True: a base other models inherit; read from the class's own Meta only, never inherited.
         own_meta = namespace.get('Meta')
@@ -278,8 +273,7 @@ class ModelType(type):
         if ledger:
             cls.__append_only__, cls.__timestamps__, cls.__indexes__ = ledger_options
         elif getattr(cls, '__row__', False) and '__internal_fields__' not in namespace and 'evlet_position' not in fields:
-            # A Child row class gets its owner field when a Table registers it, so its entries may name that
-            # field; the generated row class checks them (evlet/indexes.py).
+            # A Child row class gets its owner field when a Table registers it; the generated row class checks entries naming it.
             cls.__indexes__ = ()
         else:
             from .indexes import normalize
@@ -304,8 +298,7 @@ class ModelType(type):
             quoted = ', '.join(f'"{field}"' for field in clashes)
             raise ValueError(f'{owned}: {quoted} {"is" if len(clashes) == 1 else "are"} reserved on documents '
                              f'({", ".join(sorted(reserved))}); rename the field')
-        # Reactive help text: {field} names a field of this model; {parent.field} one of the record that owns a
-        # row's Table, checked here for every Table this class declares.
+        # Reactive help text: check {field} and {parent.field} for every Table this class declares.
         row = getattr(cls, '__row__', False)
         for field in fields.values():
             check_help_references(cls, field, fields)
@@ -318,8 +311,7 @@ class ModelType(type):
                     check_help_references(table.child, field, table.child.__app_fields__, parent=cls)
         return cls
 
-    # The fields of a model: those its class declares, plus the instance fields (x_) of the database in
-    # use (see fields.Layer). Each database keeps its own, so applications that share classes stay apart.
+    # Declared fields plus the active database's instance fields (x_), so applications sharing classes stay apart.
     @property
     def __declared_fields__(cls):
         return active_layer().declared.get(cls, cls.__app_fields__)
@@ -339,8 +331,7 @@ class Model(metaclass=ModelType):
     # What @validate sees on a record built outside the document pipeline: it is new, with nothing saved before.
     is_new, before = True, None
 
-    # A record keeps the Layer it was built with, so its instance fields read the same after the
-    # transaction or request that made it has ended.
+    # A record keeps its Layer, so instance fields still read after its transaction ends.
     @property
     def __declared_fields__(self):
         layer = self.__dict__.get('_layer')
@@ -404,8 +395,7 @@ class Model(metaclass=ModelType):
         instance._layer = active_layer()
         instance._values = MappingProxyType({
             name: field.from_columns(row, name) for name, field in cls.__fields__.items()
-            # A column another process just dropped reads as empty, and so do the standard name and title
-            # of a table framework step 0003 has not reached yet.
+            # A column another process just dropped reads as empty, as do name and title before step 0003.
             if not (getattr(field, 'instance', None) or standard(field)) or name in row.keys()
         })
         # A ledger row's id is the plain integer the database assigned (evlet/ledger.py).
@@ -561,8 +551,7 @@ class Registry:
         self.measures = MappingProxyType(STEPS.measures(self, models))
         # Cards at the top of a compact record page: derived fields and per-record measures (evlet/meaning.py).
         self.cards = MappingProxyType(STEPS.cards(self, models, child_models))
-        # Record layouts (Meta.layout, evlet/ui/metadata.py); what a layout ignores is logged once here and listed by
-        # Controls as problems.
+        # Record layouts (Meta.layout); what a layout ignores is logged once and listed in Controls.
         from .ui.metadata import compile_layouts
         layouts, self.layout_warnings = compile_layouts(self)
         self.layouts = MappingProxyType(layouts)
@@ -580,8 +569,7 @@ class Registry:
         for model in models:
             if model.__state__ and model not in self.activities and any(rule.levels for rule in model.__declared_fields__[model.__state__].rules):
                 raise ValueError(f'{model.__name__}: approval levels are kept in its Activity, so Meta.activity cannot be None')
-        # What callers reach of each model ({model: Meta.api}, evlet/permissions.py) and which stored date
-        # places a record in a period that a lock can close ({model: Period}, evlet/periods.py).
+        # {model: Meta.api} (evlet/permissions.py) and {model: Period} for closed periods (evlet/periods.py).
         self.api = STEPS.api(self)
         from .periods import compile_periods
         self.periods = compile_periods(self)
@@ -612,8 +600,7 @@ class Registry:
         return result
 
     def plan_for(self, model):
-        """The finite plan governing a model's document, or None for legacy calculation. A form without storage
-        (a Prompt, Report filters) gets its plan on first use."""
+        """The finite plan of a model's document, or None for legacy calculation. Forms get theirs on first use."""
         if getattr(model, '__transient__', False):
             forms = self.__dict__.setdefault('_form_plans', {})
             if model not in forms:
@@ -626,8 +613,7 @@ class Registry:
         return self.plans.get(self.root_of(model))
 
     def derive_split(self, model):
-        """(the formulas that run before derive(): a finite plan, or legacy keys in order; {value: derived name it
-        reads}) for a document that declares derive(), cached per model (docs/model-engine.md#derived-values)."""
+        """(formulas that run before derive(), {value: derived name it reads}), cached per model."""
         cache = self.__dict__.setdefault('_derive_splits', {})
         if model not in cache:
             from .calc import derive_split, derived_after
@@ -704,8 +690,7 @@ def check_currency_source(model, field):
 
 
 def check_option(registry, model, option, where):
-    """The fields an Option reads exist: F("field") or F("link.field") on model, and each aggregate's related
-    model, its Link back to model, its field and its where= fields (evlet/search.py)."""
+    """Check that the fields an Option reads exist, including each aggregate's model, Link and where= fields."""
     from .calc import Expr
     for part in (*(option.title or ()), *(option.subtext or ())):
         if isinstance(part, str):
@@ -768,8 +753,7 @@ def resolve_sources(registry, definition, parent=None):
 
 
 def check_filter_ref(registry, definition, parent, field, name, path):
-    """A Link filter's Ref through a Link ("item.unit", "item.packs.unit") names a stored field of the linked
-    record or of a Table of it; one that reads a Table column ("packs.unit") compares by __in or __nin."""
+    """Check a Link filter's Ref through a Link ("item.unit"). A Table column ("packs.unit") needs __in or __nin."""
     from .declarations import ref_path
     where = f'{definition.__name__}.{field.name}: Ref("{path}")'
     ref = ref_path(definition, parent, path)

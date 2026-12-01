@@ -5,8 +5,7 @@ import sys
 
 
 def check_framework_source(framework):
-    """Refuse, in one line, to set up a project from an Evlet source checkout whose browser UI is not built yet;
-    pip would fail with a long build traceback that ends in the same advice."""
+    """Refuse a source checkout whose browser UI is not built yet, before pip fails with a long traceback."""
     if framework is None:
         source = Path(__file__).resolve().parents[3]
     elif Path(framework).is_dir():

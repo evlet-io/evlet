@@ -1,5 +1,4 @@
-// /settings/email: a person's own mailbox. Admins can't read it; only emails linked to a record can
-// be seen, in the record's Activity, by people who can see that record. The Settings shell passes its client:
+// /settings/email: a person's own mailbox. Only emails linked to a record are seen by others, in its Activity.
 //
 //   MyEmailPage({ api: ctx.api });
 

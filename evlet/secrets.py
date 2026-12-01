@@ -1,21 +1,6 @@
-"""The instance's secret key and sealed secrets (AES-GCM): one key for connector secrets,
-two-step secrets, backup codes, sign-ins in progress and personal mailboxes.
+"""The instance's secret key and sealed secrets (AES-GCM), each bound to a purpose string.
 
-Keys come from EVLET_SECRET_KEY (comma-separated) or from instances/<name>/secret.key: one
-32-byte key per line in URL-safe base64, mode 0600, owned by the server's user, never a link.
-The first key seals; any listed key opens, so a rotation can keep the old key after the new one.
-Each sealed value is bound to a purpose string (such as "two_step:42") that must match to open it.
-AES-GCM comes from the `cryptography` package, a core dependency. SEALED lists every column that
-holds sealed values, so `evlet secrets rotate` re-encrypts them all under a new key.
-
-    seal(key, b"value", "two_step:42") -> bytes
-    open(key, sealed, "two_step:42")   -> b"value"
-    available(key)                      -> whether secrets can be sealed and opened now
-    sealed_exists(connection)           -> whether anything is sealed (a missing key is then an error)
-    rotate(database_path, key)          -> (re-encrypted count, unreadable rows), for a SQLite instance
-
-key is a SecretKey or a key file path. A missing key file is created only when seal is asked to
-create it; callers that already hold sealed data never ask, so a lost key is an error, not a new key.
+The first key seals, any listed key opens. A lost key is an error, never a new key.
 """
 
 import base64
@@ -170,8 +155,7 @@ def cryptography_installed():
 
 
 def available(key, existing=False):
-    """Secrets can be kept: cryptography is installed and the key is configured and valid.
-    existing=True also needs the key to be there already (sealed data depends on it)."""
+    """Whether secrets can be kept now. existing=True also needs the key to exist already."""
     key = secret_key(key)
     if not key.configured or not cryptography_installed():
         return False
@@ -220,11 +204,10 @@ def sealed_exists(connection):
 
 
 def rotate(database_path, key):
-    """Re-encrypt every sealed value of a SQLite instance under a new key file.
+    """Re-encrypt every sealed value of a SQLite instance under a new key.
 
-    The old key stays in the file, after the new one, until every row is re-encrypted, so a crash at
-    any point leaves every secret readable. A row that can't be read is skipped and reported, and the
-    old key is then kept for it. Returns (re-encrypted count, names of unreadable rows).
+    The old key stays until every row is done, so a crash leaves every secret readable. Unreadable rows
+    keep the old key. Returns (re-encrypted count, names of unreadable rows).
     """
     key = secret_key(key)
     if key.from_environment:
@@ -233,8 +216,7 @@ def rotate(database_path, key):
         raise ValueError('This instance has no database yet, so there is nothing to rotate.')
     if key.path is None:
         raise SecretKeyError('A secret.key file is required for rotation.')
-    # The lock spans reading the keyring, publishing, committing every store, and pruning. Distinct
-    # SecretKey objects and separate CLI processes must share it, not only the object's thread lock.
+    # A file lock over the whole rotation, shared by every SecretKey and CLI process.
     from .writes import file_lock
     with file_lock(key.path.with_name('.' + key.path.name + '.rotate.lock')):
         return _rotate_locked(database_path, key)
@@ -248,8 +230,7 @@ def _rotate_locked(database_path, key):
     fresh = secrets.token_bytes(32)
     try:
         with database.schema_transaction() as connection:
-            # Take all database writer locks BEFORE changing the sealing key. Ordinary framework writes
-            # seal inside their write transaction, so none can later commit an old-key value after pruning.
+            # Take every writer lock before changing the key, so no write can commit an old-key value after pruning.
             old = key.keys()
             if not old:
                 return 0, []

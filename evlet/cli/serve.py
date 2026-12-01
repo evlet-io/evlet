@@ -17,9 +17,7 @@ from .project import child, instance_guard
 class ManagedRuntime:
     """The instance application behind ASGI lifespan: opens it at startup, closes it at shutdown.
 
-    With development=True (evlet dev only) a failed start does not end the server: every page answers 503 with the
-    error and the commands that fix it, and the start is tried again once `retry_key()` changes (evlet migrate
-    rewrote the database, for instance). Source edits restart the whole process through the reloader."""
+    With development=True a failed start serves a 503 page and retries once retry_key() changes."""
 
     def __init__(self, factory, guard=None, *, jobs=False, debug=False, development=False, retry_key=None):
         self.factory, self.guard, self.jobs, self.debug = factory, guard, jobs, debug
@@ -159,8 +157,7 @@ class ManagedRuntime:
                 await asyncio.to_thread(self.app.business.jobs.run_one, active=lambda: not stopped.is_set())
             except Exception:
                 logging.getLogger(__name__).exception('Job pass failed')
-            # Half a second between passes, or less: a committed transaction that queued a job wakes it
-            # (Context.enqueue), and so does stopping.
+            # At most half a second between passes; a queued job or stopping wakes it sooner.
             await asyncio.to_thread(self.app.business.jobs.wait, 0.5)
 
 
@@ -300,9 +297,7 @@ def development_dirs(root, path):
 
 
 def proxy_warning(root, name, domain, port=8000):
-    """One line when the Caddy site evlet setup installed for this instance refuses a public /_/ route, else None.
-
-    It only reads the installed file, and only when it can; it never changes it."""
+    """One line when the installed Caddy site refuses a public /_/ route, else None. Read only."""
     import shlex
     from ..app import PUBLIC_PATHS
     from ..instances import read_lock
@@ -325,8 +320,7 @@ def proxy_warning(root, name, domain, port=8000):
 
 
 def administrator_hint(path, name):
-    """One line when the built-in Administrator has no password yet (or will not, on a new database), else None.
-    evlet serve prints it instead of a sign-in link; it only reads the database."""
+    """One line when the built-in Administrator has no password yet, else None. Read only."""
     from .. import qb
     from ..adapter import DatabaseError
     from ..writes import read_file

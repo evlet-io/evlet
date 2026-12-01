@@ -19,7 +19,7 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / 'tests')]
 from evlet import Application, Database, Hierarchy, Integer, Link, LocalAuth, Model, Registry, Rule, Text
-from test_business import PASSWORD, client, http
+from support import PASSWORD, client, http
 
 TEAM = Hierarchy('employee', parent='reports_to')
 ALL = {'admin': Rule(('read', 'create', 'update', 'delete'))}

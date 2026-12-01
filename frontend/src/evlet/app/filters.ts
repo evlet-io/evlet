@@ -1,12 +1,7 @@
-// List filters (docs/ui.md, Filters): rows of field, condition and value, combined with AND, as
-// in Frappe's list filter. The field picker searches the model's fields and then each child
-// table's ("Prices → Rate"). Rows on one child table form a group: one row of the table meets
-// all of them (any row), or no row does (no row). The server checks every field, condition and
-// value again (evlet/query.py) and refuses fields the role cannot read.
-//
-// The address keeps the rows (?f=) in the shape the server takes, with a few conditions the
-// browser turns into server ones when it sends them: a time span becomes a range of days in
-// GST, "is set" becomes isnull, "not equals" becomes "not in" so that empty values match too.
+// List filters (docs/concepts/generated-ui.md, Filters): rows of field, condition and value, combined with AND.
+// Rows on one child table form a group (any row, or no row). The server checks everything again.
+// ?f= keeps the server's shape; a few browser conditions are translated on send (a time span becomes days in GST,
+// "not equals" becomes "not in" so empty values match too).
 
 import { each, html, type Child } from '../dom';
 import { legacyRecordId } from '../ids';
@@ -129,12 +124,12 @@ export function compact(list: unknown[]): ServerFilters {
   return object;
 }
 
-/** Rows from the address: the list form, or the object form of earlier links ({"stage": "open"}). */
+/** Rows from the address: the list form, or the object form ({"stage": "open"}). */
 export function decode(fields: Map<string, FilterField>, text: string | undefined): FilterState {
   const state: FilterState = { rows: [], matches: {} };
   if (!text) return state;
   let id = 0;
-  // Links saved before text ids hold numbers (42); they name the same records as '000000000001a'.
+  // A number (42) names the same record as '000000000001a'.
   const linkValue = (value: unknown): unknown => typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? legacyRecordId(String(value))
     : Array.isArray(value) ? value.map(linkValue) : value;
   const add = (field: string, op: string, value: unknown) => {
@@ -250,11 +245,7 @@ export interface FilterPanelOptions {
   focus?: boolean;
 }
 
-/**
- * The filter side panel, docked beside the list: the filter rows on top (field, condition, value
- * and remove; child table rows grouped by table) and the saved filters below, each half scrolling
- * on its own.
- */
+/** The filter side panel: the filter rows on top and the saved filters below. */
 export function FilterPanel(builder: FilterBuilder, links: LinkSource, options: FilterPanelOptions): HTMLElement {
   const { onClose, saved, focus = true } = options;
   const { state, byKey } = builder;

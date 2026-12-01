@@ -3,10 +3,10 @@
 
 import { html, type Child } from '../dom';
 import { cell, derive, onCleanup } from '../reactive';
-import { Button, Icon, ProgressBar, StatusPill, Switch } from '../ui/base';
+import { Avatar, Button, Icon, ProgressBar, StatusPill, Switch } from '../ui/base';
 import { exactTime, RelativeTime, relativeTime } from '../ui/time';
 import { DialogFooter, openDrawer, openModal, toast } from '../ui/layers';
-import { Callout, Head, plural, stamp, type ControlsContext } from './app';
+import { Callout, Diff, Head, plural, stamp, type ControlsContext } from './app';
 import type { AppInfo, AuditRow, CodeFile, DataHost, HostCheck, JobRow, Jobs, OverrideItem, Routing } from './client';
 import { ask, field } from '../ui/settings-helpers';
 import { ValidationError } from '../api';
@@ -47,7 +47,7 @@ export function AppsPage(ctx: ControlsContext): HTMLElement {
       Button({ label: 'Install app', icon: 'plus', variant: 'primary', onClick: install }))}
     ${() => s().apps.length ? html`<div class="ctl-grid g2">${s().apps.map(app => html`<button type="button" class="ctl-card ctl-app" on:click=${() => openApp(ctx, app)}>
       <span class="ctl-line"><span class="ph-icon b-blue ctl-ic">${Icon('package', { size: 'sm' })}</span>
-        <span class="grow"><strong>${app.title}</strong> <span class="ctl-badge">${app.version}</span><span class="ctl-sub mono">${app.source}</span></span>${appStatus(app)}</span>
+        <span class="grow"><strong>${app.title}</strong> <span class="chip">${app.version}</span><span class="ctl-sub mono">${app.source}</span></span>${appStatus(app)}</span>
       <span class="ctl-line muted ctl-small"><span><strong>${app.models.length}</strong> ${app.models.length === 1 ? 'model' : 'models'}</span>
         <span><strong>${app.frontends.length}</strong> frontends</span><span><strong>${app.connectors.length}</strong> connectors</span>
         <span><strong>${app.permissions}</strong> permission rules</span></span>
@@ -128,9 +128,37 @@ function DataHosts(ctx: ControlsContext, items: DataHost[], reload: () => void):
 const source = (value: string) => (SOURCES[value] ?? (() => html`<span class="ctl-src s-app"><i></i>${value.replace(/^app /, 'App ')}</span>`))();
 
 export function RoutingPage(ctx: ControlsContext): HTMLElement {
-  const routing = cell<Routing | null>(null), checks = cell<Map<string, HostCheck>>(new Map()), notes = cell<string[]>([]), checking = cell(false);
+  const routing = cell<Routing | null>(null);
   const load = () => void ctx.api.routing().then(value => routing.set(value), failure => toast(message(failure), { tone: 'error' }));
   load();
+  return html`<div>
+    ${Head('Hosts & routing', 'Hosts and paths resolved at start-up from the installed apps and routes.py, and the hosts kept as data.',
+      Button({ label: 'DNS and certificates', icon: 'lock', onClick: () => void ctx.router.go('proxy', {}) }))}
+    ${Callout('info', 'info', html`To move a frontend, edit <code>routes.py</code> in the instance folder and restart. A host added below needs no restart; <code>routes.py</code> wins a clash. Locked paths belong to the framework, and no app can take them.`)}
+    ${() => { const value = routing.get(); if (!value) return html`<div class="ctl-empty">Loading routes…</div>`; return [
+      html`<section class="ctl-card ctl-gap"><div class="ctl-card-head"><div><h2>Hosts</h2><p>Each host must point at this server before a certificate is issued</p></div></div>
+        <div class="table-wrap"><table class="dt ctl-table"><thead><tr><th>Host</th><th>Kind</th><th>Sign-in</th></tr></thead><tbody>
+        ${value.hosts.map(host => html`<tr><td class="mono strong">${host.host}</td><td>${host.primary ? StatusPill({ label: 'Primary', tint: 'violet' }) : host.data ? StatusPill({ label: 'From data', tint: 'teal' }) : host.sub ? StatusPill({ label: 'Sub-host', tint: 'teal' }) : html`<span class="muted">Local</span>`}</td>
+          <td>${host.realm}</td></tr>`)}
+        </tbody></table></div></section>`,
+      value.data_hosts && ctx.state.peek().me.role === 'admin' ? DataHosts(ctx, value.data_hosts, load) : null,
+      html`<section class="ctl-card"><div class="ctl-card-head"><div><h2>Routes</h2><p>${plural(value.rows.length, 'route')} resolved, no clashes</p></div></div>
+        <div class="table-wrap"><table class="dt ctl-table"><thead><tr><th>Host</th><th>Path</th><th>Serves</th><th>Sign-in</th><th>Source</th></tr></thead><tbody>
+        ${value.rows.map(row => html`<tr><td class="mono">${row.host}</td><td class="mono strong">${row.path}</td><td class="mono muted">${row.serves}</td><td>${row.realm}</td><td>${source(row.source)}</td></tr>`)}
+        <tr><td class="muted">—</td><td class="mono">${value.planned.join(', ')}</td><td class="muted">Reserved for Evlet</td><td class="muted">404 for now</td><td>${StatusPill({ label: 'Reserved', tint: 'slate' })}</td></tr>
+        </tbody></table></div></section>`]; }}
+  </div>` as HTMLElement;
+}
+
+/**
+ * Proxy & TLS, read only: whether each host points here and serves a valid certificate (evlet proxy --check), and
+ * the reverse proxy config generated from the resolved hosts (evlet proxy). Evlet never writes or reloads the proxy
+ * from the browser.
+ */
+export function ProxyPage(ctx: ControlsContext): HTMLElement {
+  const routing = cell<Routing | null>(null), checks = cell<Map<string, HostCheck>>(new Map()), notes = cell<string[]>([]), checking = cell(false);
+  const kind = cell<'caddy' | 'nginx'>('caddy');
+  void ctx.api.routing().then(value => routing.set(value), failure => toast(message(failure), { tone: 'error' }));
   const check = async () => {
     checking.set(true);
     try {
@@ -141,41 +169,28 @@ export function RoutingPage(ctx: ControlsContext): HTMLElement {
       toast(clear ? 'Every host points here' : 'Some hosts need attention', { icon: clear ? 'check' : 'info' });
     } catch (failure) { toast(message(failure), { tone: 'error' }); } finally { checking.set(false); }
   };
-  const proxy = () => {
-    const value = routing.peek()!.proxy!;
-    const kind = cell<'caddy' | 'nginx'>('caddy');
-    openModal({ title: 'Proxy config', icon: 'file-text', tint: 'blue', className: 'ctl-review',
-      body: () => html`<div class="ctl-form"><p class="muted ctl-small">Generated from the resolved hosts, the same as <code>evlet proxy</code>. Write it on the server and reload the proxy yourself.</p>
-        <div class="seg" role="tablist"><button type="button" class:on=${() => kind.get() === 'caddy'} on:click=${() => kind.set('caddy')}>Caddy</button>
-          <button type="button" class:on=${() => kind.get() === 'nginx'} on:click=${() => kind.set('nginx')}>nginx</button></div>
-        ${() => CodeBlock(`evlet proxy ${ctx.state.peek().instance.slug ?? '<instance>'} --${kind.get()}`, value[kind.get()])}</div>`,
-      footer: close => DialogFooter({ submit: { label: 'Done', onClick: close } }) });
-  };
   const dns = (item?: HostCheck) => !item ? html`<span class="muted">Not checked</span>` : item.dns === 'points here' ? StatusPill({ label: 'Points here', tint: 'green' })
     : item.dns === 'may point here' ? StatusPill({ label: 'May point here', tint: 'amber' })
     : StatusPill({ label: item.dns === 'points elsewhere' ? 'Points elsewhere' : 'No record', tint: 'rose' });
   const cert = (item?: HostCheck) => !item ? null : item.certificate === 'valid' ? StatusPill({ label: 'Valid', tint: 'green' })
     : item.certificate === 'missing' ? StatusPill({ label: 'No valid certificate', tint: 'rose' }) : StatusPill({ label: 'Waiting for DNS', tint: 'amber' });
   return html`<div>
-    ${() => Head('Routing', 'Hosts and paths resolved at start-up from the installed apps and routes.py.', routing.get() ? [
-      Button({ label: 'Proxy config', icon: 'file-text', disabled: !routing.get()!.proxy, tip: routing.get()!.proxy_error, onClick: proxy }),
-      Button({ label: () => checking.get() ? 'Checking…' : 'Check hosts', icon: 'rotate-ccw', variant: 'primary', disabled: () => checking.get() || !routing.get()!.proxy,
-        onClick: () => void check() })] : null)}
-    ${Callout('info', 'info', html`To move a frontend, edit <code>routes.py</code> in the instance folder and restart. A host added below needs no restart; <code>routes.py</code> wins a clash. Locked paths belong to the framework, and no app can take them.`)}
-    ${() => { const value = routing.get(); if (!value) return html`<div class="ctl-empty">Loading routes…</div>`; return [
+    ${() => Head('Proxy & TLS', 'Whether each host reaches this server with a valid certificate, and the reverse proxy config for them. Read only: write the config on the server and reload the proxy yourself.',
+      routing.get() ? Button({ label: () => checking.get() ? 'Checking…' : 'Check hosts', icon: 'rotate-ccw', variant: 'primary', disabled: () => checking.get() || !routing.get()!.proxy,
+        tip: routing.get()!.proxy_error, onClick: () => void check() }) : null)}
+    ${() => { const value = routing.get(); if (!value) return html`<div class="ctl-empty">Loading…</div>`; return [
       value.proxy_error ? Callout('warn', 'info', value.proxy_error) : null,
-      html`<section class="ctl-card ctl-gap"><div class="ctl-card-head"><div><h2>Hosts</h2><p>Each host must point at this server before a certificate is issued</p></div></div>
-        <div class="table-wrap"><table class="dt ctl-table"><thead><tr><th>Host</th><th>Kind</th><th>Sign-in</th><th>DNS</th><th>Certificate</th><th>Points to</th><th>Renews</th></tr></thead><tbody>
-        ${value.hosts.map(host => html`<tr><td class="strong">${host.host}</td><td>${host.primary ? StatusPill({ label: 'Primary', tint: 'violet' }) : host.data ? StatusPill({ label: 'From data', tint: 'teal' }) : host.sub ? StatusPill({ label: 'Sub-host', tint: 'teal' }) : html`<span class="muted">Local</span>`}</td><td>${host.realm}</td>
+      html`<section class="ctl-card ctl-gap"><div class="ctl-card-head"><div><h2>DNS and certificates</h2><p>Checked on demand from this server</p></div></div>
+        <div class="table-wrap"><table class="dt ctl-table"><thead><tr><th>Host</th><th>DNS</th><th>Certificate</th><th>Points to</th><th>Renews</th></tr></thead><tbody>
+        ${value.hosts.map(host => html`<tr><td class="mono strong">${host.host}</td>
           <td>${() => dns(checks.get().get(host.host))}</td><td>${() => cert(checks.get().get(host.host))}</td>
           <td class="mono">${() => checks.get().get(host.host)?.records || ''}</td><td class="muted num">${() => stamp(checks.get().get(host.host)?.expires)}</td></tr>`)}
         </tbody></table></div>${() => notes.get().map(note => html`<p class="muted ctl-small ctl-pad">${note}</p>`)}</section>`,
-      value.data_hosts && ctx.state.peek().me.role === 'admin' ? DataHosts(ctx, value.data_hosts, load) : null,
-      html`<section class="ctl-card"><div class="ctl-card-head"><div><h2>Routes</h2><p>${plural(value.rows.length, 'route')} resolved, no clashes</p></div></div>
-        <div class="table-wrap"><table class="dt ctl-table"><thead><tr><th>Host</th><th>Path</th><th>Serves</th><th>Sign-in</th><th>Source</th></tr></thead><tbody>
-        ${value.rows.map(row => html`<tr><td>${row.host}</td><td class="mono strong">${row.path}</td><td class="mono muted">${row.serves}</td><td>${row.realm}</td><td>${source(row.source)}</td></tr>`)}
-        <tr><td class="muted">—</td><td class="mono">${value.planned.join(', ')}</td><td class="muted">Reserved for Evlet</td><td class="muted">404 for now</td><td>${StatusPill({ label: 'Reserved', tint: 'slate' })}</td></tr>
-        </tbody></table></div></section>`]; }}
+      value.proxy ? html`<section class="ctl-card"><div class="ctl-card-head"><div><h2>Proxy config</h2><p>Generated from the resolved hosts, the same as <code>evlet proxy</code></p></div>
+          <div class="seg" role="tablist" aria-label="Proxy"><button type="button" role="tab" class:on=${() => kind.get() === 'caddy'} aria-selected=${() => String(kind.get() === 'caddy')} on:click=${() => kind.set('caddy')}>Caddy</button>
+          <button type="button" role="tab" class:on=${() => kind.get() === 'nginx'} aria-selected=${() => String(kind.get() === 'nginx')} on:click=${() => kind.set('nginx')}>nginx</button></div></div>
+        <div class="ctl-pad">${() => CodeBlock(`evlet proxy ${ctx.state.peek().instance.slug ?? '<instance>'} --${kind.get()}`, value.proxy![kind.get()])}</div></section>`
+        : value.proxy_error ? null : html`<section class="ctl-card"><div class="ctl-empty">No proxy config: this instance has no primary host.</div></section>`]; }}
   </div>` as HTMLElement;
 }
 
@@ -213,11 +228,7 @@ export function jobNames(value: Jobs): string[] {
   return [...new Set([...value.schedules.map(item => item.task), ...value.jobs.map(job => job.task)])].sort();
 }
 
-/**
- * Jobs: a list of jobs (tasks) with All on top, and the selected job's schedules and recent runs.
- * The selection is ?job=<task> in the URL. Runs come from the one recent list the server sends
- * (the newest PAGE runs across every job), so a job's runs are filtered from those.
- */
+/** Jobs: the job list and the selected job's (?job=) schedules and runs, filtered from the newest PAGE runs. */
 export function JobsPage(ctx: ControlsContext): HTMLElement {
   const jobs = cell<Jobs | null>(null);
   const act = async (run: () => Promise<Jobs>, done: string) => {
@@ -322,14 +333,14 @@ export function OverridesPage(ctx: ControlsContext): HTMLElement {
   return html`<div>
     ${Head('Overrides', 'Every value on this instance that differs from the app files. Reset one to go back to the file, or export them as code to move them into the app.',
       Button({ label: 'Export as code', icon: 'file-text', onClick: () => void exportAll() }))}
-    <div class="ctl-tabs" role="tablist">${tabs.map(([id, label]) => html`<button type="button" role="tab" class:on=${() => tab.get() === id}
-      aria-selected=${() => String(tab.get() === id)} on:click=${() => tab.set(id)}>${label}<span class="tc">${() => rows.get().filter(item => id === 'all' || item.kind === id).length}</span></button>`)}</div>
-    <div class="table-wrap"><table class="dt ctl-table"><thead><tr><th>Area</th><th>What</th><th>In the app files</th><th>On this instance</th><th>Changed</th><th></th></tr></thead>
+    <div class="tabs" role="tablist">${tabs.map(([id, label]) => html`<button type="button" role="tab" class:on=${() => tab.get() === id}
+      aria-selected=${() => String(tab.get() === id)} on:click=${() => tab.set(id)}>${label}<span class="n">${() => rows.get().filter(item => id === 'all' || item.kind === id).length}</span></button>`)}</div>
+    <div class="table-wrap"><table class="dt ctl-table"><thead><tr><th>Area</th><th>What</th><th colspan="2">App files → this instance</th><th>Changed</th><th></th></tr></thead>
       <tbody>${() => shown.get().length ? shown.get().map(item => {
         const text = overrideText(item, ctx.state.peek().scopes);
         const id = idOf(item.kind, item.key);
         return html`<tr class="ctl-ovrow"><td>${StatusPill({ label: KINDS.find(([kind]) => kind === item.kind)?.[1] ?? item.kind, tint: 'slate' })}</td>
-          <td class="mono strong">${text.target}</td><td class="muted ctl-small">${text.file}</td><td class="ctl-small"><strong>${text.value}</strong></td>
+          <td class="mono strong wrap">${text.target}</td><td class="wrap" colspan="2">${Diff(text.file, text.value)}</td>
           <td class="muted ctl-small">${item.changed_by ?? '—'}<span class="ctl-sub">${stamp(item.changed_at)}</span></td>
           <td class="r ctl-nowrap">${() => ctx.drafts.dirty(id) ? html`<span class="ctl-tag">Reset pending</span>` : [
             Button({ icon: 'file-text', tip: 'Show code', size: 'small', variant: 'ghost', onClick: () => void showCode(item) }),
@@ -341,9 +352,11 @@ export function OverridesPage(ctx: ControlsContext): HTMLElement {
 
 // ---------- audit ----------
 
+/** Audit rows as a table: when, who, the area, and the target with what changed. */
 export function AuditRows(rows: AuditRow[]): Child {
-  return rows.map(row => html`<div class="ctl-audit"><span class="when">${stamp(row.at)}</span>
-    <span><strong>${row.target}</strong> <span class="ctl-badge">${row.area}</span><span class="detail">${row.detail} · by ${row.actor}</span></span></div>`);
+  return html`<div class="table-wrap"><table class="dt ctl-table"><thead><tr><th>When</th><th>Who</th><th>Area</th><th>What</th></tr></thead><tbody>
+    ${rows.map(row => html`<tr class="ctl-audit"><td class="mono muted when">${stamp(row.at)}</td><td><span class="ctl-user">${Avatar({ name: row.actor, size: 'sm' })}${row.actor}</span></td>
+      <td><span class="chip">${row.area}</span></td><td class="wrap"><strong>${row.target}</strong> <span class="muted detail">${row.detail}</span></td></tr>`)}</tbody></table></div>`;
 }
 
 export function AuditPage(ctx: ControlsContext): HTMLElement {
@@ -364,7 +377,7 @@ export function AuditPage(ctx: ControlsContext): HTMLElement {
   void load();
   return html`<div>
     ${Head('Audit log', "Every change made in Controls, newest first. Entries can't be edited or deleted.")}
-    <div class="toolbar"><label class="ctl-search">${Icon('search', { size: 'sm' })}<input class="input" placeholder="Search changes…" aria-label="Search changes"
+    <div class="toolbar"><label class="search-field">${Icon('search', { size: 'sm' })}<input class="input" placeholder="Search changes…" aria-label="Search changes"
       prop:value=${query} on:input=${(event: Event) => { query.set((event.target as HTMLInputElement).value); void load(); }}></label>
       ${Select({ id: 'ctl-audit-area', label: 'Area', value: () => area.get(), options: () => [['', 'All areas'], ...areas.get().map(item => [item, item] as [string, string])],
         onChange: value => { area.set(value); void load(); } })}</div>

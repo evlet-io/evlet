@@ -1,8 +1,5 @@
-// HTML to the rich text model and back. The browser twin of evlet/richtext.py: the same allowlist, the
-// same canonical output (tests share frontend/src/evlet/tests/richtext-cases.json with the server).
-//
-// Parsing goes through DOMParser, which never runs scripts or loads images. Nothing parsed here is put
-// into the page as markup: the editor and the read-only view build their DOM from the model.
+// HTML to the rich text model and back: the twin of evlet/richtext.py, sharing src/evlet/tests/richtext-cases.json.
+// DOMParser never runs scripts or loads images, and nothing parsed here is put into the page as markup.
 
 import { IMAGE_SIZES, lineBreak, MARKS, MENTION, normalise, paragraph, plainText, sortMarks, text, tidy, type Block, type Doc, type ImageSize, type Inline, type ListKind, type Mark } from './model';
 
@@ -335,8 +332,7 @@ function trimEmpty(blocks: readonly Block[]): Block[] {
   return blocks.slice(start, end);
 }
 
-/** Read the editing surface back after the browser changed its structure (a phone keyboard split a
- * block, an IME left its own nodes): each top-level element is a block, spaces are kept as typed. */
+/** Read the editing surface back after the browser changed its structure; spaces are kept as typed. */
 export function readSurface(surface: Element): Doc {
   const blocks: Block[] = [];
   for (const element of Array.from(surface.children)) {

@@ -1,9 +1,7 @@
 """evlet host add, remove, list, check, enable and disable, and the host evlet install offers for a frontend's suggested_host.
 
-Without --live, add and remove edit instances/<name>/routes.py: they create the file, or change its hosts = (...)
-tuple when that tuple holds only Host(...) entries. Anything they can't change safely is left to its owner with a
-message, and the instance reads the change when it restarts. With --live a host is a row of evlet_hosts instead
-(evlet.hosts): the running instance serves it within a second once its DNS check passes, without a restart.
+Without --live, add and remove edit the hosts tuple of instances/<name>/routes.py, read at restart. With --live a
+host is a row of evlet_hosts (evlet.hosts), served without a restart once its DNS check passes.
 """
 
 import ast
@@ -145,8 +143,9 @@ def _checked(root, name, change):
 
 
 def check_host(root, name, host, frontend, *, site=False):
-    """Refuse a host or root that the instance can't serve before anything is written. site=True (--live) also
-    accepts a site name (evlet sites), which evlet.hosts.add_host checks against the instance's sites."""
+    """Refuse a host or root the instance can't serve, before anything is written.
+
+    site=True (--live) also accepts a site name (evlet sites)."""
     from ..routing import HOSTNAME
     if not HOSTNAME.fullmatch(host) or '..' in host or '.' not in host or host.endswith('.localhost'):
         raise ValueError(f'{host} is not a public lowercase hostname such as www.example.com')
@@ -377,8 +376,8 @@ def set_status(root, name, host, status, out=print):
 def suggest(root, name, apps, *, yes=False, skip=False, ask=None, out=print):
     """After evlet install adds apps: offer <label>.<instance domain> for each frontend with suggested_host.
 
-    yes takes each suggestion, skip offers nothing. Without a terminal (and without yes) it only prints the
-    command. It writes routes.py only; the printed evlet host add command checks DNS and updates Caddy."""
+    yes takes each suggestion, skip offers none; without a terminal it only prints the command. Writes routes.py
+    only; the printed evlet host add command checks DNS and updates Caddy."""
     if skip or not apps:
         return []
     app = _runtime(root, name)

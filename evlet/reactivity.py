@@ -193,8 +193,7 @@ def graph(registry, model):
 def template(registry, model):
     """(nodes, order, inputs, owners) of a document's template graph.
 
-    `inputs` maps each node to the nodes its value is derived from (compute, Query and fetch), without
-    the nodes that only conditions, filters or creation defaults read. `owners` maps nodes to models.
+    inputs maps each node to the nodes its value derives from (not those only conditions or defaults read).
     """
     nodes, dependencies, inputs, owners = {}, {}, {}, {}
     children = {child.name: child.model for child in registry.children if child.parent is model}
@@ -329,8 +328,7 @@ def describe(kind, noun='field'):
 
 
 def round_field(field, value, read=None):
-    """A legacy formula's result for its field: whole for Integer, the field's scale (half even) for Decimal, and
-    for Currency the decimals of the currency it resolves to through `read` (the record's values), else 2."""
+    """A legacy formula's result rounded half even for its field: Integer, the Decimal scale, or the currency's decimals (else 2)."""
     if value is not None and getattr(field, 'kind', None) == 'currency':
         from .currencies import currency_decimals
         source, code = field.currency_source(), None

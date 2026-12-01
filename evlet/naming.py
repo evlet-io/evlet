@@ -1,11 +1,6 @@
 """The standard `name` and `title` of every record (docs/internal/record-identity.md).
 
-`id` never changes and is what Links point to. `name` is the human identifier, such as INV-2026-00001:
-optional, unique per model, filled by a naming series, an `autoname(self, context)` method or by hand.
-`title` is the display text: a declared `title` field, `Meta.title_field`, a `Meta.title` template of
-short fields, or else the name, then the text id. The framework keeps it in sync on every write.
-
-Row tables (Table children) have neither.
+`name` is the optional, unique human identifier; `title` is the display text. Row tables have neither.
 """
 
 import re
@@ -43,10 +38,9 @@ def is_row_table(namespace, bases, fields):
 
 
 def add_standard(fields):
-    """Give a record model its standard columns. A declared `title` field is the title itself. A declared
-    `name` field marks a model from before records had standard columns (a frozen class in migration
-    history, a legacy registry): it gets neither, as its table had neither.
-    Returns the fields it added, for the class namespace."""
+    """Give a record model its standard columns; returns the fields added.
+
+    A declared `name` marks an older model (such as a frozen migration class): it gets neither."""
     added = {}
     if 'name' in fields and not standard(fields['name']):
         return added
@@ -80,9 +74,7 @@ def declared_name(model):
 
 
 def configure(registry, child_models):
-    """Check title declarations, and let people change the standard name of models that declare naming
-    (once it is assigned, for a series or autoname). Without naming it stays read only. Forms show the
-    name only with naming and never show the title (evlet/ui/metadata.py)."""
+    """Check title declarations, and make the standard name editable for models that declare naming."""
     for model in registry.models.values():
         if model in child_models:
             continue
@@ -100,8 +92,7 @@ def configure(registry, child_models):
 
 
 def check_declarations(registry, child_models):
-    """Applications refuse a model that declares its own `name`: it is the standard record name now.
-    (Frozen classes in migration history may keep one, so this is checked here and not on the class.)"""
+    """Refuse a model that declares its own `name`. Checked here, not on the class, since frozen classes may have one."""
     for model in registry.models.values():
         if model not in child_models and declared_name(model):
             raise ValueError(f'{model.__name__}.name: "name" is reserved for the standard record name (id, name and title are '
@@ -200,9 +191,9 @@ def fill_titles(connection, table, model):
 
 
 def drop_echoes(model, values, current=None, *, readable=None):
-    """Leave out a standard name or title a client sent back as it read it (a full row returned for
-    saving): unchanged, or empty on a new record. Unreadable fields stay for uniform write rejection,
-    without comparing a hidden value. readable=None is for trusted callers without a field policy."""
+    """Drop a standard name or title a client sent back unchanged (or empty on a new record).
+
+    Unreadable fields stay, so writes are refused uniformly. readable=None is for trusted callers."""
     for key in ('name', 'title'):
         if key in values and standard(model.__fields__.get(key)) and (readable is None or key in readable):
             before = None if current is None else current.get(key)

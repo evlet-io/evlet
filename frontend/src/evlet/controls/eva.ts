@@ -1,6 +1,4 @@
-// Controls → AI: Eva's settings (drafts behind the change bar, like MCP) and Usage. The Tool log is log.ts.
-// The Eva page only offers settings when config.py turned AI on; otherwise it says so and stops.
-// Usage shows who used Eva and what it cost, never what was asked: chats appear by owner and number.
+// Controls → AI: Eva's settings (drafts, only when config.py turned AI on) and Usage, which never shows what was asked.
 
 import { html, when, type Child } from '../dom';
 import { cell, derive } from '../reactive';

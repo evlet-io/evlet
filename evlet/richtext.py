@@ -1,18 +1,7 @@
 """Rich text: the server's allowlist sanitiser and plain-text extract (docs/internal/rich-text.md).
 
-`sanitise(html)` is the security boundary for RichText fields. It reads any HTML with the standard
-library parser, keeps only the editor's schema and writes canonical HTML:
-
-- blocks: p, h2, h3, ul, ol (nested at most three levels, `ul data-type="checklist"` with
-  `li data-checked="true"`), blockquote, pre > code, hr;
-- inline: strong, em, u, s, code, a href (http, https and mailto only), br;
-- images: figure (class rt-sm, rt-md or rt-full) > img data-attachment="<attachment id>" alt="..." and an
-  optional figcaption. An image is always one of the record's private attachments, never a URL: src is
-  never kept (docs/internal/rich-text.md, "Inline images").
-
-Everything else is dropped (scripts, styles, frames, SVG and their content; every attribute that is not
-listed) or unwrapped (unknown tags keep their text). The output is canonical: sanitising it again gives
-the same text, and the browser editor (frontend/src/evlet/richtext/html.ts) writes the same form.
+sanitise(html) is the security boundary for RichText fields: only the editor's schema survives, images
+are attachment ids (never URLs), and the output is canonical, the same form the browser editor writes.
 """
 
 from html.parser import HTMLParser
@@ -413,8 +402,7 @@ class Document:
 
 
 def _tidy(pieces):
-    """Collapse whitespace across pieces as HTML shows it, turn no-break spaces into spaces, drop empty
-    pieces and merge neighbours with the same marks."""
+    """Collapse whitespace as HTML shows it, drop empty pieces and merge neighbours with the same marks."""
     out, after_space = [], True  # a block starts as if after a space: leading spaces go
     for piece in pieces:
         if piece[0] == 'break':
@@ -533,8 +521,7 @@ def _inline(pieces):
 
 
 def _group(pieces, level):
-    """Wrap runs that share the link (level 0), then each mark in MARKS order (levels 1 to 5), so the
-    nesting is canonical: the same text and marks always give the same HTML."""
+    """Wrap runs that share the link (level 0), then each mark in MARKS order, so the nesting is canonical."""
     if level > len(MARKS):
         return ''.join(_atom(piece) if piece[0] != 'text' else piece[1] for piece in pieces)
     out, index = [], 0
@@ -598,8 +585,7 @@ def _list_tag(kind):
 
 
 def sanitise(markup, *, mentions=False):
-    """Canonical safe HTML for any input text, and its plain-text extract: (html, text). With mentions,
-    `<span data-mention="<user id>">` nodes are kept (the Activity); otherwise they are text."""
+    """(canonical safe HTML, plain-text extract) for any input. Mention spans are kept only with mentions."""
     if not isinstance(markup, str):
         raise ValueError('Expected HTML text')
     document = Document.parse(markup.replace('\x00', ''), mentions)

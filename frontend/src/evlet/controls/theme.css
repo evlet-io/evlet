@@ -1,0 +1,32 @@
+/* The Controls theme: token overrides on <html class="ev-controls">, set while /controls is mounted. Controls is
+   built from the Evlet stylesheet (ui/styles.css) and components; these values give it the look of a system
+   panel instead of another model page: a teal system accent where the app uses blue, a cooler grey work area,
+   squarer cards, a graphite strip and rail in both themes, denser tables.
+   Dark repeats under the system query (unless the page says light) and under [data-theme="dark"], the same way
+   styles.css does; the two dark blocks must stay identical (theme.test.ts checks it, and the contrast of the
+   shell text). Amber stays for unsaved changes and warnings, so it never competes with the accent.
+   --ctl-* tokens are new: the shell (strip, rail, change bar), status, table density and drafts. */
+:root.ev-controls{
+  --accent:#0b7a70; --accent-hover:#086a61; --accent-soft:#e2f3f0; --accent-ring:rgba(11,122,112,.24);
+  --accent-solid:#0b7a70; --accent-solid-hover:#086a61; --nav-on-fg:#0b7a70; --nav-on-bg:#e2f3f0;
+  --page-bg:#edf0f3; --bg-subtle:#f5f7f9; --bg-muted:#f1f4f7; --side-bg:#edf0f3; --border:#dfe4ea; --divider:#e8ecf0;
+  --r-card:4px; --sidebar-w:232px; --topbar-h:44px;
+  --ctl-shell-bg:#161b21; --ctl-shell-bg-2:#1e242c; --ctl-shell-fg:#e8edf2; --ctl-shell-fg-2:#b0bac5; --ctl-shell-fg-3:#939eab;
+  --ctl-shell-line:#29313b; --ctl-shell-hover:#212831; --ctl-shell-on:#27303a; --ctl-signal:#3fd2bf;
+  --ctl-shell-green:#43c27f; --ctl-shell-amber:#e2a53e; --ctl-shell-rose:#f07b8d;
+  --ctl-ok:var(--t-green); --ctl-warn:var(--t-amber); --ctl-err:var(--t-rose);
+  --ctl-row-h:36px; --ctl-head-h:32px;
+  --ctl-dirty:var(--t-amber); --ctl-dirty-bg:var(--t-amber-bg);
+}
+@media (prefers-color-scheme: dark){:root.ev-controls:not([data-theme="light"]){
+  --accent:#3cc7b4; --accent-hover:#58d4c3; --accent-soft:#0f2a28; --accent-ring:rgba(60,199,180,.3);
+  --accent-solid:#0f7f71; --accent-solid-hover:#0d7568; --nav-on-fg:#3cc7b4; --nav-on-bg:#12302d;
+  --page-bg:#0b0e11; --bg-subtle:#12161b; --bg-muted:#171c22; --side-bg:#0b0e11; --border:#232a33; --divider:#1b2128;
+  --ctl-shell-bg:#07090c; --ctl-shell-bg-2:#0f1318; --ctl-shell-line:#1b2128; --ctl-shell-hover:#141a20; --ctl-shell-on:#19212a;
+}}
+:root.ev-controls[data-theme="dark"]{
+  --accent:#3cc7b4; --accent-hover:#58d4c3; --accent-soft:#0f2a28; --accent-ring:rgba(60,199,180,.3);
+  --accent-solid:#0f7f71; --accent-solid-hover:#0d7568; --nav-on-fg:#3cc7b4; --nav-on-bg:#12302d;
+  --page-bg:#0b0e11; --bg-subtle:#12161b; --bg-muted:#171c22; --side-bg:#0b0e11; --border:#232a33; --divider:#1b2128;
+  --ctl-shell-bg:#07090c; --ctl-shell-bg-2:#0f1318; --ctl-shell-line:#1b2128; --ctl-shell-hover:#141a20; --ctl-shell-on:#19212a;
+}

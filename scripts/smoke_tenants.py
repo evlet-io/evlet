@@ -72,7 +72,7 @@ def main():
             process = subprocess.Popen(command, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT)
             processes.append(process)
             return process
-        def request(slug, path, method='GET', data=None, auth=None, headers=None):
+        def request(slug, path, method='GET', data=None, auth=None, headers=None, answer='Set-Cookie'):
             host = slug + suffix
             authority = host if production else f'{host}:{target_port}'
             values = {'Host': authority, 'Origin': ('https://' if production else 'http://') + authority, 'X-Evlet-Request': '1', 'Content-Type': 'application/json', **(headers or {})}
@@ -84,7 +84,7 @@ def main():
                 response = connection.getresponse()
                 raw = response.read()
                 payload = json.loads(raw) if response.getheader('Content-Type', '').startswith('application/json') else raw
-                return response.status, payload, response.getheader('Set-Cookie')
+                return response.status, payload, response.getheader(answer)
             finally:
                 connection.close()
         try:
@@ -126,7 +126,10 @@ def main():
                 status, project, _ = request(slug, '/api/project', 'POST', {'title': slug, 'children': {'tasks': [{'title': slug, 'done': True}]}}, auth)
                 assert status == 201 and isinstance(project['id'], str)
                 projects[slug] = project['id']
-                assert request(slug, f'/api/project/{projects[slug]}/actions/start', 'POST', {}, auth)[0] == 200
+                # A project is a State document: its writes carry the current ETag.
+                etag = request(slug, f'/api/project/{projects[slug]}', auth=auth, answer='ETag')[2]
+                started = request(slug, f'/api/project/{projects[slug]}/moves/start', 'POST', {}, auth, {'If-Match': etag})
+                assert started[0] == 200, started[:2]
                 assert request(slug, f'/api/project/{projects[slug]}/attachments', 'POST', {'name': 'private.txt', 'content': base64.b64encode(slug.encode()).decode()}, auth)[0] == 201
             for slug, other in (('alpha', 'beta'), ('beta', 'alpha')):
                 auth = credentials[slug]
@@ -149,15 +152,19 @@ def main():
                 assert request(slug, f'/api/project/{projects[slug]}/attachments/1', auth=auth)[1] == slug.encode()
                 assert request(slug, f'/api/project/{projects[slug]}/attachments/1', auth=credentials[other])[0] == 401
                 assert request(slug, '/api/auth/session', auth=auth, headers={'X-Forwarded-Host': other + suffix, 'X-Forwarded-For': '203.0.113.12'})[1]['tenant']['slug'] == slug
+            # Tenant jobs run in the API process and may finish at once: read the cursor first.
+            cursor = request('alpha', '/api/_events', auth=credentials['alpha'])[1]['cursor']
             jobs = {}
             for slug in ('alpha', 'beta'):
-                status, result, _ = request(slug, f'/api/project/{projects[slug]}/actions/refresh_progress', 'POST', {}, credentials[slug])
-                assert status == 202
-                jobs[slug] = result['job']['id']
-            cursor = request('alpha', '/api/_events', auth=credentials['alpha'])[1]['cursor']
+                etag = request(slug, f'/api/project/{projects[slug]}', auth=credentials[slug], answer='ETag')[2]
+                status, result, _ = request(slug, f'/api/project/{projects[slug]}/actions/refresh_progress', 'POST', {}, credentials[slug], {'If-Match': etag})
+                # The action answers with the record and the job it queued.
+                assert status == 200 and result['_job']['state'] == 'queued', result
+                jobs[slug] = result['_job']['id']
             host = 'alpha' + suffix
             authority = host if production else f'{host}:{target_port}'
-            stream = TLSConnection(target_port, context, host) if production else http.client.HTTPConnection('127.0.0.1', target_port, timeout=4)
+            # The job runs on the tenant's next worker pass, about five seconds out.
+            stream = TLSConnection(target_port, context, host) if production else http.client.HTTPConnection('127.0.0.1', target_port, timeout=15)
             stream.request('GET', '/api/_events/stream?cursor=' + cursor, headers={'Host': authority, 'Cookie': credentials['alpha']['cookie']})
             feed = stream.getresponse()
             try:

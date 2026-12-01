@@ -9,7 +9,7 @@ import { copyText, DialogFooter, openModal, toast } from '../ui/layers';
 import type { RecordData } from '../api';
 import { unfinishedStructure } from './unsaved';
 
-/** All saved rows, including section rows, after loadAll. This stays in memory for this review only. */
+/** All saved rows, section rows included, after loadAll; kept for this review only. */
 function savedData(row: Row): RecordData {
   const result: RecordData = { id: row.id!, ...Object.fromEntries([...row.fields].map(([name, field]) => [name, field.server.peek()])) };
   const children: Record<string, RecordData[]> = {};
@@ -24,8 +24,8 @@ function savedData(row: Row): RecordData {
   return result;
 }
 
-// A removal carries no copy of the deleted row's base values, and a newly added row may already
-// exist after a lost save response. Do not resolve these structural decisions as ordinary fields.
+// A removed row has no base values, and an added row may already exist after a lost save response:
+// these are not resolved as ordinary fields.
 function structuralChanges(changes: NodeChanges): boolean {
   return Object.values(changes.children ?? {}).some(table => Boolean(table.added?.length || table.removed?.length) ||
     Object.values(table.changed ?? {}).some(structuralChanges));

@@ -1,21 +1,7 @@
-"""Hosts from data: sub-hosts kept in evlet_hosts, served without a restart.
+"""Hosts from data: sub-hosts kept in evlet_hosts, served without a restart (docs/guides/hosts-and-realms.md#hosts-from-data).
 
-routes.py stays the code: its primary host and sub-hosts are read once at start, and a clash there fails
-the boot. A row in evlet_hosts adds one sub-host on top of that table (evlet.routing.with_hosts). Each
-request already reads the Controls config version; the same statement reads the hosts version row
-(Controls._versions), and when it moved the process swaps in a rebuilt RouteTable. So a host written by the
-CLI, a job or another process is served from the next request on, at no extra statement per request.
-
-A host starts pending. It becomes active once its DNS points here, by the same check as
-`evlet proxy --check` (dns_status), which the evlet_host_check job runs on pending hosts every minute.
-Only active hosts are in the route table, so only they get 200 from /_/tls-allowed. A row the table
-can't serve (an app was removed, routes.py took the host) is skipped and listed under Needs attention.
-
-A target with no dot names an instance site (evlet.sites); its folder is the site's current release, read
-with the hosts whenever the version row moves, so a publish or rollback is served the same way.
-
-The functions below are the API the CLI (evlet host ... --live), Controls and the MCP host tools call.
-Each change is audited (area Hosts) and bumps the version row.
+Requests already read a version row; when it moves, the route table is rebuilt. A host starts pending and
+becomes active once its DNS check passes. Every change is audited and bumps the version row.
 """
 
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as Late
@@ -99,9 +85,8 @@ def bounded(resolve):
 def dns_status(host, addresses, resolve=socket.getaddrinfo):
     """(records, status, passed, warning) for one host: where its A/AAAA records point compared with addresses.
 
-    status is one of DNS. It fails only with no record, or with only private records while this server has a
-    public address. Behind NAT (most cloud servers) the server sees only private addresses, so a public record
-    can't be matched: that passes as "may point here" with a warning."""
+    Fails only with no record, or only private records while this server has a public address. Behind NAT a
+    public record can't be matched, so it passes with a warning."""
     addresses = {str(ipaddress.ip_address(item)) for item in addresses}
     public_here = any(ipaddress.ip_address(item).is_global for item in addresses)
     try:
@@ -135,20 +120,18 @@ def saved_addresses(project):
 # ---------- the live route table ----------
 
 class LiveRoutes:
-    """The route table an Application serves: the code table from routes.py plus the active rows of evlet_hosts.
+    """The route table an Application serves: routes.py plus the active rows of evlet_hosts.
 
-    seen(version) is called with the hosts version each request reads; when it moved, refresh() rebuilds the
-    table and swaps it into the application, its Business, Controls and LocalAuth (origins, Host check and realms)."""
+    seen(version) gets the hosts version each request reads; when it moved, refresh() rebuilds and swaps the table."""
 
     def __init__(self, application):
         self.application = application
         self.code = application.routes
         auth = application.business.auth
         self._origins, self._realms = frozenset(auth.origins), dict(auth.realms)
-        # Sites ({name: (Frontend, folder of the current release or None)}) that a row's target may name, read
-        # from evlet_sites with the hosts (evlet.sites); sites_folder holds their files (build_instance sets it).
+        # {name: (Frontend, current release folder or None)} a row's target may name; sites_folder holds their files.
         self.sites = {}
-        # {model API name: (site, ...)}: the models the sites' current releases render collections from (evlet.sites.watching).
+        # {model API name: (site, ...)}: models the sites' current releases render collections from.
         self.site_watches = {}
         path = getattr(application.database, 'path', None)
         self.sites_folder = None if path is None else Path(path).parent / 'sites'
@@ -167,15 +150,16 @@ class LiveRoutes:
             self.refresh()
 
     def refresh(self, force=False):
-        """Swap in a new table when the version row moved since the last look (always with force). Never
-        raises: a database it can't read leaves the current table in place. Returns whether the table changed."""
+        """Swap in a new table when the version row moved (always with force); returns whether it changed.
+
+        Never raises: an unreadable database keeps the current table."""
         with self._lock:
             try:
                 path = getattr(self.database, 'path', None)
                 if path is not None and not path.exists():
                     return False
                 with self.database._connection() as connection:
-                    # Before the 0019_hosts step the table is missing, which is no error.
+                    # The table is missing until the 0019_hosts step.
                     try:
                         version = connection.run(qb.select('evlet_hosts_version', 'version').where(id=1)).value()
                     except OperationalError:
@@ -197,7 +181,7 @@ class LiveRoutes:
     def swap(self, entries):
         from .routing import authority, with_hosts
         if not entries and not self._swapped:
-            # Nothing from data, as before: the code table and the auth stay exactly as they were built.
+            # Nothing from data: keep the code table and auth as built.
             self.problems = ()
             return
         self._swapped = bool(entries)
@@ -257,8 +241,7 @@ def _row(connection, host):
 
 
 def add_host(business, host, target, *, actor):
-    """Add host, pending, serving target (a frontend id such as "site.www"). It is served once a DNS check
-    passes: check_hosts now, or the evlet_host_check job within a minute. Returns the row."""
+    """Add host as pending, serving target (a frontend id such as "site.www"); served once a DNS check passes. Returns the row."""
     from .routing import target_error
     live = _live(business)
     error = target_error(live.code, host, target, live.sites)
@@ -274,13 +257,11 @@ def add_host(business, host, target, *, actor):
         business.controls.audit(tx.connection, actor, 'Hosts', host, f'Added, serving {target}', None,
                                 {'target': target, 'status': 'pending'})
     schedule_checks(business)
-    live.refresh(force=True)
-    return next(item for item in list_hosts(business) if item['host'] == host)
+    return next(item for item in list_hosts(business) if item['host'] == host)  # list_hosts refreshes the table
 
 
 def remove_host(business, host, *, actor):
-    """Remove a host added from data; it stops being served within a second. A host in routes.py is not
-    removed here (evlet host remove edits routes.py)."""
+    """Remove a host added from data; hosts in routes.py are not removed here."""
     live = _live(business)
     with business.database.transaction() as tx:
         row = _row(tx.connection, host)
@@ -293,11 +274,9 @@ def remove_host(business, host, *, actor):
 
 
 def set_host_status(business, host, status, *, actor):
-    """Disable a host (it stops being served and checked) or set it back to pending, so the next check can
-    make it active again. Returns the row."""
+    """Disable a host (no serving, no checks) or set it back to pending. Returns the row."""
     if status not in ('pending', 'disabled'):
         raise ValueError('Set a host to pending or disabled; a passing DNS check makes it active')
-    live = _live(business)
     with business.database.transaction() as tx:
         row = _row(tx.connection, host)
         if row is None:
@@ -309,14 +288,13 @@ def set_host_status(business, host, status, *, actor):
                                     {'status': row['status']}, {'status': status})
     if status == 'pending':
         schedule_checks(business)
-    live.refresh(force=True)
     return next(item for item in list_hosts(business) if item['host'] == host)
 
 
 def check_hosts(business, hosts=None, *, actor, addresses=None, resolve=None, pending_only=False):
-    """Run the DNS check on hosts (default: every host that is not disabled) and record it. A passing check
-    makes a pending host active. A failing check keeps an active host active, with the error recorded, so a
-    resolver hiccup never takes a site down; disable it to stop serving it. Returns the checked rows."""
+    """Run and record the DNS check on hosts (default: all not disabled). Returns the checked rows.
+
+    A pass activates a pending host. A failure keeps an active host active, so a resolver hiccup never takes a site down."""
     live = _live(business)
     addresses = addresses or saved_addresses(live.project) or server_addresses()
     resolve = resolve or bounded(socket.getaddrinfo)
@@ -348,7 +326,6 @@ def check_hosts(business, hosts=None, *, actor, addresses=None, resolve=None, pe
                 business.controls.audit(tx.connection, actor, 'Hosts', row['host'], f'Active: DNS {status}',
                                         {'status': current['status']}, {'status': becomes})
         checked.append(row['host'])
-    live.refresh(force=True)
     return [item for item in list_hosts(business) if item['host'] in checked]
 
 

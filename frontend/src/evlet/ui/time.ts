@@ -1,6 +1,5 @@
-// RelativeTime: a moment as "2 hours ago", with the exact time in the person's zone on hover or
-// focus ("04-11-2026 14:05 GST"). Every RelativeTime on the page shares one minute clock, which runs
-// only while some are shown and the tab is visible, so "just now" becomes "1 minute ago" on its own.
+// RelativeTime: "2 hours ago", with the exact time on hover or focus. All share one minute clock, which runs
+// only while some are shown and the tab is visible.
 
 import { html } from '../dom';
 import { cell, onCleanup, type Readable } from '../reactive';
@@ -100,11 +99,7 @@ export interface RelativeTimeProps {
   className?: string;
 }
 
-/**
- * A `<time datetime="…">` showing a moment relative to now, with the exact time (or, when `exact`
- * is on, the relative wording) in a tooltip on hover or focus. With `onToggle` it sits in a button
- * that switches the wording.
- */
+/** A `<time>` relative to now, with the other wording in a tooltip; `onToggle` makes it a switching button. */
 export function RelativeTime(props: RelativeTimeProps): HTMLElement {
   const clock = minuteClock();
   const value = () => read(props.at) ?? null;

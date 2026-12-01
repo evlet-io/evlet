@@ -6,6 +6,15 @@ first ([docs/api-stability.md](docs/api-stability.md)). The notes below say what
 
 ## Unreleased
 
+- **A smaller project portal page.** The portal loads only the components it uses: 182 KB instead of 459 KB of
+  scripts and styles (47 KB instead of 136 KB gzipped). The desk loads the same code in two script files instead
+  of four (7 KB less with brotli); every page looks and behaves as before.
+- **A smaller first page for the desk.** Docs, Eva, Reports, Settings and the workspace editor load on first use
+  instead of with the first page: 732 KB instead of 860 KB of scripts and styles (222 KB instead of 258 KB gzipped).
+  The desk fetches them while the browser is idle after sign-in, so they still open at once, and the service worker
+  keeps them for offline use like the rest of the build. A slow connection shows a loading line until the page arrives.
+- The PWA icons are re-encoded losslessly (the same pixels, 17 KB smaller in all), and four CSS selectors that no
+  screen produces are gone. No app changes.
 - **A short list page is its own total.** `GET /api/{model}` and `Context.list` skip the count when the page is
   shorter than its limit, so a search with few matches scans the table once. Totals stay exact.
 - **`evlet serve` logs tracebacks, and CLI errors name files, with the app's own paths** instead of the
@@ -13,6 +22,30 @@ first ([docs/api-stability.md](docs/api-stability.md)). The notes below say what
 - **A record's name or number shows once.** While this person can edit it, it stays in the form and a side panel's
   subtitle does not repeat it; read only or locked by its state, the header shows it and the form leaves it out.
 - Internal: model build steps are wired by direct reference (`evlet.models.BuildSteps`), not a string registry.
+
+### Controls
+
+- Controls is rebuilt on the Evlet stylesheet and components, with its own theme
+  (`controls/theme.css`: token overrides on `<html class="ev-controls">`): a teal system accent, cooler
+  greys, square cards, a graphite system strip and section rail in light and dark, 36 px table rows and
+  monospace for ids, keys, hosts and releases ([Controls](docs/guides/controls.md#layout-and-look)).
+- The **system strip** names the instance and host, the project's Production or Development mode, the
+  instance and project ids (with copy), the Evlet and config versions and the Needs attention count, and
+  has **Jump to** (Ctrl or Cmd K), the theme and Back to app. The **section rail** groups People & access,
+  Configuration, Infrastructure, AI & integrations, Audit & logs and System, with counts, and is a menu at
+  phone width. The overlapping initials at its foot are fixed.
+- **Roles & permissions** is one page: role tabs with user counts, the role's flags and the permissions
+  matrix, which gains an Actions column, marks each changed cell and moves between boxes with the arrow
+  keys. `/controls/permissions` opens it on the same role.
+- The change bar sits on the graphite shell; Review shows each change as a diff, and Ctrl or Cmd S saves.
+- New pages: **Needs attention**, **Settings** (every setting, its file value and the one in use, with
+  reset), **Sites** (releases, publish and roll back over `/api/_sites`, which need Manage sites),
+  **Proxy & TLS** (DNS, certificates and the proxy config, read only), **Backups** and **System** (read
+  only, with the server-shell commands). Apps & models, AI & MCP and Connectors & email show their
+  pages as tabs.
+- `GET /api/_controls/system` (new, read only) lists the runtime, the framework migration steps and the
+  backup sets in `data/backups`. Backing up, migrating and restoring stay server-shell commands; there is
+  no route that runs them. The Controls state adds `instance.mode` from `project.json`.
 
 ## 0.4.23 (30-11-2026)
 
@@ -34,9 +67,9 @@ first ([docs/api-stability.md](docs/api-stability.md)). The notes below say what
 - **Project MCP clients see fewer tools in production.** The develop tools (files, apps, migrations, builds, tests,
   instances, Controls overrides, settings, site files) are listed and callable in development only; in production a
   call gets 403 `Not available in production`. Switch with `evlet project mode` on the server, then restart the
-  endpoint. In production `app_install`, `app_update`, `evlet_upgrade`, `backup_restore` and `instance_delete`
-  always ask for the owner's approval; list other tools under `never_ask` in `.evlet/endpoint.json` to run them
-  without one.
+  endpoint. In production `app_install`, `app_update_plan`, `app_update`, `evlet_upgrade_plan`, `evlet_upgrade`,
+  `backup_restore` and `instance_delete` always ask for the owner's approval; list other tools under `never_ask` in
+  `.evlet/endpoint.json` to run them without one. A missing `project.json` counts as production.
 - An endpoint writes `instances/<name>/control.key` (the SHA-256 of the instance's management token) and
   `.evlet/control/`; keep both out of version control as you keep `secret.key`. An instance without `control.key`
   answers 404 on `/_/manage/*`, as before.
@@ -182,6 +215,25 @@ first ([docs/api-stability.md](docs/api-stability.md)). The notes below say what
   `site_file_read`, `site_files_write`, `site_publish` and `site_rollback` ([docs/tools.md](docs/tools.md#site-tools));
   publish and rollback are approved in Evlet. Everyone else gets 403, and the tools are not listed for them.
 - The Playground's news site lists finished projects from a collection (`/projects/`, `/data/projects.json`).
+
+### Fixed
+
+Found in review before release; each has a test.
+
+- `app_update_plan` and `evlet_upgrade_plan` fetch and run new code, yet were read tools that an MCP client ran without
+  approval, even in production. They are changes now and always ask in production.
+- A missing `project.json` no longer unlocks the develop tools or the management channel's development writes.
+- The endpoint's supervisor kept restarting crashed instances only until one start failed (no processes or files
+  left); the watcher thread then ended. A failed start is logged and tried again after the backoff.
+- `instance_delete` refuses an instance a server or another command is using, instead of moving its live database.
+- A failed `app_update` rollback still starts the instance again.
+- One failed database read (a locked database, an I/O error) no longer stops a process from following hosts added,
+  disabled or removed from data until it restarts.
+- A host that moved from a restarting instance to a running one is routed by Caddy to the running one.
+- A site collection skips a record whose page path would be too long or inside `_site/`; such a page made every later
+  re-render of the site fail. Rendering stops as soon as the pages pass the site's file or size limit, instead of
+  holding them all in memory first.
+- `evlet sites publish` and `rollback` render with Controls' overrides and settings, as the server's render job does.
 
 ### Internal
 

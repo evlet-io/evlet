@@ -1,8 +1,7 @@
 """Guards and actions on the document pipeline.
 
-Guards (a rule's `when`, `available_when` of an action) are finite-v1 Boolean expressions decided on
-the record as saved, before the operation runs, in the same transaction. An undecided guard (pending
-or error) blocks, like an undecided lock. The state manager (evlet/statemanager.py) owns the rules.
+Guards (a rule's `when`, an action's `available_when`) are Boolean expressions decided on the saved record,
+before the operation, in the same transaction. An undecided guard blocks. Rules live in evlet/statemanager.py.
 """
 
 from dataclasses import dataclass
@@ -28,8 +27,7 @@ class Guard:
 def compile_guards(registry, models, plans, child_models):
     """Guards of root documents: ({model: {rule key or action name: Guard}}, {model: plan}, {model: root plan}).
 
-    The plan evaluates guards over the whole saved document; the root plan reads the saved root values
-    (stored results as values) for guards that read no owned rows and no virtual results.
+    The root plan reads only saved root values, for guards that read no owned rows and no virtual results.
     """
     from .calc import CalcError, _Context, compile_expression, compile_plan, lift
     from .statemanager import conditions
@@ -88,8 +86,7 @@ def root_plan(plan):
 def kept_plan(plan):
     """The plan of ordinary writes on a locked record: stored results, at every depth, are saved values.
 
-    Virtual results and the rules (required_when, applies_when, locked_when) still evaluate, so they
-    read the results the record keeps instead of results it would get if it were recalculated.
+    Virtual results and the rules still evaluate, reading the kept results rather than recalculated ones.
     """
     from copy import deepcopy
     result = deepcopy(dict(plan))
@@ -113,10 +110,8 @@ def check_kept_results(registry, model, plan):
 def stored_reads(registry, model, plan):
     """What each stored result of a root document reads: {(model, result): ({(model, field)}, {row model})}.
 
-    Reads are followed through virtual results and fetched copies: finite results by their plan reads,
-    legacy string formulas, Query fields and fetches by the value inputs of the legacy template graph.
-    A Link path reads the Link field. Row models are the tables a finite aggregate reads as a set.
-    Creation defaults and conditions are not results, so what they read does not matter here.
+    Reads are followed through virtual results and fetched copies. A Link path reads the Link field. Row models
+    are the tables a finite aggregate reads as a set.
     """
     from .calc import is_finite
     from .reactivity import template
@@ -166,8 +161,9 @@ def stored_reads(registry, model, plan):
 
 
 def posted_reads(registry, model, plan):
-    """({(model, field)}, {(owner model, table name)}) a released record may not change: the source fields
-    its stored results read, and the tables whose rows hold or feed a stored result."""
+    """({(model, field)}, {(owner model, table name)}) a released record may not change.
+
+    The fields its stored results read, and the tables whose rows hold or feed a stored result."""
     fields, read = set(), set()
     for (member, _), (inputs, tables) in stored_reads(registry, model, plan).items():
         fields |= inputs
@@ -222,8 +218,8 @@ def saved_data(item):
 class Guards:
     """Guards of one saved record, evaluated over engine sessions built on first use.
 
-    `values` are the saved root values. `load` returns the saved document tree; it is called only for a
-    guard that reads owned rows or virtual results, so most guards cost no row reads.
+    `values` are the saved root values. `load` returns the document tree, only for guards that read owned rows
+    or virtual results.
     """
     def __init__(self, context, model, values, load):
         self.context, self.model, self.values, self.load = context, model, values, load
@@ -391,11 +387,9 @@ def loaded_document(business, model, record, loaded, context=None):
 def availability(business, context, model, record, loaded=None):
     """`_moves`, `_actions` and `_locked` for a detail response, or {} for models without them.
 
-    Guards that read rows use the rows the detail `loaded` when it read them all.
-
-    Moves out of the current state are listed for every role that can read the State, with a plain-English
-    reason when one is blocked; actions are those this role may run, listed also when the State is unreadable.
-    Reasons over guard inputs the role cannot read are generic.
+    Guards that read rows use the rows the detail `loaded`, when it read them all. Moves list for roles that can
+    read the State, with a reason when blocked; actions list when this role may run them. Reasons over unreadable
+    inputs are generic.
     """
     from .documents import load_draft
     guards = business.registry.guards.get(model, {})
@@ -430,8 +424,7 @@ def availability(business, context, model, record, loaded=None):
 
 
 def saved_locks(context, model, load):
-    """Root fields whose locked_when holds on the saved record, decided as a save decides them:
-    a rule that is not decided locks the field."""
+    """Root fields whose locked_when holds on the saved record; an undecided rule locks the field."""
     from .calc import CalcError, Document
     from .documents import host_today, resolve_lookups
     business = context._business

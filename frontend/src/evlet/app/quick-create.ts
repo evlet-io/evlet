@@ -1,6 +1,5 @@
-// "Create new <Model>" from a Link dropdown: a small form for the target model in a dialog. It starts with
-// the typed text in the title field and the values the Link's filters ask for (the customer of an invoice's
-// project, say); Save creates the record through the usual create route, and the Link selects it.
+// "Create new <Model>" from a Link dropdown: a small dialog form starting with the typed title and the Link's
+// filter values. Save creates the record and the Link selects it.
 
 import type { ApiClient, User } from '../api';
 import { html } from '../dom';

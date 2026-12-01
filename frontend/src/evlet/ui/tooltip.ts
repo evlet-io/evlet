@@ -1,7 +1,5 @@
-// Tooltip: one dark label for the whole page, shown at once on hover or keyboard focus and
-// kept until the pointer leaves. Above the target pointing down, below when there is no room
-// above, or to the right (collapsed sidebar). Never on touch-only devices. Hidden on scroll and
-// when the target leaves the page. While shown, the target is described by it for screen readers.
+// Tooltip: one label for the whole page, on hover or keyboard focus, never on touch-only devices. Hidden on scroll
+// or when the target leaves; it describes the target for screen readers.
 
 import { effect, onCleanup } from '../reactive';
 import { canHover, read, type Prop } from './core';
@@ -66,10 +64,7 @@ function watchScroll() {
   document.addEventListener('scroll', () => hideTip(), { capture: true, passive: true });
 }
 
-/**
- * Give an element a tooltip. The text may be reactive; an empty text shows nothing. The
- * listeners are removed with the current scope, and the tooltip hides if the element goes.
- */
+/** Give an element a tooltip; the text may be reactive, and empty shows nothing. Removed with the current scope. */
 export function tooltip(target: HTMLElement, text: Prop<string | null | undefined>, placement: Placement = 'auto') {
   watchScroll();
   const current = () => read(text) ?? '';
