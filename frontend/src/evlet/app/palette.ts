@@ -10,9 +10,8 @@ import { tooltip } from '../ui/tooltip';
 import { formatKeys } from '../ui/shortcuts';
 import { resolveTheme } from '../ui/theme';
 import { docsOn, goSettings, type AppContext } from './context';
-import { identity, rootModels, type ScreenModel } from './meta';
+import { identity, REPORT_ICON, reportsOf, rootModels, type ScreenModel } from './meta';
 import { can } from '../model/schema';
-import { REPORT_ICON, reportsOf } from './report-page';
 import { EXPLORER_VIEWS, hasLedgerReports, openExplorer } from './explorer';
 import { EXPLORER_ICONS, KIND_TINTS, SHELL_ICONS } from './nav-icons';
 

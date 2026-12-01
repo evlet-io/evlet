@@ -34,7 +34,7 @@ import type { LayoutBlock } from '../model/schema';
 import { RELATED_PAGE, rangeText, relatedPages, whenVisible, type RelatedPage, type RelatedPages } from './related-data';
 import { filterFields } from './filters';
 import { confirmText, follow, openForm, takePrefill, type Outcome } from './prompts';
-import { openEvaPanel } from '../eva/chat';
+import { chunks, withChunk } from './chunks';
 import { KEPT, keepChanges, keepsUnsaved, keepWhenHidden, keepCreateAttempts, discardKeptChanges } from './unsaved';
 import { UnsavedBar } from './unsaved-bar';
 import { reviewConflict } from './conflict-review';
@@ -467,7 +467,7 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
   const outlineEntries = (): HeaderEntry[] => [
     ...actions().map(action => ({ label: action.label, icon: actionIcon(action), allowed: true, blocked: () => actionBlocked(action), run: () => runAction(action) })),
   ];
-  const askEvaNow = () => openEvaPanel(ctx, ctx.eva, { name, label: model.label }, store.id!, titleText.peek());
+  const askEvaNow = () => withChunk(chunks.eva, ({ openEvaPanel }) => openEvaPanel(ctx, ctx.eva, { name, label: model.label }, store.id!, titleText.peek()));
   /** Outline buttons in the title row: two on the page, one in a side panel; the rest join More. */
   const OUTLINE_BUTTONS = panel ? 1 : 2;
   // A new record's title row carries Cancel and Create; in a side panel only the sticky create bar does.

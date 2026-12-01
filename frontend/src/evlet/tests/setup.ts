@@ -18,6 +18,9 @@ HTMLDialogElement.prototype.close = function () {
 };
 globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
 Element.prototype.scrollIntoView = vi.fn();
+// Load the lazy screens up front; chunks.test.ts covers loading on first use.
+import { chunks } from '../app/chunks';
+await Promise.all(Object.values(chunks).map(load => load()));
 
 const startUrl = window.location.href;
 

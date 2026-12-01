@@ -16,23 +16,20 @@ import { closeDialogs, closePopover, DialogFooter, openModal } from '../ui/layer
 import { quickCreate } from './quick-create';
 import { AppClient } from './client';
 import { docsOn, goSettings, newPageState, settingsHref, type AppContext, type AppRouter } from './context';
-import { DocsPage } from './docs';
 import { ExplorerPage, isExplorer } from './explorer';
 import { ListPage } from './list-page';
 import { Connecting, LoginScreen, SetPasswordScreen, TwoStepScreen, type Challenge } from './login';
-import { rootModels } from './meta';
+import { reportsOf, rootModels } from './meta';
 import { openPalette } from './palette';
 import { Prefs } from './prefs';
 import { resolveTheme } from '../ui/theme';
 import { RecordPage } from './record-page';
-import { ReportPage, ReportsPage, reportsOf } from './report-page';
-import { applyMe, chooseTheme, loadMe, PAGES as SETTINGS_PAGES, SettingsView, showCodes, type Me } from './settings';
+import { applyMe, chooseTheme, loadMe, PAGES as SETTINGS_PAGES, showCodes, type Me } from './account';
+import { chunks, loadScreen, prefetchChunks } from './chunks';
 import { Shell } from './shell';
 import { usePrompts } from './prompts';
 import { evaStatus, type EvaStatus } from '../eva/client';
-import { EvaPage } from '../eva/chat';
 import { instanceKey, LocalUnsaved } from './unsaved';
-import { TasksPage } from '../eva/tasks';
 import { safeSignInNext, takeOidcNext } from './signin-return';
 
 export interface AppOptions {
@@ -279,6 +276,7 @@ export function App(options: AppOptions): Node {
 /** The page for the current route. A page is built again only when its path changes, not its query. */
 function Routes(ctx: AppContext): Node {
   const { router } = ctx;
+  prefetchChunks();
   // The Explorer is the root path with ?explorer=<view>: it is its own page, and changing its view keeps it.
   const path = derive(() => { const route = router.route.get(); return route ? `${route.name}:${JSON.stringify(route.params)}${isExplorer(route) ? ':explorer' : ''}` : 'none'; });
   return match(path, {}, () => {
@@ -303,8 +301,8 @@ function page(ctx: AppContext): Child {
       return html`<div class="page"></div>`;
     }
     case 'login': return html`<div class="page"></div>`;
-    case 'docs': return docsOn(ctx.session) ? DocsPage(ctx) : unavailable(ctx);
-    case 'topic': return docsOn(ctx.session) ? DocsPage(ctx, route.params.topic) : unavailable(ctx);
+    case 'docs': return docsOn(ctx.session) ? loadScreen(chunks.docs, ({ DocsPage }) => DocsPage(ctx)) : unavailable(ctx);
+    case 'topic': return docsOn(ctx.session) ? loadScreen(chunks.docs, ({ DocsPage }) => DocsPage(ctx, route.params.topic)) : unavailable(ctx);
     case 'list': return known(route.params.model) ? ListPage(ctx, route.params.model) : unavailable(ctx);
     case 'record': case 'view': return known(route.params.model) ? RecordPage(ctx, route.params.model, route.params.id) : unavailable(ctx);
     case 'create': {
@@ -317,18 +315,18 @@ function page(ctx: AppContext): Child {
       if (!me || !(me.pages.includes(target) || me.apps.some(app => `app/${app.id}` === target))) return unavailable(ctx);
       ctx.crumbs.set([{ label: 'Settings', href: settingsHref(ctx.router, me.last_page || 'profile') }, { label: route.name === 'settings' ? SETTINGS_PAGES[target][0] : `${me.apps.find(app => `app/${app.id}` === target)!.title} settings` }]);
       const models = rootModels(ctx.schema);
-      return html`<div class="page wide">${ctx.crumbBar?.()}${SettingsView({ api: ctx.api, me: ctx.me as any, photo: ctx.photo, href: page => settingsHref(ctx.router, page), go: page => void goSettings(ctx.router, page),
+      return loadScreen(chunks.settings, ({ SettingsView }) => html`<div class="page wide">${ctx.crumbBar?.()}${SettingsView({ api: ctx.api, me: ctx.me as any, photo: ctx.photo, href: page => settingsHref(ctx.router, page), go: page => void goSettings(ctx.router, page),
         starts: [...(docsOn(ctx.session) ? [['docs', 'Docs'] as [string, string]] : []), ...models.map(model => [model.name, model.plural] as [string, string])],
-        changed: () => { const next = ctx.me.peek(); if (next) ctx.prefs.density.set(next.prefs.density); } }, target)}</div>`;
+        changed: () => { const next = ctx.me.peek(); if (next) ctx.prefs.density.set(next.prefs.density); } }, target)}</div>`);
     }
-    case 'eva': return ctx.eva.peek() ? EvaPage(ctx, ctx.eva) : unavailable(ctx);
-    case 'evaTasks': return ctx.eva.peek()?.tasks ? TasksPage(ctx, ctx.eva) : unavailable(ctx);
+    case 'eva': return ctx.eva.peek() ? loadScreen(chunks.eva, ({ EvaPage }) => EvaPage(ctx, ctx.eva)) : unavailable(ctx);
+    case 'evaTasks': return ctx.eva.peek()?.tasks ? loadScreen(chunks.evaTasks, ({ TasksPage }) => TasksPage(ctx, ctx.eva)) : unavailable(ctx);
     case 'evaChat': {
       const id = Number(route.params.conversation);
-      return ctx.eva.peek() && Number.isSafeInteger(id) && id > 0 ? EvaPage(ctx, ctx.eva, id) : unavailable(ctx);
+      return ctx.eva.peek() && Number.isSafeInteger(id) && id > 0 ? loadScreen(chunks.eva, ({ EvaPage }) => EvaPage(ctx, ctx.eva, id)) : unavailable(ctx);
     }
-    case 'reports': return reportsOf(ctx).length ? ReportsPage(ctx) : unavailable(ctx);
-    case 'report': return reportsOf(ctx).some(report => report.name === route.params.report) ? ReportPage(ctx, route.params.report) : unavailable(ctx);
+    case 'reports': return reportsOf(ctx).length ? loadScreen(chunks.reports, ({ ReportsPage }) => ReportsPage(ctx)) : unavailable(ctx);
+    case 'report': return reportsOf(ctx).some(report => report.name === route.params.report) ? loadScreen(chunks.reports, ({ ReportPage }) => ReportPage(ctx, route.params.report)) : unavailable(ctx);
     default: return unavailable(ctx);
   }
 }

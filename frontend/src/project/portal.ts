@@ -4,7 +4,9 @@
 import { ApiError, createClient } from '../evlet/api';
 import { html, mount } from '../evlet/dom';
 import { cell } from '../evlet/reactive';
-import { Button, EmptyState, StatusPill, openModal, toast, type Tint } from '../evlet/ui';
+import { Button, EmptyState, StatusPill } from '../evlet/ui/base';
+import type { Tint } from '../evlet/ui/core';
+import { openModal, toast } from '../evlet/ui/layers';
 
 export interface Instance { name: string; id: string | null; host: string | null; version: string | null; apps: Record<string, string>; status: string; health: boolean; port: number | null; restarts: number; error: string | null }
 export interface Status { id: string; created: string; mode: string; endpoint: string; mcp: string; two_step: boolean; instances: Instance[]; running: { operation: number; kind: string } | null; caddy?: Caddy | null; tools?: Record<string, 'operate' | 'develop'> }

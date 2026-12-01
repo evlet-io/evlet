@@ -252,3 +252,11 @@ export function badgeText(badge: NavBadge | undefined): string | null {
   if (!badge || (!badge.more && badge.count <= 0)) return null;
   return badge.more || badge.count > 99 ? '99+' : String(badge.count);
 }
+
+// `customize_workspaces` in /api/_settings/me is the routes' own check.
+const access = new WeakMap<AppContext, Cell<boolean>>();
+export function customizeAccess(ctx: AppContext): Cell<boolean> {
+  let found = access.get(ctx);
+  if (!found) access.set(ctx, found = cell(ctx.me.peek()?.customize_workspaces === true, { name: 'workspaces.customize' }));
+  return found;
+}

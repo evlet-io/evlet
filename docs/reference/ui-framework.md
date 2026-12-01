@@ -274,8 +274,8 @@ not part of the build.
 | `app.ts` | Session, sign in and first-run setup, the shell and the route table |
 | `shell.ts` | Top bar across the window (the Evlet brand, a pipe, the Workspace switcher; on the right search, history, notifications), the breadcrumb line pages place above their title (`ctx.crumbBar()`), sidebar under it (the workspace's sections and shortcuts, Library in development, the account and the theme button), keyboard |
 | `nav-icons.ts` | The navigation icons ([Navigation icons](../guides/workspaces.md#navigation-icons)): one icon per shortcut kind, per shell element and per Explorer view |
-| `workspaces.ts` | `workspaceNav(schema, links, fallback)`: the sidebar's workspaces, sections and shortcuts from the schema's `workspaces` (the per-app fallback for an older server), `listQuery`, `activeShortcut(nav, path, prefer)`, `replaceWorkspaces` after a save, and the app each model and report belongs to |
-| `workspace-editor.ts` | The workspace editor ([Customizing workspaces](../guides/workspaces.md#customizing-workspaces)) over the Controls workspace routes, and `customizeAccess` for the switcher's Customize button |
+| `workspaces.ts` | `workspaceNav(schema, links, fallback)`: the sidebar's workspaces, sections and shortcuts from the schema's `workspaces` (the per-app fallback for an older server), `listQuery`, `activeShortcut(nav, path, prefer)`, `replaceWorkspaces` after a save, `customizeAccess` for the switcher's Customize button, and the app each model and report belongs to |
+| `workspace-editor.ts` | The workspace editor ([Customizing workspaces](../guides/workspaces.md#customizing-workspaces)) over the Controls workspace routes |
 | `explorer.ts` | The Explorer ([Explorer](ui-shell.md#explorer)): Reports, Ledger reports (when there are any), Data and Dashboards at `/?explorer=<view>`, and `openExplorer` on the last view used |
 | `recents.ts` | The history button on the right of the top bar, left of notifications: this session's recent records, newest first, with the model and when each was opened |
 | `docs.ts` | The Docs landing page after sign-in |
@@ -285,7 +285,10 @@ not part of the build.
 | `report-page.ts` | Reports ([Reports](../guides/reports.md)): the index, one report's filters, rows, totals, chart, Export and Print |
 | `palette.ts` | Command palette (Cmd or Ctrl K), with the Explorer button at the end of its field |
 | `client.ts` | The API client plus the routes the screens use, and the last detail per record |
-| `meta.ts` | What the screens read from the schema, with the optional keys |
+| `meta.ts` | What the screens read from the schema, with the optional keys, and the reports a role may run |
+| `account.ts` | The signed-in person's settings every page needs: loading and applying them, the theme choice, the account menu's password dialog and the two-step steps sign-in shares |
+| `settings.ts` | Settings: the personal pages, each app's settings and the settings search |
+| `chunks.ts` | The screens the first page does not need, loaded as their own chunks on first use: Docs, Eva, Reports, Settings and the workspace editor. The desk fetches them while the browser is idle after sign-in, so they open at once and the service worker keeps them for offline use; until a chunk arrives its page shows a loading line |
 | `prefs.ts` | Per-user preferences |
 | `config.ts` | Reads the runtime config block the server puts in every page |
 
