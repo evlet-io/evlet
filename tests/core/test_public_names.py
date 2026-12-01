@@ -81,8 +81,11 @@ def test_dev_app_checks_its_name_and_takes_an_explicit_database(tmp_path):
 
 
 @pytest.mark.slow
-def test_a_bare_import_sets_up_every_build_step_and_loads_no_optional_integration():
-    script = textwrap.dedent('''
+@pytest.mark.parametrize('first_import', ['import evlet', 'import evlet.models'])
+def test_a_bare_import_sets_up_every_build_step_and_loads_no_optional_integration(first_import):
+    # Importing a submodule runs evlet/__init__.py first, so the steps are set whichever import comes first.
+    script = first_import + textwrap.dedent('''
+        import dataclasses
         import sys
         import warnings
         warnings.simplefilter('error')
@@ -90,10 +93,10 @@ def test_a_bare_import_sets_up_every_build_step_and_loads_no_optional_integratio
         from evlet import models
         optional = {'evlet.eva', 'evlet.tenancy', 'evlet.printing', 'evlet.mcp'}
         assert not optional & set(sys.modules), optional & set(sys.modules)
-        assert set(models.BUILD_STEPS) == set(models.BUILD_ORDER), set(models.BUILD_ORDER) - set(models.BUILD_STEPS)
         seen = []
-        for name, function in list(models.BUILD_STEPS.items()):
-            models.BUILD_STEPS[name] = lambda *args, name=name, function=function: (seen.append(name), function(*args))[1]
+        wrap = lambda name, function: lambda *args: (seen.append(name), function(*args))[1]
+        models.STEPS = dataclasses.replace(models.STEPS, **{field.name: wrap(field.name, getattr(models.STEPS, field.name))
+                                                            for field in dataclasses.fields(models.STEPS)})
 
         class Entry(evlet.Model):
             class Meta:
@@ -109,7 +112,7 @@ def test_a_bare_import_sets_up_every_build_step_and_loads_no_optional_integratio
 
         evlet.Registry(Entry, Note).schema()
         # kept_plan and posted_reads need a calculation plan or a release step.
-        missing = set(models.BUILD_ORDER) - set(seen) - {'kept_plan', 'posted_reads'}
+        missing = {field.name for field in dataclasses.fields(models.STEPS)} - set(seen) - {'kept_plan', 'posted_reads'}
         assert not missing, missing
         from evlet import AI, PrintDesign, TenantApplication, LambdaHTTP, Mail, AppDefinition
         print('ok')

@@ -9,7 +9,7 @@ import re
 
 from . import qb
 from .auth import AccessError, User, has_role
-from .database import ConflictError, ROW_LIMIT, conflict
+from .database import ConflictError, ROW_LIMIT, conflict, page_total
 from .declarations import Ref, ref_path
 from .fields import CurrentUser, MISSING, Link
 from .identity import RecordId
@@ -462,7 +462,9 @@ class Context:
         source = qb.table(business.registry.name_for(model), 'record')
         page = qb.select(source).where(where).order_by(*query.ordering(order_by)).limit(limit).offset(offset)
         rows = tx.connection.run(page).all()
-        total = tx.connection.run(qb.select(source, qb.count()).where(where)).value()
+        total = page_total(limit, offset, len(rows))  # a short page already tells the exact total
+        if total is None:
+            total = tx.connection.run(qb.select(source, qb.count()).where(where)).value()
         return {'rows': [Record(self, model, row) for row in business.policy.serialize_many(tx, self.user, [model._from_row(row) for row in rows])],
                 'total': total, 'limit': limit, 'offset': offset}
 

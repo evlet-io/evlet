@@ -9,7 +9,7 @@ from types import MappingProxyType
 
 from .auth import AccessError, has_role, is_administrator
 from .fields import MISSING, Link, Reference
-from .models import ValidationError, build_step
+from .models import ValidationError
 from .permissions import CALLER
 
 
@@ -24,7 +24,6 @@ class Guard:
     whole: bool
 
 
-@build_step('guards')
 def compile_guards(registry, models, plans, child_models):
     """Guards of root documents: ({model: {rule key or action name: Guard}}, {model: plan}, {model: root plan}).
 
@@ -84,7 +83,6 @@ def root_plan(plan):
     return result
 
 
-@build_step('kept_plan')
 def kept_plan(plan):
     """The plan of ordinary writes on a locked record: stored results, at every depth, are saved values.
 
@@ -162,7 +160,6 @@ def stored_reads(registry, model, plan):
     return result
 
 
-@build_step('posted_reads')
 def posted_reads(registry, model, plan):
     """({(model, field)}, {(owner model, table name)}) a released record may not change.
 

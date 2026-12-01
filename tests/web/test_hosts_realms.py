@@ -315,6 +315,18 @@ def test_client_address_trusts_only_configured_proxies():
         Instance('acme', trusted_proxies=('proxy.example',))
 
 
+def test_every_server_start_leaves_forwarded_headers_to_trusted_proxies():
+    """uvicorn trusts X-Forwarded-For from 127.0.0.1 by default; Evlet turns that off, so only trusted_proxies decides."""
+    import ast
+    from pathlib import Path
+    import evlet.cli
+    calls = [node for path in Path(evlet.cli.__file__).parent.rglob('*.py') for node in ast.walk(ast.parse(path.read_text()))
+             if isinstance(node, ast.Call) and getattr(node.func, 'id', None) == 'run_server']
+    assert len(calls) >= 4
+    for call in calls:
+        assert any(item.arg == 'proxy_headers' and getattr(item.value, 'value', None) is False for item in call.keywords), ast.unparse(call)
+
+
 def test_public_limit_counts_each_endpoint_and_client_behind_a_trusted_proxy(portal):
     def count(context) -> dict:
         return {'ok': True}

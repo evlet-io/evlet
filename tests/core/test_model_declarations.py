@@ -1,5 +1,6 @@
 """Declaring models: fields and defaults, reserved and unsafe names, the State field, layouts, registries and build steps."""
 
+import dataclasses
 from decimal import Decimal
 
 import pytest
@@ -162,7 +163,7 @@ def test_the_state_shows_as_status_unless_it_has_a_label():
     assert labels(plain)['docstate'] == 'Status' and labels(named)['docstate'] == 'Stage'
 
 
-# Build steps that higher layers register
+# Build steps that higher layers own, set by evlet/__init__.py
 
 ORDER = ('ledger_declared', 'ledger_class', 'statemanager', 'activity_declared',
          'meaning', 'guards', 'kept_plan', 'sequences', 'namings', 'measures', 'cards', 'posted_reads',
@@ -172,16 +173,22 @@ ORDER = ('ledger_declared', 'ledger_class', 'statemanager', 'activity_declared',
 @pytest.fixture
 def calls(monkeypatch):
     seen = []
-    for name, function in list(models.BUILD_STEPS.items()):
-        def recorded(*args, name=name, function=function, **kwargs):
+
+    def recorded(name, function):
+        def call(*args, **kwargs):
             seen.append(name)
             return function(*args, **kwargs)
-        monkeypatch.setitem(models.BUILD_STEPS, name, recorded)
+        return call
+    wrapped = {name: recorded(name, getattr(models.STEPS, name)) for name in ORDER}
+    monkeypatch.setattr(models, 'STEPS', dataclasses.replace(models.STEPS, **wrapped))
     return seen
 
 
-def test_the_build_order_is_fixed_and_every_step_is_registered():
-    assert models.BUILD_ORDER == ORDER and set(models.BUILD_STEPS) == set(ORDER)
+def test_the_build_order_is_fixed_and_every_step_is_set():
+    assert tuple(field.name for field in dataclasses.fields(models.BuildSteps)) == ORDER
+    assert all(callable(getattr(models.STEPS, name)) for name in ORDER)
+    with pytest.raises(TypeError):
+        models.BuildSteps(**{name: print for name in ORDER[:-1]})  # every step is named
 
 
 def test_class_steps_run_in_order(calls):
@@ -226,14 +233,6 @@ def test_registry_steps_run_in_order(calls):
     first = list(dict.fromkeys(calls))
     assert [name for name in first if name in ORDER[4:]] == list(ORDER[4:])
     assert built.posted_reads and built.kept_plans and built.activities is not None
-
-
-def test_an_unregistered_step_says_what_to_do(monkeypatch):
-    monkeypatch.delitem(models.BUILD_STEPS, 'meaning')
-    with pytest.raises(RuntimeError, match='meaning is not registered: import evlet'):
-        Registry(Posting)
-    with pytest.raises(ValueError, match='Unknown model build step'):
-        models.build_step('unknown')
 
 
 def test_meta_duplicate_must_be_a_boolean():

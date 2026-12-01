@@ -344,7 +344,8 @@ def prepare(root, packages):
     return pinned, manifest
 
 
-# Build copy folder -> app folder, for every generation this process prepared. Used to show app paths in tracebacks.
+# Build copy folder -> app folder, for every generation this process prepared. evlet dev and evlet serve use it
+# to show app paths in tracebacks (evlet.cli.serve.show_source_paths).
 SOURCES = {}
 
 

@@ -9,7 +9,6 @@ from types import MappingProxyType
 
 from .auth import AccessError, allow, has_role, record_in
 from .fields import MISSING
-from .models import build_step
 # The declarations live in core, where models and sequences import them.
 from .declarations import KEY, REMARK_LENGTH, Level, Remark, Rule, State, Step, _key, check_rules  # noqa: F401
 
@@ -55,7 +54,6 @@ state.exit = lambda *states: _hook('exit', states)
 state.exit.__doc__ = '@state.exit("issued", ...): runs when the document leaves one of the states.'
 
 
-@build_step('statemanager')
 def configure(model):
     """Collect a model's hooks in class order, a subclass's method replacing its base's by name."""
     hooks = []
@@ -967,8 +965,7 @@ def route(business, scope, body, user, model, parts):
     from .models import ValidationError, checked_body
     record_id = record_in(parts)
     if parts[4] == 'restore':
-        if len(parts) != 5 or scope['method'] != 'POST':
-            raise AccessError(405, 'Method not allowed')
+        allow(scope['method'] if len(parts) == 5 else None, 'POST')  # a longer path is a 405 too
         checked_body(body, {'remark', 'version'}, 'Send only a version and a remark')
         with business.context(user) as context:
             record = business.policy.record(context._tx, user, model, record_id, 'update')

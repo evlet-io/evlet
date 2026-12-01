@@ -4,7 +4,7 @@ import pytest
 
 from evlet import Child, Decimal, Integer, Link, Model, Rule, State, Table, Text, ValidationError, action, release
 from evlet.identity import RecordId
-from support_states import ADMIN, etag, move, patch, record_id, signed, template
+from support_states import ADMIN, etag, move, patch, record_id, signed, start, template
 
 Step, Move = State.Step, State.Move
 CALLS = []
@@ -363,3 +363,16 @@ def test_a_request_cannot_append_to_a_released_record(app, sent):
     status, body, _ = patch(signed(app), f'/api/transfer/{sent}', {'children': {'arrivals': {'create': [{'qty': '3'}]}}})
     assert status == 422 and 'arrivals' in body['fields'], body
     assert arrivals(app, sent)[0] == [('1.00', '')]
+
+
+def test_restore_and_unsaved_routes_keep_their_404_and_405(tmp_path):
+    c = signed(start(tmp_path / 'routes.sqlite3', Contract, Delivery))
+    status, body, _ = c('POST', '/api/contract', {'code': 'C-9'})
+    assert status == 201, body
+    url = f"/api/contract/{body['id']}"
+    move(c, url, 'sign')
+    for method, path in (('GET', url + '/restore'), ('POST', url + '/restore/extra')):
+        status, body, _ = c(method, path, {} if method == 'POST' else None)
+        assert (status, body.get('error')) == (405, 'Method not allowed'), (method, path, body)
+    assert c('GET', '/api/contract/0/versions')[0] == 404
+    assert c('GET', '/api/_unsaved/contract/not-an-id')[:2] == (404, {'error': 'Route not found'})
