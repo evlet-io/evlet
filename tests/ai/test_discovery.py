@@ -4,7 +4,8 @@ from copy import deepcopy
 import json
 
 import pytest
-from jsonschema import Draft202012Validator as Validator
+
+Validator = pytest.importorskip('jsonschema').Draft202012Validator  # in the mcp extra
 
 from evlet import Child, Database, Integer, Link, Model, Policy, Registry, Rule, State, Table, Text, User, action, identity
 from evlet.calc import F
