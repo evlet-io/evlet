@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import secrets
+import tempfile
 import urllib.error
 import urllib.request
 
@@ -24,12 +25,15 @@ class ChannelError(Exception):
 
 def _write(path, text):
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    temporary = path.with_name(path.name + '.tmp')
-    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, 'O_NOFOLLOW', 0), 0o600)
-    with os.fdopen(descriptor, 'w', encoding='ascii') as file:
-        file.write(text)
-    os.chmod(temporary, 0o600)
-    os.replace(temporary, path)
+    # A fresh 0600 file per write: two threads writing at once never share it, and nothing is ever looser than 0600.
+    descriptor, temporary = tempfile.mkstemp(dir=path.parent, prefix=path.name + '.', suffix='.tmp')
+    try:
+        with os.fdopen(descriptor, 'w', encoding='ascii') as file:
+            file.write(text)
+        os.replace(temporary, path)
+    except BaseException:
+        Path(temporary).unlink(missing_ok=True)
+        raise
 
 
 def token(root, name):

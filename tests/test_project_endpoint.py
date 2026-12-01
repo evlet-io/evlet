@@ -397,3 +397,16 @@ def test_mcp_clients_reach_the_operate_tools_as_the_owner(project):
     runtime.wait()
     found = oplog.operation(project, started['operation'])
     assert found['origin'] == 'mcp' and found['result'] == 'ok' and found['kind'] == 'backup_create'
+
+
+def test_a_child_that_cannot_start_is_tried_again_and_the_watcher_lives_on(project):
+    from evlet.cli.channel import token
+    from evlet.cli.supervisor import Supervisor
+    supervisor = Supervisor(project, {'acme': free_port()}, development=False, python=str(project / 'missing-python'),
+                            backoff=(0,))
+    acme = supervisor.child('acme')
+    acme.wanted, acme.next_start = True, 0.0
+    supervisor._check(acme)  # the watcher's step: the spawn fails (no such program) and must not raise
+    assert acme.state == 'restarting' and acme.next_start is not None and 'could not start' in acme.lines[-1]
+    assert not [path for path in (project / '.evlet/control').iterdir() if path.name.endswith('.tmp')]
+    assert token(project, 'acme') == token(project, 'acme')  # the token written before the spawn is kept
