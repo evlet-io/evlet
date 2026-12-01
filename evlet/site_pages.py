@@ -227,6 +227,11 @@ def render(business, read, collections, *, max_file_bytes):
                 if missing is not None:
                     skipped.append({'id': record.get('id'), 'reason': f'{missing} is empty or not a file name'})
                     continue
+                try:  # the values can make a segment or the path too long, or land in _site/
+                    _target(path, 'The page')
+                except ValueError as exc:
+                    skipped.append({'id': record.get('id'), 'reason': str(exc)})
+                    continue
                 if path in taken:
                     skipped.append({'id': record.get('id'), 'reason': f'{path} is written by another record'})
                     continue

@@ -233,6 +233,25 @@ def test_a_generated_page_cannot_replace_a_draft_file(app):
         sites.publish(app.business, 'blog', actor='admin')
 
 
+
+def test_a_page_path_made_from_record_values_is_checked_whole(app):
+    """A long slug can make a segment too long, and _site makes a page inside _site/: both are skipped, so the
+    release stays readable and later renders keep working."""
+    base = {**COLLECTIONS['collections'][0], 'index': None, 'json': None}
+    collections = {'collections': [{**base, 'name': 'folders', 'page': '{slug}/index.html'},
+                                   {**base, 'name': 'pages', 'page': 'p/{slug}.html'}]}
+    [long, sources, _] = posts(app, ('Long', 'x' * 125, True), ('Sources', '_site', True), ('Fine', 'fine', True))
+    site(app, {**SOURCES, '_site/collections.json': json.dumps(collections)})
+    release = sites.publish(app.business, 'blog', actor='admin')
+    folders, pages = release['collections']
+    assert [item['id'] for item in folders['skipped']] == [sources] and [item['id'] for item in pages['skipped']] == [long]
+    assert get(app, '/fine/')[0] == 200 and get(app, '/p/fine.html')[0] == 200 and get(app, '/p/_site.html')[0] == 200
+    with app.business.context(admin(app)) as context:
+        context.update(Post, long, slug='long')
+    run_jobs(app)
+    assert get(app, '/p/long.html')[0] == 200
+
+
 # ---------- the render job ----------
 
 def test_a_record_change_renders_the_site_again_after_a_short_wait(tmp_path):
