@@ -100,8 +100,8 @@ path, a wildcard or another scheme stops the server from starting. The variable 
 startup; the rendered tenant Caddyfile uses the value of the process that renders it.
 
 `evlet.controls` serves Controls ([controls.md](controls.md)), and `evlet.settings` serves
-Settings ([settings.md](settings.md)) and redirects `/settings/accounts` to `/controls/users`. Flat-layout apps cannot
-register frontends yet.
+Settings ([settings.md](settings.md)) and redirects `/settings/accounts` to `/controls/users`. A flat-layout app
+declares its `Frontend` and `ApiScope` objects in `frontends.py` ([app-layout.md](app-layout.md)).
 
 ## Sub-hosts, realms and API scopes
 

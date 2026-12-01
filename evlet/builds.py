@@ -15,7 +15,9 @@ from .models import Child, Model, Registry
 from .permissions import Policy, Rule
 
 VERSION = 1
-AREAS = ('models', 'reports', 'services', 'migrations', 'workspaces')
+# roles.py, frontends.py, connectors.py and prints.py hold what an AppDefinition passes as roles=, frontends= and
+# api_scopes=, connectors= and prints=, so a flat app reaches the same registrations without a hooks file.
+AREAS = ('models', 'reports', 'services', 'migrations', 'workspaces', 'roles', 'frontends', 'connectors', 'prints')
 
 
 def compiler_fingerprint():
@@ -68,10 +70,35 @@ def discover(package, modules=None):
     from .workspaces import Workspace
     from .declarations import Extend
     unfinished_migrations(package)
+    from .connectors import Connector
+    from .printing import PrintDesign
+    from .routing import ApiScope, Frontend
     models, migrations, seen, reports, endpoints, tasks, schedules, workspaces, extensions = [], [], set(), [], [], [], [], [], []
+    roles, frontends, api_scopes, connectors, prints = {}, [], [], [], []
     collected_ids = set()
     for name in modules if modules is not None else module_names(package):
         module = import_module(name)
+        area = name.removeprefix(package.name + '.').split('.')[0] if name != package.name else ''
+        if area == 'roles':
+            # roles = {'pm': 'editor', 'client': 'portal'}: new role ids and their bases (docs/app-layout.md).
+            declared_roles = getattr(module, 'roles', {})
+            if not isinstance(declared_roles, dict):
+                raise ValueError(f'{name}.roles must map new role ids to their base: editor, viewer or portal')
+            roles.update(declared_roles)
+        if area in ('frontends', 'connectors', 'prints'):
+            foreign = imported_names(package, module)
+            for key, value in vars(module).items():
+                if key in foreign:
+                    continue
+                if area == 'frontends' and isinstance(value, Frontend) and all(value is not other for other in frontends):
+                    frontends.append(value)
+                elif area == 'frontends' and isinstance(value, ApiScope) and all(value is not other for other in api_scopes):
+                    api_scopes.append(value)
+                elif area == 'connectors' and isinstance(value, Connector) and all(value is not other for other in connectors):
+                    connectors.append(value)
+                elif (area == 'prints' and isinstance(value, type) and issubclass(value, PrintDesign) and value is not PrintDesign
+                      and value.__module__ == name and value not in prints):
+                    prints.append(value)
         if name == package.name + '.workspaces' or name.startswith(package.name + '.workspaces.'):
             # Workspaces keep the order they are defined in, which is the order the switcher lists them.
             # One imported from another app belongs to that app, as models and reports do, so it is not collected here.
@@ -109,16 +136,21 @@ def discover(package, modules=None):
             raise ValueError(f'Schedule {schedule.name} in app {package.name} runs task {schedule.task!r}, '
                              f'which is not a Task declared in {package.name}/services')
     rules = {}
+    # A model may name the framework roles, the portal role and the roles this app declares in roles.py.
+    known = {'admin', 'editor', 'viewer', 'portal', 'public', *roles}
     for model in models:
         declarations = getattr(model, 'permissions', {})
         if not isinstance(declarations, dict):
             raise ValueError(f'{model.__resource_id__}.permissions must map roles to Rule objects')
         for role in ('admin', 'editor', 'viewer'):
             rules[role, model] = declarations.get(role, Rule(()))
-        if set(declarations) - {'admin', 'editor', 'viewer'}:
-            raise ValueError(f'Unknown permission role in {model.__resource_id__}')
+        for role in declarations.keys() - {'admin', 'editor', 'viewer'}:
+            if role not in known:
+                raise ValueError(f'Unknown permission role {role!r} in {model.__resource_id__}: declare it in {package.name}/roles.py')
+            rules[role, model] = declarations[role]
     return AppDefinition(models=models, reports=reports, apis=endpoints, tasks=tasks, schedules=schedules, extensions=extensions,
-                         permissions=rules, migrations=sorted(migrations, key=lambda migration: migration.name), workspaces=workspaces)
+                         permissions=rules, migrations=sorted(migrations, key=lambda migration: migration.name), workspaces=workspaces,
+                         roles=roles, frontends=frontends, api_scopes=api_scopes, connectors=connectors, prints=prints)
 
 
 def qualified(package, kind, value):
@@ -238,10 +270,13 @@ def describe(packages):
     definitions = load_definitions(packages, modules=modules)
     registry = Registry(*(model for _, definition in definitions for model in definition.models),
                         extensions=tuple(extension for _, definition in definitions for extension in definition.extensions))
-    policy = Policy(registry, rules={key: value for _, definition in definitions for key, value in definition.permissions.items()})
+    roles = {role: role for role in ('admin', 'editor', 'viewer', 'portal')}
+    for _, definition in definitions:
+        roles.update(definition.roles)
+    policy = Policy(registry, rules={key: value for _, definition in definitions for key, value in definition.permissions.items()}, roles=roles)
     from .forms import Forms, metadata as form_metadata
     from types import SimpleNamespace
-    forms = Forms(SimpleNamespace(registry=registry, actions={(model, name): value for model in registry.models.values() for name, value in vars(model).items() if hasattr(value, '__action__')}),
+    forms = Forms(SimpleNamespace(registry=registry, policy=policy, actions={(model, name): value for model in registry.models.values() for name, value in vars(model).items() if hasattr(value, '__action__')}),
                   [report for _, definition in definitions for report in definition.reports])
     from .documents import argument_schema
     for model in registry.models.values():
