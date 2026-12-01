@@ -113,7 +113,32 @@ def test_production_always_asks_for_the_locked_tools_and_never_ask_for_the_other
     backup = owner('GET', '/api/_services/backup_list?instance=acme')[1]['backups'][0]['name']
     asked = tool(app, token, 'call_service', {'service': 'backup_restore', 'arguments': {'instance': 'acme', 'backup': backup, 'confirm': True}})
     assert asked['isError'] and 'is lost' in pending(owner)[0]['summary']['warning']
-    assert ALWAYS_ASK == {'app_install', 'app_update', 'evlet_upgrade', 'backup_restore', 'instance_delete'}
+    assert ALWAYS_ASK == {'app_install', 'app_update_plan', 'app_update', 'evlet_upgrade_plan', 'evlet_upgrade',
+                          'backup_restore', 'instance_delete'}
+
+
+def test_the_plans_run_new_code_so_they_ask_and_are_not_get(project):
+    """app_update_plan checks out and builds an app at any ref, evlet_upgrade_plan stages packages: not reads."""
+    runtime = endpoint_app(project)
+    app = runtime.app
+    _, tokens, owner = connect(app, role='admin')
+    token = tokens['access_token']
+    methods = {item.name: item.method for item in app.business.apis}
+    assert methods['app_update_plan'] == methods['evlet_upgrade_plan'] == 'POST'
+    set_mode(project, 'production')
+    asked = tool(app, token, 'call_service', {'service': 'app_update_plan', 'arguments': {'instance': 'acme', 'app': 'notes', 'ref': 'branch'}})
+    assert asked['isError'] and pending(owner)[0]['summary']['service'] == 'app_update_plan'
+    assert all(row['kind'] != 'app_update_plan' for row in oplog.operations(project, limit=5))  # nothing ran
+
+
+def test_a_missing_project_json_does_not_unlock_the_develop_tools(project):
+    runtime = endpoint_app(project)
+    app = runtime.app
+    _, tokens, owner = connect(app, role='admin')
+    (project / 'project.json').unlink()
+    assert not DEVELOP & services(app, tokens['access_token'])
+    status, data, _ = owner('POST', '/api/_services/file_write', {'path': 'apps/notes/x.py', 'text': ''})
+    assert status == 403 and not (project / 'apps/notes/x.py').exists()
 
 
 @pytest.mark.parametrize('path', [
