@@ -260,9 +260,14 @@ def guard_expression(value, name):
 
 
 def check_roles(roles):
-    from .auth import PORTAL, ROLES
-    if isinstance(roles, str) or not isinstance(roles, (list, tuple)) or not roles or set(roles) - {*ROLES, PORTAL}:
-        raise ValueError('roles must name at least one of: ' + ', '.join((*ROLES, PORTAL)))
+    """Framework roles, the portal role or role ids an app declares (roles.py or AppDefinition(roles=...)).
+
+    A role no app declares never matches anyone; the framework roles are only checked by spelling here, since
+    app roles are known once the application is built."""
+    from .auth import ROLE_ID
+    if isinstance(roles, str) or not isinstance(roles, (list, tuple)) or not roles or any(
+            not isinstance(role, str) or not ROLE_ID.fullmatch(role) for role in roles):
+        raise ValueError('roles must name at least one role: admin, editor, viewer, portal or a role an app declares')
     return tuple(roles)
 
 

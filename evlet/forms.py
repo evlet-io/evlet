@@ -238,7 +238,9 @@ class Forms:
             if not isinstance(report, type) or not issubclass(report, Report): raise ValueError('Register Report classes')
             name = getattr(report, '__resource_id__', report.__name__)
             if name in self.reports: raise ValueError('Duplicate report identity: ' + name)
-            if type(report.autorun) is not bool or set(report.roles) - {'admin', 'editor', 'viewer'}:
+            # Framework desk roles, and the desk roles apps declare (roles.py or AppDefinition(roles=...)).
+            known = {role for role, base in getattr(getattr(business, 'policy', None), 'roles', {}).items() if base != 'portal'} | {'admin', 'editor', 'viewer'}
+            if type(report.autorun) is not bool or set(report.roles) - known:
                 raise ValueError('Reports require explicit roles and a boolean autorun')
             if not report.columns or any(not isinstance(column, Column) for column in report.columns):
                 raise ValueError('Reports require typed columns')

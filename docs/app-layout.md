@@ -82,6 +82,10 @@ When the app is built, Evlet imports every module under `models/`, `reports/`,
 | `@api` and `@cron` functions, `Task` and `Schedule` objects | `services/` | Authenticated endpoints and scheduled work ([jobs-realtime.md](jobs-realtime.md#background-work-in-a-flat-app)) |
 | A module with `migration = Migration(...)` | `migrations/` | One step of the app's migration history |
 | `Workspace` objects | `workspaces.py` | Sidebar workspaces ([ui.md](ui.md#workspaces)) |
+| `roles = {'pm': 'editor', 'client': 'portal'}` | `roles.py` | New roles with their base, which models may name in `permissions` ([controls.md](controls.md#roles)) |
+| `Frontend` and `ApiScope` objects | `frontends.py` | Browser entry points and the API a sub-host may call ([routing.md](routing.md)); a static frontend's `dist` is a folder in the app |
+| `Connector` objects | `connectors.py` | Connections set up in Controls → Connectors ([controls.md](controls.md#connectors-and-secrets)) |
+| `PrintDesign` classes | `prints.py` | Print designs ([printing.md](printing.md)) |
 
 A model's table name is its lowercased class name, and its app-qualified id is
 `notes.NotesItem`. To rename a class without changing either, set `storage_name = 'notesitem'`
@@ -90,7 +94,9 @@ invalid cron expression stop the build with a message.
 
 ## Permissions live on the model
 
-A flat app's models deny every role they do not name. The starter declares its rules on the
+A flat app's models deny every role they do not name. Besides `admin`, `editor` and `viewer`, a model may
+name `portal` and any role the app declares in `roles.py`; a custom role a model leaves out gets its base
+role's rule. The starter declares its rules on the
 class:
 
 ```python

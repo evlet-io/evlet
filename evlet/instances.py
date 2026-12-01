@@ -98,6 +98,8 @@ class AppDefinition:
     preferences: type | None = None
     connectors: tuple = ()
     workspaces: tuple = ()
+    # PrintDesign classes the app ships (a flat app declares them in prints.py).
+    prints: tuple = ()
     # Additions to other apps' models (evlet.Extend), applied in app install order.
     extensions: tuple = ()
 
@@ -105,7 +107,7 @@ class AppDefinition:
         # Python pages were removed in 0.4. Older app scaffolds still pass views=() and that keeps working.
         if tuple(self.views) or self.ui is not None:
             raise ValueError('Python pages (views and ui) were removed in Evlet 0.4: delete them from AppDefinition')
-        for name in ('models', 'views', 'children', 'attachments', 'migrations', 'tasks', 'schedules', 'reports', 'apis', 'frontends', 'api_scopes', 'connectors', 'workspaces', 'extensions'):
+        for name in ('models', 'views', 'children', 'attachments', 'migrations', 'tasks', 'schedules', 'reports', 'apis', 'frontends', 'api_scopes', 'connectors', 'workspaces', 'prints', 'extensions'):
             object.__setattr__(self, name, tuple(getattr(self, name)))
         object.__setattr__(self, 'permissions', dict(self.permissions))
         from .auth import PORTAL, RESERVED_ROLES, ROLE_ID, ROLES
@@ -402,7 +404,8 @@ def build_instance(config, path, packages, *, port=8000, database_path=None, sto
     app = Application(database, auth=auth, policy=policy, events=events, jobs=jobs,
                       reports=tuple(report for _, definition in definitions for report in definition.reports),
                       apis=tuple(endpoint for _, definition in definitions for endpoint in definition.apis),
-                      storage=storage, name=config.name.replace('_', ' ').title(), routes=routes, ai=config.ai, **options)
+                      storage=storage, name=config.name.replace('_', ' ').title(), routes=routes, ai=config.ai,
+                      prints=tuple(design for _, definition in definitions for design in definition.prints), **options)
     app.managed_framework = True
     app.business.timezone = config.timezone
     # One key for connector secrets, two-step secrets and backup codes (evlet.secrets).
