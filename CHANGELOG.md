@@ -6,6 +6,25 @@ first ([API stability](docs/reference/api-stability.md)). The notes below say wh
 
 ## Unreleased
 
+### Sign-in limits
+
+- **A username is locked, not a pair.** `Security.lockout` wrong passwords (5 by default, 3 to 50 as before) for one
+  username within 15 minutes, from any address, lock that username for 15 minutes from the last failure. Other
+  people, the instance and the project are not affected. The right password is refused until the lock ends. This
+  replaces the limit per username and network.
+- **A network that keeps failing is blocked.** 30 failed sign-ins from one client network (an IPv4 address or an
+  IPv6 /64) within 15 minutes, across any usernames, block it from signing in for one hour. Successful sign-ins never
+  count. This replaces the limit of 100 attempts per network.
+- **The account-wide slow-down is gone**: no more one attempt every 10 seconds from new networks after 50 failures,
+  and no remembered networks. `evlet.auth` no longer has `ACCOUNT_FAILURES`, `ACCOUNT_SPACING` or `KNOWN_SECONDS`;
+  `NETWORK_FAILURES` is now 30, with new `USER_LOCK` and `NETWORK_BLOCK`.
+- **`evlet unblock <instance>`** clears every lock and block at once (every row of `evlet_login_limits`, which also
+  holds two-step code, single sign-on and assistant counters), prints how many it cleared and writes an audit entry
+  as `cli`. Every process sees it at once. Python code calls `evlet.auth.unblock_sign_ins(database, actor)`.
+- Upgrading needs nothing. Rows kept under the old keys no longer apply and expire on their own; `evlet unblock` clears them at once.
+
+### Deleting a model
+
 - **New migration operation `DeleteModel("table")`** ([Deleting a model](docs/reference/migrations.md#deleting-a-model)).
   It deletes a model in one step: its table, its `Table` row tables and their indexes, and every framework row
   keyed by its name in all four SQLite files (attachments, Activity, mentions, releases, sequence counters, custom
@@ -22,7 +41,7 @@ first ([API stability](docs/reference/api-stability.md)). The notes below say wh
   not registered.
 - Public API: `DeleteModel` is exported from `evlet`.
 
-### Upgrading
+#### Upgrading
 
 - Nothing to change. An app that kept a retired model registered (for example with `Meta.api = None`) only because
   it could not be removed can now delete the class and add `DeleteModel` (`evlet makemigration` writes it), then run

@@ -79,10 +79,11 @@ def fit_hash_queue(write_slots):
 
 HASH_QUEUE = fit_hash_queue(min(4, (os.cpu_count() or 1) + 1))
 _hash_waiting, _hash_lock = [0], Lock()
-# Sign-in failures per 15 minutes, per network and per account. Past ACCOUNT_FAILURES an account is slowed, not
-# locked: unknown networks get one attempt per ACCOUNT_SPACING seconds; networks seen within KNOWN_SECONDS are not.
-NETWORK_FAILURES, ACCOUNT_FAILURES, ACCOUNT_SPACING, KNOWN_SECONDS = 100, 50, 10, 30 * 86400
-LIMIT_WINDOW = 900
+# Failed sign-ins are counted per LIMIT_WINDOW seconds. Security.lockout failures for one username, from any
+# address, lock that username for USER_LOCK seconds; NETWORK_FAILURES failures from one client network, across any
+# usernames, block that network from signing in for NETWORK_BLOCK seconds. `evlet unblock` clears both.
+LIMIT_WINDOW, USER_LOCK = 900, 900
+NETWORK_FAILURES, NETWORK_BLOCK = 30, 3600
 # API keys: evk_<8-character prefix>_<secret>. Only the SHA-256 of the whole key is stored.
 API_KEY = re.compile(r'(evk_[a-z0-9]{8})_[A-Za-z0-9_-]{43}')
 KEY_RATE, KEY_FAILURES = 300, 20  # requests per key and failed keys per network, each per minute and process
@@ -388,6 +389,21 @@ def client_network(address):
     if ip.version == 6 and not (ip.is_loopback or ip.is_link_local or ip.is_unspecified):
         return str(ipaddress.ip_network(f'{ip}/64', strict=False))
     return str(ip)
+
+
+def unblock_sign_ins(database, actor='cli'):
+    """Clear every sign-in lock and block (evlet_login_limits): locked usernames, blocked networks and the other
+    counters kept there. Every process reads the same table, so all of them let people in again at once.
+
+    Writes an audit entry as actor and returns how many rows were cleared."""
+    from .controls import audit, ensure_schema
+    with database.transaction(store='sessions') as tx:
+        cleared = tx.connection.run(qb.delete('evlet_login_limits')).rowcount \
+            if tx.connection.table_exists('evlet_login_limits') else 0
+    with database.transaction() as tx:
+        ensure_schema(tx.connection)
+        audit(tx.connection, actor, 'Security', 'Sign-in limits', f'Cleared every sign-in lock and block ({cleared} cleared)')
+    return cleared
 
 
 # Accounts, sessions and their framework tables. Columns added in later releases follow in initialize().
@@ -927,32 +943,25 @@ class LocalAuth:
         username = body['username'].lower()
         if not re.fullmatch(r'[a-z0-9_.-]{3,64}', username):
             raise AccessError(401, 'Invalid username or password')
-        address = client_network(self.client_address(scope))
-        client, pair, account_key, known, gate = self._limit_keys(address, username)
-        refused = None
+        network, user = self._limit_keys(client_network(self.client_address(scope)), username)
         # Count the attempt before hashing, so waiting for or being refused a slot still costs an attempt.
         with self.database.transaction(store='sessions') as tx:
             tx.connection.run(qb.delete('evlet_login_limits').where(qb.le('resets', now)))
             tx.connection.run(qb.delete('evlet_sessions').where(qb.le('expires', now)))
-            for key, limit in ((pair, self.lockout), (client, NETWORK_FAILURES)):
-                if self._attempts(tx.connection, key) >= limit:
-                    raise AccessError(429, 'Too many sign-in attempts. Try again in 15 minutes.')
-            # Many failures for this account from everywhere: slow it down for networks it has not signed in from.
-            if self._attempts(tx.connection, account_key) >= ACCOUNT_FAILURES and not self._attempts(tx.connection, known):
-                if self._attempts(tx.connection, gate):
-                    refused = 'slow'
-                else:
-                    tx.connection.run(qb.insert('evlet_login_limits', client=gate, attempts=1, resets=now + ACCOUNT_SPACING)
-                                      .on_conflict('client').do_update(resets=now + ACCOUNT_SPACING))
-            for key in ((client,) if refused else (pair, client, account_key)):
+            if self._attempts(tx.connection, network) >= NETWORK_FAILURES:
+                raise AccessError(429, 'Too many failed sign-ins from this network. Try again in an hour.')
+            if self._attempts(tx.connection, user) >= self.lockout:
+                raise AccessError(429, 'Too many sign-in attempts. Try again in 15 minutes.')
+            for key in (network, user):
                 tx.connection.run(qb.insert('evlet_login_limits', client=key, attempts=1, resets=now + LIMIT_WINDOW)
                                   .on_conflict('client').do_update(attempts=qb.col('evlet_login_limits.attempts') + 1))
-            account = None if refused else tx.connection.run(
+            # The limits this attempt reaches if it fails: (key, seconds the lock or block lasts).
+            reached = [(key, seconds) for key, limit, seconds in ((user, self.lockout, USER_LOCK), (network, NETWORK_FAILURES, NETWORK_BLOCK))
+                       if self._attempts(tx.connection, key) >= limit]
+            account = tx.connection.run(
                 qb.select(qb.table('evlet_users', 'u'), qb.all_columns('u'), qb.named('r.realm', 'role_realm'))
                 .join(qb.table('evlet_roles', 'r'), qb.eq('r.id', qb.col('u.role')), left=True)
                 .where(qb.eq('u.username', username))).one()
-        if refused:
-            raise AccessError(429, 'This account has had many failed sign-ins. Wait a few seconds and try again.')
         # An account without a password (the Administrator before it is set) never signs in with one.
         usable = account is not None and account['password'].startswith('scrypt:')
         stored = account['password'] if usable else 'scrypt:' + '00' * 16 + ':' + '00' * 64
@@ -963,13 +972,18 @@ class LocalAuth:
                 except (ValueError, UnicodeError):
                     candidate = ''
         except AccessError:
-            # Busy: the network keeps the attempt, while the person and the account get theirs back.
+            # Busy: the network keeps the attempt, while the username gets its back.
             with self.database.transaction(store='sessions') as tx:
-                self._give_back(tx.connection, pair, account_key)
+                self._give_back(tx.connection, user)
             raise
         # A portal user on a desk host, or a desk user on a portal host, gets the same answer as a wrong password.
         realm = self.realm(scope)
         if not hmac.compare_digest(candidate, stored) or not usable or not account['active'] or account['role_realm'] != realm:
+            # A failure that reaches a limit starts the lock or the block from now.
+            if reached:
+                with self.database.transaction(store='sessions') as tx:
+                    for key, seconds in reached:
+                        tx.connection.run(qb.update('evlet_login_limits', resets=int(time.time()) + seconds).where(client=key))
             raise AccessError(401, 'Invalid username or password')
         with self.database.transaction(store='sessions') as tx:
             # A password/role change during hashing must not revive an old login.
@@ -979,20 +993,19 @@ class LocalAuth:
             if not current or not current['active'] or current['password'] != stored or current['role'] != account['role'] \
                     or current['role_realm'] != realm or current['session_generation'] != account['session_generation']:
                 raise AccessError(401, 'Invalid username or password')
-            # With two-step sign-in the attempts stay counted until the code is right too (settings finish).
+            # With two-step sign-in the network's attempt stays counted until the code is right too (settings
+            # finish). The password was right, so the username gets its attempt back: wrong codes have their own limit.
             challenge = self.second_step.challenge(tx, current, realm) if self.second_step is not None else None
             if challenge is not None:
+                self._give_back(tx.connection, user)
                 return challenge, []
             self.signed_in(tx.connection, scope, username)
             return self.start_session(tx, scope, current, realm)
 
     @staticmethod
     def _limit_keys(address, username):
-        """evlet_login_limits keys: the network, this account from it, the account from everywhere, whether the account
-        signed in from this network recently, and the account's slow-down gate."""
-        return tuple(hashlib.sha256(text.encode()).hexdigest() for text in (
-            'network:' + address, 'account:' + address + ':' + username, 'account:*:' + username,
-            'known:' + address + ':' + username, 'account-gate:' + username))
+        """evlet_login_limits keys: the client network, and the username from every network."""
+        return tuple(hashlib.sha256(text.encode()).hexdigest() for text in ('network:' + address, 'user:' + username))
 
     @staticmethod
     def _attempts(connection, key):
@@ -1005,13 +1018,10 @@ class LocalAuth:
                        .where(qb.in_('client', keys), qb.gt('attempts', 0)))
 
     def signed_in(self, connection, scope, username):
-        """A sign-in finished: clear its failures, give the attempts back and remember the network for the account."""
-        now = int(time.time())
-        client, pair, account_key, known, _ = self._limit_keys(client_network(self.client_address(scope)), username)
-        connection.run(qb.delete('evlet_login_limits').where(client=pair))
-        self._give_back(connection, client, account_key)
-        connection.run(qb.insert('evlet_login_limits', client=known, attempts=1, resets=now + KNOWN_SECONDS)
-                       .on_conflict('client').do_update(resets=now + KNOWN_SECONDS))
+        """A sign-in finished: clear the username's failures and give the network its attempt back."""
+        network, user = self._limit_keys(client_network(self.client_address(scope)), username)
+        connection.run(qb.delete('evlet_login_limits').where(client=user))
+        self._give_back(connection, network)
 
     def start_session(self, tx, scope, account, realm, verified=False):
         """Create a session for a checked account in an open transaction. Returns the login answer and cookie."""

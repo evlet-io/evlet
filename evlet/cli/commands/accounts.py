@@ -1,4 +1,4 @@
-"""evlet link-user, evlet controls, evlet users and evlet secrets: accounts and their keys from the server shell."""
+"""evlet link-user, evlet controls, evlet users, evlet unblock and evlet secrets: accounts and their keys from the server shell."""
 
 import argparse
 import os
@@ -120,6 +120,29 @@ def run_users(args, context):
         print(f'Two-step sign-in is reset for {args.username}. They set it up again at their next sign-in.')
 
 
+def add_unblock(commands):
+    unblock = commands.add_parser('unblock', help='Clear every sign-in lock and block (locked users, blocked networks). Audited as cli')
+    unblock.add_argument('instance', help=INSTANCE_HELP)
+
+
+def run_unblock(args, context):
+    from ..project import child
+    from ...auth import unblock_sign_ins
+    from ...database import Database
+    from ...instances import read_instance
+    from ...models import Registry
+    path = child(context.root, 'instances', args.instance)
+    read_instance(path)
+    if not (path / 'data/database.sqlite3').is_file():
+        raise ValueError('This instance has no database yet. Start it once first.')
+    database = Database(path / 'data/database.sqlite3', Registry(), must_exist=True)
+    try:
+        cleared = unblock_sign_ins(database)
+    finally:
+        database.close()
+    print(f'Cleared {cleared} sign-in limit{"" if cleared == 1 else "s"}. Locked users and blocked networks can sign in again.')
+
+
 def add_secrets(commands):
     keys = commands.add_parser('secrets', help='Manage the key that seals connector secrets, two-step secrets and backup codes')
     keys_commands = keys.add_subparsers(dest='secrets_command', required=True)
@@ -150,5 +173,6 @@ COMMANDS = {
     'link-user': (add_link_user, run_link_user),
     'controls': (add_controls, run_controls),
     'users': (add_users, run_users),
+    'unblock': (add_unblock, run_unblock),
     'secrets': (add_secrets, run_secrets),
 }

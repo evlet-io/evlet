@@ -352,10 +352,11 @@ def test_public_limit_counts_each_endpoint_and_client_behind_a_trusted_proxy(por
 
 def test_login_throttling_uses_the_forwarded_client(portal):
     app = ops_app(portal, trusted_proxies=('127.0.0.1',))
-    def attempt(address):
-        return http(app, 'POST', '/api/auth/login', {'username': 'admin', 'password': 'wrong password for this account'},
+    def attempt(address, username='admin'):
+        return http(app, 'POST', '/api/auth/login', {'username': username, 'password': 'wrong password for this account'},
                     headers={b'x-forwarded-for': address.encode()})[0]
-    assert [attempt('198.51.100.7') for _ in range(5)] == [401] * 5
+    from evlet.auth import NETWORK_FAILURES
+    assert [attempt('198.51.100.7', f'guess{n}') for n in range(NETWORK_FAILURES)] == [401] * NETWORK_FAILURES
     assert attempt('198.51.100.7') == 429
     assert attempt('198.51.100.8') == 401
 

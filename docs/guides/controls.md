@@ -164,7 +164,7 @@ message and changes nothing, so rename that account first.
   server shell, `evlet users set-email <instance> <username> <email>` sets anyone's address,
   audited as `cli`. Its password, two-step sign-in,
   sessions and personal preferences work as for anyone. Sign-in lockout applies too;
-  `evlet users set-password` and `evlet users reset-two-step` recover it.
+  `evlet unblock`, `evlet users set-password` and `evlet users reset-two-step` recover it.
 - **Unlimited control.** It passes every role check: every model, row and field whatever the
   admin rules in the app files say, every action, move, prompt, report and print design, and every
   Controls page. It does not skip data rules: validation, read-only fields, state rules, period

@@ -134,6 +134,7 @@ evlet controls grant acme mariam
 evlet users reset-two-step acme mariam
 evlet users set-password acme mariam
 evlet users set-email acme admin ops@example.com
+evlet unblock acme
 evlet secrets rotate acme
 evlet playground --port 8000
 evlet docs --port 8001
@@ -142,7 +143,7 @@ evlet docs --port 8001
 `evlet --help` lists the commands in groups: Start (`setup`, `project`, `app`, `instance`, `install`),
 Develop (`dev`, `dev-link`, `playground`, `docs`, `build`), Change (`makemigration`, `migrate`,
 `upgrade`), Operate (`serve`, `restart`, `routes`, `proxy`, `host`, `sites` ([Instance sites](../guides/sites.md)), `link-user`, `jobs`,
-`ledger`, `backup`), Recover (`restore`, `users`, `controls`, `secrets`, `ids`, `activity`) and
+`ledger`, `backup`), Recover (`restore`, `users`, `unblock`, `controls`, `secrets`, `ids`, `activity`) and
 Connector (`login`, `logout`, `describe`, `mcp`). `install`, `migrate` and `dev` build the apps
 themselves, so `evlet build` is optional: it only checks and builds ahead of time.
 
@@ -205,7 +206,7 @@ shadowed by files there; run it with `python -P -m evlet` (or set
 delegate to `.venv` already use `-P`. When the `evlet` you typed and the Evlet in the project's
 `.venv` differ, the command prints a note naming both versions before it runs with the `.venv` one.
 `evlet --version` prints this Evlet's version and, inside a project, the version in its `.venv`. The original `new` command keeps its
-existing contract. `evlet controls grant` makes a user an active admin from the server shell when nobody can open Controls; it keeps the allowed networks set in Controls and says when they still lock you out, and `--clear-allowlist` clears them too ([Access](../guides/controls.md#access)). `evlet users set-password <instance> <username>` asks twice for a new password (no echo, never printed), applies the password minimum (config.py's `Security(password_min=...)` for admins, the Controls setting for everyone else) and the normal password rules, ends the user's sessions, AI assistants and API keys, and is audited as `cli`. `evlet users set-email <instance> <username> <email>` checks the address, sets it as the user's email for notifications and is audited as `cli`; use it to give the Administrator an address or to recover one. `evlet users reset-two-step` clears a user's two-step sign-in so they set it up again ([Set-up at sign-in: trust on first use](../guides/two-step-sign-in.md#set-up-at-sign-in-trust-on-first-use)). `evlet secrets rotate` re-encrypts connector secrets, mailbox sign-ins, two-step secrets and backup codes under a new `secret.key` ([Controls](../guides/controls.md)). `login`, `logout`, `describe` and `mcp` are the connector
+existing contract. `evlet controls grant` makes a user an active admin from the server shell when nobody can open Controls; it keeps the allowed networks set in Controls and says when they still lock you out, and `--clear-allowlist` clears them too ([Access](../guides/controls.md#access)). `evlet users set-password <instance> <username>` asks twice for a new password (no echo, never printed), applies the password minimum (config.py's `Security(password_min=...)` for admins, the Controls setting for everyone else) and the normal password rules, ends the user's sessions, AI assistants and API keys, and is audited as `cli`. `evlet users set-email <instance> <username> <email>` checks the address, sets it as the user's email for notifications and is audited as `cli`; use it to give the Administrator an address or to recover one. `evlet users reset-two-step` clears a user's two-step sign-in so they set it up again ([Set-up at sign-in: trust on first use](../guides/two-step-sign-in.md#set-up-at-sign-in-trust-on-first-use)). `evlet unblock <instance>` clears every sign-in lock and block at once: locked usernames, blocked networks and the other counters in `evlet_login_limits`. It prints how many it cleared, is audited as `cli`, and takes effect in every process serving the instance ([Sign-in limits](../operations/production.md#sign-in-limits-and-password-hashing)). Python code can do the same with `evlet.auth.unblock_sign_ins(database, actor)`. `evlet secrets rotate` re-encrypts connector secrets, mailbox sign-ins, two-step secrets and backup codes under a new `secret.key` ([Controls](../guides/controls.md)). `login`, `logout`, `describe` and `mcp` are the connector
 commands described in the [connector guide](../guides/mcp-clients.md). Each one shows its
 options with `--help`, for example `evlet login --help`.
 `evlet dev` selects the sole instance in a project. With several instances it
