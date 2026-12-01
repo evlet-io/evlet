@@ -113,20 +113,26 @@ leaves one write thread free for saves (`EVLET_HTTP_WRITE` minus the slots minus
 one- or two-CPU host by default). Raise `EVLET_HTTP_WRITE` to let more sign-ins wait their turn. On a 1 GB host with more than one Evlet
 process, set `EVLET_PASSWORD_SLOTS=1`: each process then needs at most 128 MiB for hashing.
 
-Every attempt is counted before any hashing, per 15 minutes:
+Every attempt is counted before any hashing. Failures count for 15 minutes:
 
-- **Account from one network:** `Security(lockout=5)` failures, then 429 for 15 minutes.
-- **Network:** 100 attempts, then 429 for everyone on it. A sign-in that finishes (with its
-  two-step code, when it needs one) gives its attempt back, so an office behind one address is
-  limited by failures only. An attempt refused with 503 because hashing is busy still costs
-  the network one, so holding the slots is not free; it does not count against the account.
-- **Account from every network:** after 50 failures the account is slowed, not locked. Networks
-  it has not signed in from in the last 30 days get one attempt every 10 seconds between them
-  (429 otherwise), which keeps spread-out guessing slow. People signing in from a network
-  they used before are not held up. An attacker who keeps the account above 50 failures and
-  takes each 10-second attempt can still keep it from signing in from a new network (a new
-  device, a mobile network whose address changes) while the attack lasts; a network the person
-  signed in from before still works.
+- **User lock:** `Security(lockout=5)` wrong passwords for one username within 15 minutes, from
+  any address, lock that username for 15 minutes from the last failure (429 "Too many sign-in
+  attempts"). Nothing else is affected: other people, the instance and the project keep working.
+  The right password is refused too until the lock ends. Unknown usernames lock the same way,
+  so the answer does not tell which accounts exist. A right password waiting for its two-step code
+  does not count toward the lock; wrong codes have their own limit per account.
+- **Network block:** 30 failed sign-ins from one client network within 15 minutes, across any
+  usernames, block that network from signing in for one hour (429 "Too many failed sign-ins from
+  this network"). A network is one IPv4 address or one IPv6 /64. Successful sign-ins never count:
+  a sign-in that finishes (with its two-step code, when it needs one) gives its attempt back,
+  so an office behind one address is limited by failures only. An attempt refused with 503
+  because hashing is busy still costs the network one, so holding the slots is not free; the
+  user gets that attempt back.
+
+Both live in `evlet_login_limits` in the sessions file, so they hold across processes.
+`evlet unblock <instance>` clears every lock and block at once (it prints how many and writes an
+audit entry as `cli`); every process sees the change immediately. There is no per-user or
+per-address unblock: waiting or `evlet unblock` are the two ways out.
 
 ## Database choices
 

@@ -83,7 +83,7 @@ Controls > Security shows the admin rules read-only above the settings it can ch
 | `security.password_min` | 15, or `Security(password_min=...)` | 1 to 64, either direction, for everyone but admins. Applies to new passwords. |
 | `security.two_step` | `False`, or `Security(two_step=...)` | On or off, for everyone but admins. |
 | `security.session_hours` | 12, or `Security(session_hours=...)` | Down only, 1 at least. Sets the session and cookie length in every realm. Lowering it ends sessions already older than the new length, desk and portal alike. |
-| `security.lockout` | 5, or `Security(lockout=...)` | Down only, 3 at least. Failed sign-ins per network and account, and wrong current passwords per account in Settings. |
+| `security.lockout` | 5, or `Security(lockout=...)` | Down only, 3 at least. Failed sign-ins per username (from any address) before it is locked for 15 minutes, and wrong current passwords per account in Settings. |
 | `security.two_step_roles` | `[]` | Desk roles other than admin that must use two-step sign-in even with `security.two_step` off. A list that names admin drops it, since config.py decides for admin. These roles must use two-step sign-in ([Two-step sign-in](two-step-sign-in.md)) when the instance can keep secrets: people who have not set it up do so at their next sign-in (trust on first use), and Controls needs a verified session. |
 | `security.controls_two_step` | `True` | Every desk role other than admin that opens Controls must use two-step sign-in, like the roles in `security.two_step_roles`. On by default. Only an admin can switch it off (others get 403). Turning "Opens Controls" on for a role then requires it for that role at once. |
 | `security.controls_ips` | `[]` | IP addresses and ranges. |
