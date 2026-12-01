@@ -231,12 +231,28 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
   const canWrite = isNew ? canCreate : canUpdate;
   const state = model.state && fieldOf(model, model.state.field) ? model.state : null;
   const locked = derive(() => Boolean(extras.get()._locked));
+  const sequence = sequenceField(model), numbered = numberField(model);
+  // The record's name or number (the naming field, a Sequence): while this person can edit it, the form keeps it and
+  // the header does not repeat it; otherwise the header shows it once and the form leaves it out (docs/ui.md).
+  const numberNames = new Set([model.naming?.field, numbered?.name].filter((field): field is string => Boolean(field)));
+  const numberEditable = (field: FieldLike) => !field.meta.read_only && !field.meta.compute && field.meta.type !== 'sequence' && !field.rules.get().locked;
   const views = new Map<string, FieldLike>();
   const view = (field: string): FieldLike => {
     let found = views.get(field);
-    if (!found) views.set(field, found = gate(store.field(field), locked, canWrite));
+    if (!found) {
+      found = gate(store.field(field), locked, canWrite);
+      // Kept in a saved record's form while editable, it hides once a move or rule locks it.
+      if (!isNew && numberNames.has(field)) {
+        const base = found;
+        const rules = derive<Rules>(() => { const rules = base.rules.get(); return rules.visible && !numberEditable(base) ? { ...rules, visible: false } : rules; });
+        found = Object.create(base, { rules: { value: rules } }) as FieldLike;
+      }
+      views.set(field, found);
+    }
     return found;
   };
+  /** The name or number shows in the form, so the header leaves it out of its subtitle. */
+  const numberInForm = (field: string) => !isNew && numberNames.has(field) && has(field) && numberEditable(view(field));
   const has = (field: string) => store.root.fields.has(field);
   // The model script (Meta.script, model/script.ts), loaded when a record of the model opens. Its calls go through the
   // page's own paths; the record works the same without it, and a script that fails to load is only logged.
@@ -255,7 +271,6 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
       else console.error(`${name} script ${scripts[at].entry.url} could not load`, result.reason);
     }));
   }
-  const sequence = sequenceField(model), numbered = numberField(model);
   const stateValue = state ? () => String(store.field(state.field).value.get() ?? '') : () => '';
   // One record view for the page and a list's side panel, responsive to its width (DocFrame), with Meta.panel hiding
   // parts of it in the panel.
@@ -562,6 +577,7 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
     // side panel the top line has it when it is the number field.
     const numberIsName = Boolean(numbered && numbered.name === 'name');
     if (value && (panel ? numberIsName && numbered!.name !== model.title_field : numberIsName || !(numbered && has(numbered.name)))) return null;
+    if (value && numberInForm('name')) return null;
     return value ? html`<span class="ev-fact mono" title="Name">${String(value)}</span>`
       : naming.placeholder ? html`<span class="muted">${naming.placeholder}</span>` : null;
   }) : null;
@@ -575,7 +591,7 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
   const primaryFields = new Set((() => { const all = sections(model); const main = all.find(section => section.main) ?? all[0]; return main ? main.fields.map(meta => meta.name) : []; })());
   const subtitleFacts = factFields.filter(meta => !primaryFields.has(meta.name)).slice(0, 2);
   // A title that is the number itself (no other title source: the title falls back to the name) shows it already.
-  const panelNumber = () => { const text = panel && numberText ? numberText() : ''; return text && text !== titleText.get() ? text : ''; };
+  const panelNumber = () => { const text = panel && numberText && !numberInForm(numbered!.name) ? numberText() : ''; return text && text !== titleText.get() ? text : ''; };
   const subtitle = (panel && numberText) || subtitleFacts.length
     ? () => [panelNumber(), ...subtitleFacts.map(meta => valueText(view(meta.name), ctx.links))].filter(Boolean).join(' · ') : undefined;
   // A record image (Meta.image naming a field of type "image") left of the title, in place of the icon tile.
@@ -669,12 +685,14 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
   // changes by its moves in the header). Anything the header shows but can't edit stays in the form.
   const formEditable = (meta: FieldSchema) => !meta.read_only && !meta.compute && meta.type !== 'sequence';
   const titleInHeader = typeof titleProp === 'object' && titleProp !== null && 'meta' in titleProp && titleProp.meta.type !== 'sequence';
+  // The record's name or number when this person cannot edit it now (read only, or locked by its state or a rule): the
+  // title, the breadcrumb or in a side panel the subtitle shows it.
+  const numberShown = (field: string) => has(field) && numberNames.has(field) && !untrack(() => numberEditable(view(field)));
   const inHeader = new Set<string>(isNew ? [] : [
-    ...(has(model.title_field) && (titleInHeader || !formEditable(fieldOf(model, model.title_field)!)) ? [model.title_field] : []),
-    ...(naming && !formEditable(fieldOf(model, 'name')!) ? ['name'] : []),
+    ...(has(model.title_field) && (titleInHeader || !formEditable(fieldOf(model, model.title_field)!) || numberShown(model.title_field)) ? [model.title_field] : []),
+    ...(naming && numberShown('name') ? ['name'] : []),
     ...(state && (show === 'badge' || show === 'bar' || statusMeta?.name === state.field) ? [state.field] : []),
-    // The record's number, when nothing can edit it: the breadcrumb (in a side panel, the subtitle) shows it.
-    ...(numbered && numbered.name !== model.title_field && has(numbered.name) && !formEditable(numbered) ? [numbered.name] : []),
+    ...(numbered && numbered.name !== model.title_field && numberShown(numbered.name) ? [numbered.name] : []),
   ]);
   /** Values shown above the form, by field: the key cards, or the summary strip when there are no cards. A value
    * shows once per view, so the form leaves these out; while the panel hides the cards or strip, the form keeps them. */
