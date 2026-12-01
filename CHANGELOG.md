@@ -4,6 +4,16 @@ Evlet is pre-1.0 and not production ready. From 0.3, a public name or argument t
 removed or changed keeps working with a `DeprecationWarning` for at least one minor release
 first ([docs/api-stability.md](docs/api-stability.md)). The notes below say what to change.
 
+## Unreleased
+
+- **A short list page is its own total.** `GET /api/{model}` and `Context.list` skip the count when the page is
+  shorter than its limit, so a search with few matches scans the table once. Totals stay exact.
+- **`evlet serve` logs tracebacks, and CLI errors name files, with the app's own paths** instead of the
+  `.evlet/builds/` copies, as `evlet dev` already did. HTTP error responses still carry no paths.
+- **A record's name or number shows once.** While this person can edit it, it stays in the form and a side panel's
+  subtitle does not repeat it; read only or locked by its state, the header shows it and the form leaves it out.
+- Internal: model build steps are wired by direct reference (`evlet.models.BuildSteps`), not a string registry.
+
 ## 0.4.23 (30-11-2026)
 
 ### Upgrading to 0.4.23
