@@ -919,12 +919,12 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
           break;
       }
     }
-    // Related records the layout does not list: a section of its own after more information.
+    // Related records the layout does not list: a section of its own after the record's card, unframed and a
+    // little apart from it, so it does not read as part of the form.
     const relatedGroup = relations.length && relatedShown && tabShown('related') ? RelatedSection(ctx, model, store.id!, relations, related) : null;
     return [flow, summary, html`<div class="ev-cmp-card">${lifecycle ? live(lifecycle) : null}
       <section class="ev-cmp-main" aria-label=${model.label}>${mainParts}</section>
-      ${rows.length ? html`<div class="ev-more" role="group" aria-labelledby=${`ev-more-${name}`}><h2 class="ev-more-label" id=${`ev-more-${name}`}>More information</h2>${rows}</div>` : null}
-      ${relatedGroup}</div>`];
+      ${rows.length ? html`<div class="ev-more" role="group" aria-labelledby=${`ev-more-${name}`}><h2 class="ev-more-label" id=${`ev-more-${name}`}>More information</h2>${rows}</div>` : null}</div>`, relatedGroup];
   };
 
   // ---------- save bar ----------

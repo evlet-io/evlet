@@ -539,7 +539,10 @@ tr.ev-report-sub td{background:var(--bg-subtle);font-weight:550}
 .ev-more-body .ev-related>.panel-h h3,.ev-more-body .ev-related>.panel-h .num{display:none}
 /* Related: chips with counts while closed, each relation's records while open. */
 .ev-rel-label{padding:0}
-.ev-rel-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:12px var(--cmp-pad);list-style:none}
+/* Related sits under the record's card with no frame or rules, a little apart so it is not part of the form. */
+.ev-more.ev-rel{border-top:0;margin:20px 0 12px}
+.ev-rel>.ev-more-label{border-bottom:0}
+.ev-rel-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
 .ev-rel-chip{display:inline-flex;align-items:center;gap:8px;height:28px;padding:0 4px 0 10px;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--surface);font:inherit;font-size:13px;color:var(--fg-2);cursor:pointer}
 .ev-rel-chip:hover{border-color:var(--border-strong);color:var(--fg)}
 .ev-rel-n{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;border-radius:var(--r-sm);background:var(--bg-muted);color:var(--fg);font-size:12px;font-weight:600}
@@ -549,7 +552,7 @@ tr.ev-report-sub td{background:var(--bg-subtle);font-weight:550}
 /* A value on its way (a card's derived number, a count): a short pulsing bar. */
 .ev-sk.ev-sk-val{display:inline-block;width:56px;height:12px;vertical-align:middle}
 /* The Related section's heading never folds. */
-.ev-rel-toggle{display:flex;align-items:center;padding:8px var(--cmp-pad)}
+.ev-rel-toggle{display:flex;align-items:center;padding:0 0 8px}
 /* A relation's records in a dialog: wide enough for a list, scrolling both ways inside. */
 .modal.ev-rel-dialog{width:min(960px,100%);max-height:80vh}
 .ev-rel-dialog .modal-b{display:flex;flex-direction:column;gap:10px;min-height:0;overflow:hidden}

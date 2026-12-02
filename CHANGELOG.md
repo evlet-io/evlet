@@ -18,8 +18,8 @@ UI polish the owner asked for on 02-12-2026. No public Python API change: the AP
 - **Collapse the sidebar from its border line.** A click anywhere on the line between the sidebar and the page
   collapses or expands it. The pointer shows a left-right arrow there and the line darkens a little. The round
   edge button and `[` work as before and stay the keyboard's way.
-- **Related as badges with a dialog.** The record page's Related section is always open and shows one badge per
-  relation with its count; the inline table per relation is gone. A badge opens a dialog with that relation's
+- **Related as badges with a dialog.** The record page's Related section sits below the record's card with no frame
+  or rules and a little space above it, is always open, and shows one badge per relation with its count; the inline table per relation is gone. A badge opens a dialog with that relation's
   records: a search box, twenty a page with a pager, wide columns scrolling sideways, rows that open their record,
   **Go to list** for the filtered list, and **New** (when the role can create) with the Link filled in. Counts
   and rows come from the same authenticated routes as before; the search uses the list route with the same Link
