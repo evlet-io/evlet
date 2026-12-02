@@ -162,8 +162,18 @@ def project_overview(context, project: RecordId):
             'tasks': len(tasks), 'done': sum(1 for task in tasks if task.done)}
 
 
+# tool='mcp' offers a service to MCP clients only (tool='eva' to Eva only): a long listing is work for an
+# external client, not for an Eva chat. Called directly at /api/_services/... it works as any service.
+@api(method='GET', permission=(Project, 'read'), tool='mcp')
+def project_digest(context, limit: int = 50):
+    """Every project with its status and progress, for a client that summarises many projects at once."""
+    return [{'project': record.title, 'status': record.docstate, 'progress': record.progress}
+            for record in context.list(Project, limit=max(1, min(limit, 200)))['rows']]
+
+
 # Business services offered to AI assistants through the Tool Engine (list_services and call_service).
 SERVICES = (Endpoint('playground.project_overview', project_overview, 'GET', (Project, 'read'), tool=True),
+            Endpoint('playground.project_digest', project_digest, 'GET', (Project, 'read'), tool='mcp'),
             Endpoint('playground.quick_invoice', quick_invoice, 'POST', (Invoice, 'create')),
             Endpoint('playground.close_period', close_period, 'POST', (Invoice, 'update')))
 

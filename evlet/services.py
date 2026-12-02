@@ -22,9 +22,11 @@ def api(function=None, *, method='POST', permission=None, name=None, public=Fals
     """Declare a service endpoint.
 
     public=True runs it as the 'public' role without sign-in, rate limited per address. tool=True offers it to
-    Eva and MCP clients, which read its docstring. Public endpoints can't be tools."""
-    if method not in ('GET', 'POST') or permission is None or type(public) is not bool or type(tool) is not bool or (public and tool):
+    Eva and MCP clients, which read its docstring; tool='eva' offers it to Eva (chats and scheduled tasks) only,
+    tool='mcp' to MCP clients only. Public endpoints can't be tools."""
+    if method not in ('GET', 'POST') or permission is None or type(public) is not bool or (public and tool):
         raise ValueError('APIs require GET/POST and an explicit resource permission; public endpoints cannot be tools')
+    tool_origins(tool)
     def decorate(callable):
         callable.__api__ = {'method': method, 'permission': permission, 'name': name, 'public': public, 'tool': tool}
         return callable
@@ -49,11 +51,26 @@ class Endpoint:
     method: str
     permission: tuple
     public: bool = False
-    tool: bool = False
+    # True for Eva and MCP clients, 'eva' or 'mcp' for one of them only, False for neither.
+    tool: bool | str = False
     # available() -> None when the endpoint may run now, else the reason; a call then gets 403 with it.
     available: object = None
     # ask(arguments) -> None for the usual approval, False to skip it, or a dict to always ask (shown on the card).
     ask: object = None
+
+    def __post_init__(self):
+        tool_origins(self.tool)
+
+
+# Which Tool Engine origins may use a service as a tool, by its @api(tool=...) value.
+TOOL_ORIGINS = {False: (), True: ('eva', 'schedule', 'mcp', 'api'), 'eva': ('eva', 'schedule'), 'mcp': ('mcp',)}
+
+
+def tool_origins(tool):
+    """The origins a tool= value offers the service to. Raises ValueError for any other value."""
+    if not (type(tool) is bool or tool in ('eva', 'mcp')):
+        raise ValueError("tool must be True, False, 'eva' or 'mcp'")
+    return TOOL_ORIGINS[tool]
 
 
 def refusal(endpoint):

@@ -31,6 +31,9 @@ ORIGINS = ('eva', 'schedule', 'mcp', 'api')
 # Confirmation groups: which kinds of allowed change can still need an approval click.
 GROUPS = ('create', 'update', 'confirm', 'action', 'destructive')
 OUTCOMES = ('ok', 'denied', 'failed', 'approval')
+# Why call_service refuses a service the app offers to the other AI entry point only (@api(tool='eva' or 'mcp')).
+ONLY_FOR = {'eva': 'This service is offered to Eva only, not to MCP clients or API keys.',
+            'mcp': 'This service is offered to MCP clients only, not to Eva or API keys.'}
 KEEP_CALLS, KEEP_APPROVALS, APPROVAL_SECONDS = 90 * 86400, 30 * 86400, 86400
 # The call log. Framework step 0002_tool_calls also creates it.
 CALLS = TableDefinition('evlet_tool_calls', (
@@ -354,7 +357,7 @@ class Tools:
         states = any((entry.get('state') or {}).get('rules') and entry['permissions'].get('update') for entry in schema['models'])
         files = any(entry.get('attachments') for entry in schema['models'])
         activities = any(entry.get('activity') for entry in schema['models'])
-        services = bool(self.services(user))
+        services = bool(self.services(user, origin))
         from .sites import available, manages_sites
         sites = available(self.business) and manages_sites(self.business, user)
         result = []
@@ -379,12 +382,16 @@ class Tools:
             result.append(tool)
         return result
 
-    def services(self, user):
-        """Business services an app marked for assistants (@api(..., tool=True)) that this user may call."""
-        from .services import refusal
+    def services(self, user, origin=None, *, any_origin=False):
+        """Business services an app marked for assistants (@api(..., tool=...)) that this user may call through this
+        origin: tool=True for every origin, 'eva' for Eva's chats and scheduled tasks, 'mcp' for MCP clients.
+        any_origin keeps the services offered to another origin only."""
+        from .services import refusal, tool_origins
+        origin = origin or origin_of(user)
         found = []
         for endpoint in self.business.apis:
-            if not getattr(endpoint, 'tool', False) or endpoint.public or refusal(endpoint):
+            if not getattr(endpoint, 'tool', False) or endpoint.public or refusal(endpoint) \
+                    or not any_origin and origin not in tool_origins(endpoint.tool):
                 continue
             try:
                 model = self.business.registry.resolve(endpoint.permission[0])
@@ -530,13 +537,17 @@ class Tools:
             plain = {key: value for key, value in (values.get('filters') or {}).items() if isinstance(value, (str, int, float)) and not isinstance(value, bool)}
             return {**result, 'view': '/reports/' + values['report'] + ('?' + urlencode(plain) if plain else '')}
         if name == 'list_services':
-            return {'services': [self.describe_service(endpoint) for endpoint in self.services(user)]}
+            return {'services': [self.describe_service(endpoint) for endpoint in self.services(user, origin)]}
         if name in SITE_NAMES:
             return self.site_call(user, origin, tool, values, run_id, client, request)
         if name == 'call_service':
             from .services import refusal
-            endpoint = next((item for item in self.services(user) if item.name == values['service']), None)
+            endpoint = next((item for item in self.services(user, origin) if item.name == values['service']), None)
             if endpoint is None:
+                # A service this person may call, offered to the other AI entry point only (@api(tool='eva' or 'mcp')), says so.
+                elsewhere = next((item for item in self.services(user, origin, any_origin=True) if item.name == values['service']), None)
+                if elsewhere is not None:
+                    raise ConnectorError(403, ONLY_FOR[elsewhere.tool])
                 # A tool service that exists but may not run now says why (Endpoint.available), as its route does.
                 hidden = next((item for item in self.business.apis if item.name == values['service'] and getattr(item, 'tool', False)
                                and not item.public and refusal(item)), None)
@@ -671,6 +682,7 @@ class Tools:
         names = {str: 'string', int: 'integer', bool: 'boolean', float: 'number', RecordId: 'string'}
         parameters = list(inspect.signature(endpoint.function).parameters.values())[1:]
         return {'name': endpoint.name, 'description': inspect.getdoc(endpoint.function) or '', 'method': endpoint.method,
+                'offered_to': [endpoint.tool] if endpoint.tool in ('eva', 'mcp') else ['eva', 'mcp'],
                 'arguments': {'type': 'object', 'additionalProperties': False,
                               'properties': {parameter.name: {'type': names.get(hints.get(parameter.name), 'string')} for parameter in parameters},
                               'required': [parameter.name for parameter in parameters if parameter.default is inspect.Parameter.empty]}}

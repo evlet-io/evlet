@@ -4,6 +4,26 @@ Evlet is pre-1.0 and not production ready. From 0.3, a public name or argument t
 removed or changed keeps working with a `DeprecationWarning` for at least one minor release
 first ([API stability](docs/reference/api-stability.md)). The notes below say what to change.
 
+## Unreleased
+
+One change to the frozen 0.5 API, approved by the owner on 02-12-2026: an app can offer its own tools to Eva only
+or to MCP clients only. Nothing else changes, and no public name was renamed or removed.
+
+### Upgrading
+
+- Nothing to change. `@api(..., tool=True)` keeps offering a service to Eva and MCP clients alike.
+
+### Added
+
+- **Tools for Eva only or MCP only.** `@api(..., tool=...)` (and `Endpoint(tool=...)`) now also takes `'eva'` or
+  `'mcp'`. A `tool='eva'` service is listed and callable for Eva's chats and scheduled tasks only; a `tool='mcp'`
+  service for MCP clients only. `list_services` lists only the services offered to the calling origin, each with
+  `offered_to`, and `call_service` refuses another origin with 403 and the reason, written to the Tool log as
+  `denied`. `/api/_services/<name>` is unaffected. Any other value raises `ValueError`; public endpoints still can't
+  be tools, and the built-in tools have no such option
+  ([Which AI entry point may use a service](docs/reference/tools.md#which-ai-entry-point-may-use-a-service)).
+  The Playground offers `playground.project_digest` to MCP clients only.
+
 ## 0.5.1 (02-12-2026)
 
 One addition during the 0.5 feature freeze: app pages inside the desk. The owner approved it on 02-12-2026 as an

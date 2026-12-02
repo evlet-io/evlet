@@ -57,6 +57,37 @@ A parameter annotated `RecordId` takes a record's text id (`"01hc1sd9vc1ye"`) an
 
 The Playground offers `playground.project_overview` this way.
 
+### Which AI entry point may use a service
+
+`tool=True` offers a service to Eva and MCP clients alike. An app can keep one of its own services
+for one of them:
+
+| `tool=` | Listed and callable for |
+| --- | --- |
+| `False` (the default) | No AI entry point: not a tool |
+| `True` | Eva (chats and scheduled tasks), MCP clients and API keys on `/api/_tools` |
+| `'eva'` | Eva only, in chats and in scheduled tasks |
+| `'mcp'` | MCP clients only |
+
+```python
+@api(method='GET', permission=(Project, 'read'), tool='mcp')
+def project_digest(context, limit: int = 50):
+    """Every project with its status and progress, for a client that summarises many projects at once."""
+```
+
+Use `'eva'` for a service that must go through Eva's confirmation settings and chat rules, and
+`'mcp'` for token-heavy work better done by an external client. Any other value raises
+`ValueError`, and public endpoints still can't be tools. The built-in tools have no such option.
+
+`list_services` lists only the services offered to the calling origin, and each entry's
+`offered_to` says who they are for (`["eva", "mcp"]`, `["eva"]` or `["mcp"]`). `call_service`
+refuses a service offered elsewhere with 403 and the reason ("This service is offered to Eva only,
+not to MCP clients or API keys."), logged with the outcome `denied`. A person whose role can't call
+the service gets the same answer as for one that doesn't exist. The limit is only on which AI
+entry point may use the service as a tool: called at its own route, `/api/_services/<name>`, it is
+an ordinary service with its usual permission checks. The Playground offers
+`playground.project_digest` to MCP clients only.
+
 ### Site tools
 
 The instance's sites ([Site tools and Manage sites](../guides/sites.md#site-tools-and-manage-sites)) have six tools, for MCP
