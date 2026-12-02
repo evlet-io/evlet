@@ -32,6 +32,7 @@ export interface Overrides { items: OverrideItem[]; problems: Problem[]; version
 export interface RoleRow {
   id: string; kind: 'framework' | 'custom'; base: string | null; realm: 'desk' | 'portal'; opens_controls: boolean;
   /** Edits the site's workspace overrides (always true for admin). */ customize_workspaces?: boolean;
+  /** Manages the instance's sites through the site routes and tools (always true for admin). */ manage_sites?: boolean;
   description: string; users: number; app: string | null; declared: boolean;
 }
 export interface UserRow { id: number; username: string; role: string; active: boolean; sessions: number; assistants?: number; keys?: number; two_step?: { since: number | null; agent: string } | null;
@@ -49,19 +50,19 @@ export interface FieldOverride {
   default?: unknown; options_add?: string[]; options_hidden?: string[];
 }
 export interface LayoutSection { title: string; fields: Array<{ name: string; width: 6 | 12 }>;
-  /** Whether people can open and close the section, and how it starts (absent in layouts saved before them). */
+  /** Whether people can open and close the section, and how it starts. */
   collapsible?: boolean; collapsed?: boolean | 'empty';
   /** columns: fields go down the left column, then the right (absent: rows). */ flow?: 'columns' }
 /** What a list's side panel hides, by kind (an empty object shows everything). Display only. */
 /** A saved form layout: its sections, or its sections with the record tab order and default tab. */
 export interface PanelHidden { sections?: string[]; fields?: string[]; tabs?: string[]; blocks?: string[] }
 export type LayoutValue = LayoutSection[] | { sections: LayoutSection[]; panel?: PanelHidden }
-/** Both legacy section arrays and layouts with side-panel visibility share this shape. */
+/** A layout as a plain section list, or with side-panel visibility. */
 export function layoutValue(value: LayoutValue | null | undefined): { sections: LayoutSection[]; panel: PanelHidden | null } {
   if (Array.isArray(value)) return { sections: value, panel: null };
   return { sections: value?.sections ?? [], panel: value?.panel ?? null };
 }
-export interface ListValue { columns: string[]; page_size: number; sort: string; /** How the list opens a record (absent in list views saved before it existed). */ open_in?: 'page' | 'panel';
+export interface ListValue { columns: string[]; page_size: number; sort: string; /** How the list opens a record. */ open_in?: 'page' | 'panel';
   /** The field whose values are the list's tabs (a State, Select or Link field), or null for none; absent keeps the app's. */ list_tabs?: string | null;
   /** The tab the list opens on: "all", a value, or a linked record's title. */ list_tab?: string }
 export interface SeriesValue { id: string; label: string; format: string; when: string }
@@ -71,7 +72,7 @@ export interface FieldInfo {
 export interface ModelInfo {
   name: string; label: string; app: string | null; fields: Array<{ name: string; label: string; read_only: boolean }>; scopes: Array<string | null>;
   table: string; records: number; fields_detail: FieldInfo[];
-  /** Record page tabs the form layout can order (older servers send none). */ tabs?: Array<{ name: string; label: string }>; naming: { field: string; date_field: string | null } | null;
+  /** Record page tabs the form layout can order. */ tabs?: Array<{ name: string; label: string }>; naming: { field: string; date_field: string | null } | null;
 }
 export interface Counter {
   prefix: string; value: number; last_name: string | null; how: 'issued' | 'set' | null; note: string | null;
@@ -102,8 +103,15 @@ export interface AppInfo {
 }
 export interface RouteRow { host: string; path: string; serves: string; realm: string; source: string; locked: boolean }
 export interface Routing {
-  rows: RouteRow[]; planned: string[]; hosts: Array<{ host: string; primary: boolean; sub: boolean; realm: string }>; primary: string | null;
+  rows: RouteRow[]; planned: string[]; hosts: Array<{ host: string; primary: boolean; sub: boolean; realm: string; data?: boolean }>; primary: string | null;
   proxy: { caddy: string; nginx: string } | null; proxy_error: string | null;
+  /** Hosts kept as data (evlet/hosts.py): served without a restart once their DNS check passes. */
+  data_hosts?: DataHost[];
+}
+export interface DataHost {
+  host: string; target: string; status: 'pending' | 'active' | 'disabled'; records: string; checked_at: number | null; error: string | null;
+  /** In the live route table now; false for an active row the table skipped, with the reason in problem. */
+  served: boolean; problem: string | null;
 }
 export interface HostCheck { host: string; records: string; dns: string | null; certificate: 'valid' | 'missing' | null; expires: number | null }
 export interface Schedule {
@@ -116,7 +124,11 @@ export interface JobRow { id: number; task: string; actor: number | null; model:
 export interface Jobs { available: boolean; schedules: Schedule[]; jobs: JobRow[] }
 export interface CodeFile { file: string; code: string }
 export interface ControlsState {
-  instance: { name: string; host: string; evlet: string; version: number; slug: string | null; managed: boolean };
+  instance: { name: string; host: string; evlet: string; version: number; slug: string | null; managed: boolean;
+    /** The instance id and the project id (project.json); null outside a project or before they exist. */
+    id?: string | null; project?: string | null;
+    /** The project's mode from project.json: the system strip shows Production or Development. Null outside a project. */
+    mode?: 'development' | 'production' | null };
   me: { id: number; username: string; role: string };
   apps: AppInfo[];
   jobs: { failed: number };
@@ -199,10 +211,7 @@ export interface ToolCall {
 export const VERIFY = 'VERIFY_TWO_STEP';
 
 export class ControlsClient extends ApiClient implements KeysApi {
-  /**
-   * Asks the person for a two-step code and resolves once the server accepted it, or rejects when they
-   * cancel. Controls sets it to its code dialog; without it a change that needs a code fails as usual.
-   */
+  /** Asks for a two-step code; resolves once accepted, rejects on cancel. Without it such a change just fails. */
   verify: (() => Promise<void>) | null = null;
   private verifying: Promise<void> | null = null;
 
@@ -282,6 +291,12 @@ export class ControlsClient extends ApiClient implements KeysApi {
   }
   async routing() { return (await this.request<Routing>('GET', '/api/_controls/routing')).data; }
   // The server takes JSON bodies only: actions without data send {}.
+  async addHost(host: string, target: string) { return (await this.request<{ items: DataHost[] }>('POST', '/api/_controls/routing/hosts', { body: { host, target } })).data.items; }
+  async removeHost(host: string) { return (await this.request<{ items: DataHost[] }>('DELETE', `/api/_controls/routing/hosts/${encodeURIComponent(host)}`)).data.items; }
+  async checkHost(host: string) { return (await this.request<{ items: DataHost[] }>('POST', `/api/_controls/routing/hosts/${encodeURIComponent(host)}/check`, { body: {} })).data.items; }
+  async hostStatus(host: string, status: 'pending' | 'disabled') {
+    return (await this.request<{ items: DataHost[] }>('POST', `/api/_controls/routing/hosts/${encodeURIComponent(host)}/status`, { body: { status } })).data.items;
+  }
   async checkHosts() { return (await this.request<{ hosts: HostCheck[]; notes: string[]; ok: boolean }>('POST', '/api/_controls/routing/check', { body: {} })).data; }
   async jobs() { return (await this.request<Jobs>('GET', '/api/_controls/jobs')).data; }
   async setSchedule(name: string, active: boolean) { return (await this.request<Jobs>('POST', `/api/_controls/jobs/schedules/${name}`, { body: { active } })).data; }
@@ -309,9 +324,37 @@ export class ControlsClient extends ApiClient implements KeysApi {
     return (await this.request<{ items: ToolCall[]; next: number | null }>('GET', '/api/_controls/tools', { query })).data;
   }
   async signOutAssistant(id: number) { return (await this.request<McpOverview>('DELETE', `/api/_controls/mcp/${id}`)).data; }
+  async system() { return (await this.request<SystemInfo>('GET', '/api/_controls/system')).data; }
+  // Sites: the site routes, which check Manage sites themselves (docs/sites.md).
+  async sites() { return (await this.request<{ items: SiteRow[] }>('GET', '/api/_sites')).data.items; }
+  async siteReleases(site: string) { return (await this.request<{ items: SiteRelease[] }>('GET', `/api/_sites/${encodeURIComponent(site)}/releases`)).data.items; }
+  async publishSite(site: string, note: string) {
+    return (await this.request<SiteRelease>('POST', `/api/_sites/${encodeURIComponent(site)}/publish`, { body: { note } })).data;
+  }
+  async rollbackSite(site: string, release: string) {
+    return (await this.request<SiteRelease>('POST', `/api/_sites/${encodeURIComponent(site)}/rollback`, { body: { release } })).data;
+  }
   async deleteRole(id: string) {
     return (await this.request<{ items: RoleRow[] }>('DELETE', `/api/_controls/roles/${encodeURIComponent(id)}`)).data.items;
   }
+}
+
+/** A site of this instance (GET /api/_sites), for roles with Manage sites. */
+export interface SiteRow {
+  name: string; routing: string; connect: string[]; api: string[]; current_release: string | null; hosts: string[]; served_on: string[];
+  releases: number; problem: string | null; created_at: number | null; created_by: string | null; changed_at: number | null;
+}
+/** One release of a site, newest first (GET /api/_sites/<site>/releases). */
+export interface SiteRelease {
+  release: string; files: number | null; bytes: number | null; published_at: number | null; published_by: string | null; note: string; current: boolean;
+}
+/** Controls → System (GET /api/_controls/system): read only. Backups and migrations run from the server shell. */
+export interface SystemInfo {
+  python: string; evlet: string; started: number; mode: 'development' | 'production' | null; instance: string | null;
+  migrations: Array<{ name: string; summary: string; applied_at: number | null; evlet_version: string | null }>;
+  /** null for an application without an instance folder: it has no evlet backup. */
+  backups: Array<{ name: string; at: number; bytes: number; archive: 'files' | 'sites' | null; restore: string }> | null;
+  commands: { backup: string; migrate: string; ids: string; restore: string } | null;
 }
 
 /** Unsaved changes on this instance: counts and sizes only (GET /api/_controls/unsaved). */

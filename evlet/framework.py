@@ -1,10 +1,7 @@
 """Versioned framework schema: ordered, checksummed steps that `evlet migrate` runs.
 
-Framework tables (users, sessions, jobs, activity and the rest) are still created and extended
-at startup with idempotent, additive DDL. Any change that can lose or rewrite data (moving rows,
-dropping or rebuilding a table) is a step here instead. An instance runs pending steps only
-inside `evlet migrate`, on a staged copy after a backup; serving refuses until they are applied.
-See docs/app-upgrades.md.
+Additive framework tables are created at startup; a change that can lose or rewrite data is a step here. Steps
+run only inside `evlet migrate`, and serving refuses until they are applied. See docs/guides/upgrade-an-app.md.
 """
 
 from dataclasses import dataclass
@@ -22,11 +19,9 @@ from .migrations import SchemaError
 class FrameworkStep:
     """One framework schema change. A released step never changes; a correction is a new step.
 
-    `run(connection)` receives the open migration transaction. Steps run before the
-    additive startup tables exist, so a step creates any table it writes to. Leave `run` out for a
-    step that only records schema the additive startup code already creates. The checksum covers
-    the name, summary and the function's qualified name, not its source: release review keeps a
-    released step's code unchanged.
+    `run(connection)` receives the open migration transaction. Steps run before the startup tables exist, so a
+    step creates any table it writes to; leave `run` out for a step that only records startup schema. The
+    checksum covers the name, summary and function name, not its source.
     """
 
     name: str
@@ -57,9 +52,7 @@ def _tool_calls(connection):
 def _record_names(connection, registry):
     """Give every record table the standard name and title columns (evlet/naming.py) and fill empty titles.
 
-    New tables have them from the start, and every app migration batch adds them too; this step covers
-    an instance with no app migration to run. `name` stays empty for existing rows: an app that wants
-    names for them fills them itself (evlet.sequences.backfill or a RunData migration).
+    `name` stays empty for existing rows; an app fills them itself (evlet.sequences.backfill or RunData).
     """
     from .naming import add_columns, fill_titles
     for table, model in registry.models.items():
@@ -68,9 +61,8 @@ def _record_names(connection, registry):
 
 
 def _record_times(connection, registry):
-    """Give every record table the created and modified columns (evlet/audit.py) and fill them: from the
-    record's Activity where it has one, otherwise from the time in its id. New tables have them from the
-    start, and every app migration batch adds them too; this step covers an instance with nothing to migrate."""
+    """Give every record table the created and modified columns (evlet/audit.py), filled from the record's
+    Activity, else from the time in its id."""
     from .audit import add_columns
     for table, model in registry.models.items():
         if not getattr(model, '__ledger__', False):  # Ledger tables have no record times (evlet/ledger.py).
@@ -86,9 +78,7 @@ def _unsaved_changes(connection):
 
 
 def _fixed_ids(connection, registry):
-    """Make the database refuse an UPDATE that changes a model table's id (evlet/identity.py). New tables
-    have the trigger from the start, and every app migration batch adds it again; this step covers an
-    instance with nothing to migrate."""
+    """Make the database refuse an UPDATE that changes a model table's id (evlet/identity.py)."""
     from .identity import add_id_guard
     for table in registry.models:
         if connection.table_exists(table):
@@ -96,19 +86,20 @@ def _fixed_ids(connection, registry):
 
 
 def _administrator(connection):
-    """Add the built-in Administrator (evlet/auth.py) to a database from before it existed, with no password.
-    A new database has no users table yet; startup creates the Administrator there. Also renames the 0.4.2
-    Administrator to admin; refuses when another account named admin is not an active admin."""
+    """Add the built-in Administrator (evlet/auth.py), with no password, where it is missing.
+
+    Also renames an Administrator account to admin; refuses when another account named admin is not an active
+    admin. A new database gets the Administrator at startup instead."""
     from .auth import ensure_administrator
     if connection.table_exists('evlet_users'):
         ensure_administrator(connection)
 
 
 def _state_manager(connection, registry):
-    """0.4.6: give the activity table (then evlet_journal) the state manager's columns (empty on old entries), create evlet_releases, let
-    evlet_overrides take the kinds "state" and "rule", turn
-    confirmable revisions into releases with their snapshots and lifecycle states into State values, then give
-    every record that is in a release step and has no release a v0 release (no snapshot)."""
+    """Add the state manager's columns to the activity table (then evlet_journal) and create evlet_releases.
+
+    Lets evlet_overrides take the kinds "state" and "rule", turns confirmable revisions into releases and
+    lifecycle states into State values, and gives every record in a release step without one a v0 release."""
     import json
     from .database import Session
     from .activity import SCALAR_COLUMNS, stored_table
@@ -199,15 +190,17 @@ def _unsaved_versions(connection):
         ensure(connection)
 
 def _oidc_tickets(connection):
-    """The one-use company sign-in tickets, in the sessions file (evlet/oidc.py). Created for every database, so
-    enabling OIDC later never changes the schema at startup; the table stays empty while OIDC is off."""
+    """The one-use company sign-in tickets, in the sessions file (evlet/oidc.py).
+
+    Created for every database, so turning OIDC on later never changes the schema at startup."""
     from .oidc import ensure_tickets
     ensure_tickets(connection)
 
 def _activity(connection):
-    """0016: the record history is Activity. Rename evlet_journal, evlet_journal_hashed, their index and append-only
-    triggers to evlet_activity names, keeping every row (ids, hashes and chains are unchanged: no table name is
-    hashed), and rename the `journal` operation of stored Controls permission overrides to `activity`."""
+    """Rename evlet_journal, evlet_journal_hashed, their index and triggers to evlet_activity names.
+
+    Rows, hashes and chains are kept (no table name is hashed). Stored `journal` permission overrides become
+    `activity`."""
     from .activity import rename_legacy
     rename_legacy(connection)
     if connection.table_exists('evlet_overrides'):
@@ -220,6 +213,63 @@ def _activity(connection):
 def _prompt_tickets(connection):
     from .prompts import ensure_tickets
     ensure_tickets(connection)
+
+
+# The instance id: one row per database, kept by backups and restores. `name` is the instance folder it was
+# made for (None in Python), so a copied folder is told apart from the original (evlet.instances.check_identity).
+INSTANCE = TableDefinition('evlet_instance', (
+    Column('id', 'TEXT', primary=True),
+    Column('name', 'TEXT'),
+    Column('created', 'INTEGER', required=True),
+))
+
+
+def _instance_id(connection):
+    """Give the database its instance id, unless it has one."""
+    connection.ensure_table(INSTANCE)
+    if connection.run(qb.select('evlet_instance', qb.count())).value() == 0:
+        from .identity import encode, new_id
+        connection.run(qb.insert('evlet_instance', id=encode(new_id()), name=None, created=int(time.time())))
+
+
+def instance_identity(connection):
+    """{'id', 'name', 'created'} of the database's instance, or None before 0018_instance_id has run."""
+    if not connection.table_exists('evlet_instance'):
+        return None
+    row = connection.run(qb.select('evlet_instance', 'id', 'name', 'created').order_by('created', 'id').limit(1)).one()
+    return None if row is None else {'id': row[0], 'name': row[1], 'created': row[2]}
+
+
+def name_instance(connection, name):
+    """Record the instance folder an id was made for, once: a copy keeps the original's name (evlet install)."""
+    _instance_id(connection)
+    connection.run(qb.update('evlet_instance', name=name).where(qb.is_null('name')))
+
+
+def new_instance_id(connection, name):
+    """Replace the instance id with a new one made for `name` (evlet instance new-id). Returns the new id."""
+    from .identity import encode, new_id
+    connection.ensure_table(INSTANCE)
+    connection.run(qb.delete('evlet_instance'))
+    value = encode(new_id())
+    connection.run(qb.insert('evlet_instance', id=value, name=name, created=int(time.time())))
+    return value
+
+
+def _hosts(connection):
+    """Sub-hosts kept as data, served without a restart, and their version row (evlet/hosts.py)."""
+    from .hosts import ensure
+    ensure(connection)
+
+def _sites(connection):
+    """Instance sites: their settings, current release and limits (evlet/sites.py)."""
+    from .sites import ensure
+    ensure(connection)
+
+def _manage_sites(connection):
+    """The role flag Manage sites (evlet_roles.manage_sites): off for every role; admin always has it (evlet/sites.py)."""
+    if connection.table_exists('evlet_roles') and 'manage_sites' not in connection.columns('evlet_roles'):
+        connection.add_column('evlet_roles', Column('manage_sites', 'INTEGER', required=True), default=0)
 
 STEPS = (
     FrameworkStep('0001_startup_tables', 'Adopt the framework tables that Evlet 0.2.0 and earlier create and extend at startup.'),
@@ -252,6 +302,14 @@ STEPS = (
                   _activity),
     FrameworkStep('0017_prompt_tickets', 'Add evlet_prompt_tickets, the single-use tickets of prompts shown over HTTP, '
                   'and drop evlet_operations, the receipts of the removed dialogs and slips.', _prompt_tickets),
+    FrameworkStep('0018_instance_id', 'Add evlet_instance, the one row holding the instance id that tells this '
+                  'instance apart from every other one.', _instance_id),
+    FrameworkStep('0019_hosts', 'Add evlet_hosts, the sub-hosts kept as data and served without a restart, and '
+                  'evlet_hosts_version, the row each process checks to pick up a change.', _hosts),
+    FrameworkStep('0021_sites', 'Add evlet_sites, the public sites an instance keeps itself: their routing, CSP '
+                  'origins, public API scopes, current release and limits; their files are in the instance sites folder.', _sites),
+    FrameworkStep('0022_manage_sites', 'Add the role flag Manage sites, off for every role: who manages the instance '
+                  "sites through the site routes and the site tools. Admin always does.", _manage_sites),
 )
 
 LEDGER = TableDefinition('evlet_framework_migrations', (

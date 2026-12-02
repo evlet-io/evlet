@@ -1,16 +1,6 @@
-"""The Tool Engine: one set of tools for Eva, MCP clients and the API.
+"""The Tool Engine: one set of tools for Eva, MCP clients and the API (docs/reference/tools.md).
 
-Each tool is a call to an existing authenticated route, made in process through Business.dispatch as
-the person the caller acts for. Account, tenant, row, field and action checks are the browser's, and
-they run again on every call, so a tool listed earlier grants nothing. The engine adds what the routes
-don't have: one definition per tool (MCP and Eva schemas come from it), argument checks, approvals for
-changes that need a click, and one log of every call (`evlet_tool_calls`).
-
-    tools = business.tools
-    tools.listing(user)                      # what this person (and origin) may call now
-    tools.execute(user, 'list_records', {'model': 'invoice'}, scope)
-
-Origins: eva and schedule (Eva), mcp (remote clients and `evlet mcp`), api (sessions and API keys).
+Each tool calls an existing authenticated route in process, as the person, so every check runs again per call.
 """
 
 from dataclasses import dataclass, field
@@ -20,6 +10,7 @@ import re
 import time
 from urllib.parse import urlencode
 
+from . import model_keyed
 from . import qb
 from .adapter import Column, TableDefinition
 from .auth import AccessError
@@ -41,13 +32,15 @@ ORIGINS = ('eva', 'schedule', 'mcp', 'api')
 GROUPS = ('create', 'update', 'confirm', 'action', 'destructive')
 OUTCOMES = ('ok', 'denied', 'failed', 'approval')
 KEEP_CALLS, KEEP_APPROVALS, APPROVAL_SECONDS = 90 * 86400, 30 * 86400, 86400
-# The call log. Framework step 0002_tool_calls creates it too, before moving the old MCP log in.
+# The call log. Framework step 0002_tool_calls also creates it.
 CALLS = TableDefinition('evlet_tool_calls', (
     Column('at', 'INTEGER', required=True), Column('user_id', 'INTEGER', required=True), Column('origin', 'TEXT', required=True),
     Column('client', 'TEXT'), Column('client_id', 'INTEGER'), Column('key_id', 'INTEGER'), Column('run_id', 'INTEGER'),
     Column('tool', 'TEXT', required=True), Column('model', 'TEXT'), Column('record_id', 'INTEGER'), Column('kind', 'TEXT', required=True),
     Column('outcome', 'TEXT', required=True), Column('duration_ms', 'INTEGER'), Column('inputs', 'TEXT'), Column('error', 'TEXT')),
     numbered=True, checks=(qb.in_('origin', ORIGINS), qb.in_('kind', ('read', 'write')), qb.in_('outcome', OUTCOMES)))
+# The call log outlives the model: its rows lose the model and record instead.
+model_keyed.register('evlet_tool_calls', 'model', store='logs', clear=('model', 'record_id'))
 APPROVALS = TableDefinition('evlet_tool_approvals', (
     Column('user_id', 'INTEGER', required=True, references='evlet_users', on_delete='cascade'), Column('origin', 'TEXT', required=True),
     Column('client', 'TEXT'), Column('run_id', 'INTEGER'), Column('tool', 'TEXT', required=True), Column('arguments', 'TEXT', required=True),
@@ -80,8 +73,7 @@ class Tool:
     group: str | None = None  # a GROUPS entry; change_state decides per move
     origins: tuple = ORIGINS
     label: str = ''  # what the activity row says while it runs, such as "Reading records"
-    # The result carries stored data (records, activities, reports, files, results of app code). Once an Eva
-    # conversation has seen such a result, every change it makes asks first (Tools.read_content).
+    # The result carries stored data. Once an Eva conversation has seen one, every change asks first.
     content: bool = False
 
     def schema(self):
@@ -147,6 +139,34 @@ TOOLS = (
     Tool('delete_record', 'Delete a permitted record and owned children. This can permanently remove data.',
          {'model': MODEL, 'id': RECORD}, ('model', 'id'), kind='destructive', group='destructive', label='Deleting {model} {id}'),
 )
+# The instance's sites (docs/guides/sites.md): for people whose role has "Manage sites", through MCP and Eva only.
+SITE = {'type': 'string', 'pattern': '^[a-z][a-z0-9_-]{0,62}$'}
+SITE_PATH = {'type': 'string', 'maxLength': 512}
+SITE_RELEASE = {'type': 'string', 'pattern': '^[0-9]{8}T[0-9]{12}Z$'}
+SITE_ORIGINS = ('eva', 'mcp')
+SITE_TOOLS = (
+    Tool('site_list', "List the instance's sites: their routing, current release, hosts and limits.", {},
+         origins=SITE_ORIGINS, label='Looking at the sites'),
+    Tool('site_files_list', "List the files of a site's draft (written, not yet published), with sizes.", {'site': SITE}, ('site',),
+         origins=SITE_ORIGINS, label='Listing the files of site {site}'),
+    Tool('site_file_read', "Read one text file of a site's draft, or of a release when release is given. "
+         'Files in _site/ are the collections, templates and partials.',
+         {'site': SITE, 'path': SITE_PATH, 'release': SITE_RELEASE}, ('site', 'path'), origins=SITE_ORIGINS,
+         label='Reading {path} of site {site}', content=True),
+    Tool('site_files_write', "Write text files into a site's draft as {path: text}. Nothing is served until site_publish. "
+         'Pages are HTML, CSS, JS, JSON, SVG and other static types; _site/collections.json declares pages rendered from '
+         'records, with templates in _site/ ({{field}}, {{#each list}}, {{#if field}}, {{else}}, {{> partial}}).',
+         {'site': SITE, 'files': {'type': 'object'}}, ('site', 'files'), kind='write', group='update', origins=SITE_ORIGINS,
+         label='Writing files of site {site}'),
+    Tool('site_publish', "Publish a site's draft as a new release, rendering its collections, and serve it on the site's hosts.",
+         {'site': SITE, 'note': {'type': 'string', 'maxLength': 500}}, ('site',), kind='write', group='confirm', origins=SITE_ORIGINS,
+         label='Publishing site {site}'),
+    Tool('site_rollback', 'Serve an earlier release of a site again: the one before the current release, or the one named.',
+         {'site': SITE, 'release': SITE_RELEASE}, ('site',), kind='write', group='confirm', origins=SITE_ORIGINS,
+         label='Rolling back site {site}'),
+)
+TOOLS = TOOLS + SITE_TOOLS
+SITE_NAMES = tuple(tool.name for tool in SITE_TOOLS)
 BY_NAME = {tool.name: tool for tool in TOOLS}
 NAMES = tuple(BY_NAME)
 CONTENT = tuple(tool.name for tool in TOOLS if tool.content)
@@ -180,7 +200,7 @@ def redacted(values):
     """What the log keeps of a call's arguments: identifiers as they are, field names only for values and filters."""
     kept = {}
     for key, value in values.items():
-        if key in ('values', 'filters', 'arguments') and isinstance(value, dict):
+        if key in ('values', 'filters', 'arguments', 'files') and isinstance(value, dict):
             kept[key] = sorted(value)[:50]
         elif key == 'search':
             kept[key] = '…'
@@ -207,7 +227,7 @@ def log_inputs(values):
 
 
 def saved_inputs(value):
-    """Old releases cut serialized JSON; one damaged historical row must not hide the log."""
+    """Read a logged JSON value; a damaged old row must not hide the log."""
     if not value:
         return None
     try:
@@ -335,6 +355,8 @@ class Tools:
         files = any(entry.get('attachments') for entry in schema['models'])
         activities = any(entry.get('activity') for entry in schema['models'])
         services = bool(self.services(user))
+        from .sites import available, manages_sites
+        sites = available(self.business) and manages_sites(self.business, user)
         result = []
         for tool in (*TOOLS, *(entry[0] for entry in self.extra.values())):
             if origin not in tool.origins or tool.name in disabled or (tool.writes and not writes):
@@ -352,14 +374,17 @@ class Tools:
                 continue
             if tool.name in ('list_files', 'read_file') and not files or tool.name == 'record_history' and not activities:
                 continue
+            if tool.name in SITE_NAMES and not sites:
+                continue
             result.append(tool)
         return result
 
     def services(self, user):
         """Business services an app marked for assistants (@api(..., tool=True)) that this user may call."""
+        from .services import refusal
         found = []
         for endpoint in self.business.apis:
-            if not getattr(endpoint, 'tool', False) or endpoint.public:
+            if not getattr(endpoint, 'tool', False) or endpoint.public or refusal(endpoint):
                 continue
             try:
                 model = self.business.registry.resolve(endpoint.permission[0])
@@ -386,7 +411,7 @@ class Tools:
         record_id = values.get('id') if isinstance(values, dict) and type(values.get('id')) is int else None
         model = values.get('model') if isinstance(values, dict) and isinstance(values.get('model'), str) else None
         try:
-            # Even malformed/disabled/unknown MCP requests spend a slot before rejection logging.
+            # Malformed, disabled and unknown MCP requests still spend a rate slot.
             logged = tool or Tool(str(name)[:200], '', {}, ())
             call_id = self.admit(user, origin, client, client_id, run_id, logged, values)
             if tool is None or origin not in tool.origins:
@@ -467,8 +492,7 @@ class Tools:
             error=None if error is None else str(error)[:500]).returning_id()).id
 
     def log(self, user, origin, client, client_id, run_id, tool, values, outcome, started, error=None, model=None, record_id=None):
-        """Log a finished call in its own short write to the logs file, so it never waits on a long write to records.
-        The rate of MCP calls and the order of the log read these rows, so they are not batched."""
+        """Log a finished call in its own short write to the logs file. Not batched: the MCP rate reads these rows."""
         with self.database.transaction(store='logs') as tx:
             self.insert(tx.connection, int(time.time()), user, origin, client, client_id, run_id, tool, values, outcome, error, model, record_id,
                         int((time.monotonic() - started) * 1000))
@@ -507,12 +531,24 @@ class Tools:
             return {**result, 'view': '/reports/' + values['report'] + ('?' + urlencode(plain) if plain else '')}
         if name == 'list_services':
             return {'services': [self.describe_service(endpoint) for endpoint in self.services(user)]}
+        if name in SITE_NAMES:
+            return self.site_call(user, origin, tool, values, run_id, client, request)
         if name == 'call_service':
+            from .services import refusal
             endpoint = next((item for item in self.services(user) if item.name == values['service']), None)
             if endpoint is None:
-                raise ConnectorError(404, 'Service not found')
-            return self.approved(user, origin, tool, values, run_id, client, {'service': endpoint.name, 'arguments': values.get('arguments', {})},
-                                 lambda: self.call_service(request, endpoint, values.get('arguments', {})))
+                # A tool service that exists but may not run now says why (Endpoint.available), as its route does.
+                hidden = next((item for item in self.business.apis if item.name == values['service'] and getattr(item, 'tool', False)
+                               and not item.public and refusal(item)), None)
+                raise ConnectorError(403, refusal(hidden)) if hidden is not None else ConnectorError(404, 'Service not found')
+            arguments = values.get('arguments', {})
+            ask = endpoint.ask(arguments) if getattr(endpoint, 'ask', None) is not None else None
+            if endpoint.method == 'GET' and not isinstance(ask, dict) or ask is False:
+                # A GET service reads: its context is read only, as for the other read tools. ask False: never asks.
+                return self.call_service(request, endpoint, arguments)
+            summary = {'service': endpoint.name, 'arguments': arguments, **(ask if isinstance(ask, dict) else {})}
+            return self.approved(user, origin, tool, values, run_id, client, summary, lambda: self.call_service(request, endpoint, arguments),
+                                 group='destructive' if isinstance(ask, dict) else None)
         if name == 'answer_prompt':
             # The prompt's own routes check the ticket, its user and the presenting action again.
             route, body = f"/api/_prompts/{values['ticket']}/", {'values': values.get('values', {})}
@@ -574,9 +610,31 @@ class Tools:
             return run()  # It writes nothing: a read. The prompt's submit (answer_prompt) is what asks for approval.
         return self.approved(user, origin, tool, values, run_id, client, {**summary, 'action': values['action']}, run, revision)
 
+    def site_call(self, user, origin, tool, values, run_id, client, request):
+        """A site tool: a call to the site routes (/api/_sites), which check "Manage sites" again."""
+        name, site = tool.name, values.get('site')
+        if name == 'site_list':
+            return request.get('/api/_sites')
+        if name == 'site_files_list':
+            return request.get(f'/api/_sites/{site}/files')
+        if name == 'site_file_read':
+            query = {'path': values['path'], **({'release': values['release']} if 'release' in values else {})}
+            return request.get(f'/api/_sites/{site}/file?' + urlencode(query))
+        if name == 'site_files_write':
+            files = values['files']
+            return self.approved(user, origin, tool, values, run_id, client, {'operation': 'write site files', 'record': {'site': site, 'files': len(files)}},
+                                 lambda: request('POST', f'/api/_sites/{site}/files', {'files': files})[0])
+        if name == 'site_publish':
+            note = values.get('note', '')
+            return self.approved(user, origin, tool, values, run_id, client, {'operation': 'publish site', 'record': {'site': site, 'note': note}},
+                                 lambda: request('POST', f'/api/_sites/{site}/publish', {'note': note})[0])
+        body = {'release': values['release']} if 'release' in values else {}
+        return self.approved(user, origin, tool, values, run_id, client,
+                             {'operation': 'roll back site', 'record': {'site': site, 'release': values.get('release', 'the one before the current release')}},
+                             lambda: request('POST', f'/api/_sites/{site}/rollback', body)[0])
+
     def opens_prompt(self, model, action):
-        """Whether running this action only opens a prompt: its body is `return SomePrompt` (prompts.opens_prompt), or
-        it takes inputs=, which run_action leaves out, so its form opens."""
+        """Whether running this action only opens a prompt (`return SomePrompt`, or it takes inputs=)."""
         from .prompts import opens_prompt
         model = self.business.registry.models.get(model)
         method = getattr(model, action, None) if model is not None else None
@@ -584,8 +642,7 @@ class Tools:
         return declaration is not None and (bool(declaration.get('inputs')) or opens_prompt(method))
 
     def change_state(self, user, origin, tool, values, run_id, client, request, path, record, revision, summary):
-        """A move through POST .../moves/{rule}. A move into a final state is in the destructive group, so it
-        always asks; other moves are in the confirm group."""
+        """A move through POST .../moves/{rule}. A move into a final state is destructive, so it always asks."""
         headers = [(b'if-match', revision)] if revision else []
         entry = self.model_entry(user, values['model'])
         state = entry.get('state') or {}
@@ -630,8 +687,7 @@ class Tools:
     def needs_approval(self, origin, group, read_content=False):
         """Whether a change in this group waits for a click: Eva's settings, Evlet approvals for MCP, never for the API.
 
-        read_content: this Eva conversation has seen stored data, which could carry text written to steer Eva,
-        so every change asks whatever the confirm settings say."""
+        read_content: stored data could carry text written to steer Eva, so every change asks."""
         if group is None or origin == 'api':
             return False
         if group == 'destructive':
@@ -663,8 +719,7 @@ class Tools:
         now = int(time.time())
         waiting = None
         with self.database.transaction() as tx:
-            # Eva approvals belong to this run; cancelling it must not leave a reusable write grant
-            # for a later run with identical arguments. Remote-client approvals retain their contract.
+            # Eva approvals belong to this run, so a cancelled run leaves no reusable grant.
             run_filter = qb.eq('run_id', run_id) if origin == 'eva' else qb.TRUE
             row = tx.connection.run(qb.select('evlet_tool_approvals').where(qb.in_('status', ('pending', 'approved')), qb.gt('expires_at', now),
                                                                             run_filter, digest=digest, user_id=user.id).order_by('-id').limit(1)).one()
@@ -686,9 +741,9 @@ class Tools:
         return go()
 
     def read_content(self, run_id):
-        """Whether an Eva conversation has seen stored data: a content tool call that worked in this run or an
-        earlier run of the same conversation. Earlier results stay in what the model reads, so they count too.
-        A finished call has its duration, so the call asking now never counts itself."""
+        """Whether this Eva conversation has seen stored data, in this run or an earlier one.
+
+        Only finished calls count, so the asking call never counts itself."""
         if run_id is None:
             return False
         conversation = qb.select(qb.table('evlet_eva_runs', 'current'), 'current.conversation_id').where(qb.eq('current.id', run_id))
@@ -698,8 +753,7 @@ class Tools:
                 events = qb.select('evlet_eva_events', 'data').where(qb.in_('run_id', runs))
                 if connection.run(events.where(type='content.read').limit(1)).one() is not None:
                     return True
-                # Upgrade compatibility: completed content events live with the conversation, unlike logs.
-                # Only text deltas are discarded on completion; historical tool activity remains stored.
+                # Content events stay with the conversation; only text deltas are discarded on completion.
                 for event in connection.run(events.where(type='tool.completed')):
                     try:
                         if json.loads(event['data']).get('tool') in CONTENT:
@@ -712,6 +766,11 @@ class Tools:
 
     def permitted(self, user, tool, values, record=None):
         """Refuse (403) a model change this user's role can't make, from the same schema the screens use."""
+        if tool.name in SITE_NAMES:
+            from .sites import manages_sites
+            if not manages_sites(self.business, user):
+                raise ConnectorError(403, 'Managing sites needs an admin, or a role with "Manage sites" on.')
+            return
         if 'model' not in values:
             return
         entry = self.model_entry(user, values['model'])

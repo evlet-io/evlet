@@ -1,10 +1,5 @@
-// Pickers: the choice list of a Select, the calendar of dates and date-times, the time and
-// duration steppers and the date range with presets. Field controls open them in a popover
-// (fields.ts); the text input stays, so typing a value works as before. A picker only makes
-// picking easier: values keep the wire format and the server checks them again.
-//
-// Dates are ISO days (YYYY-MM-DD) in the person's zone, shown in their date format
-// (DD-MM-YYYY by default). Weeks start on the person's chosen day (Monday by default, as in the UAE).
+// Pickers: choice list, calendar, time and duration steppers, date range. Field controls open them in a popover
+// beside the text input. Dates are ISO days in the person's zone; weeks start on their chosen day (Monday).
 
 import { html, when, type Child } from '../dom';
 import { cell, derive, untrack, type Cell } from '../reactive';
@@ -155,11 +150,7 @@ export interface DropdownProps {
   className?: string;
 }
 
-/**
- * Evlet's select: a button showing the chosen choice that opens a ChoiceList. Click, Down or Up
- * opens it; a letter opens it at that letter. Form fields, Settings and Controls all use it, so
- * no page shows the browser's own menu.
- */
+/** Evlet's select: a button that opens a ChoiceList; a letter opens it at that letter. */
 export function Dropdown(props: DropdownProps): HTMLButtonElement & { open(typed?: string): void } {
   const labelOf = (value: string) => untrack(props.choices).find(choice => choice.value === value)?.label ?? value;
   const off = () => Boolean(read(props.disabled ?? false));
@@ -199,9 +190,8 @@ export interface GroupedChoiceListProps {
 }
 
 /**
- * A search box over a long list of choices in groups, such as a model's fields and then each
- * child table's. Every word typed must appear in the choice's group, label or value. Only the
- * first `limit` matches are drawn, so hundreds of choices stay quick. Arrows move, Enter picks.
+ * A search box over a long grouped list. Every typed word must appear in the group, label or value; only the
+ * first `limit` matches are drawn.
  */
 export function GroupedChoiceList(props: GroupedChoiceListProps): HTMLElement {
   const listId = uid('gl'), optionId = (index: number) => `${listId}-${index}`, limit = props.limit ?? 100;
@@ -278,11 +268,7 @@ export interface CalendarProps {
   start?: string;
 }
 
-/**
- * A month of days with month and year navigation. Arrow keys move by day and week, Page Up and
- * Page Down by month (with Shift by year), Home and End to the week's ends; Enter picks.
- * The title opens a month grid, and the month grid's title a grid of years.
- */
+/** A month of days; arrows, Page Up/Down (Shift for years), Home and End move, Enter picks. The title zooms out. */
 export function Calendar(props: CalendarProps): HTMLElement {
   const today = todayDate();
   const focus = cell(untrack(props.value) ?? props.start ?? today, { name: 'calendar.focus' });

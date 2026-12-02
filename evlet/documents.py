@@ -9,7 +9,7 @@ import re
 
 from . import qb
 from .auth import AccessError, User, has_role
-from .database import ConflictError, ROW_LIMIT, conflict
+from .database import ConflictError, ROW_LIMIT, conflict, page_total
 from .declarations import Ref, ref_path
 from .fields import CurrentUser, MISSING, Link
 from .identity import RecordId
@@ -61,9 +61,8 @@ class Row(Snapshot):
 
 
 class Record:
-    """A record read through a Context (get, create, list): field values as attributes, Table rows as lists of
-    read-only rows, and its @action methods and state rules (by key) as methods, run with every check of
-    context.action and context.move. Bound to the context that read it and to that revision."""
+    """A record read through a Context: field values as attributes, Table rows as read-only lists, and its
+    actions and state rules as methods with every check. Bound to that context and revision."""
     def __init__(self, context, model, detail):
         object.__setattr__(self, '_context', context)
         object.__setattr__(self, '_model', model)
@@ -144,8 +143,7 @@ class Record:
             raise AccessError(403, 'This context is read only')
 
     def _action(self, name, values):
-        """Run the action. Values fill its inputs, or, when it returns a Prompt, that prompt: then the prompt is
-        validated and submitted here, with no ticket. Without values such a prompt comes back loaded."""
+        """Run the action with values as its inputs. A returned Prompt is filled with values and submitted, or comes back loaded."""
         from .prompts import build, is_prompt, submit_draft
         self._check()
         method = getattr(self._model, name)
@@ -248,7 +246,7 @@ class Draft:
         object.__setattr__(self, '_caller', {})
         # While derive() runs: the names it may assign on this draft (None is no limit).
         object.__setattr__(self, '_derives', None)
-        # While derive() runs: (this draft's key prefix, {formula: derived value it reads}), which it may not read yet.
+        # While derive() runs: (key prefix, {formula: derived value it reads}); it may not read those yet.
         object.__setattr__(self, '_stale', None)
 
     def __getattr__(self, name):
@@ -404,22 +402,15 @@ class Context:
         self._active = [] if active is None else active
         self._recalculate = None  # (model, record_id) explicitly allowed to recalculate under the active plan.
         self._person = None  # (model, record_id) of the write a person sent over HTTP; Controls rules apply to it.
-        # Set only on the private copy a state manager hook or an @action handler gets while it runs (handler_context),
-        # or 'read' on the read-only copy derive() and before_close() get (hook_context).
+        # Set only on a hook's or handler's private copy (handler_context), or 'read' for derive() (hook_context).
         self._session_open = False
 
     @property
     def session(self):
         """The transaction session (evlet.Session) of the running move or action: trusted app code only.
 
-        Open only on the context a @state, @state.exit or @release hook or an @action handler gets as self.context while it
-        runs. Writes through it bypass row and field permissions and join the move or action's
-        transaction, so a failure anywhere rolls back the State, its Sequence number and every row written.
-        Every other context refuses it: business.context(), services, reports, jobs, and everything Eva,
-        assistants, tools, MCP and the connector reach.
-
-        derive() and before_close() get it read only (evlet.database.ReadSession): get, list, count,
-        related and aggregate inside the write's transaction, and no writes."""
+        Open only on self.context inside a state hook or @action handler; writes bypass row and field permissions
+        and join that transaction. Every other context refuses it. derive() and before_close() get it read only."""
         if self._session_open == 'read':
             from .database import ReadSession
             return ReadSession(self._tx)
@@ -441,7 +432,7 @@ class Context:
         return model
 
     def get(self, model, record_id):
-        """The record as a bound Record: its values, and its actions and rules as methods (docs/prompts.md)."""
+        """The record as a bound Record: its values, and its actions and rules as methods (docs/guides/prompts.md)."""
         model = self._model(model)
         record = self._business.policy.record(self._tx, self.user, model, record_id)
         # Python code sees every readable row, not the first page an HTTP detail embeds.
@@ -471,7 +462,9 @@ class Context:
         source = qb.table(business.registry.name_for(model), 'record')
         page = qb.select(source).where(where).order_by(*query.ordering(order_by)).limit(limit).offset(offset)
         rows = tx.connection.run(page).all()
-        total = tx.connection.run(qb.select(source, qb.count()).where(where)).value()
+        total = page_total(limit, offset, len(rows))  # a short page already tells the exact total
+        if total is None:
+            total = tx.connection.run(qb.select(source, qb.count()).where(where)).value()
         return {'rows': [Record(self, model, row) for row in business.policy.serialize_many(tx, self.user, [model._from_row(row) for row in rows])],
                 'total': total, 'limit': limit, 'offset': offset}
 
@@ -497,8 +490,7 @@ class Context:
         return Record(self, self._model(model), self._write(model, None, values))
 
     def unlocked_periods(self, reason):
-        """For migrations and data repairs in trusted code only: write records dated in closed periods inside
-        this block. The reason is required; it is logged and audited (Session.unlocked_periods)."""
+        """Trusted code only: write records in closed periods inside this block. The reason is logged and audited."""
         if self.readonly:
             raise AccessError(403, 'This context is read only')
         return self._tx.unlocked_periods(reason)
@@ -510,8 +502,7 @@ class Context:
         return self._write(model, record_id, {}, action=name, arguments=arguments)
 
     def move(self, model, record_id, key, *, remark=None, **values):
-        """Move a record by its rule `key`, with the same checks as POST /api/{model}/{id}/moves/{key}. `values`
-        fill the fields the move asks for (statemanager.move_asks), checked with the move."""
+        """Move a record by its rule `key`, with the checks of POST /api/{model}/{id}/moves/{key}; values fill what it asks."""
         return self._write(model, record_id, values, move=key, remark=remark)
 
     def delete(self, model, record_id):
@@ -600,9 +591,9 @@ class Context:
 
     @contextmanager
     def _savepoint(self):
-        """One document operation is all or nothing even when trusted code catches its failure and the
-        outer transaction commits: any exception rolls back to a savepoint taken before it. A unique or
-        foreign key violation surfaces as ConflictError, a unique Meta.indexes entry as ValidationError."""
+        """One document operation is all or nothing, even when trusted code catches its failure: it runs in a savepoint.
+
+        A unique or foreign key violation raises ConflictError, a unique Meta.indexes entry ValidationError."""
         connection = self._tx.connection
         try:
             with connection.savepoint(f'evlet_operation_{len(self._active)}'):
@@ -616,12 +607,8 @@ class Context:
     def enqueue(self, task, payload, *, key=None, target=None, run_at=None):
         """Queue a registered Task in this context's transaction; returns its JobReceipt.
 
-        The job is part of the transaction: it is queued only if the transaction commits, and once it
-        does, the worker in this process is woken to run it at once. It runs as this context's user (read
-        again when it starts), or with this context's role when the context acts as the system. `target`
-        (Model, id) needs update access now and again when the job runs. `run_at` (UTC seconds) delays it;
-        until then the job waits in the queue. In an @action, use self.context.enqueue(...); return the
-        receipt to answer 202 with the job. A running job queues its own next run with JobContext.follow_up."""
+        It is queued only if the transaction commits, and runs as this context's user. target (Model, id) needs
+        update access now and when it runs. run_at (UTC seconds) delays it. See docs/guides/jobs.md."""
         if self.readonly:
             raise AccessError(403, 'This context is read only')
         jobs = self._business.jobs
@@ -698,9 +685,7 @@ def derived_write(model, scalars, collections, prefix):
 def row_bounds(business, child):
     """(min_rows, max_rows, cap) of an owned collection: declared bounds, and the most stored rows it may load.
 
-    Table declarations carry min_rows and max_rows. Legacy ChildTable registrations and tables under
-    legacy roots keep the 100-row limit; finite-v1 tables may load up to the engine limit so that a
-    collection saved before max_rows was lowered can still be edited down.
+    Legacy tables keep 100 rows; finite-v1 ones load up to the engine limit, so a lowered max_rows can be edited down.
     """
     from .declarations import Table
     table = child.parent.__tables__.get(child.name)
@@ -713,8 +698,7 @@ def row_bounds(business, child):
 def owned_rows(tx, child, owner_ids, *, scope=None, limit=None):
     """Rows of one owned collection for many owners, in position order: {owner_id: (records, total)}.
 
-    One statement per chunk of owner IDs. `scope` is a row-scope condition (Policy.scope) from the
-    policy. With a limit each owner keeps its first `limit` rows while `total` counts them all.
+    One statement per chunk of owners. With a limit each keeps its first rows while total counts all.
     """
     from .permissions import CHUNK
     model = child.model
@@ -743,11 +727,7 @@ def owned_rows(tx, child, owner_ids, *, scope=None, limit=None):
 
 
 class SavedRows:
-    """A saved document's owned rows, and the ones this user cannot see, loaded one table level at a time.
-
-    Each level costs one statement per chunk of owner IDs for the rows and one for their row scope,
-    instead of statements per row.
-    """
+    """A saved document's owned rows, and the ones this user cannot see, loaded one table level at a time."""
     def __init__(self, context, model, record_id):
         business, tx, user = context._business, context._tx, context.user
         bounded = business.registry.plan_for(model) is not None
@@ -810,9 +790,8 @@ def item_id(value):
 def row_changes(changes, existing, hidden, positioned, where):
     """Entries ('keep', id, False) or ('row', value, placed) for a {create, update, delete, order} change set.
 
-    Rows the change set does not mention keep their values and place. Created rows append unless
-    `order` places them. `order` lists saved row IDs and the `_key` of created rows; the listed rows
-    take that order within the positions they already hold, so unlisted and hidden rows stay put.
+    Unmentioned rows stay as they are. Created rows append unless `order` places them; ordered rows reuse
+    their own positions, so unlisted and hidden rows stay put.
     """
     def fail(message):
         raise ValidationError({where: message})
@@ -899,12 +878,7 @@ def full_list(submitted, existing, hidden):
 
 
 def positions(rows, hidden):
-    """Stored positions for rows in their new order without moving hidden rows.
-
-    Rows keep their stored position when it still fits, otherwise take the next free number before
-    the following hidden row. Only when no numbers are left (rows saved with equal positions) is the
-    whole collection renumbered.
-    """
+    """Stored positions for rows in their new order without moving hidden rows; renumbers only when no gap is left."""
     current = [row._values.get('evlet_position') for row in rows]
     fixed = [row.id in hidden for row in rows]
     following, upper = [None] * len(rows), None
@@ -1057,8 +1031,7 @@ def load_rows(context, model, draft, old, record_id, collections, preview, prefi
 
 
 def section_entry(business, user, child, value, known, kept, originals, placed, preview, where, keys_seen):
-    """A SectionRow from a submitted section row: {"section": label} creates one, {"id": ..., "section": label}
-    renames a saved one, and {"id": ...} keeps or places it. A row never turns into a section or back."""
+    """A SectionRow from a submitted section row: create, rename or keep. A row never turns into a section or back."""
     sections.check_entry(value, where)
     row_id = value.get('id')
     temporary = value.get('_key')
@@ -1109,11 +1082,7 @@ def prior_versions(previous, draft):
 
 
 class LinkTargets:
-    """Linked records read for one write or preview, in batches; the same checks as Policy.record.
-
-    prefetch() reads every (model, id) not yet asked with one statement per model and chunk;
-    get() raises AccessError exactly like Policy.record for a record the user cannot read.
-    """
+    """Linked records read for one write or preview, in batches; get() checks like Policy.record."""
     def __init__(self, context):
         self.context, self.found, self.asked = context, {}, set()
 
@@ -1176,12 +1145,9 @@ def submitted_links(business, model, collections):
 
 
 def link_mismatch(context, item, name, field, value, targets=None):
-    """None when the Link's selected record satisfies its filters, else the message for the field.
+    """None when the Link's selected record satisfies its filters (any one group), else the message for the field.
 
-    A list of filter groups is satisfied when any one group is. Reading the record checks access. The message
-    names both records only when the Link has one filter, it compares a Link of the target with a Link on this
-    form, and the role may read both titles; otherwise it stays general, so it never reveals a record the role
-    cannot read.
+    The message names records only when the role may read both titles, so it never reveals a hidden record.
     """
     business = context._business
     target = targets.get(field.target, value) if targets is not None else business.policy.record(context._tx, context.user, field.target, value)
@@ -1225,17 +1191,16 @@ def group_mismatch(context, item, parent, field, group, target, value):
         if '__' in filter_name:
             compared[filter_name] = expected  # An operator ("kind__ne", "id__in") is decided by the query below.
         elif expected is None or getattr(target, filter_name) != expected: failed.append((filter_name, path, expected))
-    # The same filters the picker searches with, on the selected record, through the list query (no row scope: the
-    # record was read above as this person).
+    # The picker's filters on the selected record, without row scope: it was already read as this person.
     if compared and not failed and not context._tx.list(field.target, filters={'id': value, **compared}, limit=1):
         failed.append((next(iter(compared)), None, None))
     return failed
 
 
 def ref_value(context, item, parent, path):
-    """The value a Link filter's Ref reads on this form: one value, or a list for a Table column ("packs.unit",
-    unsaved rows included). Through a Link ("item.unit", "item.packs.unit") it reads the linked record as this
-    person, and nothing (None or []) when they can't read that record or field."""
+    """The value a Link filter's Ref reads on this form: one value, or a list for a Table column.
+
+    Through a Link it reads as this person, and nothing (None or []) when they can't read it."""
     ref = ref_path(item._definition, parent, path)
     if ref.link is None:
         current = item.read(path)
@@ -1247,9 +1212,7 @@ def ref_value(context, item, parent, path):
 
 
 def linked_values(business, tx, user, link, record_id, remote):
-    """The values of a field of the record a Link names (remote=("unit",)), or of a column of one of its Tables
-    (remote=("packs", "unit")), read as this person: row scope, field permissions and the rows they may read.
-    Empty when they can't read the record, the Table or the field."""
+    """A field, or a Table column, of the record a Link names, read as this person; empty when they can't."""
     policy, target = business.policy, link.target
     try:
         record = policy.record(tx, user, target, record_id)
@@ -1285,14 +1248,8 @@ def path_label(item, path):
 def settle(context, draft, *, complete, previous=None, kept=False, checks=True, hooks=True):
     """Bring a document tree to a consistent state: inputs, fetches, calculations, then checks.
 
-    `checks=False` stops after the calculations, for reading a saved document's virtual results
-    (Business.add_virtual_values): its Link and field checks are a save's, not a read's. `hooks=False` keeps
-    every field check but skips @validate and the Extend checks, which a save runs once, before @release.
-
-    A preview (complete=False) returns errors and field states; a save (complete=True) also runs
-    the full validation and raises ValidationError on any error. With `kept` (an ordinary write on a
-    locked record, any write on a posted one, and previews of both) stored results and fetched copies keep their saved values, and rules, virtual
-    results and validation read those saved values.
+    checks=False stops after the calculations (reads). hooks=False skips @validate and Extend checks.
+    complete=True runs full validation and raises ValidationError. With kept, stored results keep saved values.
     """
     registry = context._business.registry
     errors, states = {}, {}
@@ -1309,8 +1266,7 @@ def settle(context, draft, *, complete, previous=None, kept=False, checks=True, 
         apply_inputs(item, prefix, internal(item), errors)
         object.__setattr__(item, '_caller', dict(item._values))
         apply_fetches(context, item, prefix, prior(item), errors, targets, virtual_only=kept)
-    # derive() runs after the formulas that read nothing it sets, and before the full calculation below, which
-    # gives the same results for those; a locked or posted record keeps its values, like its results.
+    # derive() runs before the full calculation; a locked or posted record keeps its values.
     if getattr(draft._definition, '__derives__', ()) and draft.parent is None and not kept:
         before, after = registry.derive_split(draft._definition)
         if isinstance(before, dict):
@@ -1342,8 +1298,7 @@ def settle(context, draft, *, complete, previous=None, kept=False, checks=True, 
 
 
 def unsuggest(draft, plan):
-    """Put back the caller's value of every field the plan before derive() filled by suggestion, so the full
-    pass decides suggestions exactly as without derive(): a value written here is not the caller's."""
+    """Put back the caller's values the pre-derive() pass filled by suggestion, so the full pass decides them as without derive()."""
     names = {}
     for field in plan['fields']:
         if field.get('kind') == 'initial':
@@ -1363,13 +1318,10 @@ def unsuggest(draft, plan):
 
 
 def derive(context, draft, internal, errors, targets, after):
-    """Run the document's derive() and treat what it set like caller input: cleaned, with defaults and
-    fetches on the rows it built. Returns the document's drafts again, since it may replace rows.
+    """Run the document's derive() and treat what it set like caller input. Returns the drafts again.
 
-    Rows it builds for a Table take the ids of the saved rows they replace, in order, so a derived
-    Table that comes out the same is not rewritten. A ValidationError it raises is reported like a
-    field error. Reading a formula in `after` ({formula: derived value it reads}) is an error: it is not
-    calculated yet."""
+    Rebuilt rows take the replaced rows' ids in order, so an unchanged Table is not rewritten. Reading a
+    formula in `after` is an error: it is not calculated yet."""
     model = draft._definition
     names = model.__derives__
     tables = {name for name in names if name in model.__tables__}
@@ -1463,9 +1415,9 @@ def current_user(item, field):
 
 
 def apply_inputs(item, prefix, internal, errors, *, clear=False):
-    """Creation defaults, then type validation of every source (non-calculated) field not in `internal`.
-    With `clear` (values derive() set), a value that fails is emptied after its error is noted, so
-    calculations, previews and responses never read a value the field refuses."""
+    """Creation defaults, then type validation of every source field not in `internal`.
+
+    With `clear`, a failing value is emptied after its error is noted, so nothing reads a refused value."""
     for name, field in item._definition.__declared_fields__.items():
         if name in internal: continue
         value = item._values.get(name, MISSING)
@@ -1485,10 +1437,9 @@ def apply_inputs(item, prefix, internal, errors, *, clear=False):
 
 
 def apply_fetches(context, item, prefix, old, errors, targets=None, *, virtual_only=False):
-    """Copy `fetch='link.field'` values from the linked record when the link changed.
+    """Copy `fetch='link.field'` values from the linked record when the link changed; virtual fetches always.
 
-    A virtual fetch (stored=False) has no saved copy, so it is always read from the linked record.
-    `virtual_only` reads only those, for a record that keeps its saved copies (a locked or posted one).
+    virtual_only reads only those, for a record that keeps its saved copies.
     """
     for name, field in item._definition.__declared_fields__.items():
         if not field.fetch or virtual_only and field.stored: continue
@@ -1657,11 +1608,7 @@ LOCKED_PENDING = 'This field is locked until the values its lock rule reads are 
 
 
 def locked_change(item, old, name):
-    """Whether the caller (request body, Context values or an action) changed a locked field.
-
-    Values the engine writes (initial suggestions, cleared fields) are not caller changes. A new record
-    or row has no saved value to keep, and its locks are never set (Document.locked).
-    """
+    """Whether the caller changed a locked field. Engine-written values and new records or rows don't count."""
     if old is None:
         return False
     return item._caller.get(name, item._values.get(name)) != old._values.get(name)
@@ -1690,11 +1637,9 @@ def host_today(business):
 
 
 def resolve_lookups(context, document):
-    """Supply Link path values: one query per looked-up model per hop, at most MAX_HOPS rounds.
+    """Supply Link path values: one query per model per hop, at most MAX_HOPS rounds.
 
-    The server reads stored values with full access, like hidden child rows, so stored results do not
-    depend on who saves. Readability is enforced on output: derivation_allowed withholds any result
-    whose path the user cannot read.
+    Reads with full access so stored results don't depend on who saves; output is filtered by derivation_allowed.
     """
     fill_lookups(context._business.registry, context._tx, document)
 
@@ -1725,11 +1670,8 @@ def fill_lookups(registry, tx, document):
 def finite_settle(context, plan, draft, errors, states, complete, previous=None, kept=False):
     """Authoritative finite-v1 evaluation over the whole draft tree in this transaction.
 
-    With `kept` the plan is the root's kept plan, which reads stored results as saved values.
-
-    With initial suggestions on an update, the session starts from the saved document and receives
-    this write's changes as one batch, exactly as a browser session would, so an initial fires only
-    when its inputs change and never over a value the caller supplied.
+    An update replays its changes onto the saved document, as a browser would, so an initial fires only when
+    its inputs change and never over a caller's value.
     """
     initials = {(tuple(field['path']), field['field']) for field in plan['fields'] if field.get('kind') == 'initial'}
     # Locks are decided on the saved document, so an update starts from it whenever the plan has locks.
@@ -1854,9 +1796,7 @@ def finite_settle(context, plan, draft, errors, states, complete, previous=None,
 
 @contextmanager
 def handler_context(context, draft):
-    """Give a state manager hook or an @action handler its own copy of the context, with the transaction
-    session open, for as long as it runs. The caller's context (an HTTP route, a service, a tool) never
-    gets an open session, and the copy closes when the handler returns, even if the handler kept it."""
+    """Give a state hook or @action handler its own context copy with the session open while it runs; the caller's never opens."""
     from copy import copy
     inner = copy(context)  # Shares the transaction, the user and the recursion guard (_active).
     inner._session_open = True
@@ -1873,8 +1813,7 @@ def handler_context(context, draft):
 
 
 def add_outcome(result, outcome, registry):
-    """What a run method or action returned, on its detail: a queued job as `_job` ({id, state}), anything
-    else (an Outcome, a Prompt) as `_outcome`. An Outcome that names a model by name resolves it here."""
+    """What a run method or action returned, on its detail: a queued job as `_job`, anything else as `_outcome`."""
     from .jobs import JobReceipt
     from .prompts import Outcome
     if isinstance(outcome, JobReceipt):
@@ -1962,11 +1901,8 @@ def write_snapshot(tx, draft, before=None, *, reload=True):
 def operate(context, model, record_id, values, *, action=None, arguments=None, move=None, remark=None, restored=None):
     """Create, update, run an action or make a move through the document pipeline, in one transaction.
 
-    Ordinary writes respect a locked State. Actions and moves are declared, role-checked code: they may
-    change a record in a locked state but still obey each field's locked_when and every other rule.
-    A record in the released set keeps its stored calculated values on every write, and its versioned content
-    does not change until a rule moves it out. A move runs in the state manager's order: the rule, @state.exit,
-    @release.exit, the new state, @state, settle (with @validate), @release, then the write and its activity entry.
+    Ordinary writes respect a locked State; actions and moves may change it but obey locked_when. A released
+    record keeps its stored results and versioned content. See docs/guides/hooks-and-releases.md for the order.
     """
     from . import guards, statemanager
     business, tx, user = context._business, context._tx, context.user
@@ -1990,14 +1926,13 @@ def operate(context, model, record_id, values, *, action=None, arguments=None, m
             statemanager.check_move_values(context, model, rule, values)
             draft, before = load_draft(context, model, record_id, values)
     else:
-        # Only a server-owned release snapshot is known to include every row. Ordinary clients keep the
-        # partial-page full-list guard, and restore still runs all scope, field, size and lifecycle checks.
+        # Only a server-owned release snapshot surely holds every row; restore still runs all other checks.
         draft, before = load_draft(context, model, record_id, values, complete=restored is not None)
     statemanager.bind(draft, before)
     ordinary = action is None and move is None
     releases = model.__declared_fields__[model.__state__].releases if model.__state__ else ()
     # A move between two release steps (unpaid, overdue, paid) changes the process, not the document; a move into
-    # the released set runs @release, and a move out of it @release.exit (states-actions.md).
+    # the released set runs @release, and a move out of it @release.exit (docs/guides/hooks-and-releases.md).
     inside = before is not None and before._values.get(model.__state__) in releases
     within = rule is not None and inside and rule.to in releases
     entering = rule is not None and not inside and rule.to in releases
@@ -2128,14 +2063,9 @@ def operate(context, model, record_id, values, *, action=None, arguments=None, m
 
 
 def keeps_saved_results(context, model, before, *, ordinary=True):
-    """Why a write to a saved document keeps its stored results instead of recalculating them.
+    """Why a write to a saved document keeps its stored results: {'released'}, {'locked'} or empty to recalculate.
 
-    This is the one rule for the save, the draft preview, a record's detail and a trusted settle. It returns
-    the reasons that apply, and an empty set when the write recalculates:
-    - 'released': the record is in its released set (a release=True step). Every writer keeps its results.
-    - 'locked': the record is in a locked State. Only an `ordinary` write keeps them; a move or an
-      action settles normally.
-    A new record (`before` is None) keeps nothing.
+    The one rule for saves, previews, details and trusted settles. 'locked' applies to ordinary writes only.
     """
     if before is None or before.id is None:
         return frozenset()
@@ -2165,10 +2095,7 @@ ENGINE = User(0, 'evlet-engine', 'admin')
 
 
 class SessionPolicy(Policy):
-    """Full access without roles or row scopes, for settling a document after a trusted Session write.
-
-    Linked records are read as they are stored, in batches, and kept for the rest of the operation, so Link
-    existence and Link filters are decided on the raw records whatever any role may read."""
+    """Full access without roles or row scopes, for settling a document after a trusted Session write."""
     def __init__(self, policy):
         self.registry, self.rules, self.governed, self.corrections = policy.registry, policy.rules, policy.governed, policy.corrections
         self.cache = {}
@@ -2221,17 +2148,12 @@ class EngineBusiness:
 
 
 def settle_saved(tx, model, record_id, children=None):
-    """Settle a saved document after a trusted Session write to it or to one of its rows (evlet/database.py), for a
-    model that declares derive(): derive, clean, calculate and validate, as on any write, then store what changed.
+    """Settle a saved document with derive() after a trusted Session write: derive, clean, calculate, validate, store.
 
-    It runs as the engine, without roles or row scopes, like the trusted write that called it. A record in its
-    released set keeps its stored results, as on every other write. derive() reads through a read-only session, so it
-    cannot write and start another settlement. `children` are the document's Table rows the write sends with it,
-    merged like the rows of an HTTP write."""
+    Runs as the engine without roles or row scopes. derive() reads read only, so it can't start another settlement."""
     context = Context(EngineBusiness(tx._business), tx, ENGINE)
     current = tx.get(model, record_id)
-    # The shared rule, read for trusted code: only the released set keeps the saved results here. A locked State does
-    # not, because hooks and app code write to a document while it is locked and its derived values must follow.
+    # Only the released set keeps results here: app code writes to locked documents and derived values must follow.
     kept_by = keeps_saved_results(context, model, Draft(model, dict(current._values), context=context, record_id=current.id),
                                   ordinary=False)
     if 'released' in kept_by:
@@ -2255,11 +2177,7 @@ def record_plan(tx, resource, record_id, version):
 
 
 def persist_rows(context, model, draft, before, owner_id, keys):
-    """Write owned rows parent-before-child; delete removed subtrees child-before-parent.
-
-    Permission checks run once per collection: the operation for the role, then one row-scope
-    statement for the rows this write created or changed, so they stay inside the user's scope.
-    """
+    """Write owned rows parent-before-child; delete removed subtrees child-before-parent. Checks run once per collection."""
     business, tx, user = context._business, context._tx, context.user
     policy = business.policy
     changes = {}
@@ -2327,10 +2245,7 @@ def write_positions(tx, model, positions):
 
 
 def delete_rows(business, tx, model, record_ids):
-    """Document-pipeline deletion of rows and their owned subtrees, children first.
-
-    Callers have checked permissions for the whole subtree. One statement per table level and chunk.
-    """
+    """Delete rows and their owned subtrees, children first. Callers have checked the whole subtree."""
     from .permissions import CHUNK
     ids = list(dict.fromkeys(record_ids))
     if not ids:

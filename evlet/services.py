@@ -19,10 +19,10 @@ from .models import ValidationError
 
 
 def api(function=None, *, method='POST', permission=None, name=None, public=False, tool=False):
-    """public=True lets anyone call the endpoint without signing in. It runs as the 'public' role,
-    so its permission needs a Rule for ('public', Model), and each address gets 30 calls a minute, 300 an hour.
-    tool=True offers it to Eva and MCP clients through list_services and call_service, as the person, under the
-    same permission; its docstring is what they read. Public endpoints can't be tools."""
+    """Declare a service endpoint.
+
+    public=True runs it as the 'public' role without sign-in, rate limited per address. tool=True offers it to
+    Eva and MCP clients, which read its docstring. Public endpoints can't be tools."""
     if method not in ('GET', 'POST') or permission is None or type(public) is not bool or type(tool) is not bool or (public and tool):
         raise ValueError('APIs require GET/POST and an explicit resource permission; public endpoints cannot be tools')
     def decorate(callable):
@@ -50,6 +50,15 @@ class Endpoint:
     permission: tuple
     public: bool = False
     tool: bool = False
+    # available() -> None when the endpoint may run now, else the reason; a call then gets 403 with it.
+    available: object = None
+    # ask(arguments) -> None for the usual approval, False to skip it, or a dict to always ask (shown on the card).
+    ask: object = None
+
+
+def refusal(endpoint):
+    """Why endpoint may not run now, or None."""
+    return endpoint.available() if endpoint.available is not None else None
 
 
 # Calls per window for each client address on public endpoints: (seconds, limit).
@@ -185,6 +194,8 @@ def dispatch(business, scope, body, user):
     endpoint = endpoint_for(business, scope['path'])
     if endpoint is None: raise AccessError(404, 'Endpoint is unavailable')
     if scope['method'] != endpoint.method: raise AccessError(405, 'Method not allowed')
+    reason = refusal(endpoint)
+    if reason: raise AccessError(403, reason)
     if endpoint.public:
         public_limit(business, scope, endpoint)
         from .auth import PUBLIC

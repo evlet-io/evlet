@@ -1,9 +1,5 @@
-// The command palette (Cmd or Ctrl K): recent searches and a quick access grid when empty;
-// records (through each model's list search), pages and actions, and preferences as you type.
-// Arrow keys move through rows and the grid, Enter opens. Quick access is chosen per user.
-// The Explorer and each of its views are pages here, and typing offers "Search all reports for ..." and
-// "Search all data for ...", which open the Explorer with its search box filled. The Explorer button at the
-// end of the search field opens the Explorer on its last view, carrying what was typed.
+// The command palette (Cmd or Ctrl K): recent searches and quick access when empty; records, pages, actions and
+// preferences as you type, and the Explorer's search with what was typed.
 
 import { html } from '../dom';
 import { cell, derive, effect, untrack } from '../reactive';
@@ -14,9 +10,8 @@ import { tooltip } from '../ui/tooltip';
 import { formatKeys } from '../ui/shortcuts';
 import { resolveTheme } from '../ui/theme';
 import { docsOn, goSettings, type AppContext } from './context';
-import { identity, rootModels, type ScreenModel } from './meta';
+import { identity, REPORT_ICON, reportsOf, rootModels, type ScreenModel } from './meta';
 import { can } from '../model/schema';
-import { REPORT_ICON, reportsOf } from './report-page';
 import { EXPLORER_VIEWS, hasLedgerReports, openExplorer } from './explorer';
 import { EXPLORER_ICONS, KIND_TINTS, SHELL_ICONS } from './nav-icons';
 
@@ -78,8 +73,7 @@ function paletteBody(ctx: AppContext, close: () => void) {
     item.run();
   };
 
-  // Records: each searchable model's search route, five each, the newest query wins. A model with
-  // Meta.search_fields is matched fuzzily and ranked on the server; each record shows its subtext.
+  // Records: five from each searchable model's search route; the newest query wins.
   const searchable = rootModels(ctx.schema).filter(model => (model.search_fields ?? []).length);
   let ticket = 0, timer: ReturnType<typeof setTimeout> | undefined;
   effect(() => {

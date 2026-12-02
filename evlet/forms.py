@@ -20,14 +20,12 @@ class Column:
     label: str | None = None
     link: str | None = None
     total: bool = False
-    # Text ('AED', 'kg'), or worked out per run from the report's filters: Ref('company.currency') reads a filter
-    # (through its Link), a callable gets the report with its filters and returns the text. None leaves the
-    # column without a unit for that run, and a total over it is left out.
+    # Text ('AED', 'kg'), a Ref('company.currency') to a filter, or a callable of the report.
+    # None means no unit for that run, and its total is left out.
     unit: object = attribute(default=None, hash=False)
     # 'model.field' (the model's route name): the column is left out for anyone who cannot read that field.
     source: str | None = None
-    # Drill down: each cell links to another report, its filters set from this row's columns (or, when no column
-    # has the name, from this report's filters): filters={'account': 'account', 'from_date': 'from_date'}.
+    # Drill down to another report, its filters taken from this row's columns or this report's filters.
     report: str | None = None
     filters: object = attribute(default=None, hash=False)
 
@@ -60,10 +58,9 @@ CHART_TYPES = ('bar', 'line', 'stat')
 
 @dataclass(frozen=True)
 class Chart:
-    """A chart. In a report: bars or a line of the report's rows, one label column (x) and up to four number
-    columns (y). In Meta.layout: a block over the records of `model` whose Link `link` points to the record,
-    y naming up to four of that model's declared measures, grouped by its field x ('field' or 'field:month');
-    type 'stat' shows the measures as numbers, without x."""
+    """A chart of up to four y columns over an x label, in a report or in Meta.layout.
+
+    In Meta.layout, y names measures of `model` linked by `link`; type 'stat' shows them as numbers."""
     type: str
     x: str = None
     y: tuple = ()
@@ -98,7 +95,7 @@ class Chart:
 class Report(Model):
     title = ''
     roles = ()
-    permissions = ()  # Alias for roles, kept for existing reports.
+    permissions = ()  # Alias for roles.
     autorun = False
     columns = ()
     group = ''  # The sidebar heading the report is listed under.
@@ -107,8 +104,8 @@ class Report(Model):
     chart = None
     export = True
     group_by = None  # A column whose rows are kept together, with a subtotal under each group.
-    # True: run() also gets self.context.session, a read-only transaction session that reads any model without the
-    # person's role, row and field rules (a ledger they cannot open). The report's roles still decide who runs it.
+    # True: run() gets a read-only self.context.session that ignores the person's role, row and field rules.
+    # The report's roles still decide who runs it.
     trusted = False
     __transient__ = True
 
@@ -126,9 +123,7 @@ class Report(Model):
 
 
 def run_report(context, report, draft):
-    """Call a report's run(). It is trusted app code: it reads models callers cannot reach (Meta.api = None) and
-    returns only its declared columns, to the roles the report names. With Report.trusted, self.context.session
-    is open read only for as long as run() runs (evlet.database.ReadSession, as derive() gets it)."""
+    """Call a report's run(), trusted app code. With Report.trusted, self.context.session is read only during it."""
     with trusted():
         if not report.trusted:
             return draft.run()
@@ -161,8 +156,7 @@ def unit_path(registry, report, path):
 
 
 def resolve_units(context, report, draft):
-    """{column: unit or None} of the columns whose unit is a Ref or a callable, for the filters this run has.
-    A Ref reads the linked record with the person's permissions; a record they cannot read gives None."""
+    """{column: unit or None} for Ref and callable units. A Ref reads with the person's permissions."""
     units = {}
     for column in report.columns:
         if not dynamic_unit(column): continue
@@ -234,14 +228,16 @@ class Forms:
     def __init__(self, business, reports=()):
         self.business = business
         self.reports = {}
+        # The framework desk roles and the desk roles apps declare (roles.py or AppDefinition(roles=...)).
+        desk = {role for role, base in business.policy.roles.items() if base != 'portal'}
         for report in reports:
             if not isinstance(report, type) or not issubclass(report, Report): raise ValueError('Register Report classes')
             name = getattr(report, '__resource_id__', report.__name__)
             if name in self.reports: raise ValueError('Duplicate report identity: ' + name)
-            # Framework desk roles, and the desk roles apps declare (roles.py or AppDefinition(roles=...)).
-            known = {role for role, base in getattr(getattr(business, 'policy', None), 'roles', {}).items() if base != 'portal'} | {'admin', 'editor', 'viewer'}
-            if type(report.autorun) is not bool or set(report.roles) - known:
-                raise ValueError('Reports require explicit roles and a boolean autorun')
+            if type(report.autorun) is not bool:
+                raise ValueError('Reports require a boolean autorun')
+            if set(report.roles) - desk:
+                raise ValueError(f'Report {name} names roles no app declares as desk roles: {", ".join(sorted(set(report.roles) - desk))}')
             if not report.columns or any(not isinstance(column, Column) for column in report.columns):
                 raise ValueError('Reports require typed columns')
             if len({column.name for column in report.columns}) != len(report.columns): raise ValueError('Duplicate report column')
@@ -277,8 +273,7 @@ class Forms:
             raise ValueError('A report chart names a declared column and number columns')
 
     def check_drill(self, report):
-        """A column's report= names a registered report, and its filters name that report's filters and this
-        report's columns or filters."""
+        """Check a column's report= and its filter mapping."""
         names = {column.name for column in report.columns} | set(report.__declared_fields__)
         for column in report.columns:
             if column.report is None: continue
@@ -313,8 +308,7 @@ class Forms:
         return registry.name_for(model) if registry.api.get(model, 'full') is not None else None
 
     def source_kind(self, report):
-        """What the report's `model` is: "ledger" for a ledger model (which the catalog never names), "model"
-        for any other model, None without one. The browser groups ledger reports by it."""
+        """"ledger", "model", or None without a model. The browser groups ledger reports by it."""
         if report.model is None:
             return None
         return 'ledger' if getattr(self.business.registry.resolve(report.model), '__ledger__', False) else 'model'
@@ -371,7 +365,7 @@ class Forms:
         types = {'text': Text, 'integer': Integer, 'decimal': Decimal, 'currency': Currency, 'date': Date, 'boolean': Boolean, 'link': lambda: Link(None)}
         hidden = self.hidden(context.user, report)
         units = resolve_units(context, report, draft)
-        # A total over a column whose unit this run could not work out would add up unlike amounts: it is left out.
+        # A total over a column with an unknown unit would add unlike amounts.
         unitless = {name for name, unit in units.items() if unit is None}
         given = result.get('totals')
         if given is not None and (not isinstance(given, dict) or set(given) - {column.name for column in report.columns if column.total}):
@@ -532,8 +526,7 @@ def money_cell(value, column):
 
 
 def csv_cell(value, kind='text'):
-    """A cell as text. Text a spreadsheet would read as a formula starts with an apostrophe; numbers,
-    negative ones included, are written as they are."""
+    """A cell as text. Text a spreadsheet would read as a formula gets a leading apostrophe; numbers do not."""
     if value is None: return ''
     if value is True or value is False: return 'Yes' if value else 'No'
     text = str(value)

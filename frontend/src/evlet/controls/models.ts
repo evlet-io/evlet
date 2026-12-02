@@ -98,7 +98,7 @@ export function ModelsPage(ctx: ControlsContext): HTMLElement {
   return html`<div>
     ${Head('Models', 'Every model from every installed app. Change fields, form layout and list views for this instance. App files stay as they are.')}
     <div class="ctl-split">
-      <nav class="ctl-card ctl-mlist" aria-label="Models"><div class="ctl-pad"><label class="ctl-search">${Icon('search', { size: 'sm' })}
+      <nav class="ctl-card ctl-mlist" aria-label="Models"><div class="ctl-pad"><label class="search-field">${Icon('search', { size: 'sm' })}
         <input class="input" placeholder="Find a model…" aria-label="Find a model" prop:value=${filter} on:input=${(event: Event) => filter.set((event.target as HTMLInputElement).value)}></label></div>
         ${list}</nav>
       <div class="ctl-min">${() => {
@@ -110,8 +110,8 @@ export function ModelsPage(ctx: ControlsContext): HTMLElement {
             custom ? plural(custom, 'instance field') : ''].filter(Boolean).join(' · ')}</span></span>
           ${state.get().instance_fields ? Button({ label: 'Add field', icon: 'plus', size: 'small', variant: 'primary', onClick: () => addField(ctx, current) }) : null}</section>`;
       }}
-        <div class="ctl-tabs" role="tablist">${tabs.map(([id, label, count]) => html`<button type="button" role="tab" class:on=${() => tab.get() === id}
-          aria-selected=${() => String(tab.get() === id)} on:click=${() => go(selected.peek(), id)}>${label}${() => count() === null ? null : html`<span class="tc">${count()}</span>`}</button>`)}</div>
+        <div class="tabs" role="tablist">${tabs.map(([id, label, count]) => html`<button type="button" role="tab" class:on=${() => tab.get() === id}
+          aria-selected=${() => String(tab.get() === id)} on:click=${() => go(selected.peek(), id)}>${label}${() => count() === null ? null : html`<span class="n">${count()}</span>`}</button>`)}</div>
         ${() => { selected.get(); return body(); }}</div></div></div>` as HTMLElement;
 }
 
@@ -285,8 +285,8 @@ function addField(ctx: ControlsContext, model: ModelInfo) {
 
 // ---------- form layout ----------
 
-/** A layout value as sections plus what a list's side panel hides: layouts without it are a plain list. panel is null
- * when the layout leaves the side panel to the app. A record tab order saved before 0.4 is read past and not saved again. */
+/** A layout value as sections plus what a list's side panel hides; panel is null when left to the app.
+ * A saved record tab order is ignored and not saved again. */
 export { layoutValue } from './client';
 
 /** The value to save: a plain list unless it sets the side panel, so other layouts keep their old shape. */
@@ -356,13 +356,12 @@ export const startsOf = (section: LayoutSection) => !section.collapsible ? 'open
 /** How a section orders its fields, on screen and for Tab. */
 export const FLOWS: Array<[string, string]> = [['rows', 'Across, then down'], ['columns', 'Down each column']];
 
-/** Can collapse, how the section starts, and how its fields flow. Layouts saved before these options read as
- * sections that always show and fill across. */
+/** Can collapse, how the section starts, and how its fields flow; absent options read as always shown, across. */
 function sectionOptions(section: LayoutSection, index: number, change: (fn: (draft: LayoutSection[]) => void) => void): HTMLElement {
   const starts = `ctl-ls-starts-${index}`, flow = `ctl-ls-flow-${index}`;
   return html`<div class="ctl-lsec-fold">${Switch({ on: Boolean(section.collapsible), label: 'Can collapse',
     onChange: next => change(draft => {
-      // A section that always shows carries neither option, as layouts saved before them.
+      // A section that always shows carries neither option.
       if (next) { draft[index].collapsible = true; draft[index].collapsed = draft[index].collapsed ?? false; }
       else { delete draft[index].collapsible; delete draft[index].collapsed; }
     }) })}
@@ -442,7 +441,7 @@ function LayoutTab(ctx: ControlsContext, model: ModelInfo): HTMLElement {
     ${when(() => ctx.drafts.errors.get().has(id), () => Callout('err', 'info', () => ctx.drafts.errors.get().get(id)))}
     <div class="ctl-lwrap"><div class="ctl-stack"><div class="ctl-stack" data-drop-zone="section" data-zone="sections">${editor}</div>${() => PartsCard(model, panelToggle)}${() => PanelCard(panelToggle)}</div>
       <section class="ctl-card"><div class="ctl-card-head"><div><h2>Preview</h2><p>${`New ${model.name.toLowerCase()} form, as people will see it`}</p></div>
-        <span class="ctl-badge">${() => ctx.drafts.overridden(id) ? 'Changed here' : 'From the app'}</span></div><div class="ctl-pad">${preview}</div></section></div>
+        <span class="chip">${() => ctx.drafts.overridden(id) ? 'Changed here' : 'From the app'}</span></div><div class="ctl-pad">${preview}</div></section></div>
   </div>` as HTMLElement;
   // One drag helper per kind: fields between sections, and the sections themselves.
   dragList(element, { kind: 'field', label, zoneLabel: zone => sections()[Number(zone)]?.title ?? zone,
@@ -463,12 +462,11 @@ function PanelCard(toggle: (kind: PanelKind, name: string, what: string) => HTML
 }
 
 type PanelToggle = (kind: PanelKind, name: string, what: string) => HTMLElement;
-/** The record's parts besides its sections (Activity, Revisions, child tables, Related), each with its side
- * panel button. Record pages have no tabs, so there is no order to set. */
+/** The record's parts besides its sections, each with its side panel button. */
 function PartsCard(model: ModelInfo, toggle: PanelToggle): HTMLElement | null {
   const known = (model.tabs ?? []).filter(part => part.name !== 'details');
   if (!known.length) return null;
-  return html`<section class="ctl-card ctl-tabs"><div class="ctl-card-head"><div><h2>Record parts</h2>
+  return html`<section class="ctl-card ctl-parts"><div class="ctl-card-head"><div><h2>Record parts</h2>
       <p>The parts of a record besides its sections. A record shows only the parts it has.</p></div></div>
     <div class="ctl-pad"><ul class="ctl-tablist">${known.map(part => html`<li class="ctl-tabrow"><span class="grow">${part.label}</span>${toggle('tabs', part.name, part.label)}</li>`)}</ul></div></section>` as HTMLElement;
 }

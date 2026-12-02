@@ -1,10 +1,6 @@
-// Fields: one BaseField (label, value cell, required, locked, applies-when, error, hint) wrapped
-// by one component per model field type. A type changes only the input, parsing and display.
-//
-// Fields bind to the model runtime's field cells (record.ts Field) or to a local field made with
-// localField() for forms that are not records (action dialogs, the Library). The model decides;
-// the field explains: a lock hint says why, a calculated value shows its rule, an initial value
-// says where it came from until the user edits it.
+// Fields: one BaseField (label, value, required, locked, rules, error, hint) wrapped per field type; a type changes
+// only the input, parsing and display. Fields bind to a record's Field or a localField(). The model decides; the
+// field explains why it is locked, calculated or prefilled.
 
 import { html, when, type Child } from '../dom';
 import { CellCache } from '../cache';
@@ -42,8 +38,7 @@ export interface FieldLike {
   readonly result?: Readable<Outcome>;
   readonly calculated: boolean;
   readonly editable: Readable<boolean>;
-  /** The whole record can't change now (its state locks it, or the role can't write it). The banner or header says
-   * so once, so the field shows no lock of its own; a field read only while the record is editable still does. */
+  /** The whole record can't change now; the banner says so once, so the field shows no lock of its own. */
   readonly recordLocked?: Readable<boolean>;
   set(value: unknown): void;
 }
@@ -95,21 +90,18 @@ export interface LinkOption { id: string; title: string; subtitle?: string }
 export interface LinkContext { link: string; values: Record<string, unknown> }
 /** Where Link fields find records and their titles. */
 export interface LinkSource {
-  /** Records to choose from; `filters` are the Link's filters with the form's current values. With `context`, the
-   * server applies the Link's filters itself and builds each option's subtext (evlet/search.py). */
+  /** Records to choose from. With `context`, the server applies the Link's filters and builds each option's subtext. */
   search(meta: FieldSchema, query: string, filters?: Record<string, unknown>, context?: LinkContext): Promise<LinkOption[]>;
   /** Whether the dropdown offers "Create new <Model>": this person may create the target. Absent: never. */
   canCreate?(meta: FieldSchema): boolean;
-  /** Open the quick-create form for the target with `text` in its title and the Link's filter values filled in;
-   * resolves with the saved record, or null when it was closed. */
+  /** Open the quick-create form with `text` as its title; resolves with the saved record, or null. */
   create?(meta: FieldSchema, text: string, values: Record<string, unknown>): Promise<LinkOption | null>;
   /** The title of a record, as a cell that fills in once it is read. */
   title(model: string, id: string): Readable<string | null>;
   remember?(model: string, id: string, title: string): void;
   /** A record's readable fields, as a cell that fills in once it is read (null until then, or when it can't be read). */
   record?(model: string, id: string): Readable<RecordData | null>;
-  /** Where a linked record opens (its record page), or null when this person can't open it. Absent: Link
-   * values don't open their record. Display only: the record's route still checks every permission. */
+  /** Where a linked record opens, or null when this person can't open it. Display only. */
   href?(model: string, id: string): string | null;
   /** Forget everything read so far (on sign-out). */
   clear?(): void;
@@ -119,11 +111,8 @@ export interface LinkSource {
 type LinkApi = ApiClient & { reading?(model: string, id: string): Promise<{ data: RecordData }> | undefined; known?(model: string, id: string): RecordData | null; watchDetails?(listener: (model: string, id: string, data: RecordData | null) => void): () => void };
 
 /**
- * A LinkSource over the API: list search with ?q=, and titles read in batches: the titles a page asks
- * for in one turn are read with one list request per target model (`id__in`), unless the record is
- * already being read or was read. record() reads the same way and keeps the whole record (a Currency
- * field reads its linked currency from it).
- * Titles are kept for the signed-in session and forgotten when it ends.
+ * A LinkSource over the API. Titles asked for in one turn are read with one list request per model (`id__in`)
+ * and kept for the session.
  */
 export function apiLinks(api: LinkApi, schema: SchemaIndex, options: {
   /** The record page's URL (the app's router); href() answers it only for models this role's schema has. */
@@ -258,12 +247,7 @@ export const statusTint = (meta: { colors?: Record<string, string> }, value: str
 
 const CODE = /^[A-Z]{3}$/;
 
-/**
- * The currency code a Currency field shows. The schema sends a fixed code (a code on the field or
- * an app setting, read on the server) or a source on the record: a field of the record, or a
- * field of the record one of its Links points at. Follows the source as it changes; AED when it
- * is empty or can't be read.
- */
+/** The currency code a Currency field shows: its fixed code, or its source on the record; AED when unknown. */
 export function currencyFor(field: FieldLike, links: LinkSource | null = defaultLinks): () => string {
   const code = currencyCodeFor(field, links);
   return () => code() ?? currencyOf(field.meta);
@@ -283,8 +267,7 @@ export function currencyPlaces(field: FieldLike, links: LinkSource | null = defa
   return () => currencyDecimals(code());
 }
 
-/** A Currency field's schema with the code its amount is in fixed (from its currency source), so text formatting
- * (kinds.ts) shows that code at its decimals. Other fields' schema as it is. */
+/** A Currency field's schema with its code fixed from its source, so kinds.ts formats it; others unchanged. */
 export function moneyMeta(field: FieldLike, links: LinkSource | null = defaultLinks): () => FieldSchema {
   const meta = field.meta;
   if (meta.type !== 'currency') return () => meta;
@@ -330,10 +313,8 @@ export function helpParts(text: string): (string | { ref: string })[] {
 const parsedHelp = new WeakMap<FieldSchema, (string | { ref: string })[]>();
 
 /**
- * A field's help text as it reads now: each {field} filled in with that field's value as the record shows it (a
- * choice's label, a Link's title, a number at its scale) and {parent.field} with a value of the record that owns the
- * row. Reads only the fields it names, so it re-runs when one of those changes and for no other edit, with no request. Empty while a named value is empty or unknown, so
- * "per {uom}" never reads "per ". Plain help text reads as it is.
+ * A field's help text with each {field} (or {parent.field}) filled in as shown. Reads only the named fields.
+ * Empty while a named value is empty, so "per {uom}" never reads "per ".
  */
 export function helpTextOf(field: FieldLike, links: LinkSource | null = defaultLinks): () => string {
   const text = field.meta.help_text ?? '';
@@ -475,8 +456,7 @@ export interface Control {
   focus(): void;
   /** Start editing with typed text (a Link control opens its search with it). */
   type?(text: string): void;
-  /** Open the control's picker (a Link search, a Select list, a date, date-time or time picker), for a click or
-   * Enter that starts editing. Plain text and number inputs have none. */
+  /** Open the control's picker, for a click or Enter that starts editing. Plain inputs have none. */
   open?(): void;
 }
 
@@ -544,8 +524,7 @@ export function FieldControl(field: FieldLike, options: ControlOptions = {}): Co
   const typed = (): FieldSchema => money ? { ...meta, currency: money() ?? undefined, currency_source: undefined } : meta;
   const shown = () => (kind.edit ?? kind.format)(field.value.get(), typed());
   const commit = (): boolean => {
-    // Text the user did not change is not a change, even when the stored value is more precise
-    // than its display (date-times with seconds) or the server normalized it (+971 numbers).
+    // Untouched text is not a change, even when the stored value is more precise than its display.
     if (input.value === untrack(shown)) {
       if (untrack(() => field.rules.get().required) && isEmpty(untrack(() => field.value.get()))) { field.error.set(`${field.meta.label} is required`); return false; }
       field.error.set(null);
@@ -565,8 +544,7 @@ export function FieldControl(field: FieldLike, options: ControlOptions = {}): Co
     if (ok) done();
     return ok;
   };
-  // A date, time or duration that can't be read keeps the field's value and shows it again, and
-  // says what was typed; the message goes with the next edit.
+  // Unreadable date, time or duration text keeps the field's value and says what was typed.
   const unreadable = (): boolean => {
     const typed = input.value.trim();
     input.value = untrack(shown);
@@ -590,8 +568,7 @@ export function FieldControl(field: FieldLike, options: ControlOptions = {}): Co
   const prefix: Child = kind.prefix?.(meta), suffix = kind.suffix?.(meta);
   let before: Child = prefix ? html`<span class="in-box">${prefix}</span>` : null, after: Child = suffix ? html`<span class="in-box">${suffix}</span>` : null;
   if (meta.type === 'currency') {
-    // A Currency field's side box shows the site's symbol on its side, and follows its currency source (a field of the record, say).
-    // While that source is empty (no customer chosen yet) there is no box: the amount's currency is not known.
+    // The currency box follows the currency source; while the source is empty there is no box.
     const fallback = currencyFor(field, options.links), known = currencyCodeFor(field, options.links);
     const code = () => meta.currency_source && field instanceof Field ? known() : fallback();
     const box = (side: 'prefix' | 'suffix') => () => { const current = code(); return current && currencyDisplay(current).position === side ? html`<span class="in-box">${CurrencySymbol(current)}</span>` : null; };
@@ -630,9 +607,8 @@ const typedTime = (text: string) => parseClock(text);
 const typedSeconds = (text: string) => parseLength(text);
 
 /**
- * The button at the end of a date, date-time, time or duration input that opens its picker.
- * Clicking the input opens it too; Alt+Down or Down opens it and moves into it. A picked value
- * is written as typed text and committed, so it goes through the same parsing as typing.
+ * The button that opens a date, time or duration picker. A picked value is written as typed text, so it goes
+ * through the same parsing as typing.
  */
 function PickerButton(field: FieldLike, input: HTMLInputElement, picker: 'date' | 'datetime' | 'time' | 'duration', commit: () => boolean, picked: () => void) {
   const meta = field.meta;
@@ -690,8 +666,7 @@ function grow(area: HTMLTextAreaElement) {
   area.style.height = `${area.scrollHeight}px`;
 }
 
-// A Select: a button showing the choice; a popover lists the choices with the current one ticked,
-// a search box when there are many, and Clear when the field is not required.
+// A Select: a button and a popover of choices, with search when there are many and Clear when not required.
 function SelectControl(field: FieldLike, id: string, options: ControlOptions): Control {
   const meta = field.meta, choices = meta.choices ?? [], retired = meta.retired_choices ?? [];
   const current = () => { const value = field.value.get(); return isEmpty(value) ? null : String(value); };
@@ -739,11 +714,8 @@ function LinkControl(field: FieldLike, id: string, options: ControlOptions): Con
 }
 
 /**
- * The ↗ arrow that opens a Link's record. It sits after the field's edit button in an `.in-link-box`, over the
- * record's mark, and shows (nudged up and right, with an Open hint) while the box is hovered or the arrow focused.
- * Null when the LinkSource gives no record pages; the arrow is left out while there is no value or the person
- * can't open the target model. The record's route still checks every permission. `tabbable: false` keeps the
- * arrow out of the Tab order (a child table's cell, which Tab moves between as a grid).
+ * The ↗ arrow that opens a Link's record, shown while its `.in-link-box` is hovered. Absent without a value or
+ * when the person can't open the target. `tabbable: false` keeps it out of the Tab order (grid cells).
  */
 export function LinkGo(field: FieldLike, links: LinkSource | null = defaultLinks, options: { tabbable?: boolean } = {}): { href: Readable<string | null>; arrow: () => Node } | null {
   const meta = field.meta, href = linkHref(meta, () => field.value.get(), links);
@@ -754,11 +726,7 @@ export function LinkGo(field: FieldLike, links: LinkSource | null = defaultLinks
     class="link-go-hint" aria-hidden="true">${hint}</span></a>`) };
 }
 
-/**
- * The Link dropdown: a search box, the options (title, with the subtext in a muted line below it) and, when the
- * LinkSource says this person may create the target, "Create new <label>" as the last option. On a form, the
- * search names the Link and sends the form values it reads, so the server applies its filters (evlet/search.py).
- */
+/** The Link dropdown: search, options with subtext, and "Create new <label>" when the person may create. */
 function LinkSearch(field: FieldLike, links: LinkSource | null, choose: (option: LinkOption | null) => void, typed = '', dismiss: () => void = () => {}): Node {
   const meta = field.meta, query = cell(typed), results = cell<LinkOption[]>([]), active = cell(0), state = cell<'loading' | 'ready' | 'error' | 'waiting'>('loading');
   const listId = uid('lb');
@@ -848,10 +816,8 @@ function TagsControl(field: FieldLike, id: string, options: ControlOptions): Con
   return { element, commit: () => { const ok = add(input.value); if (ok) input.value = ''; return ok; }, focus: () => input.focus() };
 }
 
-// Rich text: Evlet's own editor (richtext/editor.ts). It writes on every change, or on commit() when
-// the caller commits by hand (InlineValue), so Esc can still cancel.
-/** The image source of a rich text field on a record (its own fields, not a child row's): the record's
- * private attachments, or the person's holding area until it is saved. */
+// Rich text (richtext/editor.ts). Writes on every change, or on commit() for InlineValue, so Esc can cancel.
+/** Images of a rich text field on a record: its attachments, or the person's holding area until saved. */
 export function imagesFor(field: FieldLike): ImageSource | undefined {
   const record = recordOf(field);
   if (!record || !(field instanceof Field) || field.row.parent !== null) return undefined;
@@ -879,9 +845,7 @@ function RichTextControl(field: FieldLike, id: string, options: ControlOptions):
   return { element: editor.element, commit, focus: () => editor.focus() };
 }
 
-// Image: a preview with Upload (or Replace) and Remove. The file is prepared and checked like a rich text
-// image, uploaded to the record (or the person's holding area before it is saved), and its id written to
-// the field; saving the record links it. Display only: the server checks the type, size and access again.
+// Image: a preview with Upload and Remove. The upload's id is written to the field; the server checks it again.
 function ImageThumb(source: ImageSource, attachment: string, label: string): HTMLElement {
   return html`<img class="img-thumb" src=${source.url(attachment)} alt=${label} loading="lazy">` as HTMLElement;
 }
@@ -955,10 +919,8 @@ export interface FieldProps {
 }
 
 /**
- * The reactive core every field type wraps: label, value, required, locked and applies rules,
- * error and hint. Hidden while its applies_when or visible_when rule is false. help_text reads under the input
- * (still shown under an error) and tooltip behind a ? icon at the input's right end. The error is not a live
- * region: the input names it (aria-describedby) and the form announces one summary when a save fails.
+ * The core every field type wraps. Hidden while applies_when or visible_when is false. The error is not a live
+ * region: the input names it (aria-describedby) and the form announces one summary on a failed save.
  */
 export function BaseField(props: FieldProps): HTMLElement {
   const { field } = props, meta = field.meta, id = uid('f'), errorId = `${id}-err`, helpId = `${id}-help`, noteId = `${id}-note`;
@@ -980,8 +942,7 @@ export function BaseField(props: FieldProps): HTMLElement {
       ? html`<span class="fld-help" id=${helpId} hidden=${() => !help()}>${help}</span>` : null}</div>` as HTMLElement;
 }
 
-// The ? icon at the right end of a control: inside an input's box, before a select's or link's
-// chevron, before a unit box. Hover or focus shows the text.
+// The ? icon at the right end of a control; hover or focus shows the text.
 function withTip(control: HTMLElement, text: Prop<string>, label: string): HTMLElement {
   const tip = html`<button type="button" class="fld-tip" aria-label=${`About ${label.toLowerCase()}`}>${Icon('circle-help', { size: 'sm' })}</button>` as HTMLElement;
   tooltip(tip, text);
@@ -1033,10 +994,8 @@ export function fieldFor(props: FieldProps): HTMLElement {
 }
 
 /**
- * Enter moves to the next field and Shift+Enter to the one before, for fast data entry, while `on()`
- * says so (the person's "Enter moves to the next field" setting). Never in a text area or rich text,
- * on buttons, or while a picker or list is open; Ctrl or Cmd Enter still saves. Fields are the
- * [data-field] blocks under `root` that show and can be edited, in DOM order, which is the order on screen.
+ * Enter moves to the next field and Shift+Enter back while `on()` says so. Never in text areas, rich text,
+ * buttons or open pickers. Fields are the editable [data-field] blocks under `root`, in DOM order.
  */
 export function enterMovesToNextField(root: HTMLElement, on: () => boolean): () => void {
   const focusable = (block: Element) => block.closest('[hidden]') ? null

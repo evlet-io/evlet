@@ -1,11 +1,6 @@
-// Typed dates, times and lengths of time, read the forgiving way Frappe reads them: 120627,
-// 12/6/27, 1206, today, 935, 12.35pm, 1h 30m. Pure functions with no DOM, used by the date,
-// date-time, time and duration fields, their pickers and the date range filter.
-//
-// The order of day, month and year follows the person's date format (Settings, Appearance &
-// region): MM/dd/yyyy reads month first, yyyy-MM-dd year first, every other format day first.
-// Text that can't be read, or names a day that doesn't exist (31-02), gives null: the caller
-// shows its error and leaves the text as typed. Nothing is guessed, and the server checks again.
+// Forgiving parsing of typed dates, times and durations: 120627, 12/6/27, today, 935, 12.35pm, 1h 30m.
+// Day, month and year order follows the person's date format. Unreadable or impossible text (31-02) gives null;
+// nothing is guessed.
 
 import { currentRegion, todayDate, type DateFormat } from '../model/format';
 
@@ -163,12 +158,8 @@ const UNITS: Array<[RegExp, number]> = [[/^d(?:ays?)?$/, 86400], [/^h(?:ours?|rs
 
 /**
  * A typed length of time in whole seconds, or null.
- * - Without a unit: a whole number is minutes (90 is 1h 30m); h:mm or h:mm:ss with : or . is
- *   hours, minutes and seconds (1:30, 1.30, 1.05, 1:30:20, 1.30.20). After a dot without a unit
- *   only two digits from 00 to 59 are read, so 1.5, 1.62 and 1.300 are refused, never guessed.
- * - With units, each number may have a fraction of its unit: 1h 30m, 1hr 30mins, 1 h 30 min,
- *   2 hours, 45 sec, 2d 4h, 1.5h (1h 30m), 1.30h (1h 18m), 2.25h, 1.5m (1m 30s). A total that is
- *   not a whole number of seconds is refused.
+ * - Without a unit: a whole number is minutes (90); 1:30, 1.30 or 1:30:20 is h:mm(:ss). 1.5 and 1.62 are refused.
+ * - With units, fractions allowed: 1h 30m, 2 hours, 45 sec, 2d 4h, 1.5h. The total must be whole seconds.
  */
 export function parseLength(text: string): number | null {
   const value = text.trim().toLowerCase();

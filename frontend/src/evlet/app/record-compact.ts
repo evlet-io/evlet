@@ -1,6 +1,4 @@
-// The parts of a compact record page (docs/ui.md, Compact record page): the key cards, "more information" rows
-// that open and close with a one-line summary while closed, and the summary texts. The record page puts them
-// together; nothing here knows a model.
+// Parts of the compact record page: key cards, "more information" rows and summary texts. Nothing here knows a model.
 
 import { html, when, type Child } from '../dom';
 import { cell, derive, effect, untrack, type Readable } from '../reactive';
@@ -11,16 +9,13 @@ import { moneyMeta, type FieldLike, type LinkSource } from '../ui/fields';
 import { formatOf } from './meta';
 import { plainOf } from '../richtext/html';
 
-/** The key cards of a compact page (Meta.cards): the list page's number cards (StatCard in a summary strip), above the
- * white card. Each is a field's plain label over its value, with no caption. data-count lets the narrow layout
- * (screens.css) put them two or three to a row with an odd last card across the row. */
+/** The key cards (Meta.cards). data-count lets the narrow layout (screens.css) lay them out per row. */
 export function CardRow(stats: StatProps[]): HTMLElement {
   const shown = stats.slice(0, 5).map(stat => ({ ...stat, note: undefined }));
   return html`<div class="sum ev-cards" data-count=${String(shown.length)} style:--cards=${String(shown.length)}>${shown.map(StatCard)}</div>` as HTMLElement;
 }
 
-/** A record image's picture when the value already is one: a URL or path string, or an object with a url. An
- * attachment id (an Image field's value) is null here; the record page turns it into the attachments route. */
+/** A record image's picture when the value is a URL, path or {url}; null for an attachment id. */
 export function imageSource(value: unknown): string | null {
   const url = typeof value === 'string' ? value : value && typeof value === 'object' && typeof (value as { url?: unknown }).url === 'string' ? (value as { url: string }).url : '';
   return /^(https?:\/\/|\/(?!\/)|data:image\/)/i.test(url.trim()) ? url.trim() : null;
@@ -46,8 +41,7 @@ export function valueText(field: FieldLike, links: LinkSource | null): string {
   return text + unit;
 }
 
-/** "Label: value · Label: Not set · ..." over the fields that apply, in their order. Only an empty value (null or '')
- * reads Not set: a stored 0.00 (a paid invoice's outstanding) and No are values. */
+/** "Label: value · Label: Not set · ..." over the fields that apply. Only null or '' reads Not set. */
 export function fieldsSummary(fields: FieldLike[], links: LinkSource | null): string {
   return fields.filter(field => field.rules.get().visible).map(field => `${field.meta.label}: ${valueText(field, links) || 'Not set'}`).join(' · ');
 }
@@ -82,8 +76,8 @@ export interface MoreRowProps {
   tools?: () => Child;
 }
 
-/** One "more information" row: title, description and chevron on the left, the content (or its one-line summary
- * while closed) on the right. A wide row (a table) puts its heading on one line across the top instead. The person's choice is kept like a section's (Folds, by title). */
+/** One "more information" row: heading on the left, content (or its summary while closed) on the right; a wide row
+ * puts its heading across the top. Open or closed is kept like a section's. */
 export function MoreRow(props: MoreRowProps): HTMLElement {
   const { folds, title } = props;
   const open = folds.open(title, props.start);

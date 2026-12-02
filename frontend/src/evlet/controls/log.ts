@@ -3,7 +3,7 @@
 
 import { html, when } from '../dom';
 import { cell } from '../reactive';
-import { Button, StatusPill } from '../ui/base';
+import { Button, Icon, StatusPill } from '../ui/base';
 import { toast } from '../ui/layers';
 import { Callout, Head, stamp, type ControlsContext } from './app';
 import type { ToolCall } from './client';
@@ -28,7 +28,7 @@ export function ToolLogPage(ctx: ControlsContext): HTMLElement {
   const who = (call: ToolCall) => THROUGH[call.origin] ?? [call.origin, 'slate'];
   return html`<div>
     ${Head('Tool log', 'Every tool call from Eva, MCP clients, the API and scheduled tasks: who, through what, which records, and whether it was allowed. Inputs are redacted. Kept 90 days.')}
-    <div class="toolbar"><label class="ctl-search"><input class="input" placeholder="Search person, tool, model or client" aria-label="Search the log" on:input=${filter(query)}></label>
+    <div class="toolbar"><label class="search-field">${Icon('search', { size: 'sm' })}<input class="input" placeholder="Search person, tool, model or client" aria-label="Search the log" on:input=${filter(query)}></label>
       <select class="input" aria-label="Through" on:change=${filter(origin)}><option value="">Through: all</option>${Object.entries(THROUGH).map(([key, [label]]) => html`<option value=${key}>${label}</option>`)}</select>
       <select class="input" aria-label="Outcome" on:change=${filter(outcome)}><option value="">Outcome: all</option>${Object.entries(OUTCOME).map(([key, [label]]) => html`<option value=${key}>${label}</option>`)}</select></div>
     <div class="table-wrap"><table class="dt ctl-table"><thead><tr><th>When</th><th>Person</th><th>Through</th><th>Tool</th><th>Target</th><th>Outcome</th><th class="r">Time</th></tr></thead>

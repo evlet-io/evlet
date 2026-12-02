@@ -1,19 +1,7 @@
-"""What a model means to a reader: key fields, related records and attachment limits.
+"""What a model means to a reader: key fields, status, cards, related records and attachment limits.
 
-Declared on `Model.Meta`:
-
-    class Meta:
-        key_fields = ("customer", "status", "total")
-        relations = (Related(Payment, "invoice", label="Payments", limit=5, order="-paid_on"),)
-        attachments = Attachments(max_files=5, max_size=262_144)
-        status = "payment_status"
-
-`status` names a Select or State shown as the record's status badge (and as a badge in lists).
-`cards` (up to five) names derived values shown as cards at the top of a compact record page: fields
-with compute=, fetch= or query= (stored or not), fields derive() sets (derived=True) and per-record measures
-(Meta.measures with model= and link=).
-Relations are reverse Links: every Link on a root model to another root model is discovered
-automatically. `Related` names, orders, limits or hides one of them.
+Relations are reverse Links between root models, found automatically; `Related` adjusts one.
+See docs/concepts/model-meaning.md.
 """
 
 import re
@@ -22,7 +10,7 @@ from types import MappingProxyType
 
 from .database import ROW_LIMIT
 from .fields import Link, Reference, Select
-from .models import build_step, storage_name
+from .models import storage_name
 
 KEY_FIELDS = 8
 CARDS = 5
@@ -107,7 +95,6 @@ class Meaning:
     status: str = None
 
 
-@build_step('meaning')
 def meaning_for(registry):
     """Validate every model's meaning metadata once Link targets are resolved."""
     children = {child.model for child in registry.children}
@@ -145,14 +132,10 @@ def key_fields(model, names):
     return tuple(names)
 
 
-@build_step('cards')
 def cards_for(registry, models, children):
     """{model: names} for every model with Meta.cards, checked once its measures are compiled.
 
-    Each card is a visible field with compute=, fetch= or query= (stored or not), a field derive() sets
-    (derived=True), or a per-record measure of
-    the model (Meta.measures with model= and link=). A model-level measure totals many records, so it is not
-    a card on one record."""
+    A card is a derived field or a per-record measure; a model-level measure is not a card."""
     result = {}
     for model in models:
         names = getattr(getattr(model, 'Meta', None), 'cards', None)
@@ -200,8 +183,7 @@ def status(model, name):
 
 
 def relations(registry, model, declared, discovered, *, inherited=False):
-    """Relations of one concrete model. A subclass that inherits its parent's Meta applies only the
-    inherited Related entries whose Link points to the subclass itself; the others belong to the parent."""
+    """Relations of one concrete model. An inherited Related applies only when its Link points to this subclass."""
     if not isinstance(declared, (tuple, list)) or any(not isinstance(item, Related) for item in declared):
         raise ValueError(f'{model.__name__}: Meta.relations is a tuple of Related(...)')
     counts = {}

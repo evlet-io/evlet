@@ -30,15 +30,17 @@ def recover(path, *, restoring=False):
     actual = database_state(path / 'data/database.sqlite3')
     if actual not in (value['before'], value['after']):
         raise ValueError('Interrupted installation cannot be recovered automatically; database does not match either recorded state')
-    # Old journals never recorded the side generation. Even a new main can survive a power failure
-    # while a preceding side rename does not, until the directory fsync has completed.
+    # This journal has no side generation: a new main file may survive a power failure while an earlier
+    # side rename does not, until the directory fsync completes.
     if not restoring:
         raise ValueError('Interrupted legacy installation may have mixed database files. Run evlet restore with a matching backup')
 
 
 def publish_set(path, stage, after):
-    """Publish a database generation with durable, replayable intent. Keep the complete staged generation
-    until every live file and apps.lock are durable, so any interrupted rename can be safely retried."""
+    """Publish a database generation with durable, replayable intent.
+
+    The staged generation is kept until every live file and apps.lock are durable, so an interrupted rename can
+    be retried."""
     data = path / 'data'
     directory = Path(tempfile.mkdtemp(prefix='.publish-', dir=data))
     journal = path / '.install-journal.json'
@@ -137,7 +139,7 @@ def install(root, name, *, app_name=None, app_names=(), trust=False, confirm=Non
         if not names:
             raise ValueError('No installed apps to migrate')
         packages = resolve_packages(root, names, check_installed=False)
-        from ..framework import state, upgrade
+        from ..framework import name_instance, state, upgrade
         after = {'apps': {package.name: package.locked() for package in packages}, 'evlet': state()}
         changed = [package.name for package in packages if package.name not in before['apps'] or portable_lock_entry(package.name, before['apps'][package.name]) != after['apps'][package.name]]
         if changed and not trust:
@@ -172,9 +174,7 @@ def install(root, name, *, app_name=None, app_names=(), trust=False, confirm=Non
                 snapshot_set(database, backup)
                 snapshot_set(backup, stage)
             app, schedules = build_instance(config, path, packages, database_path=stage, storage_path=Path(directory) / 'private')
-            # A backup of the current database is written above before any migration runs, including DropField.
-            # An app new to this instance gets its tables from its models, as on a first install; its migrations are
-            # recorded without running. Changes after that need a migration (evlet makemigration).
+            # An app new to this instance gets its tables from its models; its migrations are recorded without running.
             from ..migrations import migrate
             new_apps = [new_app(app, package.name) for package in packages if package.name not in before['apps']]
             applied = migrate(app.database, app.database.migrations, recompute_posted=recompute_posted, allow_destructive=allow_destructive,
@@ -185,6 +185,7 @@ def install(root, name, *, app_name=None, app_names=(), trust=False, confirm=Non
             register_schedules(app, schedules)
             with app.database.transaction() as tx:
                 tx.connection.ensure_table(INSTALLED_APPS)
+                name_instance(tx.connection, name)
                 tx.connection.run(qb.insert('evlet_installed_apps', id=1, manifest=json_text(after))
                                   .on_conflict('id').do_update(manifest=qb.col('excluded.manifest')))
             app.database.close()
@@ -203,6 +204,10 @@ def install(root, name, *, app_name=None, app_names=(), trust=False, confirm=Non
                 if current.exists():
                     settle(current)
             publish_set(path, stage, after)
+        # The migrated database is in place: only now go the files of attachments a DeleteModel removed.
+        if applied.files:
+            from ..storage import LocalFileStorage
+            LocalFileStorage(path / 'files/private').discard(applied.files)
         return {'apps': [package.name for package in packages], 'migrations': applied, 'framework': framework, 'backup': str(backup) if backup else None,
                 'posted': getattr(applied, 'posted', 0)}
 
@@ -229,12 +234,36 @@ def migration_label(name):
     return name
 
 
-def plan(root, name, *, trust=False, confirm=None, label='changes'):
-    """What `migrate` would do to an instance, worked out on a copy of its database.
+def removed_tables(app, packages, planned):
+    """{table: app name} for the models the migrations still produce but no app defines any more.
 
-    Returns (MigrationPlan, {app: (suggested migration name, Python or '')}, packages, pending framework
-    steps). Nothing in the
-    instance is written: the apps are built against a temporary copy that is deleted afterwards."""
+    A table belongs to the app whose migrations created or changed it; with one app installed, to that app. A
+    table no app claims is left out, and `evlet migrate --plan` still suggests its DeleteModel."""
+    from ..migrations import AddTable, CreateModel
+    from ..models import storage_name
+    if not planned:
+        return {}
+    gone = {model['name'] for model in planned['models']} - set(app.registry.models)
+    claims = {}
+    for package in packages:
+        for migration in app.database.migrations:
+            if not migration.name.startswith(app_prefix(package.name)):
+                continue
+            for operation in migration.operations:
+                table = storage_name(operation.model) if isinstance(operation, CreateModel) else \
+                    operation.table() if isinstance(operation, AddTable) else getattr(operation, 'table', None)
+                if table in gone:
+                    claims.setdefault(table, package.name)
+    if len(packages) == 1:
+        claims.update({table: packages[0].name for table in gone - claims.keys()})
+    return claims
+
+
+def plan(root, name, *, trust=False, confirm=None, label='changes'):
+    """What `migrate` would do to an instance, worked out on a temporary copy of its database.
+
+    Returns (MigrationPlan, {app: (suggested migration name, Python or '')}, packages, pending framework steps).
+    Writes nothing to the instance."""
     path = child(root, 'instances', name)
     if not path.is_dir():
         raise ValueError(f'Instance does not exist: {name}')
@@ -268,11 +297,13 @@ def plan(root, name, *, trust=False, confirm=None, label='changes'):
                 app.database.close()
         from ..migrations import suggest
         suggestions = {}
+        removed = removed_tables(app, packages, result.planned)
         for package in packages:
             prefix = app_prefix(package.name)
             number = sum(1 for migration in app.database.migrations if migration.name.startswith(prefix)) + 1
             tables = {table for table, model in app.registry.models.items()
                       if getattr(model, '__resource_id__', '').startswith(package.name + '.')}
+            tables |= {table for table, owner in removed.items() if owner == package.name}
             migration = f'{number:04d}_{label}'
             code = suggest(app.registry, result.planned, migration, tables) if result.differences and result.planned and tables else ''
             suggestions[package.name] = (migration, code)

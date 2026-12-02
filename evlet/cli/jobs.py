@@ -5,10 +5,7 @@ from .project import child, instance_guard
 
 
 def list_instance(root, name):
-    """JobQueue.recent() rows for one instance; nothing is written beyond the queue's own tables.
-
-    The instance lock is shared, like a running server's, so the listing may run while the instance serves.
-    """
+    """JobQueue.recent() rows for one instance. Takes the shared lock, so it runs while the instance serves."""
     path = child(root, 'instances', name)
     with instance_guard(path, serving=True):
         app = load_runtime(root, name)

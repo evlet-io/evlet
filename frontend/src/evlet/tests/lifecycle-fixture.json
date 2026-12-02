@@ -35,7 +35,8 @@
               ],
               "collapsible": false,
               "collapsed": false,
-              "flow": "rows"
+              "flow": "rows",
+              "main": true
             }
           ],
           "label": "Order",
@@ -63,6 +64,21 @@
             "field": "docstate",
             "kind": "state",
             "default": "all"
+          },
+          "record_layout": {
+            "blocks": [
+              {
+                "kind": "section",
+                "name": "Details",
+                "label": "Details",
+                "main": true
+              },
+              {
+                "kind": "table",
+                "name": "lines",
+                "main": true
+              }
+            ]
           },
           "fields": [
             {
@@ -94,7 +110,8 @@
               "initial": null,
               "applies_when": null,
               "required_when": null,
-              "locked_when": null
+              "locked_when": null,
+              "visible_when": null
             },
             {
               "name": "customer",
@@ -125,7 +142,8 @@
               "initial": null,
               "applies_when": null,
               "required_when": null,
-              "locked_when": null
+              "locked_when": null,
+              "visible_when": null
             },
             {
               "name": "remarks",
@@ -157,7 +175,8 @@
               "initial": null,
               "applies_when": null,
               "required_when": null,
-              "locked_when": null
+              "locked_when": null,
+              "visible_when": null
             },
             {
               "name": "docstate",
@@ -195,7 +214,8 @@
               "initial": null,
               "applies_when": null,
               "required_when": null,
-              "locked_when": null
+              "locked_when": null,
+              "visible_when": null
             },
             {
               "name": "name",
@@ -226,7 +246,8 @@
               "initial": null,
               "applies_when": null,
               "required_when": null,
-              "locked_when": null
+              "locked_when": null,
+              "visible_when": null
             },
             {
               "name": "title",
@@ -257,7 +278,8 @@
               "initial": null,
               "applies_when": null,
               "required_when": null,
-              "locked_when": null
+              "locked_when": null,
+              "visible_when": null
             }
           ],
           "document_version": 1,
@@ -286,7 +308,6 @@
             "create": true,
             "update": true,
             "delete": true,
-            "release": true,
             "restore": true
           },
           "child_only": false,
@@ -418,7 +439,8 @@
               ],
               "collapsible": false,
               "collapsed": false,
-              "flow": "rows"
+              "flow": "rows",
+              "main": true
             }
           ],
           "label": "Line",
@@ -436,6 +458,16 @@
           ],
           "open_in": "page",
           "autosave": true,
+          "record_layout": {
+            "blocks": [
+              {
+                "kind": "section",
+                "name": "Details",
+                "label": "Details",
+                "main": true
+              }
+            ]
+          },
           "fields": [
             {
               "name": "description",
@@ -466,7 +498,8 @@
               "initial": null,
               "applies_when": null,
               "required_when": null,
-              "locked_when": null
+              "locked_when": null,
+              "visible_when": null
             },
             {
               "name": "quantity",
@@ -500,7 +533,8 @@
               "initial": null,
               "applies_when": null,
               "required_when": null,
-              "locked_when": null
+              "locked_when": null,
+              "visible_when": null
             },
             {
               "name": "rate",
@@ -535,7 +569,8 @@
               "initial": null,
               "applies_when": null,
               "required_when": null,
-              "locked_when": null
+              "locked_when": null,
+              "visible_when": null
             }
           ],
           "permissions": {
@@ -577,6 +612,7 @@
         "XOF": 0,
         "XPF": 0
       },
+      "timezone": "UTC",
       "workspaces": [
         {
           "key": "app",
@@ -584,11 +620,15 @@
           "icon": "layers",
           "app": "app",
           "source": "automatic",
+          "home": null,
           "groups": [
             {
               "key": "documents",
               "label": "Documents",
               "icon": null,
+              "color": null,
+              "section": null,
+              "link": false,
               "items": [
                 {
                   "key": "model:order",
@@ -596,7 +636,9 @@
                   "label": "Orders",
                   "model": "order",
                   "view": "list",
-                  "filters": null
+                  "filters": null,
+                  "icon": null,
+                  "badge": false
                 }
               ]
             }
@@ -754,7 +796,8 @@
         "number": 0,
         "released": true,
         "state": "confirmed"
-      }
+      },
+      "_deletable": false
     },
     "etag": "\"fixture-etag\""
   },
@@ -826,7 +869,8 @@
         "number": 0,
         "released": true,
         "state": "confirmed"
-      }
+      },
+      "_deletable": false
     },
     "etag": "\"fixture-etag\""
   },
@@ -907,7 +951,8 @@
         "number": 0,
         "released": false,
         "state": "confirmed"
-      }
+      },
+      "_deletable": false
     },
     "etag": "\"fixture-etag\""
   },
@@ -989,7 +1034,8 @@
         "number": 1,
         "released": true,
         "state": "confirmed"
-      }
+      },
+      "_deletable": false
     },
     "etag": "\"fixture-etag\""
   },
@@ -1048,7 +1094,8 @@
         "number": 1,
         "released": true,
         "state": "confirmed"
-      }
+      },
+      "_deletable": false
     },
     "etag": "\"fixture-etag\""
   },

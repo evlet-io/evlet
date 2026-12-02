@@ -1,17 +1,12 @@
-"""Mentions in the Activity and the per-user inbox (docs/activity.md, docs/internal/rich-text.md).
+"""Mentions in the Activity and the per-user inbox (docs/guides/activity.md, docs/internal/rich-text.md).
 
-A note or message written with the rich text composer may mention people:
-`<span data-mention="<user id>">Name</span>`. Each mentioned active user gets a row in `evlet_inbox`, the
-framework's per-user inbox (kind 'mention'), kept generic so later notifications can use it too.
-
-Permission-safe: an inbox row holds only who, when and which record. The record's title and link are
-shown only to someone who can read the record when they look; anyone else learns only that they were
-mentioned. Email (the mail connector's outgoing account) follows the same rule and the person's
-notification preferences (Settings, Notifications, "Someone mentions me").
+An inbox row holds only who, when and which record; the record's title and link show only to someone who can
+read it. Mention emails follow the same rule and the person's notification preferences.
 """
 
 import time
 
+from . import model_keyed
 from . import qb
 from .adapter import Column, TableDefinition
 from .auth import AccessError, User, page_query
@@ -27,6 +22,7 @@ INBOX = TableDefinition('evlet_inbox', (
     Column('model', 'TEXT', required=True), Column('record_id', 'INTEGER', required=True), Column('entry_id', 'INTEGER'),
     Column('at', 'INTEGER', required=True), Column('read_at', 'INTEGER'), Column('email', 'TEXT'),
     Column('hidden', 'INTEGER', required=True, default=0)), numbered=True)
+model_keyed.register('evlet_inbox', 'model')
 
 
 def initialize(database):
@@ -54,7 +50,7 @@ def can_read(business, tx, user, model, record_id):
     try:
         business.policy.record(tx, user, model, record_id)
         return True
-    except (AccessError, NotFoundError):  # a deleted record reads as not readable too
+    except (AccessError, NotFoundError):  # A deleted record reads as not readable too.
         return False
 
 
@@ -107,10 +103,10 @@ def mentionable(business, tx, user, model, record_id, query):
     for row in rows:
         names = f"{row['full_name']} {row['username']}".lower()
         if row['id'] == user.id or needle and not all(word in names for word in needle.split()):
-            continue  # never yourself
+            continue  # Never yourself.
         person = User(row['id'], row['username'], row['role'])
         if getattr(business.controls, 'roles', {}).get(row['role'], {}).get('realm', 'desk') != 'desk':
-            continue  # portal customers are never offered
+            continue  # Portal customers are never offered.
         found.append({'id': row['id'], 'name': row['full_name'] or row['username'], 'username': row['username'],
                       'can_read': can_read(business, tx, person, model, record_id)})
     # Names and usernames that start with what was typed come first.
@@ -181,9 +177,10 @@ def route(business, scope, body, user):
 
 
 def send_emails(business, inbox_ids):
-    """After the entry's transaction committed: email each mentioned person who wants it, through the
-    mail connector's outgoing account. The message names the record only to someone who can read it,
-    and carries none of the note. The outcome is kept on the row (sent, failed, no_email, no_account)."""
+    """After the entry's transaction commits, email each mentioned person who wants it.
+
+    The message names the record only to someone who can read it and carries none of the note. The outcome is
+    kept on the row (sent, failed, no_email, no_account)."""
     from .connectors import ConnectionFailed
     for inbox_id in inbox_ids:
         with business.database.transaction() as tx:

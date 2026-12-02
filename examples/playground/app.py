@@ -10,12 +10,13 @@ The public website (site/) is served at http://site.localhost:8000 with routing=
 is /about/, and a missing page gets site/404.html. That host serves nothing else of the instance.
 """
 
+import json
 import os
 from pathlib import Path
 
 from evlet import (AI, ApiScope, AppDefinition, Application, ChildTable, DevSignIn, EventStore, Frontend, Host, JobQueue, LocalAuth,
                    Policy, RecordId, Rule, Security, Sum, Task, own_customer, set_currency_display)
-from evlet import api
+from evlet import api, sites
 from evlet.routing import resolve_routes
 from evlet.services import Endpoint
 from .models import Customer, Invoice, PointBalance, PointMove, Project, ProjectTask, registry
@@ -35,11 +36,17 @@ PORTAL_RULES = {
     ('portal', Invoice): Rule(('read',), read_fields=('customer', 'name', 'title', 'reference', 'total', 'status', 'posting_date'), scope=own_customer()),
     # Admin prints whatever it reads; editors print invoices because their Rule names 'print'.
     ('editor', Invoice): Rule(('read', 'create', 'update', 'delete', 'print')),
+    # The news site's "Finished projects" pages (NEWS, _site/collections.json) read as the public role: finished
+    # projects only, and only these fields. Budget, customer, brief and notes never reach a public page.
+    ('public', Project): Rule(('read',), read_fields=('title', 'docstate', 'starts_on', 'progress'), scope=lambda user: {'docstate': 'done'}),
 }
 
 
 def playground_routes(port=8000):
-    """The portal on its own host, and at /portal on the main host too; the public website on its own host only."""
+    """The portal on its own host, and at /portal on the main host too; the public website on its own host only.
+
+    More hosts need no restart: in Controls, Routing, Add host www.localhost serving playground.site, then Check.
+    It is a row of evlet_hosts (evlet/hosts.py), served within a second at http://www.localhost:8000."""
     definition = AppDefinition(frontends=(portal, website), api_scopes=(ApiScope('portal', models=(Customer, Invoice)),))
     hosts = (Host('portal.localhost', root=portal, also_on_primary=True), Host('site.localhost', root='playground.site'))
     return resolve_routes([('playground', definition)], None, {'hosts': hosts},
@@ -56,6 +63,44 @@ def create_app():
                      # change the password minimum and two-step sign-in for everyone else. password_min=1 allows any password.
                      security=Security(session_hours=12, lockout=5, password_min=15, admin_two_step=True, two_step=False, admin_sign_in=False))
     return build_app(database, auth, routes=routes, ai=playground_ai())
+
+
+NEWS = {
+    'index.html': '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Playground news</title>'
+                  '<link rel="stylesheet" href="/assets/news-1a2b3c4d.css"></head><body><h1>Playground news</h1>'
+                  '<p>An instance site: published from Python, with no app package.</p><a href="/about/">About</a> <a href="/projects/">Finished projects</a></body></html>',
+    'about/index.html': '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>About</title>'
+                        '<link rel="stylesheet" href="/assets/news-1a2b3c4d.css"></head><body><h1>About</h1><a href="/">Home</a></body></html>',
+    'assets/news-1a2b3c4d.css': 'body { font-family: system-ui, sans-serif; max-width: 40rem; margin: 2rem auto; }\n',
+    # Pages made from records (docs/guides/sites.md#collections): one page per finished project, a list of them and a JSON
+    # file, rendered at publish and again shortly after a project changes. _site/ is published, never served.
+    '_site/collections.json': json.dumps({'collections': [{
+        'name': 'projects', 'model': 'project', 'order_by': 'title', 'limit': 100,
+        'page': '/projects/{id}.html', 'template': 'project.html',
+        'index': {'path': '/projects/index.html', 'template': 'projects.html'}, 'json': '/data/projects.json'}]}),
+    '_site/partials/head.html': '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>{{title}}</title>'
+                                '<link rel="stylesheet" href="/assets/news-1a2b3c4d.css"></head><body>',
+    '_site/project.html': '{{> head}}<h1>{{title}}</h1>{{#if starts_on}}<p>Started {{starts_on}}</p>{{/if}}'
+                          '<p><a href="/projects/">All finished projects</a></p></body></html>',
+    '_site/projects.html': '{{> head}}<h1>Finished projects</h1><ul>{{#each items}}<li><a href="{{_url}}">{{title}}</a></li>'
+                           '{{else}}<li>None yet</li>{{/each}}</ul><a href="/">Home</a></body></html>',
+}
+
+
+def publish_news_site(app):
+    """An instance site (docs/guides/sites.md): the news site, created and published once, kept by this database.
+
+    Serve it at http://news.localhost:8000 from Controls, Routing: Add host news.localhost serving news, then
+    Check. Or from a shell, after the server has started once (so the database is migrated):
+    .venv/bin/python -c "from examples.playground.app import *; app = create_app(); app.initialize(); publish_news_site(app)"
+    """
+    business = app.business
+    if 'news' not in {site['name'] for site in sites.list_sites(business)}:
+        sites.create_site(business, 'news', actor='playground', routing='pages')
+    if sites.get_site(business, 'news')['current_release'] is None:
+        sites.write_files(business, 'news', NEWS, actor='playground')
+        sites.publish(business, 'news', actor='playground', note='First edition')
+    return sites.get_site(business, 'news')
 
 
 def playground_ai():
@@ -90,7 +135,7 @@ def rebuild_points(tx, job, payload):
     if ids:
         tx.lock(*(('points', customer_id) for customer_id in ids))
     # One set-based pass: the movement totals of these customers, a page of groups at a time. A trusted
-    # session's `in` takes long lists and its paged aggregate walks any number of groups (docs/measures.md).
+    # session's `in` takes long lists and its paged aggregate walks any number of groups (docs/guides/measures.md).
     totals, after = {}, None
     while ids and (page := tx.aggregate(PointMove, measures={'points': Sum('points')}, group_by='customer',
                                         filters={'customer__in': ids}, limit=500, after=after)):

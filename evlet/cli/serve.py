@@ -17,9 +17,7 @@ from .project import child, instance_guard
 class ManagedRuntime:
     """The instance application behind ASGI lifespan: opens it at startup, closes it at shutdown.
 
-    With development=True (evlet dev only) a failed start does not end the server: every page answers 503 with the
-    error and the commands that fix it, and the start is tried again once `retry_key()` changes (evlet migrate
-    rewrote the database, for instance). Source edits restart the whole process through the reloader."""
+    With development=True a failed start serves a 503 page and retries once retry_key() changes."""
 
     def __init__(self, factory, guard=None, *, jobs=False, debug=False, development=False, retry_key=None):
         self.factory, self.guard, self.jobs, self.debug = factory, guard, jobs, debug
@@ -69,7 +67,8 @@ class ManagedRuntime:
         if self.debug or not isinstance(exc, (ValueError, OSError)):
             logger.exception('Instance lifecycle failed')
         else:
-            logger.error('%s', exc)
+            from ..builds import source_path_text
+            logger.error('%s', source_path_text(str(exc)))
 
     def fail(self, exc):
         """evlet dev: keep serving an error page instead of ending the server."""
@@ -158,8 +157,7 @@ class ManagedRuntime:
                 await asyncio.to_thread(self.app.business.jobs.run_one, active=lambda: not stopped.is_set())
             except Exception:
                 logging.getLogger(__name__).exception('Job pass failed')
-            # Half a second between passes, or less: a committed transaction that queued a job wakes it
-            # (Context.enqueue), and so does stopping.
+            # At most half a second between passes; a queued job or stopping wakes it sooner.
             await asyncio.to_thread(self.app.business.jobs.wait, 0.5)
 
 
@@ -234,7 +232,7 @@ def development_factory():
     from ..devlink import DevSignIn
     path = child(root, 'instances', name)
     show_source_paths()
-    runtime = ManagedRuntime(lambda: load_runtime(root, name, port=port, development=True),
+    runtime = ManagedRuntime(lambda: load_runtime(root, name, port=port, development=True, serving=True),
                              lambda: instance_guard(path, serving=True), jobs=True, debug=os.environ.get('EVLET_CLI_DEBUG') == '1',
                              development=True, retry_key=lambda: data_state(path))
     # Development only: one-time sign-in links at /_dev/signin. serve() below never adds them.
@@ -254,7 +252,8 @@ def data_state(path):
 
 
 def show_source_paths():
-    """evlet dev: tracebacks name the app's own files, not the build generation copies the server imports."""
+    """evlet dev and evlet serve: logged tracebacks name the app's own files, not the build generation copies the server
+    imports. Only the log changes; HTTP error responses never carry paths."""
     from ..builds import SOURCES, source_path_text
     previous = logging.getLogRecordFactory()
     if getattr(previous, 'evlet_source_paths', False):
@@ -298,9 +297,7 @@ def development_dirs(root, path):
 
 
 def proxy_warning(root, name, domain, port=8000):
-    """One line when the Caddy site evlet setup installed for this instance refuses a public /_/ route, else None.
-
-    It only reads the installed file, and only when it can; it never changes it."""
+    """One line when the installed Caddy site refuses a public /_/ route, else None. Read only."""
     import shlex
     from ..app import PUBLIC_PATHS
     from ..instances import read_lock
@@ -323,8 +320,7 @@ def proxy_warning(root, name, domain, port=8000):
 
 
 def administrator_hint(path, name):
-    """One line when the built-in Administrator has no password yet (or will not, on a new database), else None.
-    evlet serve prints it instead of a sign-in link; it only reads the database."""
+    """One line when the built-in Administrator has no password yet, else None. Read only."""
     from .. import qb
     from ..adapter import DatabaseError
     from ..writes import read_file
@@ -393,9 +389,10 @@ def serve(root, name, *, host='127.0.0.1', port=8000, development=False, jobs=Fa
                 else:
                     os.environ[key] = value
     else:
+        show_source_paths()
         if (hint := administrator_hint(path, name)) is not None:
             print(hint, flush=True)
-        application = ManagedRuntime(lambda: load_runtime(root, name, port=port, public=public),
+        application = ManagedRuntime(lambda: load_runtime(root, name, port=port, public=public, serving=True),
                                      lambda: instance_guard(path, serving=True), jobs=jobs, debug=debug)
         tls = {'ssl_certfile': str(ssl_certfile), 'ssl_keyfile': str(ssl_keyfile)} if ssl_certfile else {}
         run_server(application, host=host, port=port, lifespan='on', proxy_headers=False, **tls)

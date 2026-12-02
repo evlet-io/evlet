@@ -1,9 +1,7 @@
 """Controls model customization: field, layout, list and naming overrides, instance fields and counters.
 
-Overrides are checked here when saved and again on every rebuild. One that no longer validates fails
-closed: a field becomes read only for everyone, a layout, list or naming override falls back to the app
-file. Instance fields (x_) are columns this instance adds. Their definitions live in evlet_custom_fields and
-their Fields in the database's Layer (see fields.Layer); model classes from app code are never changed.
+Overrides are checked when saved and on every rebuild; one that no longer validates fails closed. Instance
+fields (x_) live in evlet_custom_fields and the database's Layer; app model classes are never changed.
 """
 
 from contextlib import contextmanager
@@ -13,6 +11,7 @@ from threading import Lock
 import time
 from types import MappingProxyType, SimpleNamespace
 
+from . import model_keyed
 from . import qb
 from .auth import AccessError
 from .naming import form_hidden
@@ -39,6 +38,7 @@ RETIRED = 'This option is no longer offered. Choose another one.'
 CUSTOM_FIELDS = TableDefinition('evlet_custom_fields', (
     Column('model', 'TEXT', required=True), Column('name', 'TEXT', required=True), Column('definition', 'TEXT', required=True),
     Column('created_by', 'TEXT'), Column('created_at', 'INTEGER')), primary_key=('model', 'name'))
+model_keyed.register('evlet_custom_fields', 'model')
 
 
 def ensure_schema(connection):
@@ -48,8 +48,9 @@ def ensure_schema(connection):
 # ---------- instance fields ----------
 
 def build_field(definition, registry):
-    """The Field for an instance field definition. Instance fields are never required at the field level:
-    app code that does not know them keeps working; Controls asks for them on API writes."""
+    """The Field for an instance field definition.
+
+    Never required at the field level, so app code that does not know it keeps working."""
     kind, options = definition['type'], {'label': definition['label'], 'help_text': definition.get('help_text', ''), 'tooltip': definition.get('tooltip', '')}
     if kind == 'Text':
         field = Text(**options)
@@ -76,8 +77,7 @@ def build_field(definition, registry):
 
 
 def instance_fields(registry, rows, previous=None):
-    """{model: {name: Field}} for rows [(table, field name, definition)]. Fields whose definition did not
-    change are reused from `previous`. Nothing is set on the model classes."""
+    """{model: {name: Field}} for rows [(table, field name, definition)], reusing unchanged ones from `previous`."""
     result = {}
     for table, name, definition in rows:
         model = registry.models.get(table)
@@ -124,7 +124,7 @@ def file_field(field, name):
 
 def fold(section):
     """collapsible and collapsed of a layout section, kept only when it can collapse, and flow only when it is
-    columns: a plain section is stored and compared as before these options existed."""
+    columns, so a plain section stays plain."""
     return {**({'collapsible': True, 'collapsed': section.get('collapsed', False)} if section.get('collapsible') else {}),
             **({'flow': 'columns'} if section.get('flow') == 'columns' else {})}
 
@@ -223,10 +223,8 @@ class Customization:
     def check(self, kind, key, value, saved=False, ignored=None):
         """A checked value, or None when it equals the file value. Raises ValueError.
 
-        `saved` checks a stored override on start: a series whose condition names a missing field is then
-        skipped rather than refused, and a layout saved with a record tab order (record pages had tabs before
-        0.4) keeps its sections and panel. With `ignored`, a layout's wrong or orphaned items (a field removed
-        since, a field placed twice, a bad option) are left out and their reasons added there; the rest applies."""
+        `saved` checks a stored override on start: a series naming a missing field is skipped, not refused. With
+        `ignored`, a layout's wrong items are left out and their reasons added there; the rest applies."""
         model, name = self.target(kind, key)
         if value is None:
             return None
@@ -319,16 +317,15 @@ class Customization:
                 and not (prop in ('options_add', 'options_hidden') and not item)}
 
     def tab_names(self, model):
-        """The record's parts the side panel can hide, as the schema's panel "tabs" names them: Activity, Details,
-        its child tables and Related. Record pages have no tabs."""
+        """The record's parts the side panel can hide, as the schema's panel "tabs" names them."""
         tables = [child.name for child in self.registry.children if child.parent is model]
         return ['activity', 'details', *tables, 'related']
 
     def check_layout(self, model, _, value, saved=False, ignored=None):
         panel = None
         if isinstance(value, dict):
-            # What the side panel hides rides along with the sections; a plain list is a layout without it. A layout
-            # saved before 0.4 may carry a record tab order (tabs, default_tab): its sections and panel still apply.
+            # The side panel's hidden names ride along with the sections; a plain list has none. An old record tab
+            # order (tabs, default_tab) is ignored.
             old = {'tabs', 'default_tab'} & set(value)
             if old and not saved:
                 raise ValueError('Record pages have no tabs: send the layout as a list of sections, or as sections and panel.')
@@ -342,8 +339,7 @@ class Customization:
         return sections if panel is None else {'sections': sections, 'panel': panel}
 
     def check_panel(self, model, sections, value, ignored=None):
-        """What a list's side panel hides: section titles, fields, record parts and blocks of this layout, by kind. An empty
-        object shows everything, overriding the app's panel=False flags and Meta.panel. Display only."""
+        """What a list's side panel hides, by kind. An empty object shows everything, overriding the app. Display only."""
         if not isinstance(value, dict) or not set(value) <= set(PANEL_KINDS):
             raise ValueError(f'Send what the side panel hides as {", ".join(PANEL_KINDS)}, each a list of names.')
         known = {'sections': {section['title'] for section in sections},
@@ -363,8 +359,7 @@ class Customization:
         return out
 
     def check_sections(self, model, value, ignored=None):
-        """The sections of a layout. Without `ignored` a wrong item raises ValueError (a save is refused); with it the
-        item is left out, its reason added there, and the rest kept, as the app file's own layout is read."""
+        """The sections of a layout. A wrong item raises ValueError, or with `ignored` is left out and listed there."""
         def wrong(text):
             if ignored is None:
                 raise ValueError(text)
@@ -378,7 +373,7 @@ class Customization:
             value = value[:12]
         seen, out = set(), []
         for section in value:
-            # collapsible and collapsed are optional: layouts saved before them have sections that always show.
+            # collapsible and collapsed are optional; without them a section always shows.
             if not isinstance(section, dict) or not {'title', 'fields'} <= set(section) or not isinstance(section['fields'], list):
                 wrong('Send each section as a title and a list of fields, and optionally collapsible, collapsed and flow.')
                 continue
@@ -416,7 +411,7 @@ class Customization:
 
     def check_list(self, model, _, value):
         stored = {name for name, field in self.fields(model).items() if field.stored and field.kind != 'reference'}
-        # open_in, list_tabs and list_tab are optional: list views saved before them keep the app's choice.
+        # open_in, list_tabs and list_tab are optional; without them the app's choice holds.
         optional = {'open_in', 'list_tabs', 'list_tab'}
         if not isinstance(value, dict) or not {'columns', 'page_size', 'sort'} <= set(value) <= {'columns', 'page_size', 'sort', *optional}:
             raise ValueError('Send columns, page_size and sort, and optionally open_in, list_tabs and list_tab.')
@@ -536,9 +531,7 @@ class Customization:
         self.layouts, self.lists, self.naming, self.panels = layouts, lists, MappingProxyType(naming), panels
 
     def layout(self, model):
-        """The effective layout. Fields placed nowhere (instance fields, fields an app adds later, fields a wrong item
-        left out) go to an Other section that starts closed, for a Controls layout as for a declared Meta.layout; the
-        default Details group takes every field."""
+        """The effective layout. Fields placed nowhere go to an Other section that starts closed."""
         override = self.layouts.get(model)
         sections = override or sections_of(self.file_value('layout', model))
         fields = self.fields(model)
@@ -610,7 +603,7 @@ class Customization:
             if 'open_in' in value:
                 entry['open_in'] = value['open_in']
             if 'list_tabs' in value:
-                # A saved choice that no longer fits (its field was removed since) keeps the app's tabs.
+                # A saved choice that no longer fits (its field is gone) keeps the app's tabs.
                 try:
                     tabs = self.list_tabs(model, value)
                 except ValueError:
@@ -784,9 +777,8 @@ class Customization:
 
     @staticmethod
     def grant_new_field(connection, model, name):
-        """A new instance field is readable and writable like the record for desk roles. A desk role's permission
-        override that lists fields gets it too, so it is hidden from staff only when an admin unticks it there.
-        Portal roles get it only when an admin ticks it."""
+        """A new instance field is readable and writable like the record for desk roles, also in their overrides
+        that list fields. Portal roles get it only when an admin ticks it."""
         desk = {row['id'] for row in connection.run(qb.select('evlet_roles', 'id').where(realm='desk'))}
         for row in connection.run(qb.select('evlet_overrides', 'key', 'value').where(qb.eq('kind', 'perm'), qb.ends_with('key', '|' + model.__name__))).all():
             if row['key'].partition('|')[0] not in desk:
@@ -844,7 +836,7 @@ class Customization:
                              'sections': [item for item in panel.get('sections', []) if item in titles]}.items() if names}
                     value = {**value, 'panel': panel}
                 if isinstance(value, dict):
-                    # A record tab order saved before 0.4 is dropped on the way.
+                    # An old record tab order is dropped on the way.
                     value = {key_: item for key_, item in value.items() if key_ not in ('tabs', 'default_tab')}
                 write(kind, key, ({**value, 'sections': kept} if isinstance(value, dict) else kept) if kept else None)
             elif kind == 'list' and (name in value['columns'] or value['sort'].removeprefix('-') == name):

@@ -19,10 +19,9 @@ def dispatch(application, scope):
     if path == TLS_CHECK:
         return _tls_allowed(application, scope)
     if not path.startswith('/api/') and method == 'GET':
-        # A public host's pages are opened from search results and other sites' links (Sec-Fetch-Site:
-        # cross-site); they hold no session or data, so only the Host check applies (RouteTable.public).
-        # Other hosts' pages may be opened from a link too: a top-level navigation loads the page shell, whose
-        # data comes from /api, where every cross-site request stays rejected.
+        # Public host pages hold no session or data and open from other sites' links, so only the Host check
+        # applies. Other pages may open from a link too: that loads the shell, whose data comes from /api,
+        # which still rejects every cross-site request.
         if application.business and not application.routes.public(host): application.business.auth.guard(scope, navigation=True)
         from .serving import MANIFEST, manifest_response, static_response
         target = application.routes.redirect(host, path)
@@ -106,9 +105,9 @@ def _serves(application, frontend, base, rest):
 
 
 def _config(application, scope, host, frontend, base):
-    """The page config block. realm is the host's sign-in realm, which decides the session cookie.
+    """The page config block. realm is the host's sign-in realm, which picks the session cookie.
 
-    version is the Evlet release once signed in and "" before, so a visitor cannot pick out a release."""
+    version is "" before sign-in, so a visitor cannot pick out the release."""
     from ..routing import host_name
     from .serving import version
     routes = application.routes
@@ -130,8 +129,7 @@ def _theme(application, scope):
 
 
 def page_theme(business, scope, user):
-    """The theme a page is painted in before any script runs: the signed-in person's Settings choice,
-    else this browser's last one from the evlet_theme cookie the app leaves. Presentation only."""
+    """The theme painted before any script runs: the person's Settings choice, else the evlet_theme cookie."""
     if business is not None and user is not None:
         return business.settings.theme(user)
     cookie = SimpleCookie()
@@ -170,7 +168,7 @@ def _docs_access(application, scope):
 def _frontend(application, scope, host, identity, base, rest):
     """Serve an app frontend: the evlet shell under its base, a static dist folder or a server handler."""
     from ..app import HTTPError
-    from .serving import frontend_response, static_response
+    from .serving import frontend_response, site_response, static_response
     definition = application.routes.frontend(identity)
     user = _frontend_user(application, scope, definition)
     # A public host's pages carry no config block: nothing about the instance, its apps or its version.
@@ -180,6 +178,10 @@ def _frontend(application, scope, host, identity, base, rest):
         if match is None or match[1] and match[1] not in application.registry.exposed or not _record_segment(match[2]):
             raise HTTPError(404, 'Route not found')
         response = static_response('/', config)
+    elif definition.kind == 'static' and '.' not in identity:
+        # An instance site (evlet.sites): only ever on its own public host, with cache headers and ETags.
+        response = site_response(application.routes.dist(identity), rest, base, definition.csp.get('connect-src', ()),
+                                 definition.routing, scope.get('query_string', b''), dict(scope.get('headers', [])).get(b'if-none-match', b''))
     elif definition.kind == 'static':
         response = frontend_response(application.routes.dist(identity), rest, config, base, definition.csp.get('connect-src', ()),
                                      definition.routing, scope.get('query_string', b''))
@@ -203,8 +205,9 @@ def site_not_found(application, host):
 
 
 def _frontend_user(application, scope, definition):
-    """The signed-in user a frontend may see. A user from another realm counts as signed out. Server
-    frontends with a realm, and frontends of any kind with roles=, need a matching sign-in to load."""
+    """The signed-in user a frontend may see; one from another realm counts as signed out.
+
+    Server frontends with a realm, and any frontend with roles=, need a matching sign-in to load."""
     from ..app import HTTPError
     user = _user(application, scope)
     # A session only holds on a host of its role's realm, so the host's realm is the user's.
@@ -241,12 +244,20 @@ def _server(application, scope, host, definition, rest, config, user):
     return result.status, Download(body), [(b'content-type', result.content_type.encode()), (b'content-security-policy', CSP.encode())]
 
 
+def _loopback(application, scope):
+    """Whether the request comes from this server itself, read through the trusted proxies as auth reads it."""
+    try:
+        peer = application.business.auth.client_address(scope) if application.business else (scope.get('client') or ('',))[0]
+        return ipaddress.ip_address(peer).is_loopback
+    except ValueError:
+        return False
+
+
 def _tls_allowed(application, scope):
     """Caddy on-demand TLS asks here before it requests a certificate: 200 only for this instance's hosts."""
     from ..app import HTTPError
+    loopback = _loopback(application, scope)
     try:
-        peer = application.business.auth.client_address(scope) if application.business else (scope.get('client') or ('',))[0]
-        loopback = ipaddress.ip_address(peer).is_loopback
         query = parse_qs(scope.get('query_string', b'').decode('ascii'), strict_parsing=True, max_num_fields=1)
     except (ValueError, UnicodeError):
         loopback, query = False, {}
@@ -256,3 +267,5 @@ def _tls_allowed(application, scope):
     if not application.routes.primary or domain not in application.routes.hosts():
         raise HTTPError(404, 'Not served here')
     return 200, {'allowed': domain}, []
+
+

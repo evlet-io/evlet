@@ -1,6 +1,4 @@
-// Eva's scheduled tasks (/eva/tasks): what a person asked Eva to do on a schedule. Each task is a
-// schedule in Evlet's jobs system and runs as its owner with their permissions on the day; every
-// run writes a chat the person reads later.
+// Eva's scheduled tasks (/eva/tasks): each runs as its owner in the jobs system and writes a chat.
 
 import { html, when } from '../dom';
 import { cell, type Cell } from '../reactive';

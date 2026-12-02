@@ -1,34 +1,7 @@
 """Record search for Link dropdowns, record pickers and the search bar: GET /api/{model}/search.
 
-    GET /api/item/search?q=bx&link=order_line.item&values={"warehouse":"0ABC..."}&limit=8
-    -> {"items": [{"id": "...", "title": "Box 40 x 40", "subtext": "In stock: 12 box"}, ...]}
-
-Matching. A model that declares Meta.search_fields is searched in its title and those fields, fuzzily: one
-query reads at most CANDIDATES records whose searched text holds the typed characters in order (a LIKE
-'%b%x%' prefilter, qb.subsequence_ci), prefix matches first, then text matches, then the rest. Python ranks
-that bounded set: the whole value, then a value starting with the text, then a word starting with it, then the
-text inside a word, then the characters in order with the tightest span; the title before the other fields,
-shorter values first. The model's own text fields the option shows with F("field") are searched too, so what
-a dropdown shows can be typed; they rank after every match in the title and Meta.search_fields. A model
-without Meta.search_fields is searched as the list's search box searches it (the text in its default search
-fields and the option's fields), in the list's default order.
-
-Link context. link=<model>.<field> names the Link the dropdown belongs to, on a model or a Table's row model.
-Its filters= apply as declared: a literal value as it is, a Ref("path") with the value the form sent in
-values= for that path. values= takes only the paths the Link reads (its filters and its option's where=), each
-readable by this person on that form. A Ref whose field the person can't read is skipped, as the list route
-always did; the save still checks the Link. A Ref the form left empty matches nothing. filters= as a list of
-dicts matches a record that fits any one of them. A Ref of a Table column ("packs.unit") takes the list of the
-rows' values, unsaved rows included; a Ref through a Link ("item.unit", "item.packs.unit") takes the Link's
-value ({"item": "<id>"}) and the server reads the rest as this person (documents.linked_values), so a record,
-row or field they can't read gives nothing to match.
-
-Options. The title and subtext come from the Link's option=, else the target's Meta.option (declarations.Option).
-The record query returns the id and the parts' columns; a F("link.field") part reads the linked records in one
-more query, and each Count, Sum, Min or Max part in one grouped query over the related model, keyed by the
-options' ids and its where=. Every query applies this person's row scope on its model; a part that reads a
-field, model or form value the person can't read leaves the subtext out. Python joins the parts, so exact
-decimals keep their value. hook= is trusted app code and runs last.
+Fuzzy matching over a bounded candidate set, the Link's filters with the form's values, and option text, all
+under this person's row scope and field access. See docs/guides/search-and-link-options.md.
 """
 
 from decimal import Decimal as PyDecimal
@@ -135,7 +108,7 @@ def parameters(scope):
 # ---------- the Link the dropdown belongs to ----------
 
 def link_field(business, user, target, link):
-    """(Link field, the model that declares it) for link=<model>.<field>: a Link to target this person can read."""
+    """(Link field, its model) for link=<model>.<field>: a Link to target this person can read."""
     name, field_name = link.split('.')
     source = business.registry.models.get(name)
     if source is None:
@@ -170,7 +143,8 @@ def owner_of(business, source):
 
 
 def form_values(business, user, source, field, values):
-    """The form values sent for the paths the Link reads; any other path, or one this person can't read, is a 400.
+    """The form values sent for the paths the Link reads; any other path, or an unreadable one, is a 400.
+
     A Table column ("packs.unit") is a list of the rows' values; every other path is one value."""
     owner = owner_of(business, source)
     refs = [value.path for group in field.filter_groups for value in group.values() if isinstance(value, Ref)]
@@ -187,8 +161,8 @@ def form_values(business, user, source, field, values):
 
 
 def link_filters(business, tx, user, source, field, values):
-    """The Link's filter groups with the form's values: a group whose Ref the form left empty, or whose Ref through
-    a Link reads nothing this person can read, is left out, since nothing can match it."""
+    """The Link's filter groups with the form's values; a group with an empty or unreadable Ref is left out,
+    since nothing can match it."""
     owner, groups = owner_of(business, source), []
     for group in field.filter_groups:
         filters = {}
@@ -225,18 +199,16 @@ def shown_fields(model, option):
 
 
 def ranked(connection, model, table, where, columns, text, limit, extra=()):
-    """[(id, matched column or None)]: the best `limit` of at most CANDIDATES records holding the text's characters in order.
-    extra columns (fields the option shows) match too, ranked after every match in columns."""
+    """[(id, matched column or None)]: the best `limit` of at most CANDIDATES records holding the text's characters
+    in order. extra columns (fields the option shows) rank after every match in columns."""
     if not columns:
         return []
     primary = len(columns)
     columns = [*columns, *extra]
     squeezed = ''.join(text.split())
     stored = [qb.col(f'record.{name}_text' if isinstance(model.__fields__[name], RichText) else f'record.{name}') for name in columns]
-    # Bounded queries without ORDER BY, so SQLite stops at the LIMIT instead of sorting every match on each
-    # keystroke. Each kind of match ranks above the next: values starting with the text, values holding it, values
-    # holding its characters in order. A query that returns fewer than CANDIDATES rows returned every match of its
-    # kind, so the narrower one is asked only when the wider one filled up.
+    # No ORDER BY, so SQLite stops at the LIMIT instead of sorting every match on each keystroke. Prefix matches,
+    # then text matches, then characters in order; the next kind is queried only while the previous filled up.
     def candidates(*conditions):
         found = {}
         for condition in conditions:

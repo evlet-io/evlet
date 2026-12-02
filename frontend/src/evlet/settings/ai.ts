@@ -1,6 +1,4 @@
-// /settings/ai: Eva and a person's own AI assistants. Assistants connect through /_/mcp and act as this
-// person; only this person sees their requests and answers their approvals. The Eva section shows when
-// Eva is on for them. The Settings shell passes its client and its local (evlet mcp) steps:
+// /settings/ai: Eva and a person's own AI assistants, which act as this person through /_/mcp.
 //
 //   MyAIPage({ api: ctx.api, local: () => stdioSteps, eva: ctx.me.peek()?.eva });
 
@@ -33,8 +31,7 @@ export class MyAIClient extends ApiClient {
 
 const OUTCOMES: Record<MyRequest['outcome'], [string, 'green' | 'rose' | 'slate' | 'amber']> = { ok: ['Done', 'green'], denied: ['Not allowed', 'rose'], failed: ['Failed', 'slate'], approval: ['Asked you', 'amber'] };
 
-/** api: a MyAIClient, or any client (the Settings shell's); local: the "On this computer" section's content;
- * eva: false when /api/_settings/me says Eva does not answer this person, so the page never asks for it. */
+/** local: the "On this computer" section's content; eva: false when Eva does not answer this person. */
 export function MyAIPage(options: { api?: ApiClient; local?: () => Child; eva?: boolean }): HTMLElement {
   const client = options.api ?? new MyAIClient();
   const api = client instanceof MyAIClient ? client : {

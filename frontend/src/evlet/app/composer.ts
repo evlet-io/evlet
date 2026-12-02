@@ -1,6 +1,5 @@
-// The activity composer: notes on a record written with Evlet's rich text editor, with @mentions of
-// people (docs/activity.md). A person who cannot open the record is flagged while composing; the server
-// tells them only that they were mentioned.
+// The activity composer: rich text notes with @mentions (docs/guides/activity.md). A person who cannot open
+// the record is flagged while composing.
 
 import { html } from '../dom';
 import { cell, onCleanup } from '../reactive';

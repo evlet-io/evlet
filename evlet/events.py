@@ -3,6 +3,7 @@
 import re
 import secrets
 
+from . import model_keyed
 from . import qb
 from .adapter import Column, TableDefinition
 from .auth import AccessError
@@ -15,6 +16,7 @@ TABLE = TableDefinition('evlet_events', (
     Column('token', 'TEXT', required=True), Column('model', 'TEXT', required=True),
     Column('record_id', 'INTEGER', required=True), Column('deleted', 'INTEGER', required=True),
 ), numbered=True, unique=(('token',),))
+model_keyed.register('evlet_events', 'model')
 
 
 class EventStore:
@@ -28,8 +30,9 @@ class EventStore:
             tx.connection.ensure_table(TABLE)
 
     def publish(self, tx, model, record_id, *, deleted=False, activity=False):
-        """Record that a record changed (or was deleted), or with activity=True that its activity gained an
-        entry; clients refresh the record or its activity. Stored as deleted = 0, 1 or 2."""
+        """Note a changed or deleted record, or with activity=True a new activity entry.
+
+        Stored as deleted = 0 (changed), 1 (deleted) or 2 (activity)."""
         if not self.database.owns(tx):
             raise ValueError('Event transaction belongs to another database')
         try:
@@ -50,16 +53,18 @@ class EventStore:
         return token
 
     def publish_user(self, tx, channel, user_id):
-        """Tell one person's open browsers that something of theirs changed (their inbox): only they
-        receive it, as {"type": "<channel without _>.changed"}, with no other detail."""
+        """Tell one person's open browsers that their inbox changed.
+
+        Only they receive it, as {"type": "<channel without _>.changed"}, with no other detail."""
         token = secrets.token_hex(24)
         event_id = tx.connection.run(qb.insert('evlet_events', token=token, model=channel, record_id=user_id, deleted=0).returning_id()).id
         tx.connection.run(qb.delete('evlet_events').where(qb.le('id', event_id - self.retention)))
         return token
 
     def latest(self):
-        """The newest event's number, or 0: one index read. A process polls it once for all its open streams,
-        which read their permission-filtered pages only when it moves (evlet/app.py)."""
+        """The newest event's number, or 0; one index read.
+
+        Polled once per process; streams read their filtered pages only when it moves."""
         with self.database._connection() as db:
             return db.run(qb.select('evlet_events', qb.max('id'))).value() or 0
 

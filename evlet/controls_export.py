@@ -1,7 +1,6 @@
 """Export as code: saved overrides as Python, grouped by the file each one belongs in.
 
-Paste the code into the app or the instance, deploy it, then reset the overrides. Values that have no
-Python form here (a callable from models.py, say) are written as ... and must be copied from the file.
+Values with no Python form here (a callable, say) are written as `...`.
 """
 
 from decimal import Decimal
@@ -56,8 +55,7 @@ def call(name, args=(), kwargs=None):
 
 
 def block_code(block, sections, main=None):
-    """Python source for one Meta.layout block; a section as `sections` (a Controls layout, by title) has it.
-    `main` is the name of the Main block's fields (its title, or the model's label)."""
+    """Python source for one Meta.layout block, with Controls sections by title. `main` names the Main block."""
     from .forms import Chart
     from .meaning import Related
     from .ui.metadata import Html, Main, Section, TableSection
@@ -93,10 +91,9 @@ def block_code(block, sections, main=None):
 
 
 def layout_code(model, sections):
-    """Meta.layout with the app's blocks and the sections of a Controls layout, as Python source.
+    """Meta.layout with the app's blocks and a Controls layout's sections, as Python source.
 
-    A section the app places keeps its place; one the app does not place (added or renamed in Controls) goes last.
-    A section Controls removed is left out."""
+    Sections the app does not place go last; removed ones are left out."""
     from .ui.metadata import Section, form_fields, layout_blocks, view_for
     layout = model.Meta.layout
     by_title = {section['title']: section for section in sections}
@@ -265,7 +262,7 @@ class Exporter:
         """Security settings for config.py, allowed networks for routes.py and paused schedules beside the app's schedules."""
         instance = f'instances/{self.controls.system.instance_name() or "<name>"}'
         blocks = []
-        # Security(...) in config.py sets the sign-in rules. The block keeps what config.py sets today, with the overrides on top.
+        # Security(...) keeps what config.py sets today, with the overrides on top.
         rules = ('session_hours', 'lockout', 'password_min', 'two_step')
         if any(f'security.{name}' in values for name in rules):
             from .auth import Security
@@ -284,7 +281,7 @@ class Exporter:
         if 'security.controls_two_step' in values:
             blocks.append((f'{instance}/config.py', '# Two-step sign-in for roles that open Controls is not read from config.py yet. Keep this override until it is.\n'
                            f"controls_two_step = {values['security.controls_two_step']!r}"))
-        # Other settings keep their full keys, one block per prefix, since no config class takes them yet.
+        # No config class takes these yet, so they keep their full keys, one block per prefix.
         for prefix, (name, what) in GROUPS.items():
             group = {key: value for key, value in values.items() if key in SETTINGS and key.startswith(prefix + '.')}
             if group:

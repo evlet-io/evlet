@@ -147,7 +147,7 @@ def main():
                 answer = json.load(session)
                 assert answer['user']['username'] == 'admin' and answer['password_needed'] is True
         with server('docs') as url:
-            with urlopen(url + '/cli.md') as response:
+            with urlopen(url + '/reference/cli.md') as response:
                 assert b'evlet setup myproject' in response.read()
         assert sorted(str(path.relative_to(root)) for path in root.rglob('*')) == before
     print('Installed CLI HTTP smoke passed: setup, login, records, restart, live Python reload, instance locking, Playground, its sign-in link and offline docs')

@@ -1,6 +1,5 @@
 """Controls system pages: installed apps, routing, jobs, the attention list and the audit log."""
 
-from concurrent.futures import ThreadPoolExecutor, TimeoutError as Late
 import inspect
 import json
 import re
@@ -11,26 +10,13 @@ import time
 
 from . import qb
 from .auth import AccessError, User
+from .hosts import bounded
 from .models import ValidationError
 
 PAGE = 50
 PROXY_LATER = 'Proxy config and host checks arrive with sub-hosts. Until then, use evlet routes on the server.'
-LOOKUP_SECONDS = 5
 CHECK_SECONDS = 10
 DNS = ('points here', 'may point here', 'points elsewhere', 'no A or AAAA record')
-
-
-def bounded(resolve):
-    """A DNS lookup that gives up after LOOKUP_SECONDS, so a slow resolver can't hold a request."""
-    def lookup(host, port, **options):
-        pool = ThreadPoolExecutor(1)
-        try:
-            return pool.submit(resolve, host, port, **options).result(LOOKUP_SECONDS)
-        except Late:
-            raise OSError(f'{host} did not resolve within {LOOKUP_SECONDS} seconds') from None
-        finally:
-            pool.shutdown(wait=False)
-    return lookup
 
 
 def certificate(host, timeout=5):
@@ -48,6 +34,8 @@ class System:
         self.controls = controls
         self.path, self.started = None, {}
         self.checked, self.check_lock = {}, Lock()
+        # When this process started serving, for the System page.
+        self.boot = time.time()
 
     def load(self, path):
         """The instance folder (instances/<name>) and the apps.lock this process started with."""
@@ -58,6 +46,69 @@ class System:
 
     def instance_name(self):
         return None if self.path is None else self.path.name
+
+    def project_id(self):
+        """The id in the project's project.json, or None outside a project or before it has one."""
+        if self.path is None:
+            return None
+        from .instances import read_project
+        try:
+            record = read_project(self.path.parent.parent)
+        except (OSError, ValueError):
+            return None
+        return record['id'] if record else None
+
+    def project_mode(self):
+        """"development" or "production" from the project's project.json, or None outside a project."""
+        if self.path is None:
+            return None
+        from .instances import read_project
+        try:
+            record = read_project(self.path.parent.parent)
+        except (OSError, ValueError):
+            return None
+        return record.get('mode', 'development') if record else None
+
+    # ---------- system ----------
+
+    def overview(self):
+        """GET /api/_controls/system, for the System page: the runtime, the framework migration ledger and the
+        backups on disk. Read only: migrating, backing up and restoring stay server-shell commands (docs/cli.md),
+        so the page shows them as commands to copy."""
+        import platform
+        from . import framework
+        with self.controls.database._connection() as connection:
+            applied = {row['name']: row for row in connection.run(
+                qb.select('evlet_framework_migrations', 'name', 'evlet_version', 'applied_at').order_by('position')).all()} \
+                if connection.table_exists('evlet_framework_migrations') else {}
+        steps = [{'name': step.name, 'summary': step.summary, 'applied_at': applied[step.name]['applied_at'] if step.name in applied else None,
+                  'evlet_version': applied[step.name]['evlet_version'] if step.name in applied else None} for step in framework.STEPS]
+        name = self.instance_name()
+        return {'python': platform.python_version(), 'evlet': framework.version(), 'started': int(self.boot), 'mode': self.project_mode(),
+                'instance': name, 'migrations': steps, 'backups': self.backups(),
+                'commands': {'backup': f'evlet backup --instance {name}', 'migrate': f'evlet migrate {name} --plan --trust',
+                             'ids': f'evlet ids check {name}', 'restore': f'evlet restore <backup> --instance {name}'} if name else None}
+
+    def backups(self):
+        """The backup sets in the instance's data/backups, newest first: name, time, bytes and the archive kept with it.
+        None for an application without an instance folder (it has no evlet backup)."""
+        if self.path is None:
+            return None
+        from .writes import files
+        folder = self.path / 'data' / 'backups'
+        if not folder.is_dir() or folder.is_symlink():
+            return []
+        result = []
+        for main in folder.glob('*.sqlite3'):
+            if not re.fullmatch(r'\d{8}T\d{6,12}Z\.sqlite3', main.name) or main.is_symlink():
+                continue
+            archive = next((kind for kind in ('files', 'sites') if (folder / f'{main.stem}-{kind}.tar.gz').is_file()), None)
+            members = [item for item in files(main) if item.is_file()]
+            if archive:
+                members.append(folder / f'{main.stem}-{archive}.tar.gz')
+            result.append({'name': main.name, 'at': int(main.stat().st_mtime), 'bytes': sum(item.stat().st_size for item in members),
+                           'archive': archive, 'restore': f'evlet restore instances/{self.instance_name()}/data/backups/{main.name} --instance {self.instance_name()}'})
+        return sorted(result, key=lambda row: row['name'], reverse=True)[:PAGE]
 
     def write_audit(self, actor, area, target, detail, before=None, after=None):
         with self.controls.database.transaction() as tx:
@@ -103,7 +154,7 @@ class System:
 
     @staticmethod
     def proxy():
-        """evlet proxy, when this release has it (it arrives with sub-hosts)."""
+        """evlet proxy, when this release has it."""
         try:
             from .cli import proxy
         except ImportError:
@@ -118,8 +169,10 @@ class System:
             'rows': [{'host': row.host, 'path': row.path, 'serves': row.serves, 'realm': row.realm, 'source': row.source, 'locked': row.locked}
                      for row in routes.rows()],
             'planned': ['/' + name for name, status in RESERVED.items() if status == PLANNED],
-            'hosts': [{'host': host, 'primary': host == routes.primary, 'sub': host in subs, 'realm': routes.realm(host)} for host in routes.hosts()],
+            'hosts': [{'host': host, 'primary': host == routes.primary, 'sub': host in subs, 'realm': routes.realm(host),
+                       **({'data': True} if host in routes.data_hosts() else {})} for host in routes.hosts()],
             'primary': routes.primary, 'proxy': None, 'proxy_error': None if proxy else PROXY_LATER,
+            'data_hosts': self.data_hosts(),
         }
         if proxy is not None:
             name = self.instance_name() or '<name>'
@@ -130,16 +183,53 @@ class System:
                 result['proxy_error'] = str(exc)
         return result
 
-    def check_hosts(self, actor):
-        """The evlet proxy --check DNS report per host, and the certificate of each host that points here."""
-        proxy, routes = self.proxy(), self.controls.routes
-        if proxy is None:
-            raise AccessError(409, PROXY_LATER)
+    def data_hosts(self):
+        from .hosts import list_hosts
+        return list_hosts(self.controls.business) if self.controls.business.live_routes is not None else []
+
+    def data_host(self, actor, method, host, action, body):
+        """/api/_controls/routing/hosts[/<host>[/check|/status]]: hosts kept as data (evlet.hosts), admins only.
+
+        GET lists, POST adds {host, target}, DELETE removes, POST .../check checks DNS, POST .../status sets
+        {status: "disabled" | "pending"}. Changes are audited. Returns the list."""
+        from . import hosts
+        if actor.role != 'admin':
+            raise AccessError(403, 'Only admins change hosts.')
+        business = self.controls.business
+        if business.live_routes is None:
+            raise AccessError(404, 'Route not found')
+        try:
+            if method == 'GET' and host is None:
+                pass
+            elif method == 'POST' and host is None:
+                body = body if isinstance(body, dict) else {}
+                hosts.add_host(business, str(body.get('host', '')).strip().lower(), body.get('target'), actor=actor.username)
+            elif method == 'DELETE' and host and not action:
+                hosts.remove_host(business, host, actor=actor.username)
+            elif method == 'POST' and host and action == 'check':
+                self._limit(actor)
+                hosts.check_hosts(business, [host], actor=actor.username)
+            elif method == 'POST' and host and action == 'status':
+                hosts.set_host_status(business, host, (body or {}).get('status') if isinstance(body, dict) else None, actor=actor.username)
+            else:
+                raise AccessError(405, 'Method not allowed')
+        except ValueError as exc:
+            raise ValidationError({'host': str(exc)}) from None
+        return {'items': self.data_hosts()}
+
+    def _limit(self, actor):
         with self.check_lock:
             now = time.monotonic()
             if now - self.checked.get(actor.id, -CHECK_SECONDS) < CHECK_SECONDS:
                 raise AccessError(429, 'Hosts were just checked. Try again in a few seconds.')
             self.checked[actor.id] = now
+
+    def check_hosts(self, actor):
+        """The evlet proxy --check DNS report per host, and the certificate of each host that points here."""
+        proxy, routes = self.proxy(), self.controls.routes
+        if proxy is None:
+            raise AccessError(409, PROXY_LATER)
+        self._limit(actor)
         options = {'resolve': bounded(socket.getaddrinfo)} if 'resolve' in inspect.signature(proxy.check).parameters else {}
         try:
             report, ok = proxy.check(routes, **options)
@@ -194,7 +284,7 @@ class System:
             rows = connection.run(qb.select(qb.table('evlet_schedules', 's'), 's.name', 's.task', 's.interval', 's.next_run', 's.enabled', 'c.expression', 'c.timezone')
                                   .join('evlet_calendar_schedules', qb.eq('c.name', qb.col('s.name')), alias='c', left=True)
                                   .where(qb.or_(qb.is_null('c.retired'), qb.eq('c.retired', 0))).order_by('s.name')).all()
-            # Interval schedules an app stopped declaring are retired too; the table exists once an install wrote it.
+            # Interval schedules an app stopped declaring are retired too.
             retired = {row[0] for row in connection.run(qb.select('evlet_app_schedules', 'name').where(retired=1)).all()} \
                 if connection.table_exists('evlet_app_schedules') else set()
         rows = [row for row in rows if row['name'] not in retired]

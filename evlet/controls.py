@@ -14,13 +14,13 @@ from .controls_system import System
 from .customization import Customization, activated, instance_fields
 from .fields import Layer
 from .fields import Link
-from .adapter import Column, IntegrityError, TableDefinition
+from .adapter import Column, IntegrityError, OperationalError, TableDefinition
 from .database import NotFoundError
 from .identity import path_id
 from .models import ValidationError, checked_body
 from .periods import TABLE as PERIOD_LOCKS
 from .unsaved import LIMITS as UNSAVED_LIMITS
-from . import qb, writes
+from . import model_keyed, qb, writes
 from .permissions import CORRECTIONS, Policy, Rule, default_rule, own_customer, scope_condition
 
 OPERATIONS = ('read', 'create', 'update', 'delete', 'activity', 'print', *CORRECTIONS)
@@ -28,7 +28,8 @@ KINDS = ('perm', 'field', 'custom', 'layout', 'list', 'naming', 'setting', 'stat
 # Workspace overrides share the table but have their own routes (/api/_controls/workspaces), not POST /overrides.
 OVERRIDE_KINDS = ('perm', 'field', 'custom', 'layout', 'list', 'naming', 'setting', 'workspace', 'state', 'rule')
 WORKSPACE_ACCESS = 'Customizing workspaces needs an admin, or a role with "Customize workspaces" on.'
-PAGES = ('overview', 'users', 'roles', 'permissions', 'security', 'connectors', 'email', 'mcp', 'eva', 'usage', 'log', 'keys', 'models', 'naming', 'periods', 'prints', 'currencies', 'apps', 'routing', 'jobs', 'overrides', 'audit')
+PAGES = ('overview', 'attention', 'users', 'roles', 'permissions', 'security', 'settings', 'connectors', 'email', 'mcp', 'eva', 'usage', 'log', 'keys',
+         'models', 'naming', 'periods', 'prints', 'currencies', 'apps', 'routing', 'sites', 'proxy', 'jobs', 'backups', 'overrides', 'audit', 'system')
 SETTINGS = MappingProxyType({
     # Password minimum and two-step sign-in apply to everyone but admins, whose rules come only from config.py.
     'security.password_min': 15, 'security.session_hours': 12, 'security.lockout': 5,
@@ -54,8 +55,8 @@ SETTINGS = MappingProxyType({
 # Safe bounds of the rich text image limits: up to 8 MiB an image (what private storage reads back) and 200 a record.
 IMAGE_LIMITS = {'files.image_max_kb': (64, 8192), 'files.images_per_record': (1, 200)}
 WHOLE = 'Use a whole number from {low} to {high}.'
-# Whole-number settings: (smallest, largest, value when a stored one is unusable, refusal). A largest of None is the
-# config.py value, which the setting can only lower; an unusable value of None is the config.py value too.
+# Whole-number settings: (smallest, largest, fallback for an unusable stored value, refusal). None for largest or
+# fallback means the config.py value, which the setting can only lower.
 BOUNDED = {
     'security.password_min': (1, 64, 64, 'Use a minimum password length from 1 to 64 characters. 1 means any password.'),
     'security.session_hours': (1, None, 1, 'Session length can only go down, from {high} hours to 1.'),
@@ -106,6 +107,50 @@ CONFIG = TableDefinition('evlet_config', (Column('id', 'INTEGER', primary=True),
                          checks=(qb.eq('id', 1),))
 
 
+def remove_model_overrides(connection, names, labels):
+    """DeleteModel: delete the overrides of deleted models and the workspace shortcuts that open them.
+
+    Overrides are keyed by class name (`labels`): "Model.field", "Model", "role|Model", "Model.step", "Model.rule"; a
+    workspace shortcut names the storage name (`names`). The audit log keeps its entries."""
+    changed = False
+    for row in connection.run(qb.select('evlet_overrides', 'kind', 'key', 'value')).all():
+        kind, key = row['kind'], row['key']
+        if kind == 'workspace':
+            try:
+                value = json.loads(row['value'])
+            except ValueError:
+                continue
+            kept = False
+            for group in (value.get('groups') or ()) if isinstance(value, dict) else ():
+                items = group.get('items') if isinstance(group, dict) else None
+                if isinstance(items, list):
+                    remaining = [item for item in items if not (isinstance(item, dict) and isinstance(item.get('shortcut'), dict)
+                                                                and item['shortcut'].get('model') in names)]
+                    if len(remaining) != len(items):
+                        group['items'], kept = remaining, True
+            if kept:
+                connection.run(qb.update('evlet_overrides', value=json.dumps(value, sort_keys=True)).where(kind=kind, key=key))
+                changed = True
+            continue
+        if kind in ('field', 'state', 'rule'):
+            owner = key.partition('.')[0]
+        elif kind == 'perm':
+            owner = key.partition('|')[2]
+        elif kind in ('layout', 'list', 'naming', 'custom'):
+            owner = key
+        else:
+            continue
+        if owner in labels:
+            connection.run(qb.delete('evlet_overrides').where(kind=kind, key=key))
+            changed = True
+    if changed and connection.table_exists('evlet_config'):
+        # Running servers read overrides again when the version moves.
+        connection.run(qb.update('evlet_config', version=qb.col('version') + 1).where(id=1))
+
+
+model_keyed.register('evlet_overrides', 'key', remove=remove_model_overrides)
+
+
 class _KindProbe(Exception):
     """Undoes the probe row of ensure_schema: its savepoint rolls back on any error."""
 
@@ -115,8 +160,8 @@ def ensure_schema(connection):
     for definition in (OVERRIDES, AUDIT, CONFIG, PERIOD_LOCKS):
         connection.ensure_table(definition)
     connection.run(qb.insert('evlet_config', id=1, version=1).on_conflict().do_nothing())
-    # Later kinds (workspace, then state and rule): widen the kind check of a table made before them.
-    # A probe row inside a savepoint tells whether the table takes the kind; it never stays.
+    # Widen the kind check of an older table for later kinds (workspace, state, rule). A probe row inside a
+    # savepoint tells whether the table takes the kind; it never stays.
     try:
         with connection.savepoint('evlet_overrides_kind'):
             connection.run(qb.insert('evlet_overrides', kind=OVERRIDE_KINDS[-1], key='evlet_kind_probe', value=''))
@@ -148,8 +193,7 @@ def bump(connection):
 def grant(database_path, username, clear_allowlist=False):
     """Break glass from the server shell: make a user an active admin, audited as cli.
 
-    Returns the allowed networks set in Controls, as they were. They are kept unless clear_allowlist is true;
-    the caller tells the person running it whether they still limit Controls.
+    Returns the allowed networks as they were; they are kept unless clear_allowlist is true.
     """
     if not database_path.is_file():
         raise ValueError('This instance has no database yet. Start it once first.')
@@ -218,9 +262,9 @@ def set_email_from_shell(database_path, username, email):
 
 
 def set_password_from_shell(database_path, username, password, file_minimum=15):
-    """Set a user's password from the server shell, audited as cli. Ends their sessions, assistants and API keys, like a takeover recovery.
+    """Set a user's password from the server shell, audited as cli. Ends their sessions, assistants and API keys.
 
-    The minimum is config.py's security.password_min for admins, and the Controls setting, when there is one, for everyone else."""
+    The minimum comes from config.py for admins, else from the Controls setting when there is one."""
     from .auth import password_hash
     if not database_path.is_file():
         raise ValueError('This instance has no database yet. Start it once first.')
@@ -322,6 +366,8 @@ class Controls:
         self.business, self.database, self.registry = business, business.database, business.registry
         self.file = self.base = business.policy
         self.routes = None
+        # Whether evlet_hosts_version exists to read with the config version (step 0019_hosts).
+        self._hosts_version = True
         self.ready, self.version, self.lock = False, None, Lock()
         self.apps, self.app_of, self.app_roles, self.scopes = [], {}, {}, {}
         self.roles, self.settings, self.problems = {}, self.files(), []
@@ -369,7 +415,11 @@ class Controls:
         if not self.ready:
             return
         with self.database._connection() as connection:
-            version = connection.run(qb.select('evlet_config', 'version').where(id=1)).value()
+            version, hosts = self._versions(connection)
+        live = getattr(self.business, 'live_routes', None)
+        if live is not None and hosts is not None:
+            # The same read tells whether hosts from data changed in another process (evlet.hosts).
+            live.seen(hosts)
         if version == self.version and not force:
             return
         with self.lock:
@@ -384,11 +434,25 @@ class Controls:
                     qb.select('evlet_custom_fields', 'model', 'name', 'definition').order_by('created_at', 'name'))]
             self.apply(version, roles, stored, fields)
 
+    def _versions(self, connection):
+        """The config version and the hosts version (None before the 0019_hosts step), in one indexed read."""
+        if self._hosts_version:
+            try:
+                row = connection.run(qb.select('evlet_config', 'version', qb.named(
+                    qb.select('evlet_hosts_version', 'version').where(id=1), 'hosts')).where(id=1)).one()
+                return (row[0], row[1]) if row is not None else (None, None)
+            except OperationalError:
+                # Only a database before 0019_hosts stops asking; a passing error (locked, I/O) asks again next time.
+                self._hosts_version = connection.table_exists('evlet_hosts_version')
+                if self._hosts_version:
+                    raise
+        return connection.run(qb.select('evlet_config', 'version').where(id=1)).value(), None
+
     def apply(self, version, roles, stored, fields=()):
         """Build the Policy, settings and model customization, then swap in the database's new Layer.
 
-        An override that no longer validates fails closed and is reported. Everything is built against
-        the new instance fields, which become live for requests that start after the swap."""
+        An override that no longer validates fails closed and is reported. New instance fields go live for
+        requests that start after the swap."""
         # What the app's own layouts ignore (logged when the registry was built) is listed with the overrides' problems.
         problems = [{'kind': 'layout', 'key': model.__name__, 'error': text, 'ignored': True}
                     for model, text in getattr(self.registry, 'layout_warnings', ())]
@@ -468,8 +532,7 @@ class Controls:
 
     def two_step_required(self, role):
         """Whether accounts with role must use two-step sign-in: config.py's admin_two_step for admin, else the
-        Controls settings (everyone, roles that open Controls, or the roles listed). The secret key and
-        cryptography decide if it can run."""
+        Controls settings."""
         if role == 'admin':
             security = getattr(self.business.auth, 'security', None)
             return security.admin_two_step if security is not None else True
@@ -485,8 +548,8 @@ class Controls:
     # ---------- access ----------
 
     def host_allowed(self, scope):
-        """The primary host only. Without one (development, or a tenant whose factory leaves the route table
-        default), every host the auth accepts that is not a sub-host counts, so each tenant's own host works."""
+        """The primary host only. Without one, every host the auth accepts that is not a sub-host counts, so each
+        tenant's own host works."""
         from .routing import host_name
         host = dict(scope.get('headers', [])).get(b'host', b'')
         if self.routes is None or host not in self.business.auth.hosts or self.routes.scopes(host) is not None:
@@ -673,7 +736,7 @@ class Controls:
         if key == 'security.two_step_roles':
             if not isinstance(value, list) or any(role not in self.roles or self.roles[role]['realm'] != 'desk' for role in value) or len(set(value)) != len(value):
                 raise ValueError('Choose existing roles, each once.')
-            # Admin's rule comes from config.py (Security.admin_two_step); a list saved before 0.4.2 named it, so it is dropped.
+            # Admin's rule comes from config.py (Security.admin_two_step), so a saved list that names admin drops it.
             value = sorted((role for role in value if role != 'admin'), key=lambda role: (role not in ROLES, ROLES.index(role) if role in ROLES else role))
         if key == 'security.controls_ips':
             if not isinstance(value, list) or len(value) > 50:
@@ -1051,7 +1114,8 @@ class Controls:
             framework_first = qb.when((qb.eq('id', 'admin'), 0), (qb.eq('id', 'editor'), 1), (qb.eq('id', 'viewer'), 2), otherwise=3)
             rows = [dict(row) for row in connection.run(qb.select('evlet_roles').order_by('-kind', framework_first, 'id'))]
         return [{**row, 'opens_controls': bool(row['opens_controls'] or row['id'] == 'admin'),
-                 'customize_workspaces': bool(row['customize_workspaces'] or row['id'] == 'admin'), 'users': counts.get(row['id'], 0),
+                 'customize_workspaces': bool(row['customize_workspaces'] or row['id'] == 'admin'),
+                 'manage_sites': bool(row.get('manage_sites') or row['id'] == 'admin'), 'users': counts.get(row['id'], 0),
                  'app': self.app_roles.get(row['id'], (None,))[0], 'declared': row['id'] in self.file.roles} for row in rows]
 
     def create_role(self, actor, body):
@@ -1079,11 +1143,12 @@ class Controls:
         self.refresh()
 
     def change_role(self, actor, role, body):
-        flags = (('opens_controls', 'Opens Controls'), ('customize_workspaces', 'Customize workspaces'))
+        flags = (('opens_controls', 'Opens Controls'), ('customize_workspaces', 'Customize workspaces'), ('manage_sites', 'Manage sites'))
         refusals = {'opens_controls': ('Admin always opens Controls, so the instance cannot be locked out.', 'Portal roles can never open Controls.'),
-                    'customize_workspaces': ('Admin always customizes workspaces.', 'Portal roles can never customize workspaces.')}
-        checked_body(body, {'opens_controls', 'customize_workspaces', 'description'},
-                     'Use opens_controls, customize_workspaces or description', nonempty=True)
+                    'customize_workspaces': ('Admin always customizes workspaces.', 'Portal roles can never customize workspaces.'),
+                    'manage_sites': ('Admin always manages sites.', 'Portal roles can never manage sites.')}
+        checked_body(body, {'opens_controls', 'customize_workspaces', 'manage_sites', 'description'},
+                     'Use opens_controls, customize_workspaces, manage_sites or description', nonempty=True)
         for flag, _ in flags:
             if flag in body and type(body[flag]) is not bool:
                 raise ValidationError({flag: 'Use true or false'})
@@ -1243,6 +1308,8 @@ class Controls:
             overrides = connection.run(qb.select('evlet_overrides', qb.count())).value()
             active, total = connection.run(qb.select('evlet_users', qb.sum('active'), qb.count())).one()
             recent = [dict(row) for row in connection.run(qb.select('evlet_audit', 'id', 'at', 'actor', 'area', 'target', 'detail').order_by('-id').limit(5))]
+            from .framework import instance_identity
+            identity = instance_identity(connection)
         models = []
         for name, model in self.models().items():
             fields = model.__declared_fields__
@@ -1260,11 +1327,17 @@ class Controls:
                 attention.append({'tone': 'red', 'icon': 'link', 'page': 'email' if item['account'] else 'connectors',
                                   'title': f"{title} isn't connected", 'text': 'The last test failed. Check the details and test again.'})
         attention += self.proxy_attention()
+        if self.business.live_routes is not None:
+            attention += self.business.live_routes.attention()
         controls = self.routes.controls
         return {
             'instance': {'name': self.business.application.get('name', 'Evlet') if self.business.application else 'Evlet',
                          'host': self.routes.primary or host_name(dict(scope.get('headers', [])).get(b'host', b'')) or 'localhost', 'evlet': version, 'version': self.version,
-                         'slug': self.system.instance_name(), 'managed': self.system.path is not None},
+                         'slug': self.system.instance_name(), 'managed': self.system.path is not None,
+                         # Admins on a Controls host only, like the rest of this state; never on a public page.
+                         'id': identity['id'] if identity else None, 'project': self.system.project_id(),
+                         # The project's mode (project.json), or None outside a project.
+                         'mode': self.system.project_mode()},
             'me': user.public(), 'apps': apps, 'models': models, 'roles': self.role_list(), 'jobs': {'failed': failed},
             'routes': [{'host': row.host, 'path': row.path, 'serves': row.serves, 'realm': row.realm, 'source': row.source, 'locked': row.locked} for row in self.routes.rows()],
             'scopes': {key or '': label for key, label in LABELS.items()} | {key: key.replace('_', ' ').capitalize() for key in self.scopes},
@@ -1278,8 +1351,8 @@ class Controls:
         }
 
     def proxy_attention(self):
-        """One Needs attention item per peer on this machine or network that sends forwarded headers but is not a trusted
-        proxy. Any device on the network can send such headers, so each address is shown on its own, never merged."""
+        """One Needs attention item per untrusted peer that sends forwarded headers, never merged, since any device on
+        the network can send them."""
         from .auth import trusted_proxies_line
         auth = self.business.auth
         name = self.system.instance_name()
@@ -1299,8 +1372,7 @@ class Controls:
     def customizes(self, scope, user):
         """Admins, and desk roles with "Customize workspaces" on, on the hosts and networks that open Controls.
 
-        The access rule of the workspace override routes, also reported as ``customize_workspaces`` by
-        ``GET /api/_settings/me``. Two-step sign-in is checked by the routes, not here."""
+        Also reported as ``customize_workspaces`` by ``GET /api/_settings/me``. The routes check two-step sign-in."""
         if self.routes is None or self.business.workspaces is None:
             return False
         role = self.roles.get(user.role)
@@ -1458,10 +1530,15 @@ class Controls:
             return 200, export(self, params(scope, 'kind', 'key')), []
         if path == '/audit' and method == 'GET':
             return 200, self.system.audit(params(scope, 'area', 'q', 'before')), []
+        if path == '/system' and method == 'GET':
+            return 200, self.system.overview(), []
         if path == '/routing' and method == 'GET':
             return 200, self.system.routing(), []
         if path == '/routing/check' and method == 'POST':
             return 200, self.system.check_hosts(user), []
+        match = re.fullmatch(r'/routing/hosts(?:/([a-z0-9.-]{1,253})(/check|/status)?)?', path)
+        if match:
+            return 200, self.system.data_host(user, method, match[1], (match[2] or '').lstrip('/'), body), []
         if path == '/jobs' and method == 'GET':
             return 200, self.system.jobs(), []
         # Unsaved changes: counts and sizes only, never what was changed.

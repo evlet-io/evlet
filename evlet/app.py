@@ -26,19 +26,23 @@ MAX_BODY_BYTES = 64 * 1024
 UNSAVED_BODY = 1024 * 1024 + 4096
 # A CSV import carries the file as JSON text: up to 2,000,000 characters (evlet/imports.py), escaped.
 IMPORT_BODY = 4 * 1024 * 1024
-# Framework routes under /_/ that clients on the internet must reach: the remote MCP endpoint, its
-# OAuth 2.1 sign-in, and the return from a personal mailbox's OAuth sign-in. The Caddy and nginx files
-# that evlet proxy and evlet setup write pass exactly these and refuse every other /_/ path.
+# The /_/ routes internet clients must reach (remote MCP, its OAuth sign-in, the mailbox OAuth return). The
+# generated Caddy and nginx files pass exactly these and refuse every other /_/ path.
 MCP_PATHS = ('/_/mcp', '/_/oauth/authorize', '/_/oauth/token', '/_/oauth/register', '/_/oauth/revoke')
 MAIL_PATHS = ('/_/mail/callback', '/_/mail/continue.js')
 OIDC_PATHS = ('/_/oidc/start', '/_/oidc/callback', '/_/oidc/finish')
 PUBLIC_PATHS = MCP_PATHS + MAIL_PATHS + OIDC_PATHS
 # The Caddy on-demand TLS check answers loopback callers only; the proxy refuses it from outside.
 TLS_CHECK = '/_/tls-allowed'
+# The project endpoint's management channel (evlet/manage.py): loopback with the instance's token, 404 otherwise.
+MANAGE = '/_/manage/'
+MANAGE_BODY_BYTES = 16 * 1024 * 1024  # Site files arrive base64 encoded: a 10 MiB file and its envelope.
 
 
 def request_body_limit(path, image_bytes=None):
     """JSON envelope ceilings shared with reverse-proxy generation; image_bytes includes current policy."""
+    if path == MANAGE + 'sites/files':
+        return MANAGE_BODY_BYTES
     if image_bytes is None:
         return MAX_BODY_BYTES
     if path.endswith(('/attachments', '/_images')):
@@ -63,9 +67,10 @@ STREAM_RECHECK = 5.0
 
 
 def deadline_seconds(path, method):
-    """The time limit of a request's database work, or None. Report runs, exports and prints
-    (/api/_reports/...) only read; EVLET_REPORT_SECONDS bounds them, default 300 (0 turns it off).
-    EVLET_REQUEST_SECONDS bounds every other request and is off unless set (docs/performance.md)."""
+    """The time limit of a request's database work in seconds, or None.
+
+    EVLET_REPORT_SECONDS bounds /api/_reports/... (default 300, 0 is off); EVLET_REQUEST_SECONDS bounds the rest
+    (off unless set). See docs/operations/performance.md."""
     report = method == 'POST' and path.startswith('/api/_reports/')
     name = 'EVLET_REPORT_SECONDS' if report else 'EVLET_REQUEST_SECONDS'
     raw = os.environ.get(name, '300' if report else '0').strip()
@@ -79,9 +84,9 @@ def deadline_seconds(path, method):
 
 
 def several_workers():
-    """Whether this server was started with more than one worker process (uvicorn --workers or WEB_CONCURRENCY).
-    Sign-in limits live in the database, but API key rate limits, the write turn and the tenant cache are kept
-    per process, so each extra worker multiplies them (docs/performance.md)."""
+    """Whether this server runs more than one worker process (uvicorn --workers or WEB_CONCURRENCY).
+
+    API key rate limits, the write turn and the tenant cache are per process, so workers multiply them."""
     try:
         concurrency = int(os.environ.get('WEB_CONCURRENCY', '1') or 1)
     except ValueError:
@@ -142,6 +147,9 @@ class Application:
         self.registry = database.registry
         if auth is None and (policy is not None or children or attachments or storage is not None or jobs is not None or events is not None):
             raise ValueError("Business features require authentication")
+        self.live_routes = None
+        # evlet.manage.Manage of an instance the project endpoint runs; None answers 404 on /_/manage/.
+        self.manage = None
         self.business = None if auth is None else Business(database, auth, policy=policy, children=children, attachments=attachments, storage=storage, jobs=jobs, events=events)
         if self.business:
             from .routing import authority
@@ -160,6 +168,9 @@ class Application:
             from .printing import Prints
             self.business.prints = Prints(self.business, prints)
             self.business.controls.routes = self.routes
+            # Sub-hosts from evlet_hosts join the table without a restart (evlet.hosts).
+            from .hosts import LiveRoutes
+            self.live_routes = self.business.live_routes = LiveRoutes(self)
             for connector in connectors:
                 self.business.connectors.register('app', connector)
             # Secrets are sealed with a key outside the database: EVLET_SECRET_KEY or secret_key, shared with
@@ -184,8 +195,8 @@ class Application:
 
     @staticmethod
     def _redact_oidc_query(scope):
-        # Uvicorn logs its original scope after the response. Keep callback credentials
-        # out of that query string, including when a tenant router copies the scope.
+        # Uvicorn logs the original scope after the response, so strip callback credentials from its query string,
+        # also when a tenant router copies the scope.
         # The mailbox sign-in return carries an OAuth code and state just like the OIDC callback.
         key = {'/_/oidc/callback': 'evlet.oidc_query', '/_/mail/callback': 'evlet.mail_query'}.get(scope.get('path'))
         if scope.get('type') == 'http' and key:
@@ -258,8 +269,8 @@ class Application:
                          and path.startswith('/api/_eva/runs/') and path.endswith('/stream'))
                 lane = ('stream' if stream else 'probe' if path == '/health' else 'heavy' if '/prints' in path
                         else 'read' if scope['method'] in ('GET', 'HEAD', 'OPTIONS') else 'write')
-                # The request's generation: a restart while its body arrives refuses it. The lane slot
-                # is taken only once the body is in, so a slow client holds no scarce slot.
+                # A restart while the body arrives refuses the request. The slot is taken once the body is in, so a slow
+                # client holds none.
                 ticket = self._work.ticket()
                 if stream:
                     admission = await self._work.acquire(lane, ticket)
@@ -270,7 +281,8 @@ class Application:
                     await self._eva_stream(scope, receive, send)
                     return
                 body = None
-                internal = bool(self.business) and scope['path'].startswith(('/_/', '/.well-known/')) and scope['path'] != TLS_CHECK
+                internal = bool(self.business) and scope['path'].startswith(('/_/', '/.well-known/')) and scope['path'] != TLS_CHECK \
+                    and not scope['path'].startswith(MANAGE)
                 if internal:
                     # OAuth and the remote MCP endpoint read their own bodies (JSON or form), at most 64 KiB like /api.
                     data = bytearray()
@@ -353,8 +365,10 @@ class Application:
                 logger.exception("Response encoding failed", extra={'request_id': scope.get('evlet.request_id')})
                 status, headers, download = 500, [], False
                 encoded = b'{"error": "Internal server error"}'
-            response_headers = [(b"x-content-type-options", b"nosniff"), (b"cache-control", b"no-store"), *headers]
-            if status != 204:
+            # No-store unless the response chose its own caching (site pages, hashed files, the manifest).
+            cached = any(name == b"cache-control" for name, _ in headers)
+            response_headers = [(b"x-content-type-options", b"nosniff"), *(() if cached else ((b"cache-control", b"no-store"),)), *headers]
+            if status not in (204, 304):
                 if not download:
                     response_headers.append((b"content-type", b"application/json; charset=utf-8"))
                 response_headers.append((b"content-length", str(len(encoded)).encode()))
@@ -365,8 +379,9 @@ class Application:
                 admission.release()
 
     def _encoded(self, function, *args):
-        """Run a route in its worker thread and encode its JSON there too, so a large response never holds the
-        event loop. A payload that cannot be encoded is returned as it is, for _serve's error path."""
+        """Run a route and encode its JSON in a worker thread, so a large response never holds the event loop.
+
+        A payload that cannot be encoded is returned as is, for _serve's error path."""
         status, payload, headers = function(*args)
         if status != 204 and not isinstance(payload, Download):
             try:
@@ -376,8 +391,9 @@ class Application:
         return status, payload, headers
 
     async def _bounded(self, deadline, receive, lane, scope, body, admission):
-        """Run a request under deadline (evlet.database.Deadline). A client that disconnects moves the
-        deadline to DISCONNECT_GRACE seconds later, so abandoned work stops and frees its worker."""
+        """Run a request under deadline (evlet.database.Deadline).
+
+        A disconnect moves the deadline to DISCONNECT_GRACE seconds later, so abandoned work stops."""
         async def watch():
             while (await receive())['type'] != 'http.disconnect':
                 pass
@@ -395,8 +411,7 @@ class Application:
 
     @staticmethod
     async def _body_event(receive):
-        # An idle limit between chunks, not a total deadline: a large upload over a slow but
-        # steady link completes; the size limit bounds how much one request can send.
+        # An idle limit between chunks, not a total deadline, so a slow but steady upload completes.
         try:
             async with asyncio.timeout(runtime().body_idle_seconds):
                 return await receive()
@@ -412,7 +427,7 @@ class Application:
             name = parts[2]
             if name in self.registry.exposed:
                 return '/api/' + name + ('/{record_or_operation}' if len(parts) > 3 else '')
-            if name in ('auth', '_controls', '_settings', '_events', '_eva', '_reports', '_services', '_unsaved', '_nav'):
+            if name in ('auth', '_controls', '_settings', '_events', '_eva', '_reports', '_services', '_unsaved', '_nav', '_sites'):
                 return '/api/' + name + '/*'
             return '/api/{unknown}'
         if path in PUBLIC_PATHS:
@@ -500,8 +515,9 @@ class Application:
             raise AccessError(403, 'Unrecognized host or origin') from None
 
     async def _sse(self, receive, send, name, frames):
-        """Send frames(wait) as text/event-stream. frames is an async generator of SSE frames; between pages it
-        awaits wait(timeout, *tasks), which is True once the client has gone or the application is stopping."""
+        """Send frames(wait), an async generator of SSE frames, as text/event-stream.
+
+        wait(timeout, *tasks) is True once the client has gone or the application is stopping."""
         await send({'type': 'http.response.start', 'status': 200, 'headers': [
             (b'content-type', b'text/event-stream'), (b'cache-control', b'no-store'),
             (b'x-accel-buffering', b'no'), (b'x-content-type-options', b'nosniff')]})
@@ -577,9 +593,8 @@ class Application:
             return self.business.events.latest()
 
     async def _pump_events(self):
-        """One poller per application (so per database) for all its open event streams: it reads the newest
-        event number once a second and wakes every stream when it moves. Streams then read their own
-        permission-filtered pages; an idle stream costs no database work between rechecks."""
+        """One poller per application for all its event streams: reads the newest event number once a second and
+        wakes every stream when it moves. An idle stream costs no database work between rechecks."""
         seen = None
         try:
             while True:
@@ -610,8 +625,8 @@ class Application:
         return self.business.eva.stream_page(scope, after)
 
     async def _eva_stream(self, scope, receive, send):
-        """One Eva run's events as SSE: stored events after Last-Event-ID, then new ones as they are written, for about
-        25 seconds or until the run ends. A reconnect continues from the last id, so nothing runs twice."""
+        """One Eva run's events as SSE: stored events after Last-Event-ID, then new ones, for about 25 seconds or
+        until the run ends. A reconnect continues from the last id."""
         self._method(scope['method'], ('GET',))
         last = dict(scope.get('headers', [])).get(b'last-event-id', b'0')
         after = int(last) if last.isdigit() and len(last) <= 19 else 0
@@ -658,6 +673,10 @@ class Application:
 
     def _dispatch(self, scope, body):
         path, method = scope["path"], scope["method"]
+        if path.startswith(MANAGE):
+            if self.manage is None:
+                raise HTTPError(404, 'Route not found')
+            return self.manage.dispatch(self, scope, body)
         if path == "/health" and not self.routes.public(dict(scope.get('headers', [])).get(b'host', b'')):
             self._method(method, ["GET"])
             self.database.check()
@@ -722,7 +741,7 @@ class Application:
                      "limit": limit, "offset": offset, "total": total}, []
 
     def initialize(self):
-        # Moving stored amounts to 6 places (evlet.migrations.money_scale) is a framework step too: inside evlet migrate for instances.
+        # Moving amounts to 6 places (evlet.migrations.money_scale) is a framework step too.
         self.database.upgrade_money = not self.managed_framework
         self.database.initialize()
         # Instances apply framework steps only through evlet migrate; other applications apply them here.
@@ -730,6 +749,8 @@ class Application:
         upgrade(self.database, apply=not self.managed_framework)
         if self.business:
             self.business.initialize()
+        if self.live_routes is not None:
+            self.live_routes.refresh(force=True)
 
     def stop(self):
         """Stop admission and end live streams before server shutdown. Safe from any thread."""
@@ -760,7 +781,7 @@ class Application:
                     if several_workers():
                         logger.warning('Evlet runs as one web process per database: with several workers, API key '
                                        'rate limits, the write turn and the tenant cache are counted per worker. '
-                                       'Start one worker (docs/performance.md).')
+                                       'Start one worker (docs/operations/performance.md).')
                     from .instances import activate_generation
                     generation = activate_generation(self)
                     generation.__enter__()

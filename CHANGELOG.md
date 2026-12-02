@@ -2,9 +2,343 @@
 
 Evlet is pre-1.0 and not production ready. From 0.3, a public name or argument that is
 removed or changed keeps working with a `DeprecationWarning` for at least one minor release
-first ([docs/api-stability.md](docs/api-stability.md)). The notes below say what to change.
+first ([API stability](docs/reference/api-stability.md)). The notes below say what to change.
 
-## 0.4.22 (unreleased)
+## 0.5.1 (unreleased)
+
+### Added (needs the owner's approval: a gap an app is blocked on)
+
+- **App pages inside the desk.** `Page(name, script, title, icon=, roles=)` (in `pages.py`, or `AppDefinition(pages=...)`)
+  draws an app's own page in the desk's main area at `/app/_page/<app>.<name>[/<item>]`, with the sidebar, top bar and
+  breadcrumb around it. Its script gets a small frozen `page` object whose calls go through the desk's API client
+  ([App pages](docs/reference/ui-shell.md#app-pages)). The schema lists the pages a role may open under `pages`.
+  Atlas needs it for its Overview and record views, which would otherwise replace the whole interface. New flat apps
+  list `pages` among the areas in `setup.py`.
+
+## 0.5.0 (01-12-2026)
+
+Evlet 0.5.0 starts the feature freeze ([Version plan](docs/reference/api-stability.md#version-plan)). From here on,
+0.5.x releases are fixes, polish, performance and documentation only, and the app-facing list
+(`tests/fixtures/public-api.json`) changes only for a fix, or for a gap an app is actually blocked on, each approved
+by the owner. The list now also pins the `evlet` command names and the migration operation names.
+
+0.4.22 and 0.4.23 were never published to PyPI. Their changes ship in 0.5.0, so an app moving from 0.4.21 reads this
+whole section and the 0.4.22 section below it.
+
+### Upgrading to 0.5.0
+
+- **Raise the Evlet pin** from `evlet>=0.4.0,<0.5` to `evlet>=0.5.0,<0.6`. No public name was renamed or removed
+  in this release. New apps from `evlet app` and the bundled examples pin `evlet>=0.5.0,<0.6`.
+- **Run `evlet migrate <instance>` once per instance.** It applies the new framework steps `0018_instance_id`,
+  `0019_hosts`, `0021_sites` and `0022_manage_sites` (details under "Upgrading notes from the 0.4.23 work"
+  below); serving refuses until they have run.
+- **Deleting a model needs `--allow-destructive`.** A migration with the new `DeleteModel` runs only with
+  `evlet migrate <instance> --allow-destructive`, as `DropField` does ([Deleting a model](#deleting-a-model)).
+- **Sign-in locks work per username now.** Wrong passwords lock that username for 15 minutes from any address, and a
+  client network that keeps failing is blocked for an hour; the per-network limit and the account-wide slow-down
+  are gone ([Sign-in limits](#sign-in-limits)). Nothing to change; `evlet unblock <instance>` clears every lock and
+  block at once.
+
+### Sign-in limits
+
+- **A username is locked, not a pair.** `Security.lockout` wrong passwords (5 by default, 3 to 50 as before) for one
+  username within 15 minutes, from any address, lock that username for 15 minutes from the last failure. Other
+  people, the instance and the project are not affected. The right password is refused until the lock ends. This
+  replaces the limit per username and network.
+- **A network that keeps failing is blocked.** 30 failed sign-ins from one client network (an IPv4 address or an
+  IPv6 /64) within 15 minutes, across any usernames, block it from signing in for one hour. Successful sign-ins never
+  count. This replaces the limit of 100 attempts per network.
+- **The account-wide slow-down is gone**: no more one attempt every 10 seconds from new networks after 50 failures,
+  and no remembered networks. `evlet.auth` no longer has `ACCOUNT_FAILURES`, `ACCOUNT_SPACING` or `KNOWN_SECONDS`;
+  `NETWORK_FAILURES` is now 30, with new `USER_LOCK` and `NETWORK_BLOCK`.
+- **`evlet unblock <instance>`** clears every lock and block at once (every row of `evlet_login_limits`, which also
+  holds two-step code, single sign-on and assistant counters), prints how many it cleared and writes an audit entry
+  as `cli`. Every process sees it at once. Python code calls `evlet.auth.unblock_sign_ins(database, actor)`.
+- Upgrading needs nothing. Rows kept under the old keys no longer apply and expire on their own; `evlet unblock` clears them at once.
+
+### Deleting a model
+
+- **New migration operation `DeleteModel("table")`** ([Deleting a model](docs/reference/migrations.md#deleting-a-model)).
+  It deletes a model in one step: its table, its `Table` row tables and their indexes, and every framework row
+  keyed by its name in all four SQLite files (attachments, Activity, mentions, releases, sequence counters, custom
+  fields, Controls overrides and workspace shortcuts, drafts, preferences, user links, jobs, schedules, events,
+  mail links, retired fields, prompt tickets). Eva chats and the tool call log keep their rows without the record.
+  Attachment files are deleted after the change is saved. Like `DropField` it needs `--allow-destructive`
+  (`allow_destructive=True`), and it is refused while the app still defines the model, while a field that is not
+  retired links to it, while a Reference holds one of its records, or for an append-only ledger.
+- `evlet makemigration` now writes `DeleteModel` for a model removed from an app, with a `# WARNING` note and a
+  printed warning that it deletes data, instead of the comment that removing a model is not supported.
+- `database.migrate()` and `migrations.migrate()` take `storage=` (the attachment storage) to delete those files
+  after the commit; `Applied.files` lists them otherwise.
+- Framework tables that hold model names register in `evlet/model_keyed.py`; a guard test fails when a new one is
+  not registered.
+- Public API: `DeleteModel` is exported from `evlet`.
+
+#### Upgrading
+
+- Nothing to change. An app that kept a retired model registered (for example with `Meta.api = None`) only because
+  it could not be removed can now delete the class and add `DeleteModel` (`evlet makemigration` writes it), then run
+  `evlet migrate <instance> --allow-destructive`.
+
+### Upgrading notes from the 0.4.23 work
+
+- **Run `evlet migrate <instance>` once per instance.** Framework step `0018_instance_id` adds `evlet_instance`,
+  the instance id; serving refuses until it has run, as for any framework step. It writes nothing else.
+- **Commit `project.json`.** The first project command you run in an existing project writes it and prints the
+  new id once on stderr (`Project id: 01hc1sd9vc1ye`). A clone shares the id on purpose; a fork runs
+  `evlet project new-id`.
+- **`evlet instance --list` has a third column**, the instance id. A script that split its lines in two by tab
+  reads three fields now.
+- No renamed names, no app changes. A project with no endpoint behaves as before apart from the ids.
+- **A project endpoint is optional.** Nothing changes until you run `evlet setup --endpoint`. With one, the endpoint
+  runs the instances: stop and disable their `evlet-<instance>` units (or do not install them) so two processes do
+  not serve one instance, and use the portal or the project tools to restart them. While the endpoint runs,
+  `evlet restart NAME` and `evlet upgrade` go through it (no `sudo`); with `--service` or `--check`, or when it does
+  not answer, they use systemd as before.
+- **Project MCP clients see fewer tools in production.** The develop tools (files, apps, migrations, builds, tests,
+  instances, Controls overrides, settings, site files) are listed and callable in development only; in production a
+  call gets 403 `Not available in production`. Switch with `evlet project mode` on the server, then restart the
+  endpoint. In production `app_install`, `app_update_plan`, `app_update`, `evlet_upgrade_plan`, `evlet_upgrade`,
+  `backup_restore` and `instance_delete` always ask for the owner's approval; list other tools under `never_ask` in
+  `.evlet/endpoint.json` to run them without one. A missing `project.json` counts as production.
+- An endpoint writes `instances/<name>/control.key` (the SHA-256 of the instance's management token) and
+  `.evlet/control/`; keep both out of version control as you keep `secret.key`. An instance without `control.key`
+  answers 404 on `/_/manage/*`, as before.
+- **Run `evlet migrate NAME` once.** The framework migration `0019_hosts` adds the `evlet_hosts` and
+  `evlet_hosts_version` tables; an instance refuses to serve until it is applied, as with every framework
+  step. Applications built on `Application` apply it when they start. Nothing else changes: `routes.py`, its
+  restart and its boot-time clash check work as before, and an instance with no hosts from data keeps the
+  route table it built at start.
+- `evlet.cli.proxy.check` and `server_addresses` keep their names and arguments; the per-host check moved
+  to `evlet.hosts.dns_status`, which the new host check job uses too.
+- **Run `evlet migrate NAME` once more for sites.** The framework migration `0021_sites` adds the empty
+  `evlet_sites` table; serving refuses until it has run. No folder is made until a site is created, and an
+  instance without sites serves exactly as before.
+- **`evlet backup` may write one more file**, `<time>-sites.tar.gz`, when the instance has sites; with
+  `--with-files` the sites go into `<time>-files.tar.gz`. A script that expects exactly the four database
+  files in its output should allow it.
+- A response that sets its own `Cache-Control` (the web app manifest, the service worker, a site's pages and
+  hashed files) no longer also carries the default `no-store`; every other response keeps `no-store`.
+- **Run `evlet migrate NAME` once more for site collections.** The framework migration `0022_manage_sites` adds
+  `evlet_roles.manage_sites`, the role flag **Manage sites** (off for every role; admin always has it); serving
+  refuses until it has run. A site folder named `_site/`
+  is now the site's sources: it is published with each release and never served. A site that served files
+  from a `_site/` folder before should move them.
+- **The Playground's public role reads finished projects** (title, state, start date and progress) for the news
+  site's collection. An app that copied the Playground's rules gets the same; remove the `('public', Project)`
+  Rule if you don't want it.
+- **A release can be published by `system`.** Each time a record that a site's collections read changes, the
+  `evlet_site_render` job renders the site again into a new release (note `Pages rendered again from ...`),
+  which counts against the newest 10 releases kept.
+- **With an endpoint and Caddy, load the base config once.** Run `evlet setup --endpoint --endpoint-host HOST`
+  again (it writes `deploy/evlet-global.caddy` with the admin API and the one `ask`), or put the output of
+  `evlet proxy --endpoint --caddy` first in your Caddyfile, and reload Caddy. Then the instances' own Caddy files
+  are no longer needed. Set `"caddy_admin": null` in `.evlet/endpoint.json` to keep managing Caddy files yourself.
+  A project without an endpoint keeps today's `evlet proxy` files, unchanged.
+- **Documentation moved.** `docs/` is now `start/`, `concepts/`, `guides/`, `reference/`, `operations/` and
+  `internal/`, with a map in `docs/index.md` and an index in `docs/llms.txt`. Links to the old flat pages
+  (`docs/cli.md`, `docs/controls.md` and so on) need the new paths; `evlet docs` serves the same pages offline.
+- **Controls looks different** and has new section addresses ([Controls](docs/guides/controls.md)); `/controls/permissions`
+  opens Roles & permissions on the same role, so old links keep working.
+
+### Added
+
+- **Flat apps declare roles, frontends, API scopes, connectors and print designs.** `roles.py` holds
+  `roles = {'pm': 'editor', 'client': 'portal'}`, `frontends.py` its `Frontend` and `ApiScope` objects, `connectors.py`
+  its `Connector` objects and `prints.py` its `PrintDesign` classes, as an `AppDefinition` passes them
+  ([App layout](docs/reference/app-layout.md)). A flat app's models may then name `portal`, `public` and its own roles in
+  `permissions`; a static frontend's `dist` is a folder inside the app. Model actions (`@action(roles=...)`) and reports
+  (`roles = (...)`) may name app roles too; the build refuses a role no app declares, naming it. An `AppDefinition`
+  passes print designs as `prints=(...)`.
+- **New flat apps package every area in their wheel.** The scaffold's `setup.py` lists `workspaces`, `roles`,
+  `frontends`, `connectors` and `prints` beside `models`, `reports`, `services` and `migrations`; an existing app that
+  keeps one of them as a folder adds its name to the set in its own `setup.py`. The scaffold's `setup.py` also ships
+  the non-Python files in the app's folders (a static frontend's `dist`, print assets); an existing flat app copies
+  `data_files()` and `package_data` from a new scaffold to ship them.
+- **Project and instance ids** ([docs/reference/cli.md](docs/reference/cli.md#project-and-instance-ids)), in the record id format:
+  13 lowercase Crockford base32 characters, DNS-label safe, time ordered. The project id lives in `project.json`
+  (`{"id", "created", "mode"}`), which `evlet setup` writes; the instance id lives in the instance database and
+  survives backups and restores. Ids are made locally, so their uniqueness is not promised; Evlet Cloud is the
+  registry and refuses a duplicate.
+- **`evlet project`** prints the project id, creation date, mode, endpoint (`none` for now) and each instance with
+  its id. `evlet project new-id` gives a fork its own id; `evlet project mode development|production` rewrites only
+  the `mode` key (shell only, no HTTP route).
+- **A copied instance folder refuses to serve.** When two instances of a project have the same id, the one whose id
+  was made for another folder stops at startup and names `evlet instance new-id <name>`, which gives it its own.
+- **Controls Overview shows the instance id and project id** to admins on the Controls host.
+- **The project endpoint** ([docs/operations/project-endpoint.md](docs/operations/project-endpoint.md)). `evlet setup myproject --endpoint`
+  (or `evlet setup --endpoint` in an existing project) makes `.evlet/project.sqlite3` with one owner account and
+  serves the endpoint on 127.0.0.1:7999 with a one-time sign-in link; `--endpoint-host project.example.com` prepares
+  it behind Caddy over HTTPS as the project's only systemd unit. `evlet endpoint` serves it and runs every instance as
+  a child process, restarted with backoff after a crash and stopped around operations that need the instance's
+  exclusive lock. The portal at `/` shows the project id and mode, the instances (id, host, version, apps, status,
+  health), the operation log with live output and the MCP address, with a button for each operate tool:
+  `project_status`, `operation_log`, `operation_status`, `instance_logs`, `instance_restart`, `instance_stop`,
+  `instance_start`, `backup_create`, `backup_list`, `backup_restore` (always asks), `app_update_plan`, `app_update`,
+  `app_install` (production: only from the `sources` in `project.json`), `evlet_upgrade_plan` and `evlet_upgrade`.
+  MCP clients reach the same tools at `/_/mcp`.
+- **The operation log.** With an endpoint, every lifecycle command (`install`, `migrate`, `makemigration`, `backup`,
+  `restore`, `restart`, `upgrade`, `host add`/`remove`, `app`, `build`, `instance`) appends a start and an end row to
+  project.db's append-only operation log, with its origin (`cli`, `portal` or `mcp`), arguments, result, times,
+  output and the `apps.lock` before it. `evlet project` prints the endpoint's address and whether it answers.
+- **`evlet project mode production` refuses** on a project with an endpoint until the endpoint has a public host and
+  the owner has set up two-step sign-in.
+- **The project MCP's tiers** ([docs/operations/project-endpoint.md](docs/operations/project-endpoint.md#tiers)). Each project tool is
+  `operate` or `develop`; the rule is read from `project.json` on every call. New operate tools `host_add`,
+  `host_remove` and `host_check` (hosts from data, through the running instance or its database). New develop tools
+  `files_list`, `file_read`, `file_write`, `file_delete` (only `apps/` and an instance's `config.py` and `routes.py`;
+  never `.venv`, `.evlet`, `data/`, keys, dot folders or links), `app_create`, `app_fetch`, `makemigration`,
+  `migrate`, `build`, `tests_run` (pytest in the project `.venv`, with a time limit and its last 400 lines),
+  `instance_create`, `instance_delete` (always asks; the folder moves to `.evlet/deleted/`), `controls_override_set`,
+  `settings_set`, `site_files_write`, `site_publish` and `site_rollback`. There is no shell tool. The portal shows a
+  Develop card in development only.
+- **The management channel** ([docs/operations/project-endpoint.md](docs/operations/project-endpoint.md#the-management-channel)):
+  `/_/manage/*` on an instance answers only loopback callers with that instance's token (stored hashed in
+  `control.key`), and 404 everywhere else. It serves health, version, `apps.lock`, the id, Controls overrides and
+  app settings (writes in development only), hosts from data and site files, never records; writes are audited as
+  `project`. The token authenticates nothing else (a test walks every route).
+- **Caddy through its admin API, with one TLS ask** ([docs/operations/project-endpoint.md](docs/operations/project-endpoint.md#caddy)).
+  A project endpoint with a public host keeps two objects in Caddy's running config, `@id` `evlet-<project id>`
+  (each instance's hosts to its port, with the `evlet proxy` refusals) and `evlet-<project id>-tls` (those hosts on
+  demand), pushed on start, when an instance starts or stops and when its hosts change, and restored after a
+  `caddy reload`. It never touches the rest of the config. A load Caddy refuses is logged and retried with backoff;
+  the endpoint keeps running and the portal and `project_status` (`caddy`) show the error. The endpoint's
+  `/_/tls-allowed` answers for its own host and every instance's hosts. `caddy_admin` in `.evlet/endpoint.json`
+  sets the admin address (loopback only; `null` turns it off).
+- **`evlet proxy --endpoint --caddy`** prints the one-time global options for that (admin API on loopback, the
+  on-demand `ask` pointing at the endpoint, strict SNI); `evlet setup --endpoint --endpoint-host` writes and installs
+  them as `deploy/evlet-global.caddy`.
+- **`GET /_/manage/hosts/served` on every instance the endpoint runs** (its management channel): the hosts it
+  serves now, from the route table that answers `/_/tls-allowed`, which the endpoint's Caddy push reads.
+
+- **Hosts from data, served without a restart** ([docs/guides/hosts-and-realms.md](docs/guides/hosts-and-realms.md#hosts-from-data)). A
+  sub-host can be a row of `evlet_hosts` (host, target frontend, status `pending`/`active`/`disabled`, the
+  last DNS check and its error) instead of a `Host(...)` in `routes.py`. Each request reads a version row in
+  the same statement as the Controls config version (no extra statement) and, when it moved, swaps in a
+  rebuilt route table with `LocalAuth`'s origins and realms, so a host added by the CLI, Controls or another
+  process is served from the next request. A host starts
+  pending and becomes active once its DNS points here (the `evlet proxy --check` logic, run every minute
+  by the framework job `evlet_host_check` on pending hosts). Only active hosts get 200 from
+  `/_/tls-allowed`. `routes.py` wins a clash; a row the table can't serve is skipped and listed under
+  Needs attention, never failing the boot. Changes are audited (area Hosts).
+- **`evlet host add --live`, `evlet host check`, `evlet host disable` and `evlet host enable`**; `evlet host
+  remove` and `evlet host list` cover hosts from data too. `evlet proxy` and the Caddy files `evlet host`
+  writes include active hosts from data; `--apply` reloads Caddy without restarting the service.
+- **Controls, Routing: Hosts from data** for admins (add, check, disable, enable, remove), with
+  `/api/_controls/routing/hosts`.
+- `evlet.hosts`: `list_hosts`, `add_host`, `remove_host`, `set_host_status` and `check_hosts` (the API the
+  CLI and Controls use), and `evlet.routing.with_hosts` / `target_error`.
+- **Instance sites** ([docs/guides/sites.md](docs/guides/sites.md)): public websites an instance keeps itself, with no app
+  package. A row of `evlet_sites` (routing `app`/`pages`, CSP connect origins, public API scopes, current
+  release, limits) and a folder `instances/<name>/sites/<site>/` with a `draft/` and immutable
+  `releases/<id>/`. Files go through `evlet.sites.SiteStore`: validated relative paths, the static type
+  allowlist, no dotfiles or links, and per-file, per-site and file-count limits (10 MiB, 100 MiB, 5000 by
+  default). Publishing copies the draft into a complete release folder, then switches the site's
+  `current_release` column with the hosts version bump, so every process serves it within a second;
+  rollback switches it back; the newest 10 releases are kept. A site is served only on an active host from
+  data whose target is its name, never on the primary or another host: pages get an `ETag` with `no-cache`
+  and `304` on `If-None-Match`, files with a content hash in their name `max-age=31536000, immutable`,
+  everything else `no-store`. Changes are audited (area Sites).
+- **`evlet sites`** `list`, `create`, `set`, `delete`, `files`, `put` (a file or a folder), `rm`, `publish`,
+  `rollback` and `releases`; `evlet host add NAME HOST --root SITE --live` serves a site.
+- `evlet.sites`: `create_site`, `update_site`, `get_site`, `list_sites`, `delete_site`, `write_file`,
+  `write_files`, `delete_file`, `list_files`, `read_file`, `publish`, `rollback` and `list_releases`;
+  `RouteTable.api_scopes()` lists the API scope ids a site may name.
+- **Site collections** ([docs/guides/sites.md](docs/guides/sites.md#collections)): `_site/collections.json` in a site's draft
+  declares pages, an index page and a JSON file made from a model's records (filter, order, limit, fields,
+  `page` paths such as `/blog/{slug}.html`). They are rendered into the release at publish, reading as the
+  `public` role through the list route's own permission machinery, so only fields the public role reads can
+  appear, and a filter or order on another field refuses the publish. The debounced framework job
+  `evlet_site_render` renders a site again 10 seconds after a model it reads changes, from the current
+  release's own files (never the draft), into a new release; nothing is published when the pages come out the
+  same, and a render never undoes a publish or rollback made meanwhile. `evlet.sites.rerender` and
+  `manages_sites`.
+- **Templates** (`evlet.templates`): a logic-less renderer, standard library only: `{{field}}` (escaped, dotted
+  names into nested data), `{{#each}}`, `{{#if}}`, `{{else}}`, `{{> partial}}` and comments. No expressions,
+  calls, attribute access or raw output, and bounded size, nesting, partial depth, steps and output.
+- **Manage sites** ([docs/guides/controls.md](docs/guides/controls.md#manage-sites)): a Controls role flag (Roles & permissions,
+  `PATCH /api/_controls/roles/<id>` `{"manage_sites": true}`), always on for admin, never for portal roles.
+  It gives the `/api/_sites` routes and the instance MCP and Eva site tools `site_list`, `site_files_list`,
+  `site_file_read`, `site_files_write`, `site_publish` and `site_rollback` ([docs/reference/tools.md](docs/reference/tools.md#site-tools));
+  publish and rollback are approved in Evlet. Everyone else gets 403, and the tools are not listed for them.
+- The Playground's news site lists finished projects from a collection (`/projects/`, `/data/projects.json`).
+- **A smaller project portal page.** The portal loads only the components it uses: 182 KB instead of 459 KB of
+  scripts and styles (47 KB instead of 136 KB gzipped). The desk loads the same code in two script files instead
+  of four (7 KB less with brotli); every page looks and behaves as before.
+- **A smaller first page for the desk.** Docs, Eva, Reports, Settings and the workspace editor load on first use
+  instead of with the first page: 732 KB instead of 860 KB of scripts and styles (222 KB instead of 258 KB gzipped).
+  The desk fetches them while the browser is idle after sign-in, so they still open at once, and the service worker
+  keeps them for offline use like the rest of the build. A slow connection shows a loading line until the page arrives.
+- The PWA icons are re-encoded losslessly (the same pixels, 17 KB smaller in all), and four CSS selectors that no
+  screen produces are gone. No app changes.
+- **A short list page is its own total.** `GET /api/{model}` and `Context.list` skip the count when the page is
+  shorter than its limit, so a search with few matches scans the table once. Totals stay exact.
+- **Controls is rebuilt** on the Evlet stylesheet and components, with its own theme
+  (`controls/theme.css`: token overrides on `<html class="ev-controls">`): a teal system accent, cooler
+  greys, square cards, a graphite system strip and section rail in light and dark, 36 px table rows and
+  monospace for ids, keys, hosts and releases ([Controls](docs/guides/controls.md#layout-and-look)).
+- The **system strip** names the instance and host, the project's Production or Development mode, the
+  instance and project ids (with copy), the Evlet and config versions and the Needs attention count, and
+  has **Jump to** (Ctrl or Cmd K), the theme and Back to app. The **section rail** groups People & access,
+  Configuration, Infrastructure, AI & integrations, Audit & logs and System, with counts, and is a menu at
+  phone width. The overlapping initials at its foot are fixed.
+- **Roles & permissions** is one page: role tabs with user counts, the role's flags and the permissions
+  matrix, which gains an Actions column, marks each changed cell and moves between boxes with the arrow
+  keys. `/controls/permissions` opens it on the same role.
+- The change bar sits on the graphite shell; Review shows each change as a diff, and Ctrl or Cmd S saves.
+- New pages: **Needs attention**, **Settings** (every setting, its file value and the one in use, with
+  reset), **Sites** (releases, publish and roll back over `/api/_sites`, which need Manage sites),
+  **Proxy & TLS** (DNS, certificates and the proxy config, read only), **Backups** and **System** (read
+  only, with the server-shell commands). Apps & models, AI & MCP and Connectors & email show their
+  pages as tabs.
+- `GET /api/_controls/system` (new, read only) lists the runtime, the framework migration steps and the
+  backup sets in `data/backups`. Backing up, migrating and restoring stay server-shell commands; there is
+  no route that runs them. The Controls state adds `instance.mode` from `project.json`.
+
+### Fixed
+
+Found in review before release; each has a test.
+
+- `app_update_plan` and `evlet_upgrade_plan` fetch and run new code, yet were read tools that an MCP client ran without
+  approval, even in production. They are changes now and always ask in production.
+- A missing `project.json` no longer unlocks the develop tools or the management channel's development writes.
+- The endpoint's supervisor kept restarting crashed instances only until one start failed (no processes or files
+  left); the watcher thread then ended. A failed start is logged and tried again after the backoff.
+- `instance_delete` refuses an instance a server or another command is using, instead of moving its live database.
+- A failed `app_update` rollback still starts the instance again.
+- One failed database read (a locked database, an I/O error) no longer stops a process from following hosts added,
+  disabled or removed from data until it restarts.
+- A host that moved from a restarting instance to a running one is routed by Caddy to the running one.
+- A site collection skips a record whose page path would be too long or inside `_site/`; such a page made every later
+  re-render of the site fail. Rendering stops as soon as the pages pass the site's file or size limit, instead of
+  holding them all in memory first.
+- `evlet sites publish` and `rollback` render with Controls' overrides and settings, as the server's render job does.
+- **`evlet serve` logs tracebacks, and CLI errors name files, with the app's own paths** instead of the
+  `.evlet/builds/` copies, as `evlet dev` already did. HTTP error responses still carry no paths.
+- **A record's name or number shows once.** While this person can edit it, it stays in the form and a side panel's
+  subtitle does not repeat it; read only or locked by its state, the header shows it and the form leaves it out.
+
+### Internal
+
+- `evlet.services.Endpoint` has two optional hooks the Tool Engine reads: `available()` (a reason it may not run now:
+  left out of `list_services`, 403 on a call) and `ask(arguments)` (always, never, or the usual approval). `@api` does
+  not set them; the project endpoint does.
+- The lifecycle core gains `instance_delete` and `tests_run`.
+- **A lifecycle core.** `evlet/cli/core.py` holds what `evlet install`, `migrate`, `makemigration`, `backup`,
+  `restore`, `restart`, `upgrade`, `host`, `app`, `build` and `instance` do, as functions that take confirmation
+  as an argument, never read stdin or print, and return an `Outcome` with the steps, the printed lines, the backup
+  and the `apps.lock` state before and after ([docs/internal/architecture.md](docs/internal/architecture.md#lifecycle-core)). The commands call it, so
+  their output, prompts, flags and exit codes are unchanged. It is internal and not exported.
+- **The core updates apps from Git.** `app_update_plan` and `app_update` update an installed app from its recorded
+  Git source to a tag, branch or commit (plan, backup, stop, migrate, start, health check, restore on failure), and
+  `upgrade_evlet(..., supervised=True)` upgrades instances the endpoint runs without any systemd unit.
+- Model build steps are wired by direct reference (`evlet.models.BuildSteps`), not a string registry.
+- The tests are rebuilt for speed (about 90 s, parallel with `pytest-xdist`; plan in `docs/internal/testing.md`),
+  and comments and docstrings are short and plain. `requirements-dev.lock` adds `pytest-xdist`, `coverage` and
+  `twine`.
+- `scripts/release.py` builds, checks, tags and uploads a release in one command ([Publish a release](docs/internal/contributing.md#publish-a-release)).
+
+## 0.4.22 (26-11-2026, not published separately; ships in 0.5.0)
 
 ### Upgrading to 0.4.22
 
@@ -25,16 +359,6 @@ first ([docs/api-stability.md](docs/api-stability.md)). The notes below say what
 
 ### Added
 
-- **App pages inside the desk.** `Page(name, script, title, icon=, roles=)` (in `pages.py`, or `AppDefinition(pages=...)`)
-  draws an app's own page in the desk's main area at `/app/_page/<app>.<name>[/<item>]`, with the sidebar, top bar and
-  breadcrumb around it. Its script gets a small frozen `page` object whose calls go through the desk's API client
-  ([docs/ui.md](docs/ui.md#app-pages)). The schema lists the pages a role may open under `pages`.
-- **Flat apps declare roles, frontends, API scopes, connectors and print designs.** `roles.py` holds
-  `roles = {'pm': 'editor', 'client': 'portal'}`, `frontends.py` its `Frontend` and `ApiScope` objects, `connectors.py`
-  its `Connector` objects and `prints.py` its `PrintDesign` classes, as an `AppDefinition` passes them
-  ([docs/app-layout.md](docs/app-layout.md)). A flat app's models may then name `portal`, `public` and its own roles in
-  `permissions`; a static frontend's `dist` is a folder inside the app. Model actions (`@action(roles=...)`) and reports
-  (`roles = (...)`) may name app roles too; a role no app declares never matches anyone.
 - **Period locks from code.** `evlet.periods.lock_date(context, model, scope_id=None)` reads the lock that applies
   (the later of the instance lock and the scope record's), and `evlet.periods.set_lock(context, model, scope_id,
   date, reason)` sets one from trusted code with the Periods page's rules: it writes the same lock and audit row

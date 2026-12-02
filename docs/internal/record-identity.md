@@ -1,6 +1,6 @@
 # Record identity: id, name and title
 
-Status: implemented in two pull requests (ids, then name and title). The owner fixed the design; this note records how Evlet implements it.
+Status: implemented. This note records how Evlet implements the owner's design.
 
 Every model has three standard columns:
 
@@ -58,6 +58,10 @@ above 2^53):
 
 Writes accept the text form. They also accept a JSON integer below 2^53 so that existing clients
 keep working; responses never contain one.
+
+**Project and instance ids** use the same format, made with `new_id()` and written with `encode`
+([Project and instance ids](../reference/cli.md#project-and-instance-ids)). They are stored as text: the project id in
+`project.json`, the instance id in `evlet_instance`.
 
 **Not record ids.** Framework rows that are not models keep their own integer keys: users, API
 keys, activity entry numbers, jobs, attachments, events and tool calls. Where one of them names a
@@ -149,3 +153,4 @@ Decided by the owner on 03-11-2026 ("Yes, reserve name"):
   importable (the Playground's 0002 `Project` declares `name`). The Playground, testcrm, the
   examples, the app templates and the docs are updated in the same change, and the CHANGELOG
   records it as a breaking change.
+

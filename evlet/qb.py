@@ -1,25 +1,9 @@
-"""The query builder: database-neutral statements that a dialect compiles to SQL (docs/database-adapters.md).
-
-Framework code describes what it reads and writes with these plain objects and runs them with
-connection.run(statement). It never writes SQL text. The SQLite dialect (evlet/sqlite.py) is the one
-compiler shipped; another database adds its own compiler and passes tests/test_database_adapter.py.
-
-Use the module by name, so a call reads as what it is:
-
-    from . import qb
+"""The query builder: database-neutral statements a dialect compiles to SQL. See docs/operations/database-adapters.md.
 
     row = connection.run(qb.select('evlet_users', 'id', 'role').where(username=name)).one()
-    connection.run(qb.update('evlet_config', version=qb.col('version') + 1).where(id=1))
-    new_id = connection.run(qb.insert('evlet_inbox', user_id=user_id, text=text).returning_id()).id
 
-Rules that keep calls readable:
-
-* The first argument of a condition names a column; the other arguments are values, bound as parameters,
-  unless they are wrapped in qb.col() or are another expression. `.where(name=value)` means equality, and
-  `name=None` means IS NULL.
-* Several conditions in one `.where(...)`, and several `.where(...)` calls, all have to hold (AND).
-* Column names may name a table alias: "record.id". Every name is checked as an identifier.
-* Statements are immutable: each method returns a new statement.
+A condition's first argument is a column, the rest are bound values unless wrapped in qb.col(). Statements are
+immutable.
 """
 
 from dataclasses import dataclass, replace
@@ -27,8 +11,7 @@ from dataclasses import dataclass, replace
 
 
 def identifier(name):
-    """A checked SQL identifier (evlet.models.identifier). Imported when called: qb is a leaf module that any
-    framework module may import."""
+    """A checked SQL identifier (evlet.models.identifier), imported late because qb is a leaf module."""
     from .models import identifier as checked
     return checked(name)
 
@@ -196,8 +179,9 @@ class Exists(Condition):
 
 @dataclass(frozen=True, eq=False)
 class InTree(Condition):
-    """The column holds the id of a row of `table` at or below the roots, following `parent` links down a
-    hierarchy (a team under its managers). A cycle in the links stops the walk instead of looping."""
+    """The column holds the id of a row of `table` at or below the roots, following `parent` links down.
+
+    A cycle stops the walk instead of looping."""
     expression: Expression
     table: str
     parent: str
@@ -528,8 +512,7 @@ def excludes_ci(column, text):
 
 
 def subsequence_ci(column, text):
-    """Every character of the text appears in the column in the same order, ignoring case: "inv" matches
-    "Invoice" and "In review". The fuzzy prefilter of record search (evlet/search.py)."""
+    """Every character of the text appears in the column in order, ignoring case: "inv" matches "In review"."""
     return Text('subsequence_ci', _left(column), expression(text))
 
 

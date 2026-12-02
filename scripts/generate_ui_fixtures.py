@@ -1,6 +1,6 @@
 """Record the Playground's model schema and record contracts through real ASGI routes.
 
-Writes tests/fixtures/ui-fixture.json and record-fixture.json; tests/test_ui_contracts.py compares.
+Writes tests/fixtures/ui-fixture.json and record-fixture.json; tests/web/test_recorded_contracts.py compares.
 Run from the repository root: .venv/bin/python -m scripts.generate_ui_fixtures
 """
 

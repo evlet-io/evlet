@@ -1,12 +1,6 @@
-// Reports (evlet.Report, docs/reports.md): the index of reports this role may run, and one report's
-// view. Its filters are a transient form the server checks after each change (POST .../evaluate);
-// editing them never runs a report unless it is an autorun report. A run shows the filters it ran
-// with, one page of typed rows, totals (of every row, or of the page when the report gives none),
-// an optional chart, Export (CSV) and Print (Print Design's report PDF).
-//
-// The filters it ran with, the sort and the page live in the address, so a link opens the same view.
-// Sorting and paging run again with those filters, never with unsent edits. Everything is checked on
-// the server: the role, the report's sortable columns, and the fields each person may read.
+// Reports (docs/guides/reports.md): the index and one report's view. The filters are a transient form the server
+// checks after each change; editing them runs only an autorun report. The ran filters, sort and page live in the
+// address. The server checks the role, sortable columns and readable fields.
 
 import { html, match, when, type Child } from '../dom';
 import { ApiError } from '../api';
@@ -23,11 +17,8 @@ import { CHART_ROWS, plotChart } from '../ui/chart';
 import { ColumnsMenu, DataTable, emptyPrefs, type Column, type Sort, type TablePrefs } from '../ui/table';
 import type { ReportPage as Page } from './client';
 import type { AppContext } from './context';
-import { KIND_ICONS } from './nav-icons';
-import { formatOf } from './meta';
+import { formatOf, REPORT_ICON, reportsOf } from './meta';
 
-/** The report icon of the navigation map (app/nav-icons.ts). */
-export const REPORT_ICON = KIND_ICONS.report;
 const PAGE = 50;
 const NUMBERS = ['integer', 'decimal', 'currency'];
 const CODE = /^[A-Z]{3}$/;
@@ -40,12 +31,6 @@ type SavedView = { name: string; query: Record<string, string> };
 const MAX_VIEWS = 20;
 type Local = ReturnType<typeof localField>;
 type Rule = { visible?: boolean; required?: boolean; read_only?: boolean };
-
-/** The reports this role may run, from the schema. */
-export const reportsOf = (ctx: AppContext): ReportSchema[] => ctx.schema.schema.reports ?? [];
-
-/** The reports a model's list offers. */
-export const reportsFor = (ctx: AppContext, model: string) => reportsOf(ctx).filter(report => report.model === model);
 
 /** Reports by sidebar heading, in declaration order; reports without a group come first. */
 export function reportGroups(reports: ReportSchema[]): Array<[string, ReportSchema[]]> {
@@ -88,8 +73,7 @@ const initial = (meta: FieldSchema) => meta.default_kind === 'static' ? meta.def
 const toAddress = (value: unknown) => typeof value === 'object' ? JSON.stringify(value) : String(value);
 const blank = (value: unknown) => value === null || value === undefined || value === '' || (Array.isArray(value) && !value.length);
 
-/** The Select field a text column shows: its source ('model.field'), or the report model's field of the same name.
- * Its cells then read as the list does ("Draft", not "draft"). */
+/** The Select field a text column shows (its source, or the report model's field of that name), for its labels. */
 function choiceField(ctx: AppContext, column: ReportColumn, model: string | null): FieldSchema | null {
   if (column.type !== 'text') return null;
   const [owner, name] = column.source ? column.source.split('.') : [model, column.name];
@@ -97,8 +81,7 @@ function choiceField(ctx: AppContext, column: ReportColumn, model: string | null
   return field?.type === 'select' ? field : null;
 }
 
-/** A cell's text: numbers grouped with their unit, dates in the person's format, links by their title, a Select
- * value by its label. `model` is the report's model, where a column without a source finds its field. */
+/** A cell's text: numbers with their unit, dates in the person's format, links by title, Select values by label. */
 export function cellText(ctx: AppContext, column: ReportColumn, value: unknown, model: string | null = null): string {
   if (blank(value)) return '';
   switch (column.type) {
@@ -352,8 +335,7 @@ export function ReportPage(ctx: AppContext, name: string): HTMLElement {
     const units = result.get()?.units;
     return column.unit_from_filters ? { ...column, unit: units?.[column.name] ?? null } : column;
   };
-  // A drill-down link (Column(report=, filters=)): the other report's address with its filters from this row,
-  // or from the filters this report ran with when the row has no such column.
+  // A drill-down link: the other report with its filters from this row, else from this report's filters.
   const drillHref = (column: ReportColumn, row: Row) => {
     const params: Record<string, string> = {};
     const ran = executed.peek() ?? {};
@@ -475,7 +457,7 @@ export function openReportPrint(ctx: AppContext, report: ReportSchema, designs: 
         <select class="input" aria-label="Print design" on:change=${(event: Event) => { const next = (event.target as HTMLSelectElement).value; design.set(next); void load(next); }}>
           ${designs.map(item => html`<option value=${item.name} selected=${item.name === design.peek()}>${item.title}</option>`)}</select></label>` : null}
       ${() => problem.get() ? html`<p class="ev-error" role="alert">${problem.get()}</p>`
-        // The PDF is a blob: address this page made from the server's answer; templates only take web addresses, so it is set here.
+        // A blob: address, which templates refuse, so it is set directly.
         : pdf.get() ? html`<iframe class="ev-print-frame" title=${`${title}, PDF preview`} ref=${(frame: HTMLIFrameElement) => { frame.src = pdf.peek()!; }}></iframe>` : html`<p class="muted">Making the PDF…</p>`}
       <p class="muted ev-print-note">Printed as you, with the filters this report last ran with.</p></div>`,
     footer: close => html`<div class="ev-print-actions">

@@ -1,13 +1,7 @@
-"""Personal mailboxes: people connect their own mail to send from records as themselves and see
-replies on the records they can read.
+"""Personal mailboxes: send from records as yourself and see replies on records you can read.
 
-Microsoft 365 and Google sign in with OAuth (authorization code with PKCE); any other mailbox uses
-IMAP and SMTP with an app password. Tokens and passwords are sealed with the instance secret key.
-A sync job copies in only messages whose addresses match records the person can read, in the
-models apps opt in with Meta.mail, as `message` entries in each record's Activity (the person is the
-actor); nothing else is stored, not even headers. evlet_mail_links(model, record_id, message_key,
-entry_id) keeps a message once per record and finds the records of a thread. No route lets an
-admin read a mailbox or its credentials.
+Only matching messages are copied in, as Activity entries. No route lets an admin read a mailbox.
+See docs/guides/connectors-and-mailboxes.md.
 """
 
 import base64
@@ -31,6 +25,7 @@ import threading
 import time
 from urllib.parse import parse_qs, quote, urlencode, urlsplit
 
+from . import model_keyed
 from . import qb
 from .adapter import Column, TableDefinition
 from .auth import AccessError, User, is_loopback
@@ -61,9 +56,8 @@ MONTHS = ('Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 
 OPTIONS = {'send_from': ('mine', 'shared'), 'link_replies': (True, False), 'only_crm': (True, False)}
 DEFAULT_OPTIONS = {'send_from': 'mine', 'link_replies': True, 'only_crm': True}
 PORTS = {'imap': (143, 993), 'smtp': (25, 465, 587)}
-# A mailbox a person connects with a password reaches only public mail servers, encrypted, on the
-# standard mail ports. A private office server is set up by an admin as a connector instead.
-# The test suite turns this off to talk to stub mail servers on this machine.
+# Password mailboxes reach only public mail servers, encrypted, on standard ports.
+# Tests turn this off to use local stub servers.
 PUBLIC_SERVERS_ONLY = True
 
 # Provider defaults. The connector can replace each one; tests use a local fake provider.
@@ -79,8 +73,7 @@ PROVIDERS = {
                'imap_host': 'imap.gmail.com', 'imap_port': 993, 'smtp_host': 'smtp.gmail.com', 'smtp_port': 465},
 }
 TITLES = {'imap': 'Other mailbox', **{name: item['title'] for name, item in PROVIDERS.items()}}
-# The page the provider sends the person back to. Their session cookie is SameSite=Strict, so it is not
-# sent on that cross-site redirect; the page posts the code from this origin, where it is.
+# The session cookie is SameSite=Strict and missing on the provider's redirect, so this page posts the code back.
 CONTINUE = ('<!doctype html><meta charset="utf-8"><title>Connecting your mailbox</title>'
             '<form method="post" action="/_/mail/callback">{fields}<p>Connecting your mailbox…</p>'
             '<noscript><button>Continue</button></noscript></form><script src="/_/mail/continue.js"></script>')
@@ -89,10 +82,9 @@ CONTINUE_CSP = b"default-src 'none'; script-src 'self'; form-action 'self'; base
 
 @dataclass(frozen=True)
 class Mail:
-    """Meta.mail = Mail(match=("email",), kind="customer"): the Email fields a personal mailbox matches addresses in.
+    """Meta.mail = Mail(match=("email",), kind="customer"): the Email fields a mailbox matches addresses in.
 
-    kind is customer, contact, lead or other. "Only read emails with customers and leads" matches the
-    first three; with it off, every model with Meta.mail.
+    kind is customer, contact, lead or other.
     """
     match: tuple
     kind: str = 'other'
@@ -132,6 +124,7 @@ STATES = TableDefinition('evlet_mail_states', (
 LINKS = TableDefinition('evlet_mail_links', (
     Column('model', 'TEXT', required=True), Column('record_id', 'INTEGER', required=True), Column('message_key', 'TEXT', required=True),
     Column('entry_id', 'INTEGER', required=True)), primary_key=('model', 'record_id', 'message_key', 'entry_id'))
+model_keyed.register('evlet_mail_links', 'model')
 
 CONNECTORS = (
     Connector('mail_microsoft', title='Microsoft 365 mail', category='Email', fields=_provider_fields(True),
@@ -161,11 +154,10 @@ def unseal(business, blob, context):
 
 
 def link_message(business, tx, user, model, record_id, key, data, field=None):
-    """Store one copied message on a record as an Activity `message` entry, with the person as the actor.
+    """Store one message on a record as an Activity `message` entry, once per record.
 
-    The same message is stored once per record; a different message reusing its Message-ID is kept too.
-    `field` names the Email field of the record that matched; the Activity hides `party` from readers who
-    can't read that field. Returns the entry id, or None when the record already has the message.
+    `field` is the matched Email field; readers who cannot read it do not see `party`.
+    Returns the entry id, or None when the record already has the message.
     """
     from . import activity
     if model not in business.activities:
@@ -524,9 +516,7 @@ class Mailboxes:
         return {'url': config['authorize_url'] + separator + urlencode(params)}
 
     def callback(self, scope, raw):
-        """/_/mail/callback. GET (from the provider, without the session cookie): a page that posts the code
-        and state back from this origin. POST (with the cookie): checks the session, the origin and the
-        state, finishes the sign-in and redirects to the email settings page."""
+        """/_/mail/callback. GET returns a page that posts the code back; POST checks session, origin and state."""
         from .business import Download
         if self.business.assistants.origin(scope) is None:
             raise AccessError(404, NOT_FOUND)
@@ -588,7 +578,7 @@ class Mailboxes:
                       'expires': now + min(max(int(answer.get('expires_in') or 3600), 60), 86400)}
             if run_with_timeout(check_imap, {'address': address, 'token': secret['access_token'], **servers['imap']}, self.business.connectors.slots) is not None:
                 return back('mailbox')
-            # The servers and token addresses are fixed now, so a later change to the connector can't send this person's tokens elsewhere.
+            # Fix the servers and token addresses now, so a later connector change can't send the tokens elsewhere.
             settings = {**servers, 'token_url': config['token_url'], 'revoke_url': config.get('revoke_url') or None, **DEFAULT_OPTIONS}
             self.store(user, row['provider'], address, settings, secret)
         except (ConnectionFailed, SecretKeyError, AccessError, ValidationError, ValueError, TypeError):
@@ -600,8 +590,7 @@ class Mailboxes:
             return self.locks[key]
 
     def token(self, mailbox_id):
-        """A current access token, refreshed when it is about to expire. Raises Ended only when the provider
-        says the sign-in itself is no longer valid (invalid_grant); anything else can be tried again."""
+        """A current access token, refreshed near expiry. Raises Ended only on invalid_grant."""
         with self.lock(mailbox_id):
             with self.database._connection() as connection:
                 row = connection.run(qb.select('evlet_mailboxes').where(id=mailbox_id)).one()
@@ -664,10 +653,9 @@ class Mailboxes:
     # ---------- sending ----------
 
     def send_mail(self, user, to, subject, text, *, html=None, record=None):
-        """Send as the person from their own mailbox, or from the shared account when they chose it or have none.
+        """Send as the person from their mailbox, or from the shared account. Returns the Message-ID.
 
-        With record=(Model, id), which the person must be able to update, the message is linked to that
-        record, so replies to it link there too. Returns the Message-ID.
+        With record=(Model, id), which the person must be able to update, replies link to that record too.
         """
         recipients = [to] if isinstance(to, str) else list(to)
         if not recipients or len(recipients) > 50 or any(not isinstance(item, str) or not ADDRESS.fullmatch(item) for item in recipients):
@@ -705,7 +693,7 @@ class Mailboxes:
         if 'mailbox' in payload:
             self.sync(int(payload['mailbox']))
             return
-        # Only mailboxes that read mail, of active people, the longest unattempted first, so failing ones can't hold the others back.
+        # Longest unattempted first, so failing mailboxes can't hold the others back.
         with self.database._connection() as connection:
             due = [row[0] for row in connection.run(
                 qb.select(qb.table('evlet_mailboxes', 'm'), 'm.id').join(qb.table('evlet_users', 'u'), qb.eq('u.id', qb.col('m.user_id')))
@@ -715,10 +703,9 @@ class Mailboxes:
             self.sync(mailbox_id)
 
     def sync(self, mailbox_id):
-        """Copy in one batch of new messages that match records the person can read. Returns how many were copied.
+        """Copy in one batch of matching messages. Returns how many were copied.
 
-        Never raises: a failure is recorded on the mailbox, and only exception types and mailbox ids are logged,
-        since a message from anyone could reach an exception's text.
+        Never raises. Only exception types and mailbox ids are logged: message text could reach an exception.
         """
         try:
             return self._sync(mailbox_id)
@@ -779,10 +766,7 @@ class Mailboxes:
         return len(copied)
 
     def read(self, client, row, settings, user, deadline):
-        """Read headers of the next batch, match them, and fetch the text of matching messages only.
-
-        A message that can't be parsed is skipped; the cursor still moves past it.
-        """
+        """Read the next batch of headers and fetch only matching messages. Unparsable ones are skipped."""
         status, _ = client.select('INBOX', readonly=True)
         if status != 'OK':
             raise ConnectionFailed('Signed in, but the inbox could not be opened.')
@@ -890,8 +874,9 @@ class Mailboxes:
         return {address: list(dict.fromkeys(targets))[:10] for address, targets in found.items()}
 
     def threads(self, user, references):
-        """{message key: [(Model, id, None)]}: records this person put an earlier message of the thread on, and can still read.
-        Who put it there is the actor of its Activity entry, so someone else's links never pull a message along."""
+        """{message key: [(Model, id, None)]}: readable records this person linked an earlier message of the thread to.
+
+        Only this person's own links count, so someone else's never pull a message along."""
         if not references:
             return {}
         keys = [key_of(item) for item in references]

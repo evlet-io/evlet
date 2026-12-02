@@ -3,7 +3,7 @@
     .venv/bin/python -m uvicorn examples.playground.background.app:create_app --factory --host 127.0.0.1
     .venv/bin/python -m examples.playground.background.app      # the job worker, in a second terminal
 
-It uses a separate demonstration database. It shows three public APIs (docs/jobs-realtime.md):
+It uses a separate demonstration database. It shows three public APIs (docs/guides/jobs.md):
 
 * `Move(..., system=True)`: Start, Finish and Fail are made by the application only. People never see them
   as buttons, and every HTTP caller is refused them.

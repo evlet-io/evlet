@@ -26,7 +26,7 @@ def config_text(name, domain=None, extra=None):
 
 
 def untouched(text, name):
-    """Whether config.py is still what evlet instance wrote: this release's text, or the one before 0.4.2 without Security."""
+    """Whether config.py is still what evlet instance wrote (current text, or the older one without Security)."""
     return text in (config_text(name), f'from evlet import Instance\n\ninstance = Instance(name={name!r}, domain=None)\n')
 
 
@@ -61,3 +61,24 @@ def create_instance(root, name):
         atomic_json(stage / 'apps.lock', {'apps': {}})
         os.rename(stage, target)
     return target
+
+
+def new_id(root, name):
+    """Give an instance a new id (a copied folder keeps the original's). Refuses while it serves.
+
+    Returns (old id, new id)."""
+    from ..framework import instance_identity, new_instance_id
+    from ..writes import file_transaction
+    from .project import instance_guard
+    path = child(root, 'instances', name)
+    database = path / 'data/database.sqlite3'
+    if not (path / 'config.py').is_file():
+        raise ValueError(f'Instance does not exist: {name}')
+    if not database.is_file() or database.is_symlink():
+        raise ValueError(f'Instance {name} has no database yet; it gets its id when an app is installed')
+    with instance_guard(path):
+        with file_transaction(database, write=True) as connection:
+            old = instance_identity(connection)
+            if old is None:
+                raise ValueError(f'Instance {name} has no id yet; run evlet migrate {name} first')
+            return old['id'], new_instance_id(connection, name)

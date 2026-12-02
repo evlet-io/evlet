@@ -1,8 +1,5 @@
-// Prompts: the one transient form (evlet.Prompt). An action, a prompt's submit() or an @api function returns one,
-// and it opens here as a modal built from the record engine: a RecordStore over the prompt's schema (its finite
-// session calculates as people type), the layout's sections, the Table grid and the field controls. The server is
-// asked only to check (when the browser cannot calculate) and to submit, through the prompt's ticket. See
-// docs/prompts.md.
+// Prompts (evlet.Prompt, docs/guides/prompts.md): a modal on the record engine, a RecordStore over the prompt's
+// schema. The server is asked only to check (when the browser cannot calculate) and to submit, by ticket.
 
 import { html, type Child } from '../dom';
 import { cell, effect } from '../reactive';
@@ -37,8 +34,7 @@ export interface PromptSurface {
 export interface Outcome {
   message?: string;
   open?: { model: string; id: string };
-  /** A new record to review, filled with these values; nothing is saved until Create. `values` holds the fields the
-   * person may write; `calculated` is the whole record as the server works it out (derived and calculated values too). */
+  /** A new record to review, saved only on Create. `values` are the writable fields; `calculated` the whole record. */
   new?: { model: string; values: Record<string, unknown>; calculated?: Record<string, unknown> };
   data?: unknown;
   /** The next prompt (a wizard). */
@@ -101,10 +97,7 @@ export async function openPrompt(ctx: AppContext, surface: PromptSurface): Promi
   return outcome;
 }
 
-/**
- * A form of a few fields in the same modal: what a move asks for (its remark and fields) or an action's typed
- * arguments. `run` answers null when done, a message, or field errors by name. Empty values are not sent.
- */
+/** A small form in the same modal (a move's asks, an action's arguments). `run` answers null, a message or field errors. */
 export function openForm(ctx: AppContext, options: { title: string; primary?: string; fields: FieldSchema[];
   run: (values: Record<string, unknown>) => Promise<string | Record<string, string> | null> }): Promise<boolean> {
   const name = '_form';
@@ -155,8 +148,7 @@ async function sheet(ctx: AppContext, options: SheetOptions): Promise<boolean> {
   await store.create(options.values);
   const model = index.model(options.name) as ScreenModel;
   const groups = sections(model);
-  // The prompt's model script (Meta.script), loaded as on a record page once the values from load() are in. Closing
-  // the modal makes its views inert; it never submits or closes the prompt.
+  // The prompt's model script, loaded once the values are in; closing the modal makes its views inert.
   const script = model.script ? new ScriptHost(store, promptPage(ctx)) : null;
   if (script && model.script) {
     const { url, on_open } = model.script;

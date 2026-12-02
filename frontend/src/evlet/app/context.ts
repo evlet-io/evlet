@@ -11,15 +11,11 @@ import type { AppClient } from './client';
 import { readConfig } from './config';
 import type { Prefs } from './prefs';
 import type { LocalUnsaved } from './unsaved';
-import type { Me } from './settings';
+import type { Me } from './account';
 import type { EvaStatus } from '../eva/client';
 
-/** The route table. These are the paths the Python server serves the app for (evlet/ui/routes.py).
- * The model screens live under the frontend's base from the config block (/app for the desk).
- * <base>/:model/new comes before <base>/:model/:id so "new" is never taken for an id. <base>/:model/:id/view
- * is an older link to a record and opens the record. /reports lists the reports a role may run and
- * /reports/<name> runs one. Accounts moved to Controls (/controls/users), a separate page.
- * Settings are /settings/<page> and /settings/app/<app>. */
+/** The route table; the server serves the app for these paths (evlet/ui/routes.py). Model screens live under
+ * the config's base. <base>/:model/new comes first so "new" is never an id; <base>/:model/:id/view also opens the record. */
 const FIXED = {
   home: '/',
   login: '/login',
@@ -72,7 +68,7 @@ export interface AppContext {
   prefs: Prefs;
   /** Unsaved new records kept in this browser for this person (app/unsaved.ts). */
   unsaved: LocalUnsaved;
-  /** The person's settings from /api/_settings/me; null on a server without them. */
+  /** The person's settings from /api/_settings/me, or null. */
   me: Cell<Me | null>;
   /** Bumped when the photo changes, so its address changes. */
   photo: Cell<number>;

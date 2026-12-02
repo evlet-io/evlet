@@ -1,20 +1,7 @@
-"""SQLite storage files and fair write turns (docs/performance.md).
+"""SQLite storage files and fair write turns (docs/operations/performance.md).
 
-An instance keeps four SQLite files in data/:
-
-* database.sqlite3: records, audit, activity, the job queue, accounts, roles and settings. Everything that must
-  save in the same transaction as a record stays here.
-* sessions.sqlite3: sign-in sessions, two-step tickets and sign-in attempts.
-* logs.sqlite3: the tool-call log, public rate counts and proxy header notes.
-* eva.sqlite3: Eva chats, messages, files, usage and tasks.
-
-Every SQLite connection attaches the other three files as the schemas sessions, logs and eva. SQL keeps
-naming tables without a schema: SQLite finds a table in whichever file holds it, so reads and joins across
-files work unchanged. Writes take turns per file (WriteLine): a write transaction holds the turn of each
-file it changes, so a long job step on database.sqlite3 does not hold up a sign-in on sessions.sqlite3.
-
-SQLite cannot enforce a foreign key from one file to another; Evlet checks those links itself. After a crash,
-the main file is atomic as before, while the other files are best effort for the last moment of writes.
+The main file is attached with sessions, logs and eva side files; tables are named without a schema. Writes
+take turns per file. Cross-file foreign keys are checked by Evlet, and side files are best effort after a crash.
 """
 
 from collections import OrderedDict, deque
@@ -67,8 +54,7 @@ WRITE_LABEL = ContextVar('evlet_write_label', default='')
 
 
 def side_path(main, store):
-    """The file of a side store next to a main SQLite file: data/database.sqlite3 has data/sessions.sqlite3;
-    any other name, such as app.sqlite3, has app-sessions.sqlite3."""
+    """The side store file next to a main file: database.sqlite3 has sessions.sqlite3, app.sqlite3 app-sessions.sqlite3."""
     main = Path(main)
     if main.name == 'database.sqlite3':
         return main.with_name(store + '.sqlite3')
@@ -86,9 +72,9 @@ def data_files(path):
 
 
 def connect(main, *, uri=False, named_rows=False, **options):
-    """A SQLite connection to a main file with its side files attached, for server-shell commands that open the
-    database themselves. uri=True opens the main file with mode=rw (it must exist); named_rows=True reads rows
-    by column name as well as by index."""
+    """A connection to a main file with its side files attached, for server-shell commands.
+
+    uri=True opens it with mode=rw (it must exist); named_rows=True also reads rows by column name."""
     from .sqlite import SQLiteConnection
     main = Path(main)
     sides = {store: side_path(main, store) for store in STORES}
@@ -108,8 +94,7 @@ def connect(main, *, uri=False, named_rows=False, **options):
 
 @contextmanager
 def shell_transaction(main):
-    """A write transaction on the database at main, for server-shell commands: it holds the write lock from the
-    start, commits when the block ends and rolls back on an error. Rows read by name and by index."""
+    """A write transaction on the database at main for server-shell commands, holding the write lock from the start."""
     connection = connect(main, isolation_level=None, named_rows=True)
     try:
         connection.execute('BEGIN IMMEDIATE')
@@ -123,12 +108,10 @@ def shell_transaction(main):
         connection.close()
 
 
-# SQLite file tools for the instance commands (backup, restore, install, the tenant catalog): they open one
-# file themselves, without its side files, and hand framework code a connection that runs qb statements.
+# Single-file tools for instance commands and the tenant catalog: no side files attached.
 
 def read_file(path):
-    """A read-only connection to one SQLite file, rows by name and by index. A WAL file whose shared memory
-    file cannot be created read only (no -shm file next to it yet) is opened normally with writes refused."""
+    """A read-only connection to one SQLite file. A WAL file without its -shm yet opens normally with writes refused."""
     from .sqlite import SQLiteConnection
     path = Path(path).resolve()
     connection = None
@@ -146,8 +129,7 @@ def read_file(path):
 
 @contextmanager
 def file_transaction(path, *, write=False):
-    """A transaction on one existing SQLite file with foreign keys on (the tenant catalog): write=True holds
-    the write lock from the start. It commits when the block ends; an error leaves nothing written."""
+    """A transaction on one existing SQLite file with foreign keys on; write=True holds the write lock from the start."""
     from .sqlite import SQLiteConnection
     connection = sqlite3.connect(Path(path).as_uri() + '?mode=rw', uri=True, timeout=5, factory=SQLiteConnection)
     connection.row_factory = sqlite3.Row
@@ -161,9 +143,9 @@ def file_transaction(path, *, write=False):
 
 
 def copy_set(source_main, target_main):
-    """Back up a complete set. Briefly exclude writers while pinning all read snapshots, then let
-    writers continue during the online copies. Publish a checksummed manifest only after every file is durable.
-    Pre-split databases remain single-file backups; never create missing source files."""
+    """Back up a complete set from snapshots pinned while writers are briefly held off.
+
+    The checksummed manifest is written only after every file is durable. Missing source files are never created."""
     source_main, target_main = Path(source_main), Path(target_main)
     members, single = backup_members(source_main)
     targets = files(target_main)[:len(members)]
@@ -217,8 +199,7 @@ def _set_connection(members):
 
 
 def sync_file(path):
-    """Flush a closed file's contents to disk. Windows flushes only through a handle with write access,
-    so the file is opened for reading and writing, never truncated."""
+    """Flush a closed file's contents to disk. Windows needs a writable handle, so it opens read-write without truncating."""
     try:
         fd = os.open(path, os.O_RDWR | getattr(os, 'O_BINARY', 0))
     except PermissionError:
@@ -307,15 +288,14 @@ def file_digest(path):
 
 
 def backup_members(main):
-    """Validate every member before a restore can touch live data. Older pre-manifest sets remain readable."""
+    """Validate every member before a restore can touch live data. Sets without a manifest are accepted."""
     main = Path(main)
     if not main.is_file() or main.is_symlink():
         raise ValueError(f'No backup file at {main}')
     problem, names = check_file(main)
     if problem:
         raise ValueError(f'The backup {main.name} is damaged: {problem}')
-    # A pre-split file has all of its side tables in main. A partially completed split may instead have
-    # some tables in main and others only in the side files; preserve the whole set in that case.
+    # A single file holds every side table; a half-split one has some in each, so keep the whole set.
     single = bool(names & set(STORE_OF))
     if single:
         for member in files(main)[1:]:
@@ -377,8 +357,7 @@ def check_file(path):
 
 
 def settle(path):
-    """Fold a SQLite file's write-ahead log into it and leave it in rollback mode, ready to move into place.
-    Refuses when another process is still writing it."""
+    """Fold a file's write-ahead log in and leave it in rollback mode, ready to move. Refuses while another process writes."""
     with closing(sqlite3.connect(path)) as connection:
         busy, _, _ = connection.execute('PRAGMA wal_checkpoint(TRUNCATE)').fetchone()
         if busy:
@@ -396,8 +375,7 @@ def tables(connection):
 
 
 def prepare(connection, sides):
-    """Put each attached side file in WAL mode and give it the empty table a write transaction claims
-    (Database._claim). Both are no-ops on a file that already has them."""
+    """Put each side file in WAL mode with the empty table a write transaction claims (Database._claim). Idempotent."""
     for store in sides:
         if connection.execute(f'PRAGMA {store}.journal_mode').fetchone()[0].lower() != 'wal':
             connection.execute(f'PRAGMA {store}.journal_mode = WAL')
@@ -433,19 +411,10 @@ def labelled(label):
 
 
 class WriteLine:
-    """The turns of one SQLite file within this process, first come first served.
+    """The write turns of one SQLite file within this process.
 
-    Requests wait in one queue and job steps in another. When the turn is free, the oldest request goes next,
-    unless the oldest job step has waited job_wait seconds: then it goes, so jobs always get a turn within about
-    job_wait plus one request.
-
-    While people are writing (a request waited during the step, or took the file within the last ACTIVE seconds),
-    a job rests after each step for job_share times as long as the step held the file before it may take the file
-    again. Requests that arrive meanwhile go at once, so under load a job gets about half of the file's time; a
-    job alone runs at full speed. Its job_wait guarantee counts from the end of the rest.
-
-    A thread that holds the turn may take it again (nested use). Other processes are not in the line; against
-    them SQLite's own busy wait still applies."""
+    Requests go first, but a job step that waited job_wait seconds goes next. While people write, a job rests
+    job_share times its last step. Turns are reentrant per thread; other processes rely on SQLite's busy wait."""
 
     def __init__(self, job_wait=JOB_WAIT, job_share=JOB_SHARE):
         self.job_wait, self.job_share = job_wait, job_share
@@ -531,10 +500,8 @@ IDLE_LOCK = threading.Lock()
 
 
 def idle_limit():
-    """How many idle connections the process keeps for reuse across all its databases (tenants included).
-    EVLET_IDLE_CONNECTIONS sets it, from 1 to 1024. Otherwise (and when IDLE_LIMIT is None) each attached
-    connection can hold twelve file descriptors, so the default keeps them to about a quarter of the
-    process's current descriptor limit: 8 under a limit of 256 (macOS), 21 under 1024, and at most 32."""
+    """Idle connections the process keeps across all its databases: EVLET_IDLE_CONNECTIONS (1 to 1024), else
+    about a quarter of the descriptor limit at twelve descriptors each, at most 32."""
     if IDLE_LIMIT is not None:
         return IDLE_LIMIT
     try:
@@ -570,8 +537,7 @@ def release_idle():
     """Close every connection kept for reuse in this process, before a command swaps or settles database files."""
     for database in list(DATABASES):
         database._close_idle()
-    # The process pool owns its connections even after a Database has been garbage-collected.
-    # Such orphan entries are absent from DATABASES but must not keep replaced WAL files open.
+    # Entries of collected Databases are not in DATABASES but must not keep replaced WAL files open.
     with IDLE_LOCK:
         for connection, (owner, _) in list(IDLE.items()):
             database = owner()
@@ -666,8 +632,7 @@ _REFERENCE = re.compile(r'\s+REFERENCES\s+"?(\w+)"?\s*\([^)]*\)(\s+ON\s+(DELETE|
 
 
 def placed(statement):
-    """A CREATE TABLE or CREATE INDEX of a side table, written for the file that holds it. A reference to a
-    table in another file is dropped: SQLite cannot check it, and Evlet checks those links itself."""
+    """A CREATE TABLE or CREATE INDEX of a side table for its own file; cross-file references are dropped."""
     match = _CREATE_TABLE.match(statement)
     if match and match[1] in STORE_OF:
         store = STORE_OF[match[1]]
@@ -680,10 +645,9 @@ def placed(statement):
 
 
 class LogBuffer:
-    """Busy log and last-seen writes, saved together by one background thread about every FLUSH_EVERY seconds.
+    """Best-effort log writes saved by one background thread about every FLUSH_EVERY seconds.
 
-    add() only appends to a list, so a request never waits on these writes. Each flush is one short transaction
-    per file. close() and process exit flush what is left; a crash loses at most the writes since the last flush."""
+    add() never waits. A crash loses at most the writes since the last flush."""
 
     def __init__(self, database):
         self.database = database
@@ -736,8 +700,7 @@ class LogBuffer:
 
     def flush(self, *, strict=False):
         """Save every buffered write now; returns how many were saved."""
-        # A batch removed from _pending is still owned by this lock until its I/O completes. In particular,
-        # close cannot return merely because the background thread has already taken that batch.
+        # A batch taken from _pending stays under this lock until written, so close waits for it.
         with self._flush_lock:
             with self._lock:
                 pending, self._pending = self._pending, deque()
@@ -799,7 +762,7 @@ def _flush_all():
             pass
 
 
-# ---------- Framework step 0010_split_files: move the side tables out of an older single file ----------
+# ---------- Step 0010_split_files: move side tables out of a single file ----------
 
 class SplitError(RuntimeError):
     """The move stopped; the tables still in the main file are untouched and the next evlet migrate goes on."""
@@ -837,13 +800,10 @@ def _size(connection, table):
 
 
 def split_files(database, *, after_copy=None):
-    """Move each side table still in the main file into its own file (framework step 0010_split_files).
+    """Move each side table still in the main file into its own file (step 0010_split_files). Returns the moved tables.
 
-    Per table: in one transaction the side file gets the table, its indexes, every row and its AUTOINCREMENT
-    counter, and the row counts are compared; then, in a second transaction, the counts are compared again and
-    the table is dropped from the main file. While the main file still holds a table it is the one SQL finds, so
-    after a crash at any point a re-run copies that table again and finishes. A failure names the table, leaves
-    it in the main file and raises SplitError. Returns the moved tables. after_copy(table) is for tests."""
+    Copy and count in one transaction, drop from main in a second, so a re-run after a crash finishes.
+    A failure raises SplitError and leaves the table in main. after_copy(table) is for tests."""
     moved = []
     # A connection of its own: foreign keys are off while tables move, and it is never reused.
     with closing(connect(database.path, uri=database.must_exist, isolation_level=None)) as connection:

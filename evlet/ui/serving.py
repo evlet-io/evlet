@@ -1,6 +1,7 @@
 """Serve the bundled browser runtime and app frontends; all record APIs keep their own guards."""
 
 from functools import cache
+import hashlib
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -13,9 +14,7 @@ IMAGE_ORIGIN = re.compile(r"https://[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-
 def content_policy(image_origins=None):
     """The Content-Security-Policy of the pages Evlet serves.
 
-    image_origins None lets pages show images from any https: address (records may hold image URLs). A list of
-    exact https origins ("https://cdn.example.com") allows only those besides the app itself and data:; an empty
-    list allows none. EVLET_IMAGE_ORIGINS sets this for the process (docs/routing.md)."""
+    image_origins None allows any https: image; a list allows only those origins (empty: none)."""
     if image_origins is None:
         images = "https:"
     else:
@@ -75,18 +74,14 @@ def version():
 
 
 def config_block(values):
-    """The inline, non-executable runtime config every served page carries.
-
-    values may set version itself: the routes send "" before sign-in, so a visitor cannot read the release."""
+    """The inline, non-executable runtime config every served page carries. Before sign-in version is ""."""
     text = json.dumps({**values, "version": values.get("version", version())}, separators=(",", ":"))
     text = text.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
     return b'<script id="evlet-config" type="application/json">' + text.encode() + b"</script>"
 
 
 def with_config(html, values, base=None):
-    """Put the config block (and a base element for relative asset paths) at the top of <head>.
-
-    values None leaves the block out and removes one the page carries: public hosts tell a visitor nothing."""
+    """Put the config block and a base element at the top of <head>. values None removes it (public hosts)."""
     html = EXISTING.sub(b"", html)
     block = b"" if values is None else config_block(values)
     if base is not None and b"<base" not in html.lower():
@@ -134,9 +129,7 @@ BACKGROUND, THEME = "#f4f5f8", "#2563eb"
 
 
 def manifest_response(name):
-    """The web app manifest of the bundled desk: the instance's name, the Evlet icons, standalone from /.
-
-    Browsers fetch it without credentials, so it says nothing more than the page title already does."""
+    """The desk's web app manifest. Fetched without credentials, so it says no more than the page title."""
     name = " ".join(str(name or "").split())[:45] or "Evlet"
     short = name if len(name) <= 12 else name.split(" ")[0][:12]
     icons = [{"src": f"/assets/evlet-icon-{size}.png", "sizes": f"{size}x{size}", "type": "image/png", "purpose": "any"}
@@ -170,10 +163,8 @@ def _csp(connect):
 def frontend_response(folder, rest, config, base, connect=(), routing="app", query=b""):
     """A file from a static frontend's dist folder.
 
-    routing="app": any path without a file type gets index.html, so the app routes in the browser.
-    routing="pages": /about/ serves about/index.html and /about serves about.html. /about redirects to
-    /about/ when only about/index.html exists, and /about/ to /about when only about.html exists. Any other
-    path gets the frontend's 404.html with status 404, or a plain 404. config None leaves out the config block.
+    routing="app" serves index.html for paths without a file type; routing="pages" maps /about and /about/
+    to about.html or about/index.html, redirecting between them. Anything else gets the 404 page.
     """
     if folder is None or not folder.is_dir():
         return None
@@ -213,3 +204,40 @@ def frontend_response(folder, rest, config, base, connect=(), routing="app", que
         # A page of a multi-page site keeps its own relative links, so only app routing gets a base element.
         content = with_config(content, config, None if pages else base.rstrip("/") + "/")
     return page(content, FRONTEND_TYPES[suffix], _csp(connect))
+
+
+# A bundler content hash before the type (index-3f9a1c2e.js): 8+ characters with a digit and a letter, so a date is not one.
+HASHED = re.compile(r".+[-.]([A-Za-z0-9_]{8,})\.[A-Za-z0-9]+")
+IMMUTABLE = b"public, max-age=31536000, immutable"
+
+
+def hashed(path):
+    """Whether the last segment of path carries a content hash, so its content never changes under that name."""
+    found = HASHED.fullmatch(path.rsplit("/", 1)[-1])
+    token = found[1] if found else ""
+    return any(item.isdigit() for item in token) and any(item.isalpha() for item in token)
+
+
+def _matches(header, tag):
+    values = [value.strip() for value in header.decode("latin-1").split(",")]
+    return "*" in values or tag in values or "W/" + tag in values
+
+
+def site_response(folder, rest, base, connect=(), routing="app", query=b"", if_none_match=b""):
+    """A file of an instance site's current release, with its cache headers.
+
+    HTML gets an ETag and no-cache, hashed names are immutable for a year, the rest no-store."""
+    response = frontend_response(folder, rest, None, base, connect, routing, query)
+    if response is None or response[0] != 200:
+        return response
+    status, download, headers = response
+    content_type = dict(headers)[b"content-type"]
+    if content_type.startswith(b"text/html"):
+        tag = '"' + hashlib.sha256(download.content).hexdigest()[:32] + '"'
+        headers = [*headers, (b"etag", tag.encode()), (b"cache-control", b"no-cache")]
+        if if_none_match and _matches(if_none_match, tag):
+            return 304, Download(b""), [(name, value) for name, value in headers if name != b"content-type"]
+        return status, download, headers
+    if hashed(rest):
+        return status, download, [*headers, (b"cache-control", IMMUTABLE)]
+    return response

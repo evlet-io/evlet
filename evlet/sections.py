@@ -1,8 +1,7 @@
 """Section rows of a Table declared with sections=True: headings that group the rows below them.
 
-A section row has an id, a label and a place among the rows, and none of the row model's fields.
-It is stored in the framework table evlet_sections, never in the row table, so row queries, reports,
-sums, derive(), postings and validation see only real rows. See docs/model-engine.md#section-rows.
+They live in evlet_sections, not the row table, so queries, sums and validation see only real rows.
+See docs/guides/section-rows.md.
 """
 
 from decimal import Decimal
@@ -10,7 +9,7 @@ from uuid import uuid4
 
 from .identity import RecordId, new_id, sequential
 from .models import ValidationError
-from . import qb
+from . import model_keyed, qb
 from .adapter import Column, TableDefinition
 
 STORE = 'evlet_sections'
@@ -44,8 +43,7 @@ class SectionRow:
 class TableRows(list):
     """The real rows of a Table with sections; iterating it never yields a section row.
 
-    `sections()` gives the grouping as (label, rows) pairs, in order. Rows above the first section come
-    first with the label None (only when there are any), and a section with no rows has an empty tuple.
+    sections() gives (label, rows) pairs; rows above the first section come first under None.
     """
     __slots__ = ('_sections',)
 
@@ -128,8 +126,7 @@ def anchored(rows, sections):
 
 
 def reanchor(old_rows, new_rows, sections):
-    """Sections kept when a Python handler assigns a Table's rows without naming its sections: each stays
-    above the first of its following rows that is still there, else at the end."""
+    """Sections kept when Python assigns rows without sections: each stays above its next surviving row, else at the end."""
     index = {id(row): position for position, row in enumerate(new_rows)}
     result, floor = [], 0
     for section in sorted(sections, key=lambda item: item.at):
@@ -147,8 +144,7 @@ def ordered_positions(items):
 
 
 def total_fields(model, name):
-    """Row fields the Table's total line sums: the parent's unfiltered finite sums over the Table
-    (total = lines.sum("amount")), in declaration order. Section rows show the same sums for their rows."""
+    """Row fields the Table's total line sums: the parent's unfiltered sums over it, in declaration order."""
     from .calc import Expr
     table = getattr(model, '__tables__', {}).get(name)
     result = []
@@ -175,6 +171,10 @@ def sums(rows, fields):
 
 
 # Storage
+
+# A collection is the storage name of a Table's row model; DeleteModel clears the rows of the tables it deletes.
+model_keyed.register(STORE, 'collection')
+
 
 def create_store(connection):
     connection.ensure_table(TableDefinition(STORE, (
@@ -218,8 +218,7 @@ def _new_id(tx, child):
 def changes(old, new, old_rows=(), new_rows=()):
     """{"added", "renamed", "removed", "moved"} between two lists of section rows; {} when they are the same.
 
-    A kept section has moved when it changed places with another section, or when the first row below it that is in
-    both versions is another row; rows added or removed around it do not move it."""
+    A section moved when its order among sections or its first shared row below changed."""
     before = {item.id: item for item in old if item.id is not None}
     kept = {item.id for item in new if item.id is not None}
     result = {'added': [{'id': item.id, 'label': item.label} for item in new if item.id not in before],
@@ -240,8 +239,7 @@ def changes(old, new, old_rows=(), new_rows=()):
 def persist(context, child, owner_id, old, new, keys, old_rows=(), new_rows=()):
     """Write one collection's section rows and return changes(old, new).
 
-    Adding a section needs create permission on the row model, renaming or placing one update, and removing one
-    delete, like the rows themselves."""
+    Adding, changing and removing a section need the row model's create, update and delete permissions."""
     tx, user, policy = context._tx, context.user, context._business.policy
     collection = store_name(tx.registry, child.model)
     before = {item.id: item for item in old}
@@ -292,8 +290,7 @@ def signature(draft):
 def payload(rows, sections, *, complete=True):
     """Serialized rows with section rows {"id", "section"} placed by stored position.
 
-    `rows` are (position, row id, serialized row) in order. When `complete` is False only some rows were
-    embedded, so sections after the last embedded row are left out."""
+    rows are (position, row id, serialized row). complete=False leaves out sections after the last row."""
     result, ordered, index = [], sorted(sections, key=lambda item: (item._values['evlet_position'], item.id)), 0
     last = rows[-1][:2] if rows else None
     for section in ordered:

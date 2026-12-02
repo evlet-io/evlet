@@ -1,7 +1,6 @@
 // The rich text document: a flat list of blocks, each with inline content (docs/internal/rich-text.md).
 //
-// Documents are immutable: every operation returns new arrays and keeps the block objects it did not
-// change, so the renderer can reuse their DOM. The server's evlet/richtext.py uses the same model.
+// Documents are immutable: operations keep unchanged block objects, so the renderer reuses their DOM.
 
 export type Mark = 'strong' | 'em' | 'u' | 's' | 'code';
 /** Mark order, outermost first (after the link). The HTML nests in this order. */
