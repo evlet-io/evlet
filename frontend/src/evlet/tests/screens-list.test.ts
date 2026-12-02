@@ -116,8 +116,10 @@ describe('the list page', () => {
       await until(() => expect(rowTitles(host)).toEqual(['Warehouse racks', 'Office fit-out']));
       expect(JSON.parse(listCalls(sent, 'order').pop()!.filters)).toEqual([['reason', 'icontains', 'late']]);
       await until(() => expect(new URLSearchParams(location.search).get('f')).toBe('[["reason","icontains","late"]]'));
-      // Its chip clears the input too.
-      click(host.querySelector('.filter-chip button'));
+      // The input shows it, so it is no chip; the Filter button counts it, and Clear filters empties the input.
+      expect(host.querySelector('.filter-chip')).toBeNull();
+      expect(text(byText(host, '.ph-actions button', /^Filter/)!.querySelector('.badge'))).toBe('1');
+      click(byText(host, '.toolbar button', 'Clear filters'));
       await until(() => expect(rowTitles(host)).toEqual(['Big order']));
       expect(host.querySelector<HTMLInputElement>('.ev-std-filters input[aria-label="Reason"]')!.value).toBe('');
     });

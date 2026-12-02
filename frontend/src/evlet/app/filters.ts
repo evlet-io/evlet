@@ -282,9 +282,10 @@ function StandardFilter(builder: FilterBuilder, field: FilterField, links: LinkS
   return html`<span class="ev-std-filter">${() => { shown.get(); return untrack(() => OneValue({ ...meta, placeholder: field.label }, () => value.peek(), set, links, field.label, 'std')); }}</span>`;
 }
 
-/** The active filters as removable chips, and Clear filters when there are any. */
-export function FilterChips(builder: FilterBuilder, links: LinkSource): HTMLElement {
-  return html`<span class="filters">${each(builder.active, row => row.id, row => FilterChip({
+/** The active filters as removable chips, and Clear filters when there are any; `shown` leaves out rows an input already shows. */
+export function FilterChips(builder: FilterBuilder, links: LinkSource, shown?: (row: FilterRow) => boolean): HTMLElement {
+  const rows = shown ? derive(() => builder.active.get().filter(row => !shown(row))) : builder.active;
+  return html`<span class="filters">${each(rows, row => row.id, row => FilterChip({
     label: () => rowLabel(builder.byKey, builder.state.get(), row(), links)(), onRemove: () => builder.remove(row().id) }))}${() => builder.active.get().length
     ? Button({ label: 'Clear filters', variant: 'ghost', size: 'small', onClick: () => builder.clear() }) : null}</span>` as HTMLElement;
 }
@@ -298,7 +299,15 @@ export function FilterBar(builder: FilterBuilder, links: LinkSource, onMore: () 
   const more = Button({ label: () => `+${hidden.get()} more`, variant: 'ghost', size: 'small', onClick: onMore });
   more.classList.add('ev-fbar-more');
   more.setAttribute('aria-label', 'More filters');
-  const items = html`<div class="ev-fbar-items">${StandardFilters(builder, links)}${FilterChips(builder, links)}</div>` as HTMLElement;
+  // A row a standard input shows (its field, with the input's condition and, for a Select, one choice) is no chip too.
+  const inputs = new Set(builder.fields.filter(field => !field.table && field.meta.standard_filter && defaultOp(field.meta)).map(field => field.key));
+  const byInput = (row: FilterRow) => {
+    const field = builder.byKey.get(row.field);
+    if (!field || !inputs.has(row.field) || row.op !== defaultOp(field.meta)) return false;
+    if (builder.state.peek().rows.find(item => item.field === row.field && item.op === row.op) !== row) return false;
+    return field.meta.type !== 'select' || (Array.isArray(row.value) && row.value.length === 1);
+  };
+  const items = html`<div class="ev-fbar-items">${StandardFilters(builder, links)}${FilterChips(builder, links, byInput)}</div>` as HTMLElement;
   const bar = html`<div class="ev-fbar">${items}${more}</div>` as HTMLElement;
   more.hidden = true;
   const GAP = 6;
