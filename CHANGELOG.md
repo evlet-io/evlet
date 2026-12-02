@@ -4,6 +4,27 @@ Evlet is pre-1.0 and not production ready. From 0.3, a public name or argument t
 removed or changed keeps working with a `DeprecationWarning` for at least one minor release
 first ([API stability](docs/reference/api-stability.md)). The notes below say what to change.
 
+## 0.5.1 (02-12-2026)
+
+One addition during the 0.5 feature freeze: app pages inside the desk. The owner approved it on 02-12-2026 as an
+exception to the freeze, because the Atlas app is blocked on it. Nothing else changes, and no public name was renamed
+or removed.
+
+### Upgrading to 0.5.1
+
+- Nothing to change. Apps pinned to `evlet>=0.5.0,<0.6` pick it up.
+
+### Added
+
+- **App pages inside the desk.** `Page(name, script, title, icon=, roles=)` (in `pages.py` of a flat app, or
+  `AppDefinition(pages=...)`) draws an app's own page in the desk's main area at `/app/_page/<app>.<name>[/<item>]`,
+  with the sidebar, top bar and breadcrumb around it. Its script is served beside the model scripts and gets a small
+  frozen `page` object whose calls go through the desk's API client, so every call is checked as for any screen
+  ([App pages](docs/reference/ui-shell.md#app-pages)). The schema lists the pages a role may open under `pages`;
+  portal roles never see them. A build stops when a page's script is missing, leaves the app or a page is declared
+  twice. New flat apps list `pages` among the areas in `setup.py`.
+- Public API: `evlet.Page` is new, and `AppDefinition` takes `pages: tuple = ()` as its last field.
+
 ## 0.5.0 (01-12-2026)
 
 Evlet 0.5.0 starts the feature freeze ([Version plan](docs/reference/api-stability.md#version-plan)). From here on,
