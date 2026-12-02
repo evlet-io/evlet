@@ -6,12 +6,23 @@ first ([API stability](docs/reference/api-stability.md)). The notes below say wh
 
 ## 0.5.2 (02-12-2026)
 
-UI polish the owner asked for on 02-12-2026. No public Python API change: the API snapshot
-(`tests/fixtures/public-api.json`) is unchanged.
+UI polish the owner asked for on 02-12-2026, and one owner-approved addition during the 0.5 freeze:
+standard filters. The API snapshot (`tests/fixtures/public-api.json`) changes only by the new
+`standard_filter=False` keyword on `Field` and the field types that show its signature (`Boolean`, `Date`,
+`DateTime`, `Tags`, `Time`). Nothing was renamed or removed.
 
 ### Upgrading to 0.5.2
 
 - Nothing to change. Apps pinned to `evlet>=0.5.0,<0.6` pick it up.
+
+### Added
+
+- **Standard filters.** A field keyword, `standard_filter=True`, shows the field as a small input in the
+  list's toolbar beside the search box (a record picker, choice list, date picker, text box or checkbox),
+  so people filter by it without opening the filter panel. A value is one filter row: equals for a Link,
+  date or number, the choice for a Select, like for text, yes for a Boolean. It shows as a chip, goes in
+  `?f=` and combines with the other filters. The Related dialog shows them too. The Playground marks
+  Project's customer and start date and Invoice's status.
 
 ### Changed
 

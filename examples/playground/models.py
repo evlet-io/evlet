@@ -94,7 +94,7 @@ class Invoice(Model):
     # The currency comes from the customer the invoice is for.
     total = Currency(required=True, minimum="0.01", currency='customer.currency')
     posting_date = Date()
-    status = Select(["draft", "sent"], required=True, default="draft")
+    status = Select(["draft", "sent"], required=True, default="draft", standard_filter=True)
     # suffix='%' puts a % box after the input, as Percent fields have.
     # panel=False: the list's side panel leaves the tax rate out; the full page shows it.
     # display_scale=2: stored with 4 places, read as 5% or 7.25% (at most 2 places, no trailing zeros).
@@ -193,7 +193,8 @@ class Project(Model):
 
     # A declared title is the record title itself.
     title = Text(required=True, max_length=120, label='Project')
-    customer = Link(Customer)
+    # standard_filter=True: the list shows an input for it beside its search (docs/guides/lists.md).
+    customer = Link(Customer, standard_filter=True)
     # Start and Complete are its rules (POST /api/project/{id}/moves/start and /complete).
     docstate = State(
         State.Step('planned', 'Planned'),
@@ -204,7 +205,7 @@ class Project(Model):
     # The currency is the Projects app setting "Project currency" (Settings, Projects).
     budget = Currency(minimum='0', default='0.00', currency='settings.projects.currency')
     progress = Integer(minimum=0, maximum=100, default=0, label='Progress', suffix='%')
-    starts_on = Date()
+    starts_on = Date(standard_filter=True)
     # Formatted text: headings, lists, links (evlet/richtext.py sanitises every write).
     brief = RichText(label='Brief', help_text='Goals, scope and links, with formatting.')
     notes = LongText()

@@ -10,7 +10,7 @@ import { Button, IconButton, SearchInput } from '../ui/base';
 import { openModal } from '../ui/layers';
 import { DataTable, type Column } from '../ui/table';
 import type { AppContext } from './context';
-import { filterFields } from './filters';
+import { filterBuilder, filterFields, StandardFilters } from './filters';
 import { cellView, changes } from './list-page';
 import { listFields, titleOf, type RelationSchema, type ScreenModel } from './meta';
 import { rangeText } from './related-data';
@@ -29,13 +29,17 @@ export function relatedListHref(ctx: AppContext, target: ScreenModel, link: stri
 export function openRelated(ctx: AppContext, model: string, id: string, relation: RelationSchema, target: ScreenModel): () => void {
   const rows = cell<RecordData[]>([]), total = cell<number | null>(null), offset = cell(0), problem = cell('');
   const typed = cell(''), query = cell('');
+  // The related model's standard filters (standard_filter=True), less the Link this dialog fixes.
+  const filters = filterBuilder(ctx.schema, target, undefined);
   let asked = 0;
   const load = (start: number) => {
     const ticket = ++asked;
     offset.set(start);
     const page = { limit: RELATED_DIALOG_PAGE, offset: start };
     const q = query.peek().trim();
-    const read = q ? ctx.api.list(target.name, { ...page, filters: [[relation.link, 'eq', id]], q }) : ctx.api.related(model, id, relation.name, page);
+    const more = filters.server.peek();
+    const read = q || more.length ? ctx.api.list(target.name, { ...page, filters: [[relation.link, 'eq', id], ...more], q: q || undefined })
+      : ctx.api.related(model, id, relation.name, page);
     void read.then(result => {
       if (ticket !== asked) return;
       batch(() => { rows.set(result.items); total.set((result as { total?: number }).total ?? result.items.length); problem.set(''); });
@@ -50,7 +54,7 @@ export function openRelated(ctx: AppContext, model: string, id: string, relation
       on:click=${(event: MouseEvent) => { if (event.metaKey || event.ctrlKey || event.shiftKey || event.button) return; event.preventDefault(); open(row()); }}>${() => titleOf(target, row())}</a>`
       : (row: () => RecordData) => cellView(ctx, target, meta, row),
   }));
-  const none = () => query.get().trim() ? 'No records match the search.' : `No ${relation.label.toLowerCase()} yet.`;
+  const none = () => query.get().trim() || filters.active.get().length ? 'No records match the search.' : `No ${relation.label.toLowerCase()} yet.`;
   const listHref = relatedListHref(ctx, target, relation.link, id);
   const creatable = can(target, 'create');
   const close = openModal({
@@ -58,9 +62,10 @@ export function openRelated(ctx: AppContext, model: string, id: string, relation
     body: () => {
       let typing: ReturnType<typeof setTimeout> | undefined;
       changes(() => typed.get(), () => { clearTimeout(typing); typing = setTimeout(() => { query.set(typed.peek()); load(0); }, 250); });
+      changes(() => filters.server.get(), () => load(0));
       onCleanup(() => clearTimeout(typing));
       load(0);
-      return html`<div class="ev-rel-dialog-top">${SearchInput({ value: typed, placeholder: `Search ${relation.label.toLowerCase()}` })}</div>
+      return html`<div class="ev-rel-dialog-top">${SearchInput({ value: typed, placeholder: `Search ${relation.label.toLowerCase()}` })}${StandardFilters(filters, ctx.links, relation.link)}</div>
         ${() => problem.get() ? html`<p class="muted ev-block-note">${problem.get()}</p>` : null}
         ${when(() => total.get() === null, () => html`<p class="muted ev-block-note" role="status">Loading…</p>`)}
         ${when(() => total.get() === 0 && !problem.get(), () => html`<p class="ev-related-empty">${none}</p>`)}

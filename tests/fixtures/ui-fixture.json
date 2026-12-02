@@ -615,6 +615,7 @@
           "placeholder": "",
           "hidden": false,
           "read_only": false,
+          "standard_filter": true,
           "default_kind": "static",
           "default": "draft",
           "stored": true,
@@ -1702,6 +1703,7 @@
           "placeholder": "",
           "hidden": false,
           "read_only": false,
+          "standard_filter": true,
           "default_kind": "none",
           "stored": true,
           "operators": [
@@ -1841,6 +1843,7 @@
           "placeholder": "",
           "hidden": false,
           "read_only": false,
+          "standard_filter": true,
           "default_kind": "none",
           "stored": true,
           "operators": [

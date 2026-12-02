@@ -342,6 +342,7 @@
           "placeholder": "",
           "hidden": false,
           "read_only": false,
+          "standard_filter": true,
           "default_kind": "static",
           "default": "draft"
         },
@@ -995,6 +996,7 @@
           "placeholder": "",
           "hidden": false,
           "read_only": false,
+          "standard_filter": true,
           "default_kind": "none"
         },
         {
@@ -1073,6 +1075,7 @@
           "placeholder": "",
           "hidden": false,
           "read_only": false,
+          "standard_filter": true,
           "default_kind": "none"
         },
         {

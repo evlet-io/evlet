@@ -201,6 +201,8 @@ export interface FilterBuilder {
   clear(): void;
   /** Replaces the rows with those of an address (`?f=`), as a saved filter keeps it. */
   load(text: string): void;
+  /** Sets the one row of `field` with condition `op` to `value`, or removes it for an empty value (a standard filter). */
+  put(field: string, op: string, value: unknown): void;
 }
 
 export function filterBuilder(index: SchemaIndex, model: ScreenModel, start: string | undefined): FilterBuilder {
@@ -222,7 +224,52 @@ export function filterBuilder(index: SchemaIndex, model: ScreenModel, start: str
       const loaded = decode(byKey, text);
       state.set({ ...loaded, rows: loaded.rows.map(row => ({ ...row, id: ++next })) });
     },
+    put(field, op, value) {
+      const rows = state.peek().rows, at = rows.findIndex(row => row.field === field && row.op === op);
+      const keep = filled(value) && !(Array.isArray(value) && !value.length);
+      const row = { id: at >= 0 ? rows[at].id : ++next, field, op, value };
+      const others = rows.filter((_, index) => index !== at);
+      state.set({ ...state.peek(), rows: keep ? (at >= 0 ? rows.map((item, index) => index === at ? row : item) : [...others, row]) : others });
+    },
   };
+}
+
+// ---------- standard filters ----------
+
+/** The condition a standard filter sets: equals for a Link, date or number, like for text, in for a Select, yes for a checkbox. */
+function standardOp(meta: FieldSchema): string | null {
+  const op = meta.type === 'boolean' ? 'yes' : meta.type === 'select' ? 'in' : meta.type === 'tags' || meta.type === 'multiselect' ? 'contains'
+    : TEXTUAL.has(meta.type) ? 'icontains' : 'eq';
+  return conditionsFor(meta).some(item => item.op === op) ? op : null;
+}
+
+/**
+ * The model's fields marked standard_filter=True as small inputs beside the search box (docs/guides/lists.md). Each
+ * is one row of the filters, so it shows as a chip, goes in ?f= and combines with the other rows; null without any.
+ * `skip` leaves out a field the caller has fixed (the Link of a Related dialog).
+ */
+export function StandardFilters(builder: FilterBuilder, links: LinkSource, skip?: string): HTMLElement | null {
+  const fields = builder.fields.filter(field => !field.table && field.key !== skip && field.meta.standard_filter && standardOp(field.meta));
+  if (!fields.length) return null;
+  return html`<span class="ev-std-filters" role="group" aria-label="Standard filters">${fields.map(field => StandardFilter(builder, field, links))}</span>` as HTMLElement;
+}
+
+function StandardFilter(builder: FilterBuilder, field: FilterField, links: LinkSource): Child {
+  const meta = field.meta, op = standardOp(meta)!;
+  const row = derive(() => builder.state.get().rows.find(item => item.field === field.key && item.op === op) ?? null);
+  // A Select's row holds a list of one choice; the input shows the choice.
+  const value = derive(() => { const found = row.get(); return found === null ? null : meta.type === 'select' && Array.isArray(found.value) ? found.value[0] ?? null : found.value; });
+  const set = (next: unknown) => builder.put(field.key, op, meta.type === 'select' && filled(next) ? [next] : next);
+  if (meta.type === 'boolean') return html`<label class="ev-std-filter ev-std-check"><input type="checkbox" prop:checked=${() => row.get() !== null}
+    on:change=${(event: Event) => set((event.target as HTMLInputElement).checked ? true : null)}><span>${field.label}</span></label>`;
+  if (TEXTUAL.has(meta.type) && meta.type !== 'tags') {
+    const input = html`<input class="input" type="search" aria-label=${field.label} placeholder=${field.label} autocomplete="off"
+      prop:value=${() => String(value.get() ?? '')} on:change=${(event: Event) => set((event.target as HTMLInputElement).value.trim() || null)}>`;
+    return html`<span class="ev-std-filter">${input}</span>`;
+  }
+  // The field's own control (record picker, date picker, choice list), drawn again when the row changes elsewhere.
+  const shown = derive(() => JSON.stringify(value.get() ?? null));
+  return html`<span class="ev-std-filter">${() => { shown.get(); return untrack(() => OneValue({ ...meta, placeholder: field.label }, () => value.peek(), set, links, field.label, 'std')); }}</span>`;
 }
 
 /** The active filters as removable chips, and Clear filters when there are any. */

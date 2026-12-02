@@ -104,6 +104,33 @@ describe('the list page', () => {
       await until(() => expect(new URLSearchParams(location.search).get('f')).toBe('[["stage","in",["open"]]]'));
     });
 
+    it('shows standard filters beside the search: each a filter row that goes to the server and the address', async () => {
+      const schema = copy(screen.schema);
+      const order = schema.body.models.find((model: any) => model.name === 'order');
+      for (const field of order.fields) if (field.name === 'reason' || field.name === 'stage') field.standard_filter = true;
+      const { host, sent } = start([['GET', /\/api\/auth\/session$/, recorded.session], ['GET', /\/api\/schema$/, schema],
+        ['GET', /\/api\/order\?/, sent => query(sent).filters ? screen.orders_open : recorded.list]], '/app/order');
+      await until(() => expect(rowTitles(host)).toEqual(['Big order']));
+      const inputs = host.querySelectorAll('.ev-std-filters .ev-std-filter');
+      expect(inputs).toHaveLength(2);
+      const reason = host.querySelector<HTMLInputElement>('.ev-std-filters input[aria-label="Reason"]')!;
+      reason.value = 'late';
+      reason.dispatchEvent(new Event('change'));
+      await until(() => expect(rowTitles(host)).toEqual(['Warehouse racks', 'Office fit-out']));
+      expect(JSON.parse(listCalls(sent, 'order').pop()!.filters)).toEqual([['reason', 'icontains', 'late']]);
+      await until(() => expect(new URLSearchParams(location.search).get('f')).toBe('[["reason","icontains","late"]]'));
+      // Its chip clears the input too.
+      click(host.querySelector('.filter-chip button'));
+      await until(() => expect(rowTitles(host)).toEqual(['Big order']));
+      expect(host.querySelector<HTMLInputElement>('.ev-std-filters input[aria-label="Reason"]')!.value).toBe('');
+    });
+
+    it('shows no standard filters when no field is marked', async () => {
+      const { host } = start([...adminRoutes(), ['GET', /\/api\/order\?/, recorded.list]], '/app/order');
+      await until(() => expect(rowTitles(host)).toEqual(['Big order']));
+      expect(host.querySelector('.ev-std-filters')).toBeNull();
+    });
+
     it('selects rows and deletes them through the bulk bar, each with its current revision', async () => {
       let deleted: string[] = [];
       const { host, sent } = start([...adminRoutes(),

@@ -808,6 +808,8 @@ def field_schema(field):
               **({'column': False} if getattr(field, 'column', True) is False else {}),
               # A new record's form suggests this person's last saved value (GET /api/<model>/remembered).
               **({'remember': True} if getattr(field, 'remember', False) else {}),
+              # The list shows a small input for it beside its search and Filter (docs/guides/lists.md).
+              **({'standard_filter': True} if getattr(field, 'standard_filter', False) else {}),
               **({'sequence': field.schema()} if field.kind == 'sequence' else {}),
               # The model script's hooks on this field and its fixed look (docs/guides/model-scripts.md).
               **({'script': dict(field.hooks)} if getattr(field, 'hooks', None) else {}),

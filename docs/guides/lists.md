@@ -106,6 +106,19 @@ While rows load (the first load, a tab, a search), a list with no rows to show y
 lines, and the board shows them until its first load. The empty state ("No projects in this tab",
 "No projects yet") shows only after a load found nothing.
 
+## Standard filters
+
+Fields marked `standard_filter=True` ([Fields](../reference/fields.md)) show as small inputs in the list's
+toolbar, after the search box and before the filter chips, so people filter by them without opening the
+filter panel. Each input is the field's own control: a record picker for a Link, a choice list for a
+Select, a date picker for a Date, a text box for text and a checkbox for a Boolean. A value adds one
+filter row, as the panel would: equals for a Link, a date or a number, `in` (that one choice) for a
+Select, like for text, and "is yes" for a checked Boolean. The row combines with the other filters (AND),
+shows as a chip, goes in the address (`?f=`) and in saved filters, and clearing the input or its chip
+removes it. A model with no such field shows no inputs. A State cannot be one; the list's tabs filter
+it. The Related dialog on a record page shows the related model's standard filters too, without the
+Link that points back to the record.
+
 ## Filters
 
 A list's Filter button (with a count of active filters) opens the filter side panel, docked
