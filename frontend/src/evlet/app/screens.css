@@ -557,7 +557,7 @@ tr.ev-report-sub td{background:var(--bg-subtle);font-weight:550}
 .modal.ev-rel-dialog{width:min(960px,100%);max-height:80vh}
 .ev-rel-dialog .modal-b{display:flex;flex-direction:column;gap:10px;min-height:0;overflow:hidden}
 .ev-rel-dialog-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.ev-rel-dialog-top .search-field{max-width:320px;flex:1 1 220px}
+.ev-rel-dialog-top .search-field{flex:0 1 260px;min-width:0}
 .ev-rel-dialog-table{min-height:0;flex:1;overflow:auto;border:1px solid var(--border);border-radius:var(--r)}
 .ev-rel-dialog-table .table-wrap{border:0;border-radius:0}
 .ev-rel-dialog .ev-related-empty{padding:8px 0}
