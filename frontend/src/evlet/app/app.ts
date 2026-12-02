@@ -17,6 +17,7 @@ import { quickCreate } from './quick-create';
 import { AppClient } from './client';
 import { docsOn, goSettings, newPageState, settingsHref, type AppContext, type AppRouter } from './context';
 import { ExplorerPage, isExplorer } from './explorer';
+import { AppPage } from './app-page';
 import { ListPage } from './list-page';
 import { Connecting, LoginScreen, SetPasswordScreen, TwoStepScreen, type Challenge } from './login';
 import { reportsOf, rootModels } from './meta';
@@ -303,6 +304,8 @@ function page(ctx: AppContext): Child {
     case 'login': return html`<div class="page"></div>`;
     case 'docs': return docsOn(ctx.session) ? loadScreen(chunks.docs, ({ DocsPage }) => DocsPage(ctx)) : unavailable(ctx);
     case 'topic': return docsOn(ctx.session) ? loadScreen(chunks.docs, ({ DocsPage }) => DocsPage(ctx, route.params.topic)) : unavailable(ctx);
+    case 'page': return AppPage(ctx, route.params.page, null);
+    case 'pageItem': return AppPage(ctx, route.params.page, route.params.item);
     case 'list': return known(route.params.model) ? ListPage(ctx, route.params.model) : unavailable(ctx);
     case 'record': case 'view': return known(route.params.model) ? RecordPage(ctx, route.params.model, route.params.id) : unavailable(ctx);
     case 'create': {

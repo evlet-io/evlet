@@ -78,6 +78,55 @@ class NavSection:
 
 
 @dataclass(frozen=True)
+class Page:
+    """An app page drawn inside the desk's main area, with the sidebar, top bar and breadcrumb around it
+    (docs/reference/ui-shell.md#app-pages). script names a .js file relative to the app package; its default export draws the page:
+    `export default function draw(el, page) { ...; return cleanup }`. The desk serves it at /app/_page/<app>.<name>,
+    and /app/_page/<app>.<name>/<item> passes item to the page (a record id, say). roles narrows who sees it in the
+    schema; every call it makes is checked by the server as for any screen. A workspace opens it with
+    Shortcut(url='/app/_page/<app>.<name>', label=...), or as its Home."""
+    name: str
+    script: str
+    title: str = ''
+    icon: str | None = field(default=None, kw_only=True)
+    roles: tuple = field(default=(), kw_only=True)
+
+    def __post_init__(self):
+        if not isinstance(self.name, str) or not re.fullmatch(r'[a-z][a-z0-9_]{0,39}', self.name):
+            raise ValueError(f'Page names are lowercase identifiers: {self.name!r}')
+        if not isinstance(self.script, str) or not self.script.endswith('.js'):
+            raise ValueError(f'Page {self.name}: script names a .js file in the app, such as "pages/overview.js"')
+        if not isinstance(self.title, str) or len(self.title) > 80:
+            raise ValueError(f'Page {self.name}: title is text of at most 80 characters')
+        object.__setattr__(self, 'roles', tuple(self.roles))
+        if any(not isinstance(role, str) for role in self.roles):
+            raise ValueError(f'Page {self.name}: roles are role names')
+
+
+def compile_pages(registry, definitions, roots):
+    """{"<app>.<name>": {"title", "icon", "url", "roles"}} for the apps' pages; each script folder is served beside the
+    model scripts (/assets/scripts/<hash>/<path>). roots maps an app name to its package folder. Raises ValueError
+    naming the page when its file is missing or leaves the app."""
+    from pathlib import Path, PurePosixPath
+    pages = {}
+    for app, definition in definitions:
+        for page in getattr(definition, 'pages', ()):
+            key = f'{app}.{page.name}'
+            root = Path(roots[app]).resolve() if app in roots else None
+            path = PurePosixPath(page.script)
+            if root is None or path.is_absolute() or any(part in ('', '..') or part.startswith('.') for part in path.parts):
+                raise ValueError(f'Page {key}: script {page.script!r} must be a path inside the app, such as "pages/overview.js"')
+            target = (root / path).resolve()
+            if not target.is_relative_to(root) or not target.is_file():
+                raise ValueError(f'Page {key}: {page.script} is not a file in the app')
+            if key in pages:
+                raise ValueError(f'Page {key} is declared twice')
+            pages[key] = {'title': page.title or page.name.replace('_', ' ').capitalize(), 'icon': page.icon,
+                          'url': registry.script_url(root, path.as_posix()), 'roles': page.roles}
+    return pages
+
+
+@dataclass(frozen=True)
 class Workspace:
     """A named sidebar: NavSections, NavGroups and parent links. key defaults to the label as snake_case.
 

@@ -25,6 +25,7 @@ nothing to open yet.
 | `/app/<model>/new` | New record. Query values fill writable fields: `?customer=4` |
 | `/app/<model>/<id>` | Record view |
 | `/app/<model>/<id>/view` | Older record link; opens the record view |
+| `/app/_page/<app>.<name>`, `/app/_page/<app>.<name>/<item>` | An app's own page (`evlet.Page`) inside the desk, with `item` passed to it ([App pages](ui-shell.md#app-pages)). Undeclared pages are not found |
 | `/settings/<page>`, `/settings/app/<app>` | Settings ([Settings](../guides/settings.md)); `/settings` opens the last page |
 | `/settings/accounts` | Redirects to `/controls/users` |
 | `/controls`, `/controls/<page>` | Controls ([Controls](../guides/controls.md)), a separate page for roles that open it |

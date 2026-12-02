@@ -71,6 +71,8 @@ let importer = (url: string): Promise<{ default?: unknown }> => import(/* @vite-
 const loaded = new Map<string, Promise<ScriptClass>>();
 /** Replace how scripts are fetched (tests). */
 export function setScriptImporter(load: (url: string) => Promise<{ default?: unknown }>) { importer = load; loaded.clear(); }
+/** Import an app's ES module (an app page) the way model scripts are fetched. */
+export const importAppModule = (url: string) => importer(url);
 
 /** Load a model script once per address: its default export, a class extending evlet.Model. */
 export function loadScript(url: string): Promise<ScriptClass> {

@@ -3,7 +3,7 @@ from pathlib import Path
 from setuptools import find_packages, setup
 
 # The areas Evlet discovers in a flat app (evlet/builds.py AREAS), as packages or single modules.
-AREAS = {'models', 'reports', 'services', 'migrations', 'workspaces', 'roles', 'frontends', 'connectors', 'prints'}
+AREAS = {'models', 'reports', 'services', 'migrations', 'workspaces', 'roles', 'frontends', 'connectors', 'prints', 'pages'}
 # Folders that are never app data: build output, tests and installed tools.
 SKIP = {'build', 'dist', 'tests', 'node_modules', '__pycache__'}
 

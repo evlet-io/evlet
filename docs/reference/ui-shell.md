@@ -84,6 +84,45 @@ always serves, so the Explorer needs no server route, and a link or a refresh op
 The search palette lists it and each of its views under Pages, and opens it with a search filled
 in. Report cards use the report icon and Data cards the list icon ([Navigation icons](../guides/workspaces.md#navigation-icons)).
 
+## App pages
+
+An app may draw a page of its own inside the desk's main area, such as a dashboard or a custom view of one record.
+The sidebar, top bar and breadcrumb stay around it, as for a list or a report. Declare it with `Page`, in `pages.py`
+of a flat app (or `AppDefinition(pages=...)`):
+
+```python
+# apps/atlas/pages.py
+from evlet import Page
+
+overview = Page('overview', 'pages/overview.js', 'Overview', icon='layout-dashboard')
+project = Page('project', 'pages/project.js', 'Project', roles=('admin', 'pm'))
+```
+
+- The desk serves it at `/app/_page/<app>.<name>`, and `/app/_page/<app>.<name>/<item>` passes `item` (a record id,
+  say) to the page. `_page` can never be a model name, so the address never clashes with a list.
+- `script` is a `.js` file relative to the app package, served like model scripts (`/assets/scripts/<hash>/<path>`),
+  as an ES module that may import the app's other `.js` files. The server never runs it.
+- `roles` narrows who sees the page in the schema (`pages` in `/api/schema`); without it every desk role does. It
+  hides nothing on the server: every call the page makes is checked as for any screen.
+- A workspace opens it with `Shortcut(url='/app/_page/atlas.overview', label='Overview')`, or as its Home.
+
+The script's default export draws the page into the element it gets, and may return a cleanup function:
+
+```js
+export default function overview(el, page) {
+  page.title('Overview');
+  page.api.service('atlas.overview').then(data => { el.textContent = `Hello ${data.user}`; });
+  return () => {};
+}
+```
+
+`page` is frozen and is the whole surface: `key`, `item`, `user` (`id`, `username`, `role`), `api.service(name,
+params, method)`, `api.get`, `api.list`, `api.create`, `api.update`, `api.move`, `api.action`, `api.note`,
+`api.request(method, '/api/...', body, ifMatch)`, `href(model, id)` (a record, a list, or another page as
+`href('atlas.project', id)`), `go(href)`, `title(text, crumbs)`, `toast(text, tone)`, `confirm(text)` and `error(failure)`.
+Links to desk addresses open in place. A page that brings its own CSS scopes it under its own class and reads the
+desk's theme variables (`--fg`, `--surface`, `--border`, `--accent`, `--t-<tint>`), so it follows light and dark.
+
 ## Between the app and Controls
 
 People who may open Controls reach it from **Controls** in the account menu, or **Go to Controls**
