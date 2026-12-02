@@ -31,6 +31,9 @@ const FIXED = {
   evaChat: '/eva/:conversation',
 } as const;
 const MODELS = {
+  // App pages (evlet.Page) under the desk's base; "_page" can never be a model name.
+  page: '/_page/:page',
+  pageItem: '/_page/:page/:item',
   create: '/:model/new',
   record: '/:model/:id',
   view: '/:model/:id/view',

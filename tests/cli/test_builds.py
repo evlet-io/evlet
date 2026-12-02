@@ -564,3 +564,35 @@ def test_flat_app_roles_no_app_declares_stop_the_build(bare):
     # A report is a desk page: a portal-based role is refused like an undeclared one.
     portal_report = FLAT_DECLARATIONS['reports/notes.py'].replace("('admin', 'pm')", "('admin', 'client')")
     rebuild('reports/notes.py', portal_report, 'Report notes.NotesCount names roles no app declares as desk roles: client')
+
+
+def test_flat_app_pages_open_inside_the_desk(bare):
+    """pages.py declares Page objects; the desk serves /app/_page/<app>.<name>, the schema lists them, the script is served."""
+    flat_app_with_declarations(bare, **{
+        'pages.py': ("from evlet import Page\n\n"
+                     "overview = Page('overview', 'pages/overview.js', icon='layout-dashboard')\n"
+                     "board = Page('board', 'pages/overview.js', 'Board', roles=('pm',))\n"),
+        'pages/overview.js': 'export default function overview(el, page) { el.textContent = page.key; }\n'})
+    app = load_runtime(bare, 'acme', development=True)
+    app.initialize()
+    try:
+        assert list(app.business.pages) == ['notes.overview', 'notes.board']
+        assert http(app, 'POST', '/api/auth/setup', {'username': 'admin', 'password': PASSWORD})[0] == 201
+        c = client(app)
+        pages = c('GET', '/api/schema')[1]['pages']
+        assert [(page['key'], page['title'], page['icon']) for page in pages] == [
+            ('notes.overview', 'Overview', 'layout-dashboard'), ('notes.board', 'Board', None)]
+        status, body, headers = c('GET', pages[0]['url'])
+        assert status == 200 and b'page.key' in body and b'javascript' in headers[b'content-type']
+        # The desk shell opens a declared page, with or without an item; an undeclared one is not found.
+        for path in ('/app/_page/notes.overview', '/app/_page/notes.board/AbC_12-x'):
+            assert http(app, 'GET', path)[0] == 200, path
+        assert http(app, 'GET', '/app/_page/notes.missing')[0] == 404
+        assert http(app, 'GET', '/app/_page/notes.overview/a/b')[0] == 404
+    finally:
+        app.database.close()
+
+
+def test_flat_app_page_scripts_must_be_files_in_the_app(bare):
+    with pytest.raises(ValueError, match="Page notes.overview: pages/missing.js is not a file in the app"):
+        flat_app_with_declarations(bare, **{'pages.py': "from evlet import Page\n\noverview = Page('overview', 'pages/missing.js')\n"})

@@ -103,12 +103,14 @@ class AppDefinition:
     prints: tuple = ()
     # Additions to other apps' models (evlet.Extend), applied in app install order.
     extensions: tuple = ()
+    # Pages drawn inside the desk's main area (evlet.Page; a flat app declares them in pages.py).
+    pages: tuple = ()
 
     def __post_init__(self):
         # Kept so app definitions that pass views=() still work.
         if tuple(self.views) or self.ui is not None:
             raise ValueError('Python pages (views and ui) were removed in Evlet 0.4: delete them from AppDefinition')
-        for name in ('models', 'views', 'children', 'attachments', 'migrations', 'tasks', 'schedules', 'reports', 'apis', 'frontends', 'api_scopes', 'connectors', 'workspaces', 'prints', 'extensions'):
+        for name in ('models', 'views', 'children', 'attachments', 'migrations', 'tasks', 'schedules', 'reports', 'apis', 'frontends', 'api_scopes', 'connectors', 'workspaces', 'prints', 'pages', 'extensions'):
             object.__setattr__(self, name, tuple(getattr(self, name)))
         object.__setattr__(self, 'permissions', dict(self.permissions))
         from .auth import PORTAL, RESERVED_ROLES, ROLE_ID, ROLES
@@ -471,6 +473,9 @@ def build_instance(config, path, packages, *, port=8000, database_path=None, sto
     app.business.controls.load(definitions, pinned, path)
     # Each app's declared workspaces, or one automatic workspace for an app that declares none.
     app.business.workspaces.load(definitions, pinned)
+    # App pages drawn inside the desk (docs/reference/ui-shell.md#app-pages).
+    from .workspaces import compile_pages
+    app.business.pages = compile_pages(registry, definitions, {package.name: package.source_root for package in pinned})
     for name, definition in definitions:
         if definition.settings or definition.preferences:
             app.business.settings.register(name, definition.settings, definition.preferences, definition.models)
