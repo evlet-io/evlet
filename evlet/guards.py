@@ -337,7 +337,9 @@ def action_arguments(context, model, method, declaration, arguments, saved):
         try:
             cleaned[name] = field.clean(values.get(name, MISSING))
             if cleaned[name] is not None and isinstance(field, (Link, Reference)):
-                target, record_id = (field.target, cleaned[name]) if isinstance(field, Link) else \
+                # A Link input may name its model by text (Link('project')), as a field does; resolve it like a Reference.
+                target, record_id = (context._business.registry.resolve(field.target) if isinstance(field.target, str) else field.target,
+                                     cleaned[name]) if isinstance(field, Link) else \
                     (context._business.registry.resolve(cleaned[name][0]), cleaned[name][1])
                 try:
                     policy.record(tx, user, target, record_id)

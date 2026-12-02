@@ -6,6 +6,11 @@ first ([API stability](docs/reference/api-stability.md)). The notes below say wh
 
 ## 0.5.1 (unreleased)
 
+### Fixed
+
+- **An action input `Link('model')` naming its model by text** no longer fails with a server error when the action runs;
+  it is resolved like a field's Link.
+
 ### Added (needs the owner's approval: a gap an app is blocked on)
 
 - **App pages inside the desk.** `Page(name, script, title, icon=, roles=)` (in `pages.py`, or `AppDefinition(pages=...)`)
