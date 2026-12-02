@@ -21,18 +21,17 @@ import { NoteComposer } from './composer';
 import { FieldGrid } from '../ui/inline';
 import { humanize } from '../ui/kinds';
 import { copyText, DialogFooter, MenuButton, openDrawer, SplitButton, openModal, toast, type MenuItem } from '../ui/layers';
-import { DataTable, gridPrefs, type Column } from '../ui/table';
+import { gridPrefs } from '../ui/table';
 import { RelativeTime } from '../ui/time';
 import { formatDate, formatDateTime } from '../model/format';
 import type { AppContext } from './context';
 import type { ActivityEntry, ActivityPage, MeasureValues } from './client';
-import { displayOf, extrasOf, fieldOf, formatOf, headerFacts, identity, isStateField, listFields, measureLabel, measureView, numberField, screenModel, sections, sequenceField, summaryFields, titleOf, LIST_KEYS, lockedColor, panelView, stateLook, stepLabel, stepOf, type ActionMeta, type DetailExtras, type DetailMove, type ScreenModel } from './meta';
-import { cellView } from './list-page';
+import { displayOf, extrasOf, fieldOf, formatOf, headerFacts, identity, isStateField, measureLabel, measureView, numberField, screenModel, sections, sequenceField, summaryFields, titleOf, LIST_KEYS, lockedColor, panelView, stateLook, stepLabel, stepOf, type ActionMeta, type DetailExtras, type DetailMove, type ScreenModel } from './meta';
 import { blockFilters, declaresRelated, HtmlContent, MeasureChart, RelatedRecords, type BlockRecord } from './record-blocks';
 import { CardRow, fieldsSummary, imageSource, MoreRow, RecordImage, rowsText, valueText } from './record-compact';
 import type { LayoutBlock } from '../model/schema';
-import { RELATED_PAGE, rangeText, relatedPages, whenVisible, type RelatedPage, type RelatedPages } from './related-data';
-import { filterFields } from './filters';
+import { relatedPages, whenVisible, type RelatedPages } from './related-data';
+import { openRelated } from './related-dialog';
 import { confirmText, follow, openForm, takePrefill, type Outcome } from './prompts';
 import { chunks, withChunk } from './chunks';
 import { KEPT, keepChanges, keepsUnsaved, keepWhenHidden, keepCreateAttempts, discardKeptChanges } from './unsaved';
@@ -921,7 +920,7 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
       }
     }
     // Related records the layout does not list: a section of its own after more information.
-    const relatedGroup = relations.length && relatedShown && tabShown('related') ? RelatedSection(ctx, model, store.id!, relations, related, folds) : null;
+    const relatedGroup = relations.length && relatedShown && tabShown('related') ? RelatedSection(ctx, model, store.id!, relations, related) : null;
     return [flow, summary, html`<div class="ev-cmp-card">${lifecycle ? live(lifecycle) : null}
       <section class="ev-cmp-main" aria-label=${model.label}>${mainParts}</section>
       ${rows.length ? html`<div class="ev-more" role="group" aria-labelledby=${`ev-more-${name}`}><h2 class="ev-more-label" id=${`ev-more-${name}`}>More information</h2>${rows}</div>` : null}
@@ -1253,49 +1252,29 @@ function Files(ctx: AppContext, model: ScreenModel, store: RecordStore): Child {
 
 // ---------- related ----------
 
-/** A relation named after its model counts in its words ('1 invoice'); any other name stays neutral. */
-function relatedNoun(label: string, target: ScreenModel) {
-  return label === target.plural ? { one: target.label.toLowerCase(), many: target.plural.toLowerCase() } : undefined;
-}
-
-/** The list of `target` filtered to the records whose `link` points to `id`, in the list's own ?f= form;
- * null when the list cannot filter on that field for this role. */
-function viewAllHref(ctx: AppContext, target: ScreenModel, link: string, id: string) {
-  if (!filterFields(ctx.schema, target).some(field => field.key === link)) return null;
-  return ctx.router.href('list', { model: target.name }, { f: JSON.stringify([[link, 'eq', id]]) });
-}
-
 /**
- * Related: closed, a chip per relation with a count read once the section scrolls into view; open, each
- * relation's records.
+ * Related: always open, a badge per relation with its count, read once the section scrolls into view. A badge
+ * opens the relation's records in a dialog (related-dialog.ts).
  */
-function RelatedSection(ctx: AppContext, model: ScreenModel, id: string, relations: NonNullable<ScreenModel['relations']>, related: RelatedPages, folds: Folds): HTMLElement {
+function RelatedSection(ctx: AppContext, model: ScreenModel, id: string, relations: NonNullable<ScreenModel['relations']>, related: RelatedPages): HTMLElement {
   const title = 'Related';
-  const open = folds.open(title, false);
-  const drawn = cell(untrack(() => open.get()));
-  effect(() => { if (open.get()) drawn.set(true); });
-  const head = uid('ev-rel-h'), body = uid('ev-rel');
-  const openAt = (label: string) => {
-    folds.toggle(title, true);
-    queueMicrotask(() => group.querySelector<HTMLElement>(`.ev-related[aria-label="${CSS.escape(label)}"]`)?.scrollIntoView?.({ block: 'nearest' }));
-  };
+  const head = uid('ev-rel-h');
   const chips = relations.map(relation => {
     const { count } = related(relation.name);
+    const target = screenModel(ctx.schema, relation.model);
     const badge = () => {
       const value = count.get();
       if (value !== null) return String(value);
       return related.countsFailed.get() ? html`<span title="Not loaded">–</span>` : Pending();
     };
-    return html`<li><button type="button" class="ev-rel-chip" class:is-zero=${() => count.get() === 0} on:click=${() => openAt(relation.label)}
+    return html`<li><button type="button" class="ev-rel-chip" class:is-zero=${() => count.get() === 0} aria-haspopup="dialog"
+      on:click=${() => openRelated(ctx, model.name, id, relation, target)}
       aria-label=${() => `${relation.label}: ${count.get() ?? (related.countsFailed.get() ? 'not loaded' : 'loading')}`}>
       <span class="ev-rel-name">${relation.label}</span><span class="ev-rel-n num" aria-hidden="true">${badge}</span></button></li>`;
   });
-  const group = html`<section class="ev-more ev-rel" class:closed=${() => !open.get()} aria-labelledby=${head} data-section=${title}
-    on:ev-reveal=${() => folds.reveal(title)}>
-    <h2 class="ev-more-label ev-rel-label"><button type="button" class="ev-rel-toggle" id=${head} aria-expanded=${() => String(open.get())} aria-controls=${body}
-      on:click=${() => folds.toggle(title, !untrack(() => open.get()))}>${Icon('chevron-down', { size: 'xs', className: 'ev-more-chev' })}<span>${title}</span></button></h2>
-    <ul class="ev-rel-chips" hidden=${() => open.get()} aria-label=${`${title} records`}>${chips}</ul>
-    <div class="ev-rel-body" id=${body} hidden=${() => !open.get()}>${when(() => drawn.get(), () => Related(ctx, model, id, relations, related))}</div></section>` as HTMLElement;
+  const group = html`<section class="ev-more ev-rel" aria-labelledby=${head} data-section=${title}>
+    <h2 class="ev-more-label ev-rel-label"><span class="ev-rel-toggle" id=${head}>${title}</span></h2>
+    <ul class="ev-rel-chips" aria-label=${`${title} records`}>${chips}</ul></section>` as HTMLElement;
   whenVisible(group, () => related.ensureCounts());
   return group;
 }
@@ -1311,34 +1290,6 @@ function afterPaint(run: () => void) {
   let alive = true;
   onCleanup(() => { alive = false; });
   requestAnimationFrame(() => setTimeout(() => { if (alive) run(); }, 0));
-}
-
-function Related(ctx: AppContext, model: ScreenModel, id: string, relations: NonNullable<ScreenModel['relations']>, related: (name: string) => RelatedPage): Child {
-  return relations.map(relation => {
-    const target = screenModel(ctx.schema, relation.model);
-    const { rows, total, offset, problem, load, ensure } = related(relation.name);
-    const columns: Column<RecordData>[] = listFields(target).filter(meta => meta.name !== relation.link).slice(0, 4).map((meta, index) => ({
-      key: meta.name, label: meta.label, width: index === 0 ? 220 : 150, value: (row: RecordData) => row[meta.name],
-      align: ['currency', 'decimal', 'integer', 'percent'].includes(meta.type) ? 'right' : 'left', sortable: false,
-      render: index === 0 ? (row: () => RecordData) => html`<a class="ev-row-link" href=${() => ctx.router.href('record', { model: target.name, id: String(row().id) })}>${() => titleOf(target, row())}</a>`
-        : (row: () => RecordData) => cellView(ctx, target, meta, row),
-    }));
-    const none = `No ${relation.label.toLowerCase()} yet.`;
-    const all = viewAllHref(ctx, target, relation.link, id);
-    const pages = () => (total.get() ?? 0) > RELATED_PAGE;
-    // An empty relation is one short line: no table of headers over nothing, and no 0 in the heading.
-    const section = html`<section class="panel ev-related" aria-label=${relation.label}><div class="panel-h"><h3>${relation.label}</h3><span class="muted num">${() => total.get() ? String(total.get()) : ''}</span>
-        ${all ? when(() => Boolean(total.get()), () => html`<a class="ev-view-all" href=${all} aria-label=${`View all ${relation.label.toLowerCase()}`}>View all</a>`) : null}</div>
-      ${() => problem.get() ? html`<p class="muted" style="padding:12px">${problem.get()}</p>` : null}
-      ${when(() => total.get() === 0 && !problem.get(), () => html`<p class="ev-related-empty">${none}</p>`)}
-      ${when(() => total.get() !== 0, () => DataTable<RecordData>({ columns, rows, key: row => row.id, label: relation.label, onOpen: row => void ctx.router.go('record', { model: target.name, id: String(row.id) }),
-        height: 300, empty: () => html`<span class="muted">${none}</span>` }))}
-      ${when(pages, () => html`<div class="ev-pager"><span class="muted num">${() => rangeText(offset.get(), rows.get().length, total.get() ?? 0)}</span>
-        ${IconButton({ icon: 'chevron-left', tip: 'Previous page', size: 'small', disabled: () => offset.get() === 0, onClick: () => load(Math.max(0, offset.peek() - RELATED_PAGE)) })}
-        ${IconButton({ icon: 'chevron-right', tip: 'Next page', size: 'small', disabled: () => offset.get() + RELATED_PAGE >= (total.get() ?? 0), onClick: () => load(offset.peek() + RELATED_PAGE) })}</div>`)}</section>` as Element;
-    whenVisible(section, ensure);
-    return section;
-  });
 }
 
 // ---------- activity ----------

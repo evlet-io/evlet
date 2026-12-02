@@ -64,15 +64,17 @@ Step colours come from `State.Step(color=...)`; a final step coloured `rose` rea
 badge wraps with the title in the side panel and on a phone; the bar scrolls sideways there.
 See [How a state and a status show](states-and-moves.md#how-a-state-and-a-status-show).
 
-Related records (`Meta.relations`) show in the Related section after "more information": closed, a chip
-per relation with its count; open, a short table per relation. Nothing is asked for when a record opens:
-the counts come from one read when the section first scrolls into view (at once in a browser without
-IntersectionObserver), and a relation's records load when its table first shows. A loaded page's total
-then stands in for the count. Pages stay loaded while the record is open; a save of the record reloads
-the counts and the pages already shown. Each section shows five rows; with more, a small pager under it reads "1–5 of 12" with previous and
-next, each a server page (`limit` and `offset`). **View all** in the section's heading opens the
-related model's list filtered to this record (`?f=[["customer","eq","<id>"]]`), shown as a
-filter that can be removed. It is left out when the role cannot filter that list on the link.
+Related records (`Meta.relations`) show in the Related section after "more information". It is always
+open and holds one badge per relation, with its label and count; the record page lists no related rows
+itself. Nothing is asked for when a record opens: the counts come from one read when the section first
+scrolls into view (at once in a browser without IntersectionObserver), and a save of the record reads them
+again. A badge opens a dialog with that relation's records: twenty a page from
+`GET /api/{model}/{id}/related/{relation}`, with a small pager ("1–20 of 30"), columns as the related list
+shows them (scrolling sideways when they are wide), and a search box that asks `GET /api/{related model}` with
+the same Link condition and `q`. Clicking a row opens that record. **Go to list** opens the related model's
+list filtered to this record (`?f=[["customer","eq","<id>"]]`), shown as a filter that can be removed; it is
+left out when the role cannot filter that list on the link. **New** opens the related model's new form with
+the Link filled in (`/app/order/new?customer=<id>`), and only shows when the role can create that model.
 
 ## List card
 

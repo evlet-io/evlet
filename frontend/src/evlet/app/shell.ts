@@ -283,10 +283,15 @@ export function Shell(ctx: AppContext, view: () => Child): HTMLElement {
     aria-label=${() => collapsed.get() ? 'Expand sidebar' : 'Collapse sidebar'} on:click=${() => ctx.toggleSidebar()}
     ref=${(el: HTMLElement) => tooltip(el, () => collapsed.get() ? 'Expand  [' : 'Collapse  [', 'right')}>${() => Icon(collapsed.get() ? 'chevron-right' : 'chevron-left', { size: 'xs' })}</button>` as HTMLElement;
 
+  // The whole border line between the sidebar and the page also collapses and expands it on a click. The button
+  // above stays the keyboard's way, so the line is for the pointer only.
+  const line = html`<div class="side-line desktop-only" aria-hidden="true" on:click=${() => ctx.toggleSidebar()}
+    title=${() => collapsed.get() ? 'Expand sidebar' : 'Collapse sidebar'}></div>` as HTMLElement;
+
   const shell = html`<div class="app" class:collapsed=${collapsed} class:mobile-open=${mobileOpen} class:compact=${() => (ctx.me.get()?.prefs.density ?? prefs.density.get()) === 'compact'}
     class:large=${() => ctx.me.get()?.prefs.text === 'large'}>
     <a class="skip-link" href="#ev-view" on:click=${(event: Event) => { event.preventDefault(); document.getElementById('ev-view')?.focus(); }}>Skip to content</a>
-    ${topbar}${sidebar}${edge}<div class="main">${InstallOffer()}<main class="view" id="ev-view" tabindex="-1">${view}</main></div>
+    ${topbar}${sidebar}${line}${edge}<div class="main">${InstallOffer()}<main class="view" id="ev-view" tabindex="-1">${view}</main></div>
     <div class="scrim ev-side-scrim" class:show=${mobileOpen} on:click=${() => mobileOpen.set(false)}></div></div>` as HTMLElement;
   const menuButton = topbar.querySelector<HTMLButtonElement>('.nav-menu-btn button');
   menuButton?.setAttribute('aria-controls', 'ev-sidebar');

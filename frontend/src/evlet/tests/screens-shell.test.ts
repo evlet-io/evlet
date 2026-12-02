@@ -92,6 +92,18 @@ describe('the shell around a list', () => {
     expect(shell.classList.contains('collapsed')).toBe(false);
   });
 
+  it('collapses and expands from anywhere on the sidebar\'s border line, which stays out of the keyboard order', () => {
+    const { host } = app;
+    const shell = host.querySelector('.app')!, line = host.querySelector<HTMLElement>('.side-line')!;
+    expect(line.getAttribute('aria-hidden')).toBe('true');
+    expect(line.title).toBe('Collapse sidebar');
+    click(line);
+    expect(shell.classList.contains('collapsed')).toBe(true);
+    expect(line.title).toBe('Expand sidebar');
+    click(line);
+    expect(shell.classList.contains('collapsed')).toBe(false);
+  });
+
   it('without the person\'s settings (an older server) follows the device and shows no theme button or top-bar avatar', () => {
     const { host } = app;
     expect(host.querySelector('.side-foot .theme-btn')).toBeNull();

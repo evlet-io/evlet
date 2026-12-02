@@ -40,13 +40,10 @@ describe('the record page', () => {
         ['GET', /\/api\/customer\/0000000000001\/related$/, { status: 200, etag: null, body: { counts: { 'order.customer': orders, 'quote.customer': quotes } } }]];
     };
 
-    it('shows an empty related list as one line, without a table of headers or a 0', async () => {
+    it('shows an empty relation as a quiet badge with 0, and no table of headers', async () => {
       const { host } = start(customerRoutes(0), '/app/customer/0000000000001');
-      await until(() => expect(host.querySelector('.ev-rel')).not.toBeNull());
-      openRow(host, 'Related');
-      await until(() => expect(text(host.querySelector('.ev-related[aria-label="Orders"] .ev-related-empty'))).toBe('No orders yet.'));
-      expect(host.querySelector('.ev-related[aria-label="Orders"] table')).toBeNull();
-      expect(text(host.querySelector('.ev-related[aria-label="Orders"] .panel-h .num'))).toBe('');
+      await until(() => expect(host.querySelector('.ev-rel-chip.is-zero[aria-label="Orders: 0"]')).not.toBeNull());
+      expect(host.querySelector('.ev-rel table, .ev-related')).toBeNull();
     });
 
     it('lays out the header, summary, the primary area with its Table, and no tabs, from the schema', async () => {
@@ -558,11 +555,10 @@ describe('the record page', () => {
       expect(text(host.querySelector('.ev-rec-foot .ev-rf-id .mono'))).toBe('0000000000001');
     });
 
-    it('E5: the Related section counts each relation while closed and lists them all when open', async () => {
+    it('E5: the Related section counts each relation as a badge, with no tables on the page', async () => {
       const { host } = start(customer(2, 0), '/app/customer/0000000000001');
       await until(() => expect([...host.querySelectorAll('.ev-rel-chip')].map(chip => chip.getAttribute('aria-label')).join(' · ')).toBe('Orders: 2 · Quotes: 0'));
-      openRow(host, 'Related');
-      await until(() => expect(text(host.querySelector('.ev-related[aria-label="Quotes"] .ev-related-empty'))).toBe('No quotes yet.'));
+      expect(host.querySelector('.ev-related')).toBeNull();
       // Related is a section of the record, never a side block.
       expect(blocks(host)).not.toContain('Related');
     });

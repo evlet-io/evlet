@@ -601,9 +601,9 @@ describe('document records', () => {
     // The side column: the record's files and its activity. The Related section counts related records while closed.
     await until(() => expect(text(byText(host, '.side-sec', /^Attachments/))).toContain('signed-copy.pdf'));
     await until(() => expect([...host.querySelectorAll('.ev-rel-chip')].map(chip => chip.getAttribute('aria-label')).join(' · ')).toContain('Payments: 1'));
-    openRow(host, 'Related');
+    click(host.querySelector('.ev-rel-chip'));
     // A payment has no text field, so its title is its id.
-    await until(() => expect(text(host.querySelector('.ev-related .ev-row-link'))).toBe(String(invoice.invoice_payment.body.id)));
+    await until(() => expect(text(document.querySelector('.ev-rel-dialog .ev-row-link'))).toBe(String(invoice.invoice_payment.body.id)));
   });
 
   it('paints the record first, then fills the number cards and related counts, each with a placeholder until then', async () => {

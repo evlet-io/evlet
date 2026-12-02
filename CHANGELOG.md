@@ -4,6 +4,27 @@ Evlet is pre-1.0 and not production ready. From 0.3, a public name or argument t
 removed or changed keeps working with a `DeprecationWarning` for at least one minor release
 first ([API stability](docs/reference/api-stability.md)). The notes below say what to change.
 
+## 0.5.2 (02-12-2026)
+
+UI polish the owner asked for on 02-12-2026. No public Python API change: the API snapshot
+(`tests/fixtures/public-api.json`) is unchanged.
+
+### Upgrading to 0.5.2
+
+- Nothing to change. Apps pinned to `evlet>=0.5.0,<0.6` pick it up.
+
+### Changed
+
+- **Collapse the sidebar from its border line.** A click anywhere on the line between the sidebar and the page
+  collapses or expands it. The pointer shows a left-right arrow there and the line darkens a little. The round
+  edge button and `[` work as before and stay the keyboard's way.
+- **Related as badges with a dialog.** The record page's Related section is always open and shows one badge per
+  relation with its count; the inline table per relation is gone. A badge opens a dialog with that relation's
+  records: a search box, twenty a page with a pager, wide columns scrolling sideways, rows that open their record,
+  **Go to list** for the filtered list, and **New** (when the role can create) with the Link filled in. Counts
+  and rows come from the same authenticated routes as before; the search uses the list route with the same Link
+  condition. A declared `Related` layout block is unchanged.
+
 ## 0.5.1 (02-12-2026)
 
 One addition during the 0.5 feature freeze: app pages inside the desk. The owner approved it on 02-12-2026 as an
