@@ -118,7 +118,9 @@
   .ev-tab-row > .search-field{order:-1;flex:1 1 100%;margin:8px 12px 0}
   .ev-tab-row > .pill-row{padding-right:12px}
   .ev-tab-row > .search-field .input{width:100%}
-  .ev-list-card > .ev-tab-row ~ .toolbar:not(:has(.filters *)){display:none}
+  .ev-list-card > .ev-tab-row ~ .toolbar:not(:has(.filters *)):not(:has(.ev-std-filter)){display:none}
+  .ev-list-card > .ev-tab-row ~ .toolbar{order:0}
+  .ev-list-card > .toolbar:has(.ev-fbar) .search-field{flex:1 1 100%}
   .ev-list-card > .toolbar{order:-1}
   .ev-list-card > .toolbar .search-field{flex:1}
   .ev-list-card > .toolbar > .grow{display:none}
@@ -660,3 +662,16 @@ tr.ev-report-sub td{background:var(--bg-subtle);font-weight:550}
 .ev-std-filter .input,.ev-std-filter button{height:30px;font-size:13px}
 .ev-std-check{width:auto;align-items:center;gap:6px;font-size:13px;color:var(--fg-2);cursor:pointer}
 .ev-std-check>input{width:auto}
+
+/* The filter row: standard filters, then chips and Clear filters, on one line; the rest behind "+N more". */
+.ev-list-card > .toolbar:has(.ev-fbar){flex-wrap:nowrap}
+.ev-fbar{display:flex;align-items:center;gap:6px;flex:1 1 auto;min-width:0}
+.ev-fbar-items{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;min-width:0;overflow:hidden;flex:0 1 auto}
+.ev-fbar-items>.ev-std-filters,.ev-fbar-items>.filters{display:contents}
+.ev-fbar-items>*>*{flex:none}
+.ev-fit-hidden,.ev-fbar-more[hidden]{display:none!important}
+.ev-fbar-more{flex:none;white-space:nowrap}
+@media (max-width:760px){
+  .ev-list-card > .toolbar:has(.ev-fbar){flex-wrap:wrap}
+  .ev-list-card > .toolbar:has(.ev-fbar)>.ev-fbar{flex:1 1 100%}
+}

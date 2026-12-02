@@ -5,7 +5,7 @@
 
 import { each, html, type Child } from '../dom';
 import { legacyRecordId } from '../ids';
-import { cell, derive, effect, untrack, type Cell, type Readable } from '../reactive';
+import { cell, derive, effect, onCleanup, untrack, type Cell, type Readable } from '../reactive';
 import { Button, FilterChip, Icon, IconButton } from '../ui/base';
 import { Dropdown, rangePresets } from '../ui/pickers';
 import { FieldControl, localField, type LinkSource } from '../ui/fields';
@@ -287,6 +287,49 @@ export function FilterChips(builder: FilterBuilder, links: LinkSource): HTMLElem
   return html`<span class="filters">${each(builder.active, row => row.id, row => FilterChip({
     label: () => rowLabel(builder.byKey, builder.state.get(), row(), links)(), onRemove: () => builder.remove(row().id) }))}${() => builder.active.get().length
     ? Button({ label: 'Clear filters', variant: 'ghost', size: 'small', onClick: () => builder.clear() }) : null}</span>` as HTMLElement;
+}
+
+/**
+ * The row above a list's columns: its standard filters first, then the other filters' chips and Clear filters, on
+ * one line. What does not fit ends in "+N more", which opens the filter panel; a phone shows two items at most.
+ */
+export function FilterBar(builder: FilterBuilder, links: LinkSource, onMore: () => void): HTMLElement {
+  const hidden = cell(0, { name: 'filters.bar hidden' });
+  const more = Button({ label: () => `+${hidden.get()} more`, variant: 'ghost', size: 'small', onClick: onMore });
+  more.classList.add('ev-fbar-more');
+  more.setAttribute('aria-label', 'More filters');
+  const items = html`<div class="ev-fbar-items">${StandardFilters(builder, links)}${FilterChips(builder, links)}</div>` as HTMLElement;
+  const bar = html`<div class="ev-fbar">${items}${more}</div>` as HTMLElement;
+  more.hidden = true;
+  const GAP = 6;
+  const fit = () => {
+    frame = 0;
+    const list = [...items.querySelectorAll<HTMLElement>(':scope > .ev-std-filters > .ev-std-filter, :scope > .filters > *')];
+    for (const item of list) item.classList.remove('ev-fit-hidden');
+    more.hidden = true;
+    const phone = typeof matchMedia === 'function' && matchMedia('(max-width: 760px)').matches;
+    const limit = phone ? 2 : list.length;
+    const widths = list.map(item => item.getBoundingClientRect().width);
+    const total = widths.reduce((sum, width) => sum + width + GAP, 0) - GAP;
+    if (list.length <= limit && total <= items.clientWidth + 1) { hidden.set(0); return; }
+    more.hidden = false;
+    const room = bar.clientWidth - more.getBoundingClientRect().width - GAP;
+    let used = 0, shown = 0, full = false;
+    list.forEach((item, index) => {
+      if (!full && shown < limit && used + widths[index] <= room) { used += widths[index] + GAP; shown++; return; }
+      full = true;
+      item.classList.add('ev-fit-hidden');
+    });
+    hidden.set(list.length - shown);
+  };
+  let frame = 0;
+  const schedule = () => { if (!frame) frame = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(fit) : 0; };
+  if (typeof ResizeObserver === 'function') { const sizes = new ResizeObserver(schedule); sizes.observe(bar); onCleanup(() => sizes.disconnect()); }
+  const changes = new MutationObserver(schedule);
+  changes.observe(items, { childList: true, subtree: true, characterData: true });
+  onCleanup(() => { changes.disconnect(); if (frame && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame); });
+  schedule();
+  return bar;
 }
 
 /** A saved filter: the address form of the rows (`?f=`), under a name. Kept per person on the device. */

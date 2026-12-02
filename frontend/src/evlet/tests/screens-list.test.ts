@@ -548,8 +548,8 @@ describe('the list card', () => {
       expect(phones).toContain('.ev-list-card > .ev-tab-row{flex-wrap:wrap}');
       expect(phones).toContain('.ev-tab-row > .search-field{order:-1;flex:1 1 100%;margin:8px 12px 0}');
       expect(phones).toContain('.ev-tab-row > .search-field .input{width:100%}');
-      // A toolbar left with nothing to show on a phone (no filter chips; the count is hidden there) takes no room.
-      expect(phones).toContain('.ev-list-card > .ev-tab-row ~ .toolbar:not(:has(.filters *)){display:none}');
+      // A toolbar left with nothing to show on a phone (no filter chips or standard filters; the count is hidden there) takes no room.
+      expect(phones).toContain('.ev-list-card > .ev-tab-row ~ .toolbar:not(:has(.filters *)):not(:has(.ev-std-filter)){display:none}');
     });
 
     it('ends the tab row with the search box, 240 px wide and 8 px after More, and leaves the tabs their own padding', () => {

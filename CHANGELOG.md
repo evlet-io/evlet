@@ -18,8 +18,10 @@ standard filters. The API snapshot (`tests/fixtures/public-api.json`) changes on
 ### Added
 
 - **Standard filters.** A field keyword, `standard_filter=True`, shows the field as a small input in the
-  list's toolbar beside the search box (a record picker, choice list, date picker, text box or checkbox),
-  so people filter by it without opening the filter panel. A value is one filter row: equals for a Link,
+  list's filter row (a record picker, choice list, date picker, text box or checkbox),
+  so people filter by it without opening the filter panel. They sit first in the filter row above the
+  columns, before the other filters' chips, on one line that ends in "+N more" (opening the filter panel)
+  when they do not fit; a phone shows two items at most. A value is one filter row: equals for a Link,
   number, the choice for a Select, a from–to range for a date, like for text, yes for a Boolean. It shows
   as a chip, goes in `?f=` and combines with the other filters. The Related dialog shows them too. The
   Playground marks Project's customer and start date and Invoice's status.

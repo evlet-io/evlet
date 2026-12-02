@@ -109,13 +109,16 @@ lines, and the board shows them until its first load. The empty state ("No proje
 ## Standard filters
 
 Fields marked `standard_filter=True` ([Fields](../reference/fields.md)) show as small inputs in the list's
-toolbar, after the search box and before the filter chips, so people filter by them without opening the
-filter panel. Each input is the field's own control: a record picker for a Link, a choice list for a
+filter row, so people filter by them without opening the filter panel. Each input is the field's own control: a record picker for a Link, a choice list for a
 Select, from and to date pickers for a Date, a text box for text and a checkbox for a Boolean. A value
 adds one filter row with the field's default condition, as the panel would: equals for a Link or a
 number, the choice for a Select, between for a date, like for text, and "is yes" for a checked Boolean.
-The inputs sit in the bar just above the column headers; keep them to a couple of fields per model,
-such as the project on tasks or the customer on invoices. The row combines with the other filters (AND),
+The inputs sit first in the filter row, under the list's tabs and just above the column headers,
+followed by the chips of the other filters and Clear filters; the record count stays on the right. The
+row is always one line: what does not fit ends in **+N more**, which opens the filter panel. A phone
+shows two items at most before it. A model with standard filters always shows the row, so the inputs
+stay in reach with no filter set. Keep them to a couple of fields per model, such as the project on
+tasks or the customer on invoices. The row combines with the other filters (AND),
 shows as a chip, goes in the address (`?f=`) and in saved filters, and clearing the input or its chip
 removes it. A model with no such field shows no inputs. A State cannot be one; the list's tabs filter
 it. The Related dialog on a record page shows the related model's standard filters too, without the

@@ -19,7 +19,7 @@ import { StatusBadge, Tabs } from '../ui/doc';
 import { DataTable, emptyPrefs, type Column, type Sort, type TablePrefs } from '../ui/table';
 import { can, type FieldSchema } from '../model/schema';
 import type { AppContext } from './context';
-import { compact, filterBuilder, FilterChips, FilterPanel, StandardFilters, type SavedFilter } from './filters';
+import { compact, FilterBar, filterBuilder, FilterPanel, type SavedFilter } from './filters';
 import { openImport } from './import-dialog';
 import { displayOf, fieldOf, formatOf, identity, isStateField, keyFields, listFields, measureIcon, measureLabel, measureView, MEASURE_TONES, LIST_KEYS, lockedColor, REPORT_ICON, reportsFor, trendValues, numberField, screenModel, stateLook, stepLabel, stepOf, titleOf, type ScreenModel } from './meta';
 import { RecordPage, type PanelHost } from './record-page';
@@ -372,7 +372,7 @@ export function ListPage(ctx: AppContext, name: string): HTMLElement {
   const clearAll = () => batch(() => { named = null; filters.clear(); q.set(''); tab.set(home.peek()); page.set(1); });
   // With list tabs, the search box ends the tab row, after More; the toolbar below keeps the filter chips and the count.
   const tabRow = tabs ? html`<div class="ev-tab-row">${tabs}${search}</div>` : null;
-  const toolbar = Toolbar({ label: `${model.plural} tools`, left: [tabs ? null : search, StandardFilters(filters, ctx.links), FilterChips(filters, ctx.links)],
+  const toolbar = Toolbar({ label: `${model.plural} tools`, left: [tabs ? null : search, FilterBar(filters, ctx.links, () => { if (!filtering.peek()) toggleFilters(); })],
     right: [html`<span class="summary" aria-live="polite">${() => loading.get() ? 'Loading…' : total.get() === null ? '' : `${total.get()} ${total.get() === 1 ? model.label.toLowerCase() : model.plural.toLowerCase()}`}</span>`] });
 
   // Each measure is a card with an icon for its function, in its color= or else the next accent, with its trend line.
