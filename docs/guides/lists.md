@@ -119,8 +119,9 @@ row is always one line: what does not fit ends in **+N more**, which opens the f
 shows two items at most before it. A model with standard filters always shows the row, so the inputs
 stay in reach with no filter set. Keep them to a couple of fields per model, such as the project on
 tasks or the customer on invoices. The row combines with the other filters (AND),
-shows as a chip, goes in the address (`?f=`) and in saved filters, and clearing the input or its chip
-removes it. A model with no such field shows no inputs. A State cannot be one; the list's tabs filter
+counts on the Filter button, goes in the address (`?f=`) and in saved filters, and clearing the input (or
+Clear filters) removes it. The input already shows it, so it is not repeated as a chip; a filter on the
+same field with another condition, set in the panel, still is. A model with no such field shows no inputs. A State cannot be one; the list's tabs filter
 it. The Related dialog on a record page shows the related model's standard filters too, without the
 Link that points back to the record.
 

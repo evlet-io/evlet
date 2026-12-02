@@ -22,8 +22,8 @@ standard filters. The API snapshot (`tests/fixtures/public-api.json`) changes on
   so people filter by it without opening the filter panel. They sit first in the filter row above the
   columns, before the other filters' chips, on one line that ends in "+N more" (opening the filter panel)
   when they do not fit; a phone shows two items at most. A value is one filter row: equals for a Link,
-  number, the choice for a Select, a from–to range for a date, like for text, yes for a Boolean. It shows
-  as a chip, goes in `?f=` and combines with the other filters. The Related dialog shows them too. The
+  number, the choice for a Select, a from–to range for a date, like for text, yes for a Boolean. The input
+  shows it (no extra chip); it counts on the Filter button, goes in `?f=` and combines with the other filters. The Related dialog shows them too. The
   Playground marks Project's customer and start date and Invoice's status.
 
 ### Changed (filters and checkboxes)
