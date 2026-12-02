@@ -182,6 +182,11 @@ Eva uses the Tool Engine's tools ([The Tool Engine](../reference/tools.md)) plus
 person, with the origin `eva` (or `schedule` for scheduled tasks) in the Tool log. Approvals
 follow Eva's confirmation settings above.
 
+An app can keep one of its own business services for Eva alone with `@api(..., tool='eva')`, for
+example one that must go through Eva's confirmation settings and chat rules; Eva's scheduled tasks
+can use it too, and MCP clients don't see it. A service marked `tool='mcp'` is for MCP clients
+only, and Eva doesn't see it ([Which AI entry point may use a service](../reference/tools.md#which-ai-entry-point-may-use-a-service)).
+
 ## Eva's routes
 
 All under `/api/_eva`, signed-in desk sessions only, 404 when Eva is not available to the

@@ -143,7 +143,7 @@ so the application decides what this person may call and logs every call.
 | `record_history` | A record's activity, when the model keeps one |
 | `list_reports`, `run_report` | Permitted reports and one page of their rows |
 | `list_files`, `read_file` | Files on a record, and the text of one |
-| `list_services`, `call_service` | Business services an app offers to assistants (`@api(..., tool=True)`) |
+| `list_services`, `call_service` | Business services an app offers to assistants (`@api(..., tool=True)`, or `tool='mcp'` for MCP clients only) |
 | `job_status` | Read a permitted queued action's status when jobs are configured |
 | `create_record` | Create with backend validation |
 | `update_record` | Apply partial values and any supplied child replacements |

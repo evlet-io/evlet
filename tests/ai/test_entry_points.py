@@ -90,3 +90,21 @@ def test_the_playground_offers_its_service_as_a_tool(secured):
         'project': 'Fit-out', 'status': 'planned', 'progress': 0, 'budget': '0.00', 'tasks': 2, 'done': 1}
     # The service declares (Project, 'read'): the route checks that, not the tool.
     assert viewer('POST', '/api/_tools/execute', body)[1]['result']['done'] == 1
+
+
+def test_the_playground_offers_its_digest_to_mcp_clients_only(secured):
+    editor = client(secured, 'editor')
+    assert editor('POST', '/api/project', {'title': 'Fit-out'})[0] == 201
+    body = {'tool': 'call_service', 'arguments': {'service': 'playground.project_digest', 'arguments': {}}}
+    status, refused, _ = editor('POST', '/api/_tools/execute', body)
+    assert status == 403 and 'MCP clients only' in str(refused)
+    # Its own route is a plain service: the limit is only on which AI entry point may use it as a tool.
+    assert editor('GET', '/api/_services/playground.project_digest')[1] == [{'project': 'Fit-out', 'status': 'planned', 'progress': 0}]
+    mcp_settings(secured, allow_writes=True)
+    allow_mcp(secured)
+    access = connect(secured, 'editor', person=editor)[1]['access_token']
+    listed = tool(secured, access, 'list_services', {})['structuredContent']['services']
+    assert {service['name']: service['offered_to'] for service in listed} == {
+        'playground.project_overview': ['eva', 'mcp'], 'playground.project_digest': ['mcp']}
+    called = tool(secured, access, 'call_service', {'service': 'playground.project_digest', 'arguments': {}})
+    assert not called['isError'] and called['structuredContent'] == [{'project': 'Fit-out', 'status': 'planned', 'progress': 0}]

@@ -9,11 +9,14 @@ first ([API stability](docs/reference/api-stability.md)). The notes below say wh
 UI polish the owner asked for on 02-12-2026, and one owner-approved addition during the 0.5 freeze:
 standard filters. The API snapshot (`tests/fixtures/public-api.json`) changes only by the new
 `standard_filter=False` keyword on `Field` and the field types that show its signature (`Boolean`, `Date`,
-`DateTime`, `Tags`, `Time`). Nothing was renamed or removed.
+`DateTime`, `Tags`, `Time`). It also ships a second owner-approved change to the frozen API (02-12-2026): an
+app can offer its own tools to Eva only or to MCP clients only (`@api(..., tool='eva'|'mcp')`). Nothing was
+renamed or removed.
 
 ### Upgrading to 0.5.2
 
-- Nothing to change. Apps pinned to `evlet>=0.5.0,<0.6` pick it up.
+- Nothing to change. Apps pinned to `evlet>=0.5.0,<0.6` pick it up. `@api(..., tool=True)` keeps offering a
+  service to Eva and MCP clients alike.
 
 ### Added
 
@@ -25,6 +28,14 @@ standard filters. The API snapshot (`tests/fixtures/public-api.json`) changes on
   number, the choice for a Select, a from–to range for a date, like for text, yes for a Boolean. The input
   shows it (no extra chip); it counts on the Filter button, goes in `?f=` and combines with the other filters. The Related dialog shows them too. The
   Playground marks Project's customer and start date and Invoice's status.
+- **Tools for Eva only or MCP only.** `@api(..., tool=...)` (and `Endpoint(tool=...)`) now also takes `'eva'` or
+  `'mcp'`. A `tool='eva'` service is listed and callable for Eva's chats and scheduled tasks only; a `tool='mcp'`
+  service for MCP clients only. `list_services` lists only the services offered to the calling origin, each with
+  `offered_to`, and `call_service` refuses another origin with 403 and the reason, written to the Tool log as
+  `denied`. `/api/_services/<name>` is unaffected. Any other value raises `ValueError`; public endpoints still can't
+  be tools, and the built-in tools have no such option
+  ([Which AI entry point may use a service](docs/reference/tools.md#which-ai-entry-point-may-use-a-service)).
+  The Playground offers `playground.project_digest` to MCP clients only.
 
 ### Changed (filters and checkboxes)
 
