@@ -218,7 +218,9 @@ the workspace's section titles, parents and children. The Evlet brand is in the 
   its right; the top bar and the cards are white. Dark themes keep the same structure.
 - The collapsed sidebar shows each child's icon with its name in a tooltip, and each parent link's tile;
   section titles and parent headings give way to a thin rule, and badges are hidden. The round button on the sidebar's
-  edge, just above the account card, collapses and expands it (and `[`). On phones the sidebar is the
+  edge, just above the account card, collapses and expands it (and `[`). So does a click anywhere on the
+  sidebar's border line: the pointer turns to a left-right arrow there and the line darkens a little. The line is
+  for the pointer only; the round button and `[` stay the keyboard's way. On phones the sidebar is the
   drawer, opened from the top bar's menu button: the brand at its top, then the switcher and the navigation.
 
 **Where the sidebar comes from.** `workspaceNav()` in `app/workspaces.ts` maps the schema's

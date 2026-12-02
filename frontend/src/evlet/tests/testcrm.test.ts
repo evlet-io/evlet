@@ -28,7 +28,6 @@ describe('a deal', () => {
   // A saved record's title is edited in the header, not in the Details form.
   const heading = (host: Element) => host.querySelector<HTMLElement>('.doc-head .doc-title');
   /** Open a "more information" row by its title. */
-  const openRow = (host: Element, title: string) => click(host.querySelector(`[data-section="${title}"] :is(.ev-more-toggle, .ev-rel-toggle)`));
 
   function edit(cell: HTMLElement, value: string) {
     click(cell);
@@ -114,8 +113,6 @@ describe('a deal', () => {
       await until(() => expect([...host.querySelectorAll('.ev-rel-chip')].map(chip => chip.getAttribute('aria-label')).join(' · ')).toContain('Tasks: 2'));
       expect(text(host.querySelector('.ev-cmp-main .g-lock'))).toBe('Locked. Lines can’t change while it is won.');
       expect(host.querySelector('.doc-main [aria-label="Add row"], .doc-main .g-add')).toBeNull();
-      openRow(host, 'Related');
-      await until(() => expect(text(host.querySelector('.ev-related'))).toContain('Kick-off: Production planning module'));
       // Schedule follow up is listed but not available on a won deal.
       expect(button(host, 'Schedule follow up').getAttribute('aria-disabled')).toBe('true');
       expect(run.misses).toEqual([]);

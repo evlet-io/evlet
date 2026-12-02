@@ -189,7 +189,8 @@ class Field:
                  compute=None, stored=True, query=None, fetch=None, filters=None,
                  visible_if=None, required_if=None, read_only_if=None,
                  initial=None, applies_when=None, required_when=None, locked_when=None, visible_when=None, versioned=True, tracking="value",
-                 panel=True, copy=True, column=True, derived=False, on_change=None, look=None, control=None, remember=False):
+                 panel=True, copy=True, column=True, derived=False, on_change=None, look=None, control=None, remember=False,
+                 standard_filter=False):
         if tracking not in ("value", "mask", "exclude"):
             raise ValueError("tracking is value, mask or exclude")
         self.tracking = tracking
@@ -285,6 +286,13 @@ class Field:
             raise ValueError("remember=True suggests a value people enter: a stored, editable field that is not calculated, "
                              "fetched, a Sequence, a State, an Image or an AnyLink")
         self.remember = remember
+        # standard_filter=True: the model's list shows a small input for this field beside its search and Filter.
+        if type(standard_filter) is not bool:
+            raise ValueError("standard_filter must be True or False")
+        if standard_filter and (self.kind in ('state', 'image', 'reference') or hidden or (not stored and query is None)):
+            raise ValueError("standard_filter=True needs a visible, stored field the list can filter on; a State filters "
+                             "through Meta.list_tabs")
+        self.standard_filter = standard_filter
 
     def __set_name__(self, owner, name):
         if self.name and self.name != name:

@@ -4,17 +4,30 @@ Evlet is pre-1.0 and not production ready. From 0.3, a public name or argument t
 removed or changed keeps working with a `DeprecationWarning` for at least one minor release
 first ([API stability](docs/reference/api-stability.md)). The notes below say what to change.
 
-## Unreleased
+## 0.5.2 (02-12-2026)
 
-One change to the frozen 0.5 API, approved by the owner on 02-12-2026: an app can offer its own tools to Eva only
-or to MCP clients only. Nothing else changes, and no public name was renamed or removed.
+UI polish the owner asked for on 02-12-2026, and one owner-approved addition during the 0.5 freeze:
+standard filters. The API snapshot (`tests/fixtures/public-api.json`) changes only by the new
+`standard_filter=False` keyword on `Field` and the field types that show its signature (`Boolean`, `Date`,
+`DateTime`, `Tags`, `Time`). It also ships a second owner-approved change to the frozen API (02-12-2026): an
+app can offer its own tools to Eva only or to MCP clients only (`@api(..., tool='eva'|'mcp')`). Nothing was
+renamed or removed.
 
-### Upgrading
+### Upgrading to 0.5.2
 
-- Nothing to change. `@api(..., tool=True)` keeps offering a service to Eva and MCP clients alike.
+- Nothing to change. Apps pinned to `evlet>=0.5.0,<0.6` pick it up. `@api(..., tool=True)` keeps offering a
+  service to Eva and MCP clients alike.
 
 ### Added
 
+- **Standard filters.** A field keyword, `standard_filter=True`, shows the field as a small input in the
+  list's filter row (a record picker, choice list, date picker, text box or checkbox),
+  so people filter by it without opening the filter panel. They sit first in the filter row above the
+  columns, before the other filters' chips, on one line that ends in "+N more" (opening the filter panel)
+  when they do not fit; a phone shows two items at most. A value is one filter row: equals for a Link,
+  number, the choice for a Select, a from–to range for a date, like for text, yes for a Boolean. The input
+  shows it (no extra chip); it counts on the Filter button, goes in `?f=` and combines with the other filters. The Related dialog shows them too. The
+  Playground marks Project's customer and start date and Invoice's status.
 - **Tools for Eva only or MCP only.** `@api(..., tool=...)` (and `Endpoint(tool=...)`) now also takes `'eva'` or
   `'mcp'`. A `tool='eva'` service is listed and callable for Eva's chats and scheduled tasks only; a `tool='mcp'`
   service for MCP clients only. `list_services` lists only the services offered to the calling origin, each with
@@ -23,6 +36,29 @@ or to MCP clients only. Nothing else changes, and no public name was renamed or 
   be tools, and the built-in tools have no such option
   ([Which AI entry point may use a service](docs/reference/tools.md#which-ai-entry-point-may-use-a-service)).
   The Playground offers `playground.project_digest` to MCP clients only.
+
+### Changed (filters and checkboxes)
+
+- **The filter panel lists every field.** Instead of adding one filter row at a time, the panel lists
+  every field the role can filter on, in the model's order and then each child table's, each with its
+  condition and value input ready; a **Find a field** box narrows them. Only fields with a value filter.
+  Each field starts with a default condition by type: equals for a Link, number or currency, the choice
+  for a Select, between for a date or date-time (date-times gain between), like for text, and Any until
+  chosen for a checkbox.
+- **Checkboxes at rest are toggles.** A Boolean in a Table cell and a list cell now shows the same switch
+  as the form, read only, instead of Yes or No text.
+
+### Changed
+
+- **Collapse the sidebar from its border line.** A click anywhere on the line between the sidebar and the page
+  collapses or expands it. The pointer shows a left-right arrow there and the line darkens a little. The round
+  edge button and `[` work as before and stay the keyboard's way.
+- **Related as badges with a dialog.** The record page's Related section sits below the record's card with no frame
+  or rules and a little space above it, is always open, and shows one badge per relation with its count; the inline table per relation is gone. A badge opens a dialog with that relation's
+  records: a search box, twenty a page with a pager, wide columns scrolling sideways, rows that open their record,
+  **Go to list** for the filtered list, and **New** (when the role can create) with the Link filled in. Counts
+  and rows come from the same authenticated routes as before; the search uses the list route with the same Link
+  condition. A declared `Related` layout block is unchanged.
 
 ## 0.5.1 (02-12-2026)
 

@@ -365,6 +365,9 @@ export function displayValue(field: FieldLike, options: { links?: LinkSource | n
       const source = imagesFor(field);
       return when(() => !isEmpty(value()) && Boolean(source), () => ImageThumb(source!, String(value()), meta.label), blank);
     }
+    case 'boolean':
+      // The same toggle as the form, read only: on or off, never Yes or No text.
+      return html`<span class="sw-wrap sw-only sw-ro" role="img" aria-label=${() => `${meta.label}: ${value() === true ? 'yes' : 'no'}`}><span class="sw" class:on=${() => value() === true}><i></i></span></span>`;
     case 'sequence':
       return when(() => !isEmpty(value()), () => html`<span class="tx mono">${() => String(value())}</span>`, () => html`<span class="muted">${meta.placeholder || 'Not assigned yet'}</span>`);
     case 'link':

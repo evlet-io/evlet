@@ -24,7 +24,7 @@ details.
 | Surface | Where it is documented |
 | --- | --- |
 | Every name in `evlet.__all__`, with its arguments | [Root exports](exports.md), and the page each row links to |
-| The keywords every field takes (`required`, `default`, `label`, `help_text`, `visible_if` and the rest), `copy=`, `remember=`, `derived=True` | [Fields](fields.md), [derived values](../guides/derived-values.md) |
+| The keywords every field takes (`required`, `default`, `label`, `help_text`, `visible_if` and the rest), `copy=`, `remember=`, `standard_filter=`, `derived=True` | [Fields](fields.md), [derived values](../guides/derived-values.md) |
 | Every model `Meta` option | [Model Meta options](model-meta.md) |
 | Record identity (`id`, `name`, `title`), `_audit` and the reserved `evlet_*` record columns | [Models and records](models.md) |
 | `Session` and `Context` methods the guides document, such as `insert_many`, `lock`, `reserve_ids`, `aggregate`, `unlocked_periods` and `move` | [Queries](queries.md), [write to a ledger](../guides/ledger.md), [measures](../guides/measures.md), [closed periods](../guides/closed-periods.md) |

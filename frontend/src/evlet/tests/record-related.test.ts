@@ -5,10 +5,10 @@ import { type Sent } from './server';
 import { cell, scope } from '../reactive';
 import { relatedPages, whenVisible } from '../app/related-data';
 
-// Related records on a record page: a section after more information. Its chips name each relation at once; one read
-// counts them all once the section shows, with a placeholder in each badge until then. Opened, each relation lists a
-// page of five when its list shows, a small pager steps through the rest, and View all opens the related list
-// filtered to this record.
+// Related records on a record page: a section after more information that is always open. A badge names each
+// relation, with a count from one read once the section shows (a placeholder until then). A badge opens the
+// relation's records in a dialog: pages of twenty, a search, Go to list for the filtered list, and New with the
+// Link filled in.
 describe('related records', () => {
   // A stand-in IntersectionObserver whose elements come into view only when the test says so.
   const watched = new Set<{ show(): void }>();
@@ -24,7 +24,7 @@ describe('related records', () => {
   afterEach(() => { vi.unstubAllGlobals(); watched.clear(); stopAll(); });
 
   const template = screen.orders_open.body.items[0];
-  const orders = Array.from({ length: 12 }, (_, index) => ({ ...template, id: `00000000000${String(index + 10).padStart(2, '0')}`, title: `Order ${index + 1}` }));
+  const orders = Array.from({ length: 30 }, (_, index) => ({ ...template, id: `00000000000${String(index + 10).padStart(2, '0')}`, title: `Order ${index + 1}` }));
   const page = (items: unknown[]) => (sent: Sent) => {
     const query = new URL(sent.url, 'http://127.0.0.1').searchParams;
     const limit = Number(query.get('limit')), offset = Number(query.get('offset') ?? 0);
@@ -37,23 +37,25 @@ describe('related records', () => {
     ['GET', /\/api\/customer\/0000000000001\/related\/quote\.customer/, page([])],
     ['GET', /\/api\/order\?/, screen.orders_open]];
   const related = (sent: Sent[]) => requests(sent, 'GET', /\/related\//).map(item => item.url.replace(/^.*\/related\//, ''));
-  const section = (host: Element) => host.querySelector('.ev-related[aria-label="Orders"]')!;
-  const titles = (host: Element) => [...section(host).querySelectorAll('.ev-row-link')].map(text);
+  const dialog = () => document.querySelector<HTMLElement>('.modal.ev-rel-dialog');
+  const titles = () => [...dialog()!.querySelectorAll('.ev-row-link')].map(text);
   const relatedRow = (host: Element) => host.querySelector<HTMLElement>('.ev-rel[data-section="Related"]');
   const counts = (sent: Sent[]) => requests(sent, 'GET', /\/related$/).length;
   const chips = (host: Element) => [...host.querySelectorAll('.ev-rel-chip')].map(chip => chip.getAttribute('aria-label'));
-  /** Open the Related section (it starts closed). */
-  async function openRelated(host: Element) {
+  const button = (label: string) => [...dialog()!.querySelectorAll<HTMLButtonElement>('.modal-f button')].find(item => text(item) === label) ?? null;
+  /** Open the dialog of the relation whose badge reads `label`. */
+  async function openBadge(host: Element, label = 'Orders') {
     await until(() => expect(relatedRow(host)).not.toBeNull());
-    click(relatedRow(host)!.querySelector('.ev-rel-toggle'));
+    click([...host.querySelectorAll('.ev-rel-chip')].find(chip => chip.getAttribute('aria-label')!.startsWith(`${label}:`)) ?? null);
+    await until(() => expect(dialog()).not.toBeNull());
   }
 
-  it('names the relations at once, counts them in one read once the section shows, and lists rows only when opened', async () => {
+  it('is always open: a badge per relation, counted in one read once the section shows, and no rows on the page', async () => {
     vi.stubGlobal('IntersectionObserver', FakeObserver);
     const { host, sent } = start(routes(), '/app/customer/0000000000001');
     await until(() => expect(relatedRow(host)).not.toBeNull());
-    // A grey section heading, as more information has, after it; closed, a chip per relation with a placeholder badge.
-    expect(relatedRow(host)!.querySelector('h2.ev-more-label .ev-rel-toggle')?.getAttribute('aria-expanded')).toBe('false');
+    // A grey section heading that does not fold, then a badge per relation with a placeholder count.
+    expect(relatedRow(host)!.querySelector('h2.ev-more-label button')).toBeNull();
     expect(chips(host)).toEqual(['Orders: loading', 'Quotes: loading']);
     expect(relatedRow(host)!.querySelectorAll('.ev-rel-n .ev-sk')).toHaveLength(2);
     expect(counts(sent)).toBe(0);
@@ -61,89 +63,71 @@ describe('related records', () => {
     await until(() => expect(chips(host)).toEqual(['Orders: 12', 'Quotes: 0']));
     expect([...host.querySelectorAll('.ev-rel-n')].map(text)).toEqual(['12', '0']);
     expect(host.querySelector('.ev-rel-chip.is-zero')?.getAttribute('aria-label')).toBe('Quotes: 0');
-    // One read for every count, and no rows yet.
+    // One read for every count; the page lists no related rows itself.
     expect(counts(sent)).toBe(1);
     expect(related(sent)).toEqual([]);
-    // Opened, each relation asks for its first page once its list shows.
-    click(relatedRow(host)!.querySelector('.ev-rel-toggle'));
-    expect(relatedRow(host)!.querySelector('.ev-rel-chips')!.hasAttribute('hidden')).toBe(true);
-    scrollIntoView();
-    await until(() => expect(titles(host)).toEqual(['Order 1', 'Order 2', 'Order 3', 'Order 4', 'Order 5']));
-    expect(related(sent).sort()).toEqual(['order.customer?limit=5&offset=0', 'quote.customer?limit=5&offset=0']);
-    expect(counts(sent)).toBe(1);
+    expect(host.querySelector('.ev-related')).toBeNull();
   });
 
-  it('opens the section from a chip, and shows a dash when the counts cannot be read', async () => {
-    const { host } = start(routes(12, { status: 500, etag: null, body: { error: 'Broken' } }), '/app/customer/0000000000001');
+  it('opens a badge in a dialog of its records, and shows a dash when the counts cannot be read', async () => {
+    const { host, sent } = start(routes(12, { status: 500, etag: null, body: { error: 'Broken' } }), '/app/customer/0000000000001');
     await until(() => expect(chips(host)).toEqual(['Orders: not loaded', 'Quotes: not loaded']));
     expect([...host.querySelectorAll('.ev-rel-n')].map(text)).toEqual(['–', '–']);
-    click(host.querySelector('.ev-rel-chip'));
-    expect(relatedRow(host)!.querySelector('.ev-rel-toggle')!.getAttribute('aria-expanded')).toBe('true');
-    // The page's total stands in for the count it could not read.
-    await until(() => expect(titles(host)).toHaveLength(5));
-    click(relatedRow(host)!.querySelector('.ev-rel-toggle'));
-    await until(() => expect(chips(host)[0]).toBe('Orders: 12'));
+    await openBadge(host);
+    expect(text(dialog()!.querySelector('.modal-h h2'))).toBe('Orders');
+    await until(() => expect(titles()).toHaveLength(12));
+    expect(related(sent)).toEqual(['order.customer?limit=20&offset=0']);
+    expect(dialog()!.querySelector('.ev-pager')).toBeNull();
   });
 
-  it('disconnects hidden related observers when leaving a record', async () => {
-    vi.stubGlobal('IntersectionObserver', FakeObserver);
-    const { host, router } = start(routes(), '/app/customer/0000000000001');
-    await until(() => expect(relatedRow(host)).not.toBeNull());
-    expect(watched.size).toBeGreaterThan(0);
-    await router.navigate('/docs');
-    await until(() => expect(host.querySelector('.ev-record')).toBeNull());
-    expect(watched.size).toBe(0);
-  });
-
-  it('loads a Related section only once it scrolls into view', async () => {
-    vi.stubGlobal('IntersectionObserver', FakeObserver);
-    const { host, sent } = start(routes(), '/app/customer/0000000000001');
-    await openRelated(host);
-    await until(() => expect(section(host)).not.toBeNull());
-    expect(related(sent)).toEqual([]);
-    scrollIntoView();
-    await until(() => expect(titles(host)).toHaveLength(5));
-  });
-
-  it('shows five rows with a pager that steps through the rest by server pages', async () => {
-    const { host, sent } = start(routes(), '/app/customer/0000000000001');
-    await openRelated(host);
-    await until(() => expect(titles(host)).toEqual(['Order 1', 'Order 2', 'Order 3', 'Order 4', 'Order 5']));
-    const pager = () => section(host).querySelector('.ev-pager')!;
+  it('pages through the relation twenty at a time', async () => {
+    const { host, sent } = start(routes(30), '/app/customer/0000000000001');
+    await openBadge(host);
+    // The table draws the rows in view; the pager counts the page.
+    await until(() => expect(dialog()!.querySelector('.ev-pager')).not.toBeNull());
+    const pager = () => dialog()!.querySelector('.ev-pager')!;
     const [previous, next] = [...pager().querySelectorAll<HTMLButtonElement>('button')];
-    expect(text(pager().querySelector('.num'))).toBe('1–5 of 12');
+    expect(text(pager().querySelector('.num'))).toBe('1–20 of 30');
     expect(previous.disabled).toBe(true);
     click(next);
-    await until(() => expect(titles(host)).toEqual(['Order 6', 'Order 7', 'Order 8', 'Order 9', 'Order 10']));
-    expect(text(pager().querySelector('.num'))).toBe('6–10 of 12');
-    click(next);
-    await until(() => expect(titles(host)).toEqual(['Order 11', 'Order 12']));
-    expect(text(pager().querySelector('.num'))).toBe('11–12 of 12');
+    await until(() => expect(titles()).toEqual(orders.slice(20).map(order => order.title)));
+    expect(text(pager().querySelector('.num'))).toBe('21–30 of 30');
     expect(next.disabled).toBe(true);
-    expect(previous.disabled).toBe(false);
-    expect(related(sent).filter(url => url.startsWith('order.'))).toEqual(['order.customer?limit=5&offset=0', 'order.customer?limit=5&offset=5', 'order.customer?limit=5&offset=10']);
+    expect(related(sent)).toEqual(['order.customer?limit=20&offset=0', 'order.customer?limit=20&offset=20']);
   });
 
-  it('has no pager for five rows or fewer, and keeps the empty line', async () => {
-    const { host } = start(routes(5), '/app/customer/0000000000001');
-    await openRelated(host);
-    await until(() => expect(titles(host)).toHaveLength(5));
-    expect(section(host).querySelector('.ev-pager')).toBeNull();
-    const quotes = host.querySelector('.ev-related[aria-label="Quotes"]')!;
-    await until(() => expect(text(quotes.querySelector('.ev-related-empty'))).toBe('No quotes yet.'));
-    expect(quotes.querySelector('.ev-view-all')).toBeNull();
-  });
-
-  it('View all opens the related list filtered to this record, as a filter that can be removed', async () => {
+  it('searches with the same Link condition on the list route', async () => {
     const { host, sent } = start(routes(), '/app/customer/0000000000001');
-    await openRelated(host);
-    await until(() => expect(section(host).querySelector('.ev-view-all')).not.toBeNull());
-    const link = section(host).querySelector<HTMLAnchorElement>('.ev-view-all')!;
-    const href = new URL(link.href, 'http://127.0.0.1');
-    expect(href.pathname).toBe('/app/order');
-    expect(JSON.parse(href.searchParams.get('f')!)).toEqual([['customer', 'eq', '0000000000001']]);
-    click(link);
+    await openBadge(host);
+    await until(() => expect(titles()).toHaveLength(12));
+    const input = dialog()!.querySelector<HTMLInputElement>('input[type="search"]')!;
+    input.value = 'acme';
+    input.dispatchEvent(new Event('input'));
+    await until(() => expect(requests(sent, 'GET', /\/api\/order\?/)).toHaveLength(1));
+    const query = new URL(requests(sent, 'GET', /\/api\/order\?/)[0].url, 'http://127.0.0.1').searchParams;
+    expect(query.get('q')).toBe('acme');
+    expect(JSON.parse(query.get('filters')!)).toEqual([['customer', 'eq', '0000000000001']]);
+  });
+
+  it('opens a row, and says when a relation has none', async () => {
+    const { host } = start(routes(), '/app/customer/0000000000001');
+    await openBadge(host, 'Quotes');
+    await until(() => expect(text(dialog()!.querySelector('.ev-related-empty'))).toBe('No quotes yet.'));
+    click(dialog()!.querySelector('.modal-h .icon-btn'));
+    await until(() => expect(dialog()).toBeNull());
+    await openBadge(host);
+    await until(() => expect(titles()).toHaveLength(12));
+    click(dialog()!.querySelector('.ev-row-link'));
+    await until(() => expect(location.pathname).toBe(`/app/order/${orders[0].id}`));
+    expect(dialog()).toBeNull();
+  });
+
+  it('Go to list opens the related list filtered to this record, as a filter that can be removed', async () => {
+    const { host, sent } = start(routes(), '/app/customer/0000000000001');
+    await openBadge(host);
+    click(button('Go to list'));
     await until(() => expect(location.pathname).toBe('/app/order'));
+    expect(JSON.parse(new URLSearchParams(location.search).get('f')!)).toEqual([['customer', 'eq', '0000000000001']]);
     await until(() => expect(host.querySelector('.filter-chip')).not.toBeNull());
     expect(text(host.querySelector('.filter-chip'))).toMatch(/^Customer/);
     const listed = requests(sent, 'GET', /\/api\/order\?/).pop()!;
@@ -151,6 +135,15 @@ describe('related records', () => {
     click(host.querySelector('.filter-chip button'));
     await until(() => expect(host.querySelector('.filter-chip')).toBeNull());
     expect(new URLSearchParams(location.search).get('f')).toBeNull();
+  });
+
+  it('New opens the related model\'s new form with the Link filled in', async () => {
+    const { host } = start(routes(), '/app/customer/0000000000001');
+    await openBadge(host);
+    click(button('New'));
+    await until(() => expect(location.pathname).toBe('/app/order/new'));
+    expect(new URLSearchParams(location.search).get('customer')).toBe('0000000000001');
+    expect(dialog()).toBeNull();
   });
 
   it('reloads only the pages already shown after a save, at the page they were on', async () => {

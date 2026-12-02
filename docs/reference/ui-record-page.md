@@ -47,11 +47,13 @@ record name or number this person cannot edit now, because it is read only or lo
 or in a side panel the subtitle, shows it; an editable one stays in the form and the header does not repeat it), and the cards' or
 strip's fields. While a side panel hides the cards or strip (`Meta.panel_summary = False`), the form keeps their
 fields. So a section left with only such fields, such as Other holding the number, does not show. A new record's
-form keeps everything. Related records are a section of their own after "more information", under the
-same grey heading. Closed, each relation is a chip with its name and a small count badge (no add button);
-the names come from the schema at once, and the badges show a placeholder until one read counts every relation
-(`GET /api/{model}/{id}/related`, [relations](../concepts/model-meaning.md#relations)), sent once the section first scrolls into view. A chip opens
-the section at its relation; open, each relation lists a page of five once its list shows. The record's own
+form keeps everything. Related records are a section of their own below the record's card, under the
+same grey heading but with no frame or rules, and a little space above it so it does not read as part of the form. The section is always open and never folds: each relation is a badge with its name and a small count;
+the names come from the schema at once, and the counts show a placeholder until one read counts every relation
+(`GET /api/{model}/{id}/related`, [relations](../concepts/model-meaning.md#relations)), sent once the section first scrolls into view. A badge opens
+a dialog with that relation's records: a search box, twenty rows a page with a pager, rows that open their record,
+**Go to list** for the related list filtered to this record, and **New** (when the role can create) for a new
+record with the Link filled in from the address ([Lists](../guides/lists.md)). The record's own
 values always paint first: the per-record measures of the key cards or summary strip are asked for after that,
 and each such card shows a pulsing placeholder until its number comes, as a card with a linked record does
 until its title comes. Counts and measures only read; a save asks for them again. A slim footer under the form has

@@ -184,6 +184,18 @@ metadata only: the field's stored definition, migrations and their checksums ign
 migration copies leave it out, and the Controls code export keeps it as written
 ([Duplicate](ui-record-page.md#duplicate)).
 
+Every field except a `State` takes `standard_filter=` (default `False`). `standard_filter=True` puts a
+small input for the field in the bar above the model's list, so people filter by it without opening
+the filter panel; a date is a from–to range ([Standard filters](../guides/lists.md#standard-filters)). It must be
+`True` or `False`, on a visible field the list can filter on (a `ValueError` otherwise); a `State` is
+filtered by `Meta.list_tabs` instead. It is display metadata only, like `copy=`.
+
+```python
+class Project(Model):
+    customer = Link(Customer, standard_filter=True)
+    starts_on = Date(standard_filter=True)
+```
+
 Every field takes `column=` (default `True`). `column=False` leaves the field out of a list's
 default columns (when the model has no `Meta.list_fields`) and out of a Table grid's default
 columns. The field still shows on the record form and the row editor, a person can show it again

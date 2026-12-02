@@ -81,12 +81,9 @@ describe('the list page', () => {
       const { host, sent } = start([...adminRoutes(), ['GET', /\/api\/order\?/, sent => query(sent).filters ? screen.orders_open : recorded.list]], '/app/order');
       await until(() => expect(rowTitles(host)).toEqual(['Big order']));
       click(byText(host, '.ph-actions button', /^Filter/));
-      // The builder adds a first row and opens its field search.
-      await until(() => expect(document.querySelector('.field-pop input')).not.toBeNull());
-      typeInto(document.querySelector<HTMLInputElement>('.field-pop input')!, 'stage');
-      press(document.querySelector<HTMLInputElement>('.field-pop input')!, 'Enter');
-      await until(() => expect(host.querySelector('.fb-value .chip')).not.toBeNull());
-      click(byText(host, '.fb-value .chip', 'Open'));
+      // The panel lists every field with its value input; a choice field ticks its values.
+      await until(() => expect(host.querySelector('.fb-line[data-field="stage"] .fb-value .chip')).not.toBeNull());
+      click(byText(host, '.fb-line[data-field="stage"] .fb-value .chip', 'Open'));
       await until(() => expect(rowTitles(host)).toEqual(['Warehouse racks', 'Office fit-out']));
       expect(JSON.parse(listCalls(sent, 'order').pop()!.filters)).toEqual([['stage', 'in', ['open']]]);
       expect(text(host.querySelector('.filter-chip'))).toBe('Stage in Open');
@@ -102,6 +99,35 @@ describe('the list page', () => {
       await until(() => expect(text(host.querySelector('.filter-chip'))).toBe('Stage in Open'));
       expect(JSON.parse(listCalls(sent, 'order')[0].filters)).toEqual([['stage', 'in', ['open']]]);
       await until(() => expect(new URLSearchParams(location.search).get('f')).toBe('[["stage","in",["open"]]]'));
+    });
+
+    it('shows standard filters beside the search: each a filter row that goes to the server and the address', async () => {
+      const schema = copy(screen.schema);
+      const order = schema.body.models.find((model: any) => model.name === 'order');
+      for (const field of order.fields) if (field.name === 'reason' || field.name === 'stage') field.standard_filter = true;
+      const { host, sent } = start([['GET', /\/api\/auth\/session$/, recorded.session], ['GET', /\/api\/schema$/, schema],
+        ['GET', /\/api\/order\?/, sent => query(sent).filters ? screen.orders_open : recorded.list]], '/app/order');
+      await until(() => expect(rowTitles(host)).toEqual(['Big order']));
+      const inputs = host.querySelectorAll('.ev-std-filters .ev-std-filter');
+      expect(inputs).toHaveLength(2);
+      const reason = host.querySelector<HTMLInputElement>('.ev-std-filters input[aria-label="Reason"]')!;
+      reason.value = 'late';
+      reason.dispatchEvent(new Event('change'));
+      await until(() => expect(rowTitles(host)).toEqual(['Warehouse racks', 'Office fit-out']));
+      expect(JSON.parse(listCalls(sent, 'order').pop()!.filters)).toEqual([['reason', 'icontains', 'late']]);
+      await until(() => expect(new URLSearchParams(location.search).get('f')).toBe('[["reason","icontains","late"]]'));
+      // The input shows it, so it is no chip; the Filter button counts it, and Clear filters empties the input.
+      expect(host.querySelector('.filter-chip')).toBeNull();
+      expect(text(byText(host, '.ph-actions button', /^Filter/)!.querySelector('.badge'))).toBe('1');
+      click(byText(host, '.toolbar button', 'Clear filters'));
+      await until(() => expect(rowTitles(host)).toEqual(['Big order']));
+      expect(host.querySelector<HTMLInputElement>('.ev-std-filters input[aria-label="Reason"]')!.value).toBe('');
+    });
+
+    it('shows no standard filters when no field is marked', async () => {
+      const { host } = start([...adminRoutes(), ['GET', /\/api\/order\?/, recorded.list]], '/app/order');
+      await until(() => expect(rowTitles(host)).toEqual(['Big order']));
+      expect(host.querySelector('.ev-std-filters')).toBeNull();
     });
 
     it('selects rows and deletes them through the bulk bar, each with its current revision', async () => {
@@ -524,8 +550,8 @@ describe('the list card', () => {
       expect(phones).toContain('.ev-list-card > .ev-tab-row{flex-wrap:wrap}');
       expect(phones).toContain('.ev-tab-row > .search-field{order:-1;flex:1 1 100%;margin:8px 12px 0}');
       expect(phones).toContain('.ev-tab-row > .search-field .input{width:100%}');
-      // A toolbar left with nothing to show on a phone (no filter chips; the count is hidden there) takes no room.
-      expect(phones).toContain('.ev-list-card > .ev-tab-row ~ .toolbar:not(:has(.filters *)){display:none}');
+      // A toolbar left with nothing to show on a phone (no filter chips or standard filters; the count is hidden there) takes no room.
+      expect(phones).toContain('.ev-list-card > .ev-tab-row ~ .toolbar:not(:has(.filters *)):not(:has(.ev-std-filter)){display:none}');
     });
 
     it('ends the tab row with the search box, 240 px wide and 8 px after More, and leaves the tabs their own padding', () => {

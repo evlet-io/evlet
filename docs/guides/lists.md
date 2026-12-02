@@ -64,15 +64,17 @@ Step colours come from `State.Step(color=...)`; a final step coloured `rose` rea
 badge wraps with the title in the side panel and on a phone; the bar scrolls sideways there.
 See [How a state and a status show](states-and-moves.md#how-a-state-and-a-status-show).
 
-Related records (`Meta.relations`) show in the Related section after "more information": closed, a chip
-per relation with its count; open, a short table per relation. Nothing is asked for when a record opens:
-the counts come from one read when the section first scrolls into view (at once in a browser without
-IntersectionObserver), and a relation's records load when its table first shows. A loaded page's total
-then stands in for the count. Pages stay loaded while the record is open; a save of the record reloads
-the counts and the pages already shown. Each section shows five rows; with more, a small pager under it reads "1–5 of 12" with previous and
-next, each a server page (`limit` and `offset`). **View all** in the section's heading opens the
-related model's list filtered to this record (`?f=[["customer","eq","<id>"]]`), shown as a
-filter that can be removed. It is left out when the role cannot filter that list on the link.
+Related records (`Meta.relations`) show in the Related section after "more information". It is always
+open and holds one badge per relation, with its label and count; the record page lists no related rows
+itself. Nothing is asked for when a record opens: the counts come from one read when the section first
+scrolls into view (at once in a browser without IntersectionObserver), and a save of the record reads them
+again. A badge opens a dialog with that relation's records: twenty a page from
+`GET /api/{model}/{id}/related/{relation}`, with a small pager ("1–20 of 30"), columns as the related list
+shows them (scrolling sideways when they are wide), and a search box that asks `GET /api/{related model}` with
+the same Link condition and `q`. Clicking a row opens that record. **Go to list** opens the related model's
+list filtered to this record (`?f=[["customer","eq","<id>"]]`), shown as a filter that can be removed; it is
+left out when the role cannot filter that list on the link. **New** opens the related model's new form with
+the Link filled in (`/app/order/new?customer=<id>`), and only shows when the role can create that model.
 
 ## List card
 
@@ -104,6 +106,25 @@ While rows load (the first load, a tab, a search), a list with no rows to show y
 lines, and the board shows them until its first load. The empty state ("No projects in this tab",
 "No projects yet") shows only after a load found nothing.
 
+## Standard filters
+
+Fields marked `standard_filter=True` ([Fields](../reference/fields.md)) show as small inputs in the list's
+filter row, so people filter by them without opening the filter panel. Each input is the field's own control: a record picker for a Link, a choice list for a
+Select, from and to date pickers for a Date, a text box for text and a checkbox for a Boolean. A value
+adds one filter row with the field's default condition, as the panel would: equals for a Link or a
+number, the choice for a Select, between for a date, like for text, and "is yes" for a checked Boolean.
+The inputs sit first in the filter row, under the list's tabs and just above the column headers,
+followed by the chips of the other filters and Clear filters; the record count stays on the right. The
+row is always one line: what does not fit ends in **+N more**, which opens the filter panel. A phone
+shows two items at most before it. A model with standard filters always shows the row, so the inputs
+stay in reach with no filter set. Keep them to a couple of fields per model, such as the project on
+tasks or the customer on invoices. The row combines with the other filters (AND),
+counts on the Filter button, goes in the address (`?f=`) and in saved filters, and clearing the input (or
+Clear filters) removes it. The input already shows it, so it is not repeated as a chip; a filter on the
+same field with another condition, set in the panel, still is. A model with no such field shows no inputs. A State cannot be one; the list's tabs filter
+it. The Related dialog on a record page shows the related model's standard filters too, without the
+Link that points back to the record.
+
 ## Filters
 
 A list's Filter button (with a count of active filters) opens the filter side panel, docked
@@ -114,18 +135,23 @@ panel are never open together. Opening a record in the side panel closes the fil
 filters stay applied and the Filter button keeps their count. Closing that record (Close, Escape or
 Back) opens the filter panel again, without moving focus. Filter, while a record is open in the
 side panel, closes the record first, so unsaved changes ask as when leaving it (see Unsaved
-changes); staying on the record keeps the filter panel closed. The panel has two halves of about
-equal height, each scrolling on its own. The top half holds the filter rows, as in Frappe: each
-row is a field, a condition and a value on one line, with a remove button; Add filter adds rows
-with no limit, and every row must match (AND). The bottom half holds **Saved filters**: name the
-current filters and Save keeps them; choosing one applies its rows (the current one is marked);
-the trash button deletes it. Saved filters keep the rows in the same form as `?f=`, per person
-on the device (browser storage, like a report's saved views), up to 20 per list. Opening the
-panel moves focus to the first row's field, or adds a row and opens its field search; Escape
-closes the panel and returns focus to the Filter button. The field picker searches the model's fields
-and then each child table's ("Prices → Rate"), by any words of the label, and shows each field's
-type; it draws at most 100 matches at a time, so a model with hundreds of fields stays quick.
-Arrows and Enter pick a field.
+changes); staying on the record keeps the filter panel closed. The panel has two parts, each
+scrolling on its own. The larger top part lists **every field the role can filter on**, in the
+model's field order and then each child table's under its name, one line each: the field's name,
+its condition and its value input, ready to fill in. Only a field with a value (or a condition
+that needs none, such as "is yes") filters, and every one must match (AND); its line shows in
+bold and gets a clear button. A **Find a field** box at the top narrows the lines to the fields
+whose name has all the words typed; the panel draws at most 60 lines at a time, so a model with
+hundreds of fields stays quick. Opening the panel moves focus to that box; Escape closes the panel
+and returns focus to the Filter button. The bottom part holds **Saved filters**: name the current
+filters and Save keeps them; choosing one applies them (the current one is marked); the trash
+button deletes it. Saved filters keep the filters in the same form as `?f=`, per person on the
+device (browser storage, like a report's saved views), up to 20 per list.
+
+Each field starts with the condition its type is mostly filtered by, and the condition list can
+change it: equals for a Link, a number or currency; the chosen values for a Select; is yes or is
+no for a checkbox (a checkbox shows "Any" until one is chosen); between, a from and a to, for a
+date or a date and time; like for text.
 
 Conditions follow the field type: text has equals, not equals, like, not like, is set, is not
 set, in and not in; numbers and currency have =, ≠, >, ≥, <, ≤ and between; dates have on,

@@ -17,6 +17,8 @@ export interface FieldSchema {
   hidden?: boolean;
   /** remember=True: a new record suggests the person's last saved value (GET /api/<model>/remembered). */
   remember?: boolean;
+  /** standard_filter=True: the list shows a small input for it beside its search and Filter. */
+  standard_filter?: boolean;
   help_text?: string;
   /** The fields help_text names, as "per {uom}" names uom; filled in as the values change. */
   help_fields?: string[];

@@ -306,6 +306,16 @@ def test_remember_is_checked_on_the_field():
     assert field_schema(Select(['a'], remember=True))['remember'] is True
 
 
+
+def test_standard_filter_is_checked_on_the_field_and_reaches_the_screen_schema():
+    with pytest.raises(ValueError, match='standard_filter must be True or False'):
+        Text(standard_filter='yes')
+    for field in (lambda: Text(standard_filter=True, hidden=True), lambda: Currency(standard_filter=True, stored=False)):
+        with pytest.raises(ValueError, match='standard_filter=True needs'):
+            field()
+    assert field_schema(Select(['a'], standard_filter=True))['standard_filter'] is True
+    assert 'standard_filter' not in field_schema(Text())
+
 # default=CurrentUser
 
 def test_current_user_fills_the_field_on_create_and_fits_a_row_scope(office):

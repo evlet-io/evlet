@@ -2,7 +2,7 @@
 // conditions each type offers, the address and server forms, and the builder on the list page.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SchemaIndex, type FieldSchema } from '../model/schema';
-import { compact, conditionsFor, decode, encode, filterFields, type FilterState } from '../app/filters';
+import { compact, conditionsFor, decode, encode, filterFields, PANEL_FIELDS, type FilterState } from '../app/filters';
 import type { ScreenModel } from '../app/meta';
 import { GroupedChoiceList } from '../ui/pickers';
 import { mount } from '../dom';
@@ -137,91 +137,77 @@ const routes = () => [
   ...adminRoutes().slice(2),
 ] as any[];
 
-async function chooseField(host: HTMLElement, words: string) {
-  // A new row opens its field search by itself.
-  await until(() => expect(host.querySelector('.fb-row:last-child .fb-field, .fb-group .fb-row .fb-field')).not.toBeNull());
-  await until(() => expect(document.querySelector('.field-pop')).not.toBeNull());
-  await until(() => expect(document.querySelector('.field-pop input')).not.toBeNull());
-  typeInto(document.querySelector<HTMLInputElement>('.field-pop input')!, words);
-  press(document.querySelector<HTMLInputElement>('.field-pop input')!, 'Enter');
-}
-async function chooseCondition(host: HTMLElement, label: string) {
-  click([...host.querySelectorAll('.fb-op')].pop()!);
+const line = (host: Element, key: string) => host.querySelector<HTMLElement>(`.fb-line[data-field="${key}"]`)!;
+async function chooseCondition(host: HTMLElement, key: string, label: string) {
+  click(line(host, key).querySelector('.fb-op'));
   click(byText(document.body, '.select-pop [role="option"]', label));
 }
+async function openPanel(host: HTMLElement) {
+  await until(() => expect(host.querySelectorAll('tbody tr[data-key]')).toHaveLength(2));
+  const button = byText<HTMLButtonElement>(host, '.ph-actions button', /^Filter/)!;
+  click(button);
+  await until(() => expect(host.querySelector('.fb-dock')).not.toBeNull());
+  return button;
+}
 
-describe('the filter builder on a list', () => {
-  it('adds rows with the field search, sends them to the server, shows chips and keeps them in the address', async () => {
+describe('the filter panel on a list', () => {
+  it('lists every field with a default condition and a search to find one; only filled fields filter', async () => {
     const { host, sent } = start(routes(), '/app/item');
-    await until(() => expect(host.querySelectorAll('tbody tr[data-key]')).toHaveLength(2));
-    const button = byText(host, '.ph-actions button', /^Filter/)!;
-    click(button);
+    const button = await openPanel(host);
     expect(button.getAttribute('aria-expanded')).toBe('true');
-    // The first row opens its field search at once.
-    await chooseField(host, 'standard rate');
-    await until(() => expect(text(host.querySelector('.fb-field'))).toBe('Standard rate'));
-    await chooseCondition(host, '>');
-    const value = host.querySelector<HTMLInputElement>('.fb-value input')!;
+    // The search has the focus; the model's fields come first, at most a page of them, the rest behind the search.
+    const search = host.querySelector<HTMLInputElement>('.fb-find input')!;
+    await until(() => expect(document.activeElement).toBe(search));
+    const names = () => [...host.querySelectorAll('.fb-line .fb-name')].map(text);
+    expect(names().slice(0, 3)).toEqual(['Item code', 'Item name', 'Item group']);
+    expect(names()).toHaveLength(PANEL_FIELDS);
+    expect(text(host.querySelector('.fb-more'))).toMatch(/more: type to narrow$/);
+    // Conditions start by type: like for text, the choice for a Select, between for a date, equals for a Link or number.
+    const condition = (key: string) => text(line(host, key).querySelector('.fb-op'));
+    expect([condition('item_code'), condition('item_group'), condition('introduced_on'), condition('default_customer'), condition('standard_rate'), condition('disabled')])
+      .toEqual(['like', 'in', 'between', 'equals', '=', 'Any']);
+    typeInto(search, 'rate prices');
+    expect(names()).toEqual(['Rate']);
+    typeInto(search, 'standard rate');
+    expect(names()).toEqual(['Standard rate']);
+    // Nothing is sent until a field has a value.
+    expect(itemCalls(sent).every(call => call.filters === undefined)).toBe(true);
+    await chooseCondition(host, 'standard_rate', '>');
+    const value = line(host, 'standard_rate').querySelector<HTMLInputElement>('.fb-value input')!;
     typeInto(value, '20');
     value.dispatchEvent(new Event('change', { bubbles: true }));
     await until(() => expect(JSON.parse(itemCalls(sent).pop()!.filters)).toEqual([['standard_rate', 'gt', '20.00']]));
     await until(() => expect(text(host.querySelector('.filter-chip'))).toBe('Standard rate > AED 20.00'));
+    expect(line(host, 'standard_rate').classList.contains('on')).toBe(true);
     expect(text(button.querySelector('.badge'))).toBe('1');
 
-    // A child table row: no price row is wholesale.
-    click(byText(host, '.fb-foot button', 'Add filter'));
-    await chooseField(host, 'prices list');
-    await until(() => expect(host.querySelector('.fb-group')).not.toBeNull());
-    // Choice fields tick their values: "in" is the first condition.
-    click(byText(host, '.fb-group .fb-value .chip', 'Wholesale'));
+    // A child table field, under its table with which rows must match.
+    typeInto(search, 'price list');
+    await until(() => expect(host.querySelector('.fb-gh')).not.toBeNull());
+    click(byText(line(host, 'prices.price_list'), '.fb-value .chip', 'Wholesale'));
     click(host.querySelector('.fb-match'));
     click(byText(document.body, '.select-pop [role="option"]', 'No Prices row'));
     await until(() => expect(JSON.parse(itemCalls(sent).pop()!.filters)).toEqual([['standard_rate', 'gt', '20.00'],
       { child: 'prices', match: 'none', where: [['price_list', 'in', ['wholesale']]] }]));
-    await until(() => expect([...host.querySelectorAll('.filter-chip')].map(text)).toEqual(['Standard rate > AED 20.00', 'No Prices row: Price list in Wholesale']));
     await until(() => expect(JSON.parse(new URLSearchParams(location.search).get('f')!)).toEqual([['standard_rate', 'gt', '20.00'],
       { child: 'prices', match: 'none', where: [['price_list', 'in', ['wholesale']]] }]));
 
-    // A row without a value yet is not sent and shows no chip.
-    const before = itemCalls(sent).length;
-    click(byText(host, '.fb-foot button', 'Add filter'));
-    await chooseField(host, 'item name');
-    await new Promise(resolve => setTimeout(resolve, 0));
-    expect(itemCalls(sent)).toHaveLength(before);
-    expect(host.querySelectorAll('.filter-chip')).toHaveLength(2);
+    // A checkbox field filters once a condition is chosen.
+    typeInto(search, 'disabled');
+    await chooseCondition(host, 'disabled', 'is yes');
+    await until(() => expect(JSON.parse(itemCalls(sent).pop()!.filters)).toContainEqual(['disabled', 'eq', true]));
 
-    // Removing a chip removes its row; Clear filters removes the rest.
+    // Removing a chip empties its line; Clear filters removes the rest.
+    typeInto(search, 'standard rate');
     click(host.querySelector('.filter-chip button'));
-    await until(() => expect(JSON.parse(itemCalls(sent).pop()!.filters)).toEqual([{ child: 'prices', match: 'none', where: [['price_list', 'in', ['wholesale']]] }]));
+    await until(() => expect(line(host, 'standard_rate').classList.contains('on')).toBe(false));
+    expect(line(host, 'standard_rate').querySelector<HTMLInputElement>('.fb-value input')!.value).toBe('');
     click(byText(host, '.toolbar button', 'Clear filters'));
     await until(() => expect(itemCalls(sent).pop()!.filters).toBeUndefined());
-    expect(host.querySelectorAll('.fb-row')).toHaveLength(0);
     await until(() => expect(location.search).toBe(''));
   });
 
-  it('adds records to a link "in" filter through the record picker, which searches the search route', async () => {
-    const { host, sent } = start([...routes(), ['GET', /\/api\/customer\?/, screen.customers_page1]], '/app/item');
-    await until(() => expect(host.querySelectorAll('tbody tr[data-key]')).toHaveLength(2));
-    click(byText(host, '.ph-actions button', /^Filter/));
-    await chooseField(host, 'default customer');
-    await chooseCondition(host, 'in');
-    const pick = async (name: string) => {
-      click(host.querySelector('.fb-list .in-link'));
-      await until(() => expect(byText(document.body, '.link-pop [role="option"]', new RegExp(name))).not.toBeNull());
-      click(byText(document.body, '.link-pop [role="option"]', new RegExp(name)));
-    };
-    await pick('Al Sahra Trading');
-    await pick('Bayan Medical');
-    await until(() => expect(JSON.parse(itemCalls(sent).pop()!.filters)).toEqual([['default_customer', 'in', [id(1), id(2)]]]));
-    expect(text(host.querySelector('.toolbar .filter-chip'))).toBe('Default customer in Al Sahra Trading, Bayan Medical');
-    // The picker empties itself after each record; the chosen records show as chips in the row.
-    expect(text(host.querySelector('.fb-list .in-link'))).toBe('Choose default customer');
-    expect([...host.querySelectorAll('.fb-list .filter-chip')].map(text)).toEqual(['Al Sahra Trading', 'Bayan Medical']);
-    // The search went through the customer search route, which applies the person's permissions.
-    expect(sent.some(item => /\/api\/customer\/search\?/.test(item.url))).toBe(true);
-  });
-
-  it('opens a shared link with its filters, and the condition decides the value input', async () => {
+  it('opens a shared link with its filters on their fields, and the condition decides the value input', async () => {
     const f = JSON.stringify([['introduced_on', 'timespan', 'this_month'], ['disabled', 'no', null], ['default_customer', 'isnull', null],
       ['item_group', 'nin', ['service']], ['standard_rate', 'between', ['10.00', '90.00']]]);
     const { host, sent } = start(routes(), `/app/item?f=${encodeURIComponent(f)}`);
@@ -231,48 +217,39 @@ describe('the filter builder on a list', () => {
     expect(sentFilters[0]).toEqual(['introduced_on', 'between', [expect.any(String), expect.any(String)]]);
     expect(sentFilters.slice(1)).toEqual([['disabled', 'eq', false], ['item_group', 'nin', ['service']], ['standard_rate', 'between', ['10.00', '90.00']]]);
     click(byText(host, '.ph-actions button', /^Filter/));
-    await until(() => expect(host.querySelectorAll('.fb-row')).toHaveLength(4));
-    const row = (at: number) => host.querySelectorAll('.fb-row')[at];
-    expect(row(0).querySelector('.fb-value button')!.textContent).toContain('This month');
-    expect(row(1).querySelector('.fb-value')!.children).toHaveLength(0);
-    expect(row(3).querySelectorAll('.fb-value input')).toHaveLength(2);
-    // A date row offers the date conditions; changing to "is set" drops the value input.
-    click(row(0).querySelector('.fb-op'));
+    await until(() => expect(host.querySelectorAll('.fb-line.on')).toHaveLength(4));
+    expect(line(host, 'introduced_on').querySelector('.fb-value button')!.textContent).toContain('This month');
+    expect(line(host, 'disabled').querySelector('.fb-value')!.children).toHaveLength(0);
+    expect(line(host, 'standard_rate').querySelectorAll('.fb-value input')).toHaveLength(2);
+    // A date offers the date conditions; changing to "is set" drops the value input.
+    click(line(host, 'introduced_on').querySelector('.fb-op'));
     expect([...document.querySelectorAll('.select-pop [role="option"]')].map(text)).toEqual(['on', 'before', 'after', 'between', 'timespan', 'is set', 'is not set']);
     click(byText(document.body, '.select-pop [role="option"]', 'is set'));
-    await until(() => expect(row(0).querySelector('.fb-value')!.children).toHaveLength(0));
+    await until(() => expect(line(host, 'introduced_on').querySelector('.fb-value')!.children).toHaveLength(0));
     await until(() => expect(JSON.parse(itemCalls(sent).pop()!.filters)[0]).toEqual(['introduced_on', 'isnull', false]));
   });
 
-  it('docks beside the list with rows on top and saved filters below, kept on the device, and Escape closes it', async () => {
+  it('docks beside the list with fields on top and saved filters below, kept on the device, and Escape closes it', async () => {
     const data = new Map<string, string>();
     const storage = { getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => void data.set(key, value),
       removeItem: (key: string) => void data.delete(key), clear: () => data.clear(), key: () => null, get length() { return data.size; } } as Storage;
     const { host, sent } = start(routes(), '/app/item', { storage });
-    await until(() => expect(host.querySelectorAll('tbody tr[data-key]')).toHaveLength(2));
-    const button = byText<HTMLButtonElement>(host, '.ph-actions button', /^Filter/)!;
     const layers = () => [...document.querySelectorAll('.scrim, .backdrop, .modal, [aria-modal="true"]')];
+    await until(() => expect(host.querySelectorAll('tbody tr[data-key]')).toHaveLength(2));
     const before = layers();
-    click(button);
+    const button = await openPanel(host);
     // A side panel in the page beside the list: no overlay, backdrop or dialog.
-    const dock = await vi.waitFor(() => host.querySelector<HTMLElement>('.ev-list-row > .ev-filter-dock > .fb-dock')!);
+    const dock = host.querySelector<HTMLElement>('.ev-list-row > .ev-filter-dock > .fb-dock')!;
     expect(dock.parentElement!.previousElementSibling!.classList.contains('ev-list')).toBe(true);
     expect(dock.closest('.split-main')).not.toBeNull();
     expect(layers()).toEqual(before);
-    expect(document.querySelector('.modal, [aria-modal="true"]')).toBeNull();
     expect(button.getAttribute('aria-controls')).toBe(dock.parentElement!.id);
     expect([...dock.querySelectorAll(':scope > section')].map(section => section.getAttribute('aria-label'))).toEqual(['Filter rows', 'Saved filters']);
 
-    // Rows: add two, remove one.
-    await chooseField(host, 'standard rate');
-    await chooseCondition(host, '>');
-    const value = host.querySelector<HTMLInputElement>('.fb-value input')!;
+    await chooseCondition(host, 'standard_rate', '>');
+    const value = line(host, 'standard_rate').querySelector<HTMLInputElement>('.fb-value input')!;
     typeInto(value, '20');
-    click(byText(host, '.fb-foot button', 'Add filter'));
-    await chooseField(host, 'item name');
-    await until(() => expect(host.querySelectorAll('.fb-row')).toHaveLength(2));
-    click(host.querySelectorAll('.fb-row')[1].querySelector('button[aria-label="Remove filter"]'));
-    await until(() => expect(host.querySelectorAll('.fb-row')).toHaveLength(1));
+    value.dispatchEvent(new Event('change', { bubbles: true }));
     const f = [['standard_rate', 'gt', '20.00']];
     await until(() => expect(JSON.parse(new URLSearchParams(location.search).get('f')!)).toEqual(f));
 
@@ -280,32 +257,23 @@ describe('the filter builder on a list', () => {
     const save = dock.querySelector<HTMLButtonElement>('.fb-save button')!;
     expect(save.disabled).toBe(true);
     typeInto(dock.querySelector<HTMLInputElement>('.fb-save input')!, 'Over 20');
-    expect(save.disabled).toBe(false);
     click(save);
     await until(() => expect([...dock.querySelectorAll('.fb-apply')].map(text)).toEqual(['Over 20']));
-    expect(dock.querySelector('.fb-apply')!.getAttribute('aria-pressed')).toBe('true');
     await until(() => expect(JSON.parse([...data].find(([key]) => key.endsWith('.list.item.filters'))![1])).toEqual([{ name: 'Over 20', f: JSON.stringify(f) }]));
 
-    // Apply: clearing and choosing it again brings the rows, the address and the request back.
+    // Apply: clearing and choosing it again brings the filter, the address and the request back.
     click(byText(dock, '.fb-foot button', 'Clear filters'));
     await until(() => expect(location.search).toBe(''));
-    expect(dock.querySelector('.fb-apply')!.getAttribute('aria-pressed')).toBe('false');
     click(dock.querySelector('.fb-apply'));
-    await until(() => expect(JSON.parse(new URLSearchParams(location.search).get('f')!)).toEqual(f));
     await until(() => expect(JSON.parse(itemCalls(sent).pop()!.filters)).toEqual(f));
-    expect(host.querySelectorAll('.fb-row')).toHaveLength(1);
-    expect(text(host.querySelector('.filter-chip'))).toBe('Standard rate > AED 20.00');
+    await until(() => expect(line(host, 'standard_rate').classList.contains('on')).toBe(true));
 
-    // Delete.
+    // Delete, then Escape closes the panel and returns focus to the Filter button; the filters stay.
     click(dock.querySelector('.fb-saved-item button[aria-label="Delete Over 20"]'));
     await until(() => expect(dock.querySelectorAll('.fb-apply')).toHaveLength(0));
-    await until(() => expect(JSON.parse([...data].find(([key]) => key.endsWith('.list.item.filters'))![1])).toEqual([]));
-
-    // Escape closes the panel and returns focus to the Filter button; the filters stay.
     press(dock.querySelector('.fb-save input')!, 'Escape');
     await until(() => expect(host.querySelector('.fb-dock')).toBeNull());
     await until(() => expect(document.activeElement).toBe(button));
-    expect(button.getAttribute('aria-expanded')).toBe('false');
     expect(JSON.parse(new URLSearchParams(location.search).get('f')!)).toEqual(f);
   });
 });

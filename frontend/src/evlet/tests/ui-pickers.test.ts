@@ -337,3 +337,14 @@ describe('units at rest', () => {
   });
 });
 
+
+describe('a checkbox at rest', () => {
+  it('reads as the form\'s toggle, on or off, with no Yes or No text', () => {
+    const on = localField({ name: 'done', type: 'boolean', label: 'Done' } as FieldSchema, true);
+    const off = localField({ name: 'paid', type: 'boolean', label: 'Paid' } as FieldSchema, false);
+    const host = render(() => [displayValue(on), displayValue(off)]);
+    expect(host.textContent).toBe('');
+    expect([...host.querySelectorAll('.sw')].map(sw => sw.classList.contains('on'))).toEqual([true, false]);
+    expect([...host.querySelectorAll('[role="img"]')].map(item => item.getAttribute('aria-label'))).toEqual(['Done: yes', 'Paid: no']);
+  });
+});
