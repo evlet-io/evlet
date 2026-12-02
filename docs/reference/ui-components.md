@@ -420,7 +420,7 @@ mount(document.querySelector('#app')!, () => DocFrame({
   no Yes or No text, no edit button and no input box. Click, Space or Enter flips it and saves at
   once (with Undo); the focus ring goes round the switch. A value that can't change shows the
   switch disabled, with the reason on hover. A Boolean in a form or a table cell editor is the
-  same bare switch; a table cell at rest still reads Yes or No.
+  same bare switch, and a table cell or list cell at rest shows the same switch, read only.
 - **ChildTable** binds to a record `Table`: click or Enter edits a cell, Tab and Shift Tab move
   across editable cells and wrap rows (from a cell being edited or not; past the last cell Tab
   goes on to the Add row placeholder), Enter moves down (in a new last row, after typing, Enter adds the next row), Esc cancels, arrow keys move between cells. One cell is

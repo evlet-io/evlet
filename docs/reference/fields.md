@@ -185,8 +185,8 @@ migration copies leave it out, and the Controls code export keeps it as written
 ([Duplicate](ui-record-page.md#duplicate)).
 
 Every field except a `State` takes `standard_filter=` (default `False`). `standard_filter=True` puts a
-small input for the field in the model's list, beside its search and Filter button, so people filter by
-it without opening the filter panel ([Standard filters](../guides/lists.md#standard-filters)). It must be
+small input for the field in the bar above the model's list, so people filter by it without opening
+the filter panel; a date is a from–to range ([Standard filters](../guides/lists.md#standard-filters)). It must be
 `True` or `False`, on a visible field the list can filter on (a `ValueError` otherwise); a `State` is
 filtered by `Meta.list_tabs` instead. It is display metadata only, like `copy=`.
 

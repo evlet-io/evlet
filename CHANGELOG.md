@@ -20,9 +20,20 @@ standard filters. The API snapshot (`tests/fixtures/public-api.json`) changes on
 - **Standard filters.** A field keyword, `standard_filter=True`, shows the field as a small input in the
   list's toolbar beside the search box (a record picker, choice list, date picker, text box or checkbox),
   so people filter by it without opening the filter panel. A value is one filter row: equals for a Link,
-  date or number, the choice for a Select, like for text, yes for a Boolean. It shows as a chip, goes in
-  `?f=` and combines with the other filters. The Related dialog shows them too. The Playground marks
-  Project's customer and start date and Invoice's status.
+  number, the choice for a Select, a from–to range for a date, like for text, yes for a Boolean. It shows
+  as a chip, goes in `?f=` and combines with the other filters. The Related dialog shows them too. The
+  Playground marks Project's customer and start date and Invoice's status.
+
+### Changed (filters and checkboxes)
+
+- **The filter panel lists every field.** Instead of adding one filter row at a time, the panel lists
+  every field the role can filter on, in the model's order and then each child table's, each with its
+  condition and value input ready; a **Find a field** box narrows them. Only fields with a value filter.
+  Each field starts with a default condition by type: equals for a Link, number or currency, the choice
+  for a Select, between for a date or date-time (date-times gain between), like for text, and Any until
+  chosen for a checkbox.
+- **Checkboxes at rest are toggles.** A Boolean in a Table cell and a list cell now shows the same switch
+  as the form, read only, instead of Yes or No text.
 
 ### Changed
 

@@ -6,8 +6,8 @@
 import { each, html, type Child } from '../dom';
 import { legacyRecordId } from '../ids';
 import { cell, derive, effect, untrack, type Cell, type Readable } from '../reactive';
-import { Button, FilterChip, IconButton } from '../ui/base';
-import { Dropdown, GroupedPicker, rangePresets, type GroupedChoice } from '../ui/pickers';
+import { Button, FilterChip, Icon, IconButton } from '../ui/base';
+import { Dropdown, rangePresets } from '../ui/pickers';
 import { FieldControl, localField, type LinkSource } from '../ui/fields';
 import { humanize } from '../ui/kinds';
 import type { ChildSchema, FieldSchema, SchemaIndex } from '../model/schema';
@@ -32,7 +32,7 @@ const NUMBER = [condition('eq', '=', 'one'), condition('ne', '≠', 'one', ['nin
   condition('lt', '<', 'one'), condition('lte', '≤', 'one'), condition('between', 'between', 'two'), ...SET];
 const DATE = [condition('eq', 'on', 'one'), condition('lt', 'before', 'one'), condition('gt', 'after', 'one'), condition('between', 'between', 'two'),
   condition('timespan', 'timespan', 'span', ['between']), ...SET];
-const MOMENT = [condition('lt', 'before', 'one'), condition('gt', 'after', 'one'), ...SET];
+const MOMENT = [condition('lt', 'before', 'one'), condition('gt', 'after', 'one'), condition('between', 'between', 'two'), ...SET];
 const LINK = [condition('eq', 'equals', 'one'), condition('ne', 'not equals', 'one', ['nin']), condition('in', 'in', 'list'), ...SET];
 const CHOICE = [condition('in', 'in', 'list'), condition('nin', 'not in', 'list'), ...SET];
 const CHECK = [condition('yes', 'is yes', 'none', ['eq']), condition('no', 'is no', 'none', ['eq'])];
@@ -51,6 +51,20 @@ export function conditionsFor(meta: FieldSchema): Condition[] {
   const list = CONDITIONS[meta.type] ?? [];
   return meta.operators ? list.filter(item => item.needs.every(op => meta.operators!.includes(op))) : list;
 }
+
+/**
+ * The condition a field starts with in the panel and the standard filters: equals for a Link or a number, the
+ * choice for a Select, yes for a checkbox, a from–to range for a date or time, like for text.
+ */
+export function defaultOp(meta: FieldSchema): string {
+  const list = conditionsFor(meta);
+  const wanted = meta.type === 'boolean' ? 'yes' : meta.type === 'select' ? 'in' : meta.type === 'tags' || meta.type === 'multiselect' ? 'contains'
+    : meta.type === 'date' || meta.type === 'datetime' || meta.type === 'time' ? 'between' : TEXTUAL.has(meta.type) ? 'icontains' : 'eq';
+  return (list.find(item => item.op === wanted) ?? list[0])?.op ?? '';
+}
+
+/** Whether a value input holds something: not empty, and a range or list with at least one part. */
+const hasValue = (value: unknown) => Array.isArray(value) ? value.some(filled) : filled(value);
 
 /** Named time spans, by key ("this_week"), from the date range presets. */
 const spanKey = (label: string) => label.toLowerCase().replace(/ /g, '_');
@@ -226,7 +240,7 @@ export function filterBuilder(index: SchemaIndex, model: ScreenModel, start: str
     },
     put(field, op, value) {
       const rows = state.peek().rows, at = rows.findIndex(row => row.field === field && row.op === op);
-      const keep = filled(value) && !(Array.isArray(value) && !value.length);
+      const keep = hasValue(value);
       const row = { id: at >= 0 ? rows[at].id : ++next, field, op, value };
       const others = rows.filter((_, index) => index !== at);
       state.set({ ...state.peek(), rows: keep ? (at >= 0 ? rows.map((item, index) => index === at ? row : item) : [...others, row]) : others });
@@ -236,26 +250,19 @@ export function filterBuilder(index: SchemaIndex, model: ScreenModel, start: str
 
 // ---------- standard filters ----------
 
-/** The condition a standard filter sets: equals for a Link, date or number, like for text, in for a Select, yes for a checkbox. */
-function standardOp(meta: FieldSchema): string | null {
-  const op = meta.type === 'boolean' ? 'yes' : meta.type === 'select' ? 'in' : meta.type === 'tags' || meta.type === 'multiselect' ? 'contains'
-    : TEXTUAL.has(meta.type) ? 'icontains' : 'eq';
-  return conditionsFor(meta).some(item => item.op === op) ? op : null;
-}
-
 /**
  * The model's fields marked standard_filter=True as small inputs beside the search box (docs/guides/lists.md). Each
  * is one row of the filters, so it shows as a chip, goes in ?f= and combines with the other rows; null without any.
  * `skip` leaves out a field the caller has fixed (the Link of a Related dialog).
  */
 export function StandardFilters(builder: FilterBuilder, links: LinkSource, skip?: string): HTMLElement | null {
-  const fields = builder.fields.filter(field => !field.table && field.key !== skip && field.meta.standard_filter && standardOp(field.meta));
+  const fields = builder.fields.filter(field => !field.table && field.key !== skip && field.meta.standard_filter && defaultOp(field.meta));
   if (!fields.length) return null;
   return html`<span class="ev-std-filters" role="group" aria-label="Standard filters">${fields.map(field => StandardFilter(builder, field, links))}</span>` as HTMLElement;
 }
 
 function StandardFilter(builder: FilterBuilder, field: FilterField, links: LinkSource): Child {
-  const meta = field.meta, op = standardOp(meta)!;
+  const meta = field.meta, op = defaultOp(meta);
   const row = derive(() => builder.state.get().rows.find(item => item.field === field.key && item.op === op) ?? null);
   // A Select's row holds a list of one choice; the input shows the choice.
   const value = derive(() => { const found = row.get(); return found === null ? null : meta.type === 'select' && Array.isArray(found.value) ? found.value[0] ?? null : found.value; });
@@ -269,6 +276,9 @@ function StandardFilter(builder: FilterBuilder, field: FilterField, links: LinkS
   }
   // The field's own control (record picker, date picker, choice list), drawn again when the row changes elsewhere.
   const shown = derive(() => JSON.stringify(value.get() ?? null));
+  // A date or time is a from–to range (two inputs); others the field's own control.
+  const kind = conditionsFor(meta).find(item => item.op === op)?.value ?? 'one';
+  if (kind !== 'one') return html`<span class="ev-std-filter ev-std-wide"><span class="ev-std-label">${field.label}</span>${() => { shown.get(); return untrack(() => ValueEditor({ ...field, meta: { ...meta, placeholder: field.label } }, kind, () => value.peek(), set, links)); }}</span>`;
   return html`<span class="ev-std-filter">${() => { shown.get(); return untrack(() => OneValue({ ...meta, placeholder: field.label }, () => value.peek(), set, links, field.label, 'std')); }}</span>`;
 }
 
@@ -292,42 +302,76 @@ export interface FilterPanelOptions {
   focus?: boolean;
 }
 
-/** The filter side panel: the filter rows on top and the saved filters below. */
+/** Fields the panel draws at a time; the search narrows the rest. */
+export const PANEL_FIELDS = 60;
+
+/** The filter side panel: every filterable field with its value input, a search to narrow them, and the saved filters below. */
 export function FilterPanel(builder: FilterBuilder, links: LinkSource, options: FilterPanelOptions): HTMLElement {
   const { onClose, saved, focus = true } = options;
-  const { state, byKey } = builder;
-  const choices: GroupedChoice[] = builder.fields.map(field => ({ value: field.key, label: field.table ? field.meta.label : field.label, group: field.group, hint: humanize(field.meta.type) }));
+  const { state } = builder;
   const update = (id: number, patch: Partial<FilterRow>) => state.set({ ...state.peek(), rows: state.peek().rows.map(row => row.id === id ? { ...row, ...patch } : row) });
-  const tableOf = (row: FilterRow) => byKey.get(row.field)?.table?.name ?? '';
-  const tables = derive(() => [...new Set(state.get().rows.map(tableOf))].filter(Boolean).join(','));
-  const pickers = new Map<number, HTMLButtonElement & { open(): void }>();
+  const addRow = (field: string, op: string, value: unknown) => {
+    builder.add();
+    const rows = state.peek().rows;
+    update(rows[rows.length - 1].id, { field, op, value });
+  };
+  const kindOf = (meta: FieldSchema, op: string) => conditionsFor(meta).find(item => item.op === op)?.value ?? 'one';
 
-  const rowView = (row: () => FilterRow) => {
-    const id = untrack(row).id;
-    const field = derive(() => byKey.get(row().field) ?? null);
-    const found = derive(() => field.get() ? conditionsFor(field.get()!.meta).find(item => item.op === row().op) ?? null : null);
-    const picker = GroupedPicker({ value: () => row().field || null, choices, label: 'Field', placeholder: 'Choose a field', className: 'fb-field',
-      onChange: key => { const first = conditionsFor(byKey.get(key)!.meta)[0]; update(id, { field: key, op: first.op, value: null }); } });
-    pickers.set(id, picker);
-    const condition = () => field.get() ? Dropdown({ value: () => row().op || null, ariaLabel: 'Condition', className: 'fb-op',
-      choices: () => conditionsFor(field.get()!.meta).map(item => ({ value: item.op, label: item.label })),
-      onChange: op => { const before = found.peek()?.value, after = conditionsFor(field.peek()!.meta).find(item => item.op === op)?.value;
-        update(id, { op: op ?? '', value: before === after ? untrack(row).value : null }); } }) : html`<span class="fb-op"></span>`;
-    // The value input is built again only when the field or the kind of value changes, so typing keeps focus.
-    const editorKey = derive(() => `${row().field}|${found.get()?.value ?? ''}`);
-    const editor = () => { editorKey.get(); return untrack(() => field.peek() && found.peek() ? ValueEditor(field.peek()!, found.peek()!.value, () => row().value, value => update(id, { value }), links) : null); };
-    return html`<div class="fb-row" data-field=${() => row().field}>${picker}${() => { field.get(); return untrack(condition); }}<div class="fb-value">${editor}</div>${IconButton({
-      icon: 'x', tip: 'Remove filter', size: 'small', onClick: () => builder.remove(id) })}</div>`;
+  // One line per field: its label, the condition (the type's default until changed) and the value. Only a line with a
+  // value (or a condition that needs none) is a filter row.
+  const lineView = (field: FilterField) => {
+    const meta = field.meta;
+    const row = derive(() => state.get().rows.find(item => item.field === field.key) ?? null);
+    const chosen = cell(defaultOp(meta));
+    const op = derive(() => row.get()?.op ?? chosen.get());
+    // A condition that needs no value (is yes, is set) shows "Any" until chosen.
+    const shownOp = () => row.get() || kindOf(meta, op.get()) !== 'none' ? op.get() : null;
+    const setOp = (next: string | null) => {
+      if (!next) return;
+      const current = row.peek(), kind = kindOf(meta, next);
+      if (current) update(current.id, { op: next, value: kind === 'none' ? null : kind === kindOf(meta, current.op) ? current.value : null });
+      else if (kind === 'none') addRow(field.key, next, null);
+      else chosen.set(next);
+    };
+    const setValue = (value: unknown) => {
+      const current = row.peek();
+      if (!hasValue(value)) { if (current) builder.remove(current.id); return; }
+      if (current) update(current.id, { value }); else addRow(field.key, op.peek(), value);
+    };
+    const condition = Dropdown({ value: shownOp, ariaLabel: `${field.label} condition`, className: 'fb-op', placeholder: 'Any',
+      choices: () => conditionsFor(meta).map(item => ({ value: item.op, label: item.label })), onChange: setOp });
+    // Built again when the condition's kind changes or the row comes or goes, so a chip removed elsewhere empties it.
+    const editorKey = derive(() => `${kindOf(meta, op.get())}|${row.get()?.id ?? ''}`);
+    const editor = () => { editorKey.get(); return untrack(() => ValueEditor(field, kindOf(meta, op.peek()), () => row.get()?.value ?? null, setValue, links)); };
+    return html`<div class="fb-row fb-line" class:on=${() => Boolean(row.get() && complete(builder.byKey, row.get()!))} data-field=${field.key}>
+      <span class="fb-name" title=${field.label}>${field.table ? meta.label : field.label}</span>${condition}<div class="fb-value">${editor}</div>
+      ${() => row.get() ? IconButton({ icon: 'x', tip: `Clear ${field.label}`, size: 'small', onClick: () => builder.remove(row.peek()!.id) }) : html`<span class="fb-x"></span>`}</div>`;
   };
-  const rowsOf = (table: string) => derive(() => state.get().rows.filter(row => tableOf(row) === table));
-  const group = (name: string) => {
-    const table = builder.fields.find(field => field.table?.name === name)!.table!;
-    return html`<div class="fb-group" role="group" aria-label=${`${table.label} rows`}><div class="fb-gh">${Dropdown({ ariaLabel: `${table.label}: which rows`, className: 'fb-match',
+  // The fields in their order: the model's, then each child table's under its name, with which of its rows must match.
+  const term = cell('', { name: 'filters.field search' });
+  const matching = derive(() => {
+    const words = term.get().toLowerCase().split(/\s+/).filter(Boolean);
+    return builder.fields.filter(field => words.every(word => `${field.label} ${field.group}`.toLowerCase().includes(word)));
+  });
+  const shown = derive(() => matching.get().slice(0, PANEL_FIELDS));
+  const tableHead = (field: FilterField) => {
+    const table = field.table!, name = table.name;
+    return html`<div class="fb-gh" role="group" aria-label=${`${table.label} rows`}>${Dropdown({ ariaLabel: `${table.label}: which rows`, className: 'fb-match',
       value: () => state.get().matches[name] ?? 'any', choices: () => [{ value: 'any', label: `Any ${table.label} row` }, { value: 'none', label: `No ${table.label} row` }],
-      onChange: value => state.set({ ...state.peek(), matches: { ...state.peek().matches, [name]: (value ?? 'any') as Match } }) })}<span class="muted">meets all of these</span></div>
-      ${each(rowsOf(name), row => row.id, rowView)}</div>`;
+      onChange: value => state.set({ ...state.peek(), matches: { ...state.peek().matches, [name]: (value ?? 'any') as Match } }) })}<span class="muted">meets all of these</span></div>`;
   };
-  const add = () => { builder.add(); const id = state.peek().rows[state.peek().rows.length - 1].id; queueMicrotask(() => pickers.get(id)?.open()); };
+  // A table's heading before its first field shown; each line keeps its own scope while the search changes.
+  const entries = derive(() => {
+    let table = '';
+    return shown.get().flatMap(field => {
+      const head = field.table && field.table.name !== table ? [{ key: `table:${field.table.name}`, field, head: true }] : [];
+      table = field.table?.name ?? '';
+      return [...head, { key: field.key, field, head: false }];
+    });
+  });
+  const list = each(entries, entry => entry.key, entry => untrack(entry).head ? tableHead(untrack(entry).field) : lineView(untrack(entry).field));
+  const search = html`<input class="input" type="search" aria-label="Find a field" placeholder="Find a field" autocomplete="off"
+    on:input=${(event: Event) => term.set((event.target as HTMLInputElement).value)}>` as HTMLInputElement;
   // ---------- saved filters ----------
   const naming = cell('', { name: 'filters.save name' });
   const current = derive(() => builder.address.get());
@@ -349,10 +393,10 @@ export function FilterPanel(builder: FilterBuilder, links: LinkSource, options: 
   const panel = html`<aside class="fb-dock" aria-label="Filters" tabindex="-1">
     <div class="fb-dock-head"><h2>Filters</h2><span class="grow"></span>${IconButton({ icon: 'x', tip: 'Close filters', size: 'small', onClick: onClose })}</div>
     <section class="fb fb-top" aria-label="Filter rows">
-      <p class="muted fb-empty" hidden=${() => state.get().rows.length > 0}>No filters yet. Add one to narrow the list; every filter must match.</p>
-      <div class="fb-rows">${each(rowsOf(''), row => row.id, rowView)}</div>
-      ${() => tables.get() ? untrack(() => tables.peek().split(',').map(group)) : null}
-      <div class="fb-foot">${Button({ label: 'Add filter', icon: 'plus', size: 'small', onClick: add })}<span class="grow"></span>${Button({ label: 'Clear filters', variant: 'ghost', size: 'small',
+      <div class="fb-find search-field">${Icon('search', { size: 'sm' })}${search}</div>
+      <div class="fb-rows">${list}</div>
+      <p class="muted fb-more" role="status">${() => { const rest = matching.get().length - shown.get().length; return !matching.get().length ? 'No fields match' : rest > 0 ? `${rest} more: type to narrow` : ''; }}</p>
+      <div class="fb-foot"><span class="muted">${() => { const count = builder.active.get().length; return count ? `${count} active` : 'Fill in a field to filter by it'; }}</span><span class="grow"></span>${Button({ label: 'Clear filters', variant: 'ghost', size: 'small',
         onClick: () => builder.clear() })}</div></section>
     <section class="fb-saved" aria-label="Saved filters">
       <h3>Saved filters</h3>
@@ -366,10 +410,8 @@ export function FilterPanel(builder: FilterBuilder, links: LinkSource, options: 
     event.preventDefault();
     onClose();
   });
-  // Opening starts on the first row's field, or adds a row and opens its field search.
-  if (!focus) return panel;
-  if (!state.peek().rows.length) queueMicrotask(add);
-  else queueMicrotask(() => panel.querySelector<HTMLElement>('.fb-field')?.focus());
+  // Opening starts in the field search.
+  if (focus) queueMicrotask(() => search.focus());
   return panel;
 }
 
@@ -402,7 +444,7 @@ function ValueEditor(field: FilterField, kind: ValueKind, value: () => unknown, 
   if (kind === 'two') {
     const part = (at: number) => () => (Array.isArray(value()) ? (value() as unknown[])[at] : null) ?? null;
     const put = (at: number) => (next: unknown) => { const both = Array.isArray(untrack(value)) ? [...(untrack(value) as unknown[])] : [null, null]; both[at] = next; set(both); };
-    return html`<div class="fb-two">${OneValue(meta, part(0), put(0), links, `${field.label} from`, 'from')}<span class="muted">and</span>${OneValue(meta, part(1), put(1), links, `${field.label} to`, 'to')}</div>`;
+    return html`<div class="fb-two">${OneValue({ ...meta, placeholder: 'From' }, part(0), put(0), links, `${field.label} from`, 'from')}<span class="muted">and</span>${OneValue({ ...meta, placeholder: 'To' }, part(1), put(1), links, `${field.label} to`, 'to')}</div>`;
   }
   // A list: choices to tick, records to add one by one, or values separated by commas.
   const list = () => (Array.isArray(value()) ? value() as unknown[] : []);

@@ -858,6 +858,7 @@ dd.editing .input,.ff-v .input{width:100%}
 .sw-wrap.sw-only:focus-visible .sw{outline:2px solid var(--accent);outline-offset:2px}
 .sw-wrap.sw-only:disabled{cursor:not-allowed}
 .sw-wrap.sw-only:disabled .sw{opacity:.5}
+.sw-wrap.sw-ro{min-height:0;vertical-align:middle;pointer-events:none}
 .iv-sw{display:flex;flex-direction:column;align-items:flex-start;gap:3px}
 .iv-sw[aria-busy="true"]{opacity:.6}
 

@@ -296,12 +296,23 @@ tr.ev-report-sub td{background:var(--bg-subtle);font-weight:550}
   border:1px solid var(--border);border-radius:var(--r-lg);background:var(--surface);overflow:hidden}
 .ev-filtering > .ev-list.page{padding-right:12px}
 .ev-filter-dock:empty{display:none}
-.fb-dock{flex:1;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr) minmax(0,1fr);outline:none}
+.fb-dock{flex:1;min-height:0;display:grid;grid-template-rows:auto minmax(0,2fr) minmax(0,1fr);outline:none}
 .fb-dock-head{display:flex;align-items:center;gap:8px;padding:12px 16px 10px;border-bottom:1px solid var(--divider)}
 .fb-dock-head h2{margin:0;font-size:14px;font-weight:600}
 .fb-dock-head .grow{flex:1}
 .fb-dock .fb.fb-top{margin:0;border:0;border-radius:0;background:transparent;padding:12px 16px;overflow:auto;min-height:0}
 .fb-dock .fb-row{grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr) minmax(0,1.3fr) 28px}
+/* Every field on its own line: name, condition, value; a line with a value is marked as a filter. */
+.fb-name{align-self:center;font-size:13px;color:var(--fg-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fb-line.on .fb-name{color:var(--fg);font-weight:600}
+.fb-x{width:28px}
+.fb-find{position:sticky;top:-12px;z-index:1;background:var(--surface);padding:0 0 10px;margin-bottom:2px}
+.fb-more{margin:8px 0 0;font-size:12px}
+.fb-more:empty{display:none}
+.fb-gh{margin-top:10px}
+.ev-std-filter.ev-std-wide{width:auto;align-items:center;gap:6px}
+.ev-std-wide>.fb-two{width:250px}
+.ev-std-wide>.ev-std-label{font-size:12.5px;color:var(--fg-3);white-space:nowrap;width:auto}
 .fb-saved{min-height:0;overflow:auto;border-top:1px solid var(--border);background:var(--bg-subtle);padding:12px 16px;display:flex;flex-direction:column;gap:8px}
 .fb-saved h3{margin:0;font-size:12.5px;font-weight:600;color:var(--fg-3)}
 .fb-save{display:flex;gap:8px}

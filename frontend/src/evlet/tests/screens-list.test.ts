@@ -81,12 +81,9 @@ describe('the list page', () => {
       const { host, sent } = start([...adminRoutes(), ['GET', /\/api\/order\?/, sent => query(sent).filters ? screen.orders_open : recorded.list]], '/app/order');
       await until(() => expect(rowTitles(host)).toEqual(['Big order']));
       click(byText(host, '.ph-actions button', /^Filter/));
-      // The builder adds a first row and opens its field search.
-      await until(() => expect(document.querySelector('.field-pop input')).not.toBeNull());
-      typeInto(document.querySelector<HTMLInputElement>('.field-pop input')!, 'stage');
-      press(document.querySelector<HTMLInputElement>('.field-pop input')!, 'Enter');
-      await until(() => expect(host.querySelector('.fb-value .chip')).not.toBeNull());
-      click(byText(host, '.fb-value .chip', 'Open'));
+      // The panel lists every field with its value input; a choice field ticks its values.
+      await until(() => expect(host.querySelector('.fb-line[data-field="stage"] .fb-value .chip')).not.toBeNull());
+      click(byText(host, '.fb-line[data-field="stage"] .fb-value .chip', 'Open'));
       await until(() => expect(rowTitles(host)).toEqual(['Warehouse racks', 'Office fit-out']));
       expect(JSON.parse(listCalls(sent, 'order').pop()!.filters)).toEqual([['stage', 'in', ['open']]]);
       expect(text(host.querySelector('.filter-chip'))).toBe('Stage in Open');
