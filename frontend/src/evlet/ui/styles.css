@@ -704,7 +704,7 @@ table.dt{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
 .app.collapsed .side-edge{left:48px}
 .side-line{position:absolute;left:calc(var(--sidebar-w) - 4px);top:var(--topbar-h);bottom:0;width:8px;z-index:4;cursor:ew-resize;transition:left .2s ease}
 .side-line::after{content:"";position:absolute;left:3px;top:0;bottom:0;width:2px;background:transparent;transition:background .12s}
-.side-line:hover::after{background:var(--border-strong)}
+.side-line:hover::after{background:var(--fg-4)}
 .app.collapsed .side-line{left:56px}
 .side-bottom{padding:6px 8px;border-top:1px solid var(--border)}
 .app.collapsed .side-bottom{padding:6px 8px}
