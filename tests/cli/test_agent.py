@@ -193,7 +193,15 @@ def test_the_agent_runs_each_project_endpoint_and_restarts_a_crashed_one(tmp_pat
         shop = next(item for item in found['projects'] if item['name'] == 'shop')
         endpoint_pid = int(subprocess.run(['lsof', '-t', '-sTCP:LISTEN', f'-iTCP:{shop["port"]}'], capture_output=True,
                                           text=True).stdout.split()[0])
+        # The endpoint's instances are their own process groups: a SIGKILLed endpoint leaves them running (under
+        # systemd the agent's unit stops them with it). Stop them with it here, so nothing outlives the test.
+        orphans = [int(pid) for pid in subprocess.run(['pgrep', '-P', str(endpoint_pid)], capture_output=True, text=True).stdout.split()]
         os.kill(endpoint_pid, signal.SIGKILL)
+        for pid in orphans:
+            try:
+                os.killpg(pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
         until(lambda: (value := agent.ask_running(root, '/_/agent/control/status')) and
               next(item for item in value['projects'] if item['name'] == 'shop')['restarts'] >= 1, 60)
         until(lambda: healthy(shop['port']), 60)
