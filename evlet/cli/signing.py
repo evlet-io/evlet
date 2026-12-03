@@ -244,8 +244,10 @@ class SignedRequests:
             await respond(send, status, result)
             return
         # /api/_tools/*: the Tool Engine's own routes, as the owner with origin cloud.
+        # The signature stands in for the request protection header a browser session sends.
         inner = {**scope, 'evlet.assistant': user,
-                 'headers': [(key, value) for key, value in scope.get('headers', []) if key != b'authorization']}
+                 'headers': [*((key, value) for key, value in scope.get('headers', []) if key not in (b'authorization', b'x-evlet-request')),
+                             (b'x-evlet-request', b'1')]}
         sent = False
 
         async def replay():

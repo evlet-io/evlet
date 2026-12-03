@@ -14,7 +14,14 @@ from .operating import Operations
 
 TIERS = {}
 # Tools that always ask for the owner's approval, whatever never_ask says.
-ALWAYS_ASK = frozenset()
+ALWAYS_ASK = frozenset(('project_archive', 'project_unarchive', 'agent_upgrade_plan', 'agent_upgrade'))
+WARNINGS = {
+    'project_archive': 'Archiving {project} stops it and every instance, and moves the whole project into the archives. '
+                       'Nothing is deleted; project_unarchive brings it back.',
+    'project_unarchive': 'Unarchiving moves the project back and starts it.',
+    'agent_upgrade_plan': 'This downloads Evlet packages to plan the agent upgrade.',
+    'agent_upgrade': 'This upgrades Evlet in the agent and restarts it; every project endpoint restarts with it.',
+}
 
 
 def tool(tier, method='POST'):
@@ -46,6 +53,29 @@ class Runtime(Operations):
         if self.caddy is not None:
             self.caddy.stop()
         self.supervisor.stop_all()
+
+    def finished(self, running):
+        if getattr(self, 'restart_agent', False):
+            import os
+            import sys
+            self.supervisor.stop_all()
+            os.execv(sys.executable, [sys.executable, *sys.orig_argv[1:]])
+
+    def endpoint_child(self, name):
+        """The supervised endpoint of project name, added when the project was created after the agent started."""
+        from . import endpoint
+        path = self.project(name)
+        if not agent.has_endpoint(path):
+            raise ValidationError({'project': f'{name} has no endpoint'})
+        if name not in self.supervisor.children:
+            agent.assign_ports(self.root)
+            self.supervisor.folders = agent.project_folders(self.root)
+            self.supervisor.add(name, endpoint.read_settings(path)['port'])
+        return self.supervisor.children[name]
+
+    def healthy(self, name, timeout=60.0):
+        from .restart import wait_for
+        return wait_for(self.endpoint_child(name).port, None, timeout)
 
     def project(self, name):
         folders = agent.project_folders(self.root)
@@ -116,7 +146,100 @@ def endpoints(runtime):
             return {'revoked': {'kind': kind, 'id': id}}
         return runtime.record(context, 'credential_revoke', '', {'kind': kind, 'id': id}, work)
 
-    functions = (agent_status, operation_log, operation_status, credentials_list, credential_revoke)
+    from .core import Outcome
+
+    @tool('operate')
+    def project_create(context, name: str, source: str = 'blank', apps: str = '', instance: str = ''):
+        """Create a project under the agent with its endpoint on: name; source blank or a Git URL from the sources this
+        server allows (sources in agent.json); apps, more Git URLs from those sources, comma-separated; instance, a
+        first instance with the apps installed. The endpoint gets its host from project_hosts and starts. Answers the
+        project id and endpoint URL when the operation ends; returns an operation to follow."""
+        urls = tuple(item.strip() for item in apps.split(',') if item.strip())
+        settings = runtime.settings()
+        if not agent.NAME.fullmatch(name or ''):
+            raise ValidationError({'name': 'Use 1 to 48 lowercase letters, digits, _ and -, starting with a letter'})
+        if name in agent.project_folders(runtime.root) or (runtime.root / agent.PROJECTS / name).exists():
+            raise ValidationError({'name': f'There is already a project named {name}'})
+        for url in ((source,) if source not in ('blank',) and not source.startswith('template:') else ()) + urls:
+            try:
+                agent.check_source(settings, url)
+            except ValueError as exc:
+                raise ValidationError({'source': str(exc)}) from None
+
+        def work(out):
+            from . import endpoint
+            path, project_id = agent.create_project(runtime.root, name, source=source, apps=urls, instance=instance, out=out)
+            child = runtime.endpoint_child(name)
+            runtime.supervisor.start(name)
+            ok = runtime.healthy(name)
+            out(f'Project {name} ({project_id}): endpoint {endpoint.url(path)} ' + ('answers' if ok else 'did not answer within 60 s'))
+            out(f'Endpoint on 127.0.0.1:{child.port}')
+            return Outcome(ok, ('project_create',), tuple(out.lines))
+        return runtime.launch(context, 'project_create', name, {'name': name, 'source': source, 'apps': list(urls), 'instance': instance}, work)
+
+    def supervised(kind, action):
+        def call(context, project):
+            child = runtime.endpoint_child(project)
+
+            def work(out):
+                if action in ('start', 'restart'):
+                    agent.set_stopped(runtime.project(project), False)
+                getattr(runtime.supervisor, action)(project)
+                if action == 'stop':
+                    agent.set_stopped(runtime.project(project), True)
+                out(f'{project}: {child.state} on port {child.port}')
+                ok = action == 'stop' or runtime.healthy(project)
+                if not ok:
+                    out(f'{project} did not answer /health within 60 seconds')
+                return Outcome(ok, (action,), tuple(out.lines))
+            return runtime.launch(context, kind, project, {'project': project}, work)
+        return call
+
+    @tool('operate')
+    def project_start(context, project: str):
+        """Start the project's endpoint, which starts its instances, and wait until it answers. Returns an operation."""
+        return supervised('project_start', 'start')(context, project)
+
+    @tool('operate')
+    def project_stop(context, project: str):
+        """Stop the project's endpoint and with it every instance. It stays stopped, also when the agent restarts, until
+        project_start. Returns an operation."""
+        return supervised('project_stop', 'stop')(context, project)
+
+    @tool('operate')
+    def project_restart(context, project: str):
+        """Stop the project's endpoint and its instances and start them again. Returns an operation."""
+        return supervised('project_restart', 'restart')(context, project)
+
+    @tool('operate', 'GET')
+    def evlet_versions(context):
+        """The agent's Evlet, the newest version it may upgrade to within its minor, and each project's Evlet. Projects
+        upgrade through their own evlet_upgrade on their endpoint."""
+        return agent.evlet_versions(runtime.root)
+
+    @tool('operate')
+    def agent_upgrade_plan(context, to: str = ''):
+        """What upgrading the agent's Evlet would do: the version now and the one it would get. Always asks. Returns an
+        operation."""
+        def work(out):
+            agent.upgrade_agent(to or None, plan=True, out=out)
+            return Outcome(True, ('plan',), tuple(out.lines))
+        return runtime.launch(context, 'agent_upgrade_plan', '', {'to': to}, work)
+
+    @tool('operate')
+    def agent_upgrade(context, to: str = ''):
+        """Upgrade Evlet in the agent's environment and restart the agent; project endpoints restart with it and keep
+        their own Evlet. Always asks. Returns an operation."""
+        from ..framework import version
+
+        def work(out):
+            installed = agent.upgrade_agent(to or None, out=out)
+            runtime.restart_agent = installed != version()
+            return Outcome(True, ('upgrade',), tuple(out.lines))
+        return runtime.launch(context, 'agent_upgrade', '', {'to': to}, work)
+
+    functions = (agent_status, operation_log, operation_status, credentials_list, credential_revoke, project_create,
+                 project_start, project_stop, project_restart, evlet_versions, agent_upgrade_plan, agent_upgrade)
     return tuple(Endpoint(function.__name__, function, function.__api__['method'], function.__api__['permission'], tool=True,
                           ask=approval(runtime.root, function.__name__))
                  for function in functions)
@@ -126,6 +249,7 @@ def approval(root, name):
     """A tool's ask hook: ALWAYS_ASK always asks; never_ask in agent.json skips the approval; else the usual one."""
     def ask(arguments):
         if name in ALWAYS_ASK:
-            return {'warning': 'This tool always asks.'}
+            project = arguments.get('project', '') if isinstance(arguments, dict) else ''
+            return {'warning': WARNINGS[name].format(project=project)}
         return False if name in agent.read_settings(root).get('never_ask', []) else None
     return ask

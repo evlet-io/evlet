@@ -472,6 +472,13 @@ class Supervisor(ProcessSupervisor):
         super().__init__(root, ports, **values)
         self.folders = project_folders(root)
 
+    def start_all(self, names=None):
+        """Start every project's endpoint but those project_stop left stopped."""
+        from . import endpoint
+        if names is None:
+            names = [name for name in self.children if not endpoint.read_settings(self.folder(name)).get('stopped')]
+        super().start_all(names)
+
     def folder(self, name):
         if name not in self.folders:
             self.folders = project_folders(self.root)
@@ -518,6 +525,141 @@ def project_call(path, method, route, body=None, *, port=None, timeout=10.0):
         raise ChannelError(error.code, f'{path.name}: {data.get("error") or "HTTP " + str(error.code)}') from None
     except (urllib.error.URLError, OSError) as error:
         raise ChannelError(503, f'{path.name} does not answer on port {port} ({getattr(error, "reason", error)})') from None
+
+
+# ---------- creating and running projects ----------
+
+NAME = re.compile(r'[a-z][a-z0-9_-]{0,47}')
+
+
+def check_source(settings, url):
+    """A Git URL is allowed only under one of the sources in agent.json."""
+    if not any(url.startswith(prefix) for prefix in settings.get('sources', [])):
+        raise ValueError(f'{url} is not under the sources this server allows (sources in agent.json): '
+                         + (', '.join(settings.get('sources', [])) or 'none yet'))
+
+
+def endpoint_host(settings, project_id, name):
+    template = settings.get('project_hosts')
+    return template.replace('{id}', project_id.lower()).replace('{name}', name) if template else None
+
+
+def evlet_command(root, *arguments, out=print, timeout=1800):
+    """Run an evlet command for the project at root in a child process (it continues in the project's .venv), printing
+    its output through out. App code never runs in the agent's own process."""
+    import subprocess
+    import sys
+    command = [sys.executable, '-P', '-m', 'evlet', '--project', str(root), *arguments]
+    out('$ evlet ' + ' '.join(arguments))
+    result = subprocess.run(command, cwd=root, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=timeout,
+                            env={key: value for key, value in os.environ.items() if key != 'EVLET_DELEGATED_PROJECT'})
+    for line in (result.stdout + result.stderr).splitlines():
+        out('  ' + line)
+    if result.returncode:
+        raise ValueError(f'evlet {arguments[0]} failed (exit {result.returncode})')
+    return result.stdout
+
+
+def create_project(root, name, *, source='blank', apps=(), instance='', out=print):
+    """evlet setup under <root>/projects/NAME with its endpoint on, the apps fetched from allowed Git sources and
+    installed in a first instance. Returns (path, project id)."""
+    from ..instances import read_project
+    from . import endpoint
+    from .project import atomic_json
+    from .setup import setup as make
+    from .site import fetched_from
+    settings = read_settings(root)
+    if not NAME.fullmatch(name or ''):
+        raise ValueError('A project name is 1 to 48 lowercase letters, digits, _ and -, starting with a letter')
+    path = Path(root) / PROJECTS / name
+    if path.exists():
+        raise ValueError(f'There is already a project named {name}')
+    urls = list(apps)
+    if source.startswith('template:'):
+        raise ValueError('Project templates are not available yet; use blank or a Git URL from the allowed sources')
+    if source != 'blank':
+        urls.insert(0, source)
+    for url in urls:
+        check_source(settings, url)
+    if instance and not NAME.fullmatch(instance):
+        raise ValueError('An instance name is 1 to 48 lowercase letters, digits, _ and -, starting with a letter')
+    out(f'Creating project {name} in {path}')
+    make(path)
+    record = read_project(path)
+    if settings.get('sources'):
+        atomic_json(path / 'project.json', {**record, 'sources': list(settings['sources'])})
+    host = endpoint_host(settings, record['id'], name)
+    endpoint.create(path, host=host)
+    out(f'Endpoint made: {host or "development"}')
+    names = []
+    for url in urls:
+        evlet_command(path, 'app', '--get', url, '--trust', out=out)
+        names.append(fetched_from(path, url))
+    if instance:
+        evlet_command(path, 'instance', instance, out=out)
+        for app in names:
+            evlet_command(path, 'install', app, '--instance', instance, '--trust', '--no-host', out=out)
+    assign_ports(root)
+    return path, record['id']
+
+
+def set_stopped(path, stopped):
+    from . import endpoint
+    current = endpoint.read_settings(path)
+    current.pop('stopped', None)
+    endpoint.save_settings(path, {**current, **({'stopped': True} if stopped else {})})
+
+
+def evlet_versions(root):
+    """The agent's Evlet, the newest this minor allows, and each project's Evlet."""
+    from ..framework import version
+    from .setup import environment_version
+    return {'agent': version(), 'available': newest_allowed(version()),
+            'projects': {name: environment_version(path) for name, path in project_folders(root).items()}}
+
+
+def newest_allowed(current):
+    """The newest Evlet the agent may upgrade to within its minor, from the package index; None when unknown."""
+    import subprocess
+    import sys
+    from .upgrade import allowed
+    requirement = allowed(current)
+    result = subprocess.run([sys.executable, '-m', 'pip', 'install', '--disable-pip-version-check', '--dry-run', '--quiet',
+                             '--report', '-', requirement], capture_output=True, text=True, timeout=120)
+    try:
+        installs = json.loads(result.stdout)['install']
+    except (ValueError, KeyError, TypeError):
+        return None
+    found = [item['metadata']['version'] for item in installs if item['metadata']['name'].lower() == 'evlet']
+    return found[0] if found else current
+
+
+def upgrade_agent(to=None, *, plan=False, out=print, run=None):
+    """Upgrade Evlet in the agent's own environment (projects upgrade through their own evlet_upgrade). Returns the
+    version installed, or the one planned."""
+    import subprocess
+    import sys
+    from ..framework import version
+    from .upgrade import allowed
+    current = version()
+    if (Path(__file__).resolve().parents[2] / 'pyproject.toml').is_file():
+        raise ValueError('The agent runs Evlet from a source checkout; update it with git instead')
+    target = to or newest_allowed(current)
+    if target is None:
+        raise ValueError('The package index does not answer; try again later')
+    requirement = allowed(current, target)
+    out(f'The agent runs Evlet {current}; {requirement} gives {target}. Projects keep their own Evlet.')
+    if plan or target == current:
+        out('Nothing to change.' if target == current else 'Plan only: nothing was installed.')
+        return target
+    run = run or subprocess.run
+    result = run([sys.executable, '-m', 'pip', 'install', '--disable-pip-version-check', requirement], capture_output=True, text=True)
+    for line in ((result.stdout or '') + (result.stderr or '')).splitlines()[-20:]:
+        out('  ' + line)
+    if result.returncode:
+        raise ValueError('pip could not install it; the agent keeps Evlet ' + current)
+    out(f'Installed Evlet {target}. The agent restarts on it now.')
+    return target
 
 
 # ---------- the served application ----------

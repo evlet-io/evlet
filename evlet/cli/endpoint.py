@@ -50,6 +50,8 @@ def read_settings(root):
         settings['ports'] = ports
     if value.get('agent') is not None:
         settings['agent'] = str(value['agent'])
+    if value.get('stopped') is True:
+        settings['stopped'] = True  # Under an agent: project_stop keeps the endpoint stopped, also across agent restarts.
     keys = value.get('trusted_keys')
     if keys is not None:
         # Written by the server agent: the public keys whose signed requests this endpoint accepts (aud = project id).

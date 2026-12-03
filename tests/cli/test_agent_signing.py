@@ -179,7 +179,8 @@ def test_credentials_list_shows_no_secret_and_revoke_only_removes(served, cloud)
     assert http(app, 'GET', '/api/_services/agent_status', headers={b'authorization': f'Bearer {token}'.encode()})[0] == 401
     # Nothing in the API adds a credential: no such tool exists.
     names = {item.name for item in runtime.app.business.apis}
-    assert not {name for name in names if 'add' in name or 'create' in name or 'password' in name}
+    assert {name for name in names if any(word in name for word in ('credential', 'token', 'key', 'password', 'session', 'mode'))} \
+        == {'credentials_list', 'credential_revoke'}
 
 
 def test_identity_answers_signed_calls_only(served, cloud):

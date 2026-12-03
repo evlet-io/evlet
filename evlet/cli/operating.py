@@ -95,7 +95,10 @@ class Operations:
     def origin(context):
         if getattr(context, 'origin', None):
             return context.origin  # the CLI through the control channel
-        return 'mcp' if getattr(context.user, 'access', None) is not None else 'portal'
+        access = getattr(context.user, 'access', None)
+        if access is not None and access.origin == 'cloud':
+            return 'cloud'  # a request signed by Evlet Cloud (evlet/cli/signing.py)
+        return 'mcp' if access is not None else 'portal'
 
     def call(self, name, arguments, origin='cli'):
         """Run a tool for the server shell as the owner, outside any request, logged with origin."""

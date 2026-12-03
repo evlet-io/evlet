@@ -42,6 +42,10 @@ It breaks the 0.5 API freeze on purpose; the public API snapshot is regenerated 
   jti) run as the owner through the Tool Engine with the new origin `cloud`, on the agent and on its projects'
   endpoints (the keys flow into `trusted_keys` in each `.evlet/endpoint.json`). `GET /_/agent/identity` answers the
   agent's own public key (`agent.key`). New agent tools: `credentials_list`, `credential_revoke`.
+- **Project tools on the agent** ([The agent's tools](docs/operations/server-agent.md#the-agents-tools)):
+  `project_create` (blank or from the allowed Git `sources`, with a first instance), `project_start`, `project_stop`
+  (kept across agent restarts), `project_restart`, `evlet_versions`, and `agent_upgrade_plan` / `agent_upgrade`, which
+  always ask. The operation log records Cloud's operations with the origin `cloud`.
 - **API keys can expire.** `evlet_api_keys.expires_at` (framework step `0024_key_expiry`) and `LocalAuth.create_key(...,
   expires_at=...)`; an expired key gets 401. Keys made in Controls and Settings still never expire.
 - **Tool log origin `cloud`.** Framework step `0023_cloud_origin` rebuilds `evlet_tool_calls` in its own file so its
