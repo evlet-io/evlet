@@ -74,9 +74,11 @@ def test_every_framework_route_under_underscore_is_public_or_the_tls_check():
     from evlet.app import MANAGE
     shell = {path for path in served_paths() if path.startswith('/_/project/')}
     assert shell <= {'/_/project/', '/_/project/restart', '/_/project/upgrade', '/_/project/operation', '/_/project/status'}
-    # The server agent's own routes answer on the agent's host only: its sign-in link, and its shell routes on loopback.
+    # The server agent's own routes answer on the agent's host only: its sign-in link, and on loopback its shell routes
+    # and the route its projects send their Caddy objects to.
     agent = {path for path in served_paths() if path.startswith('/_/agent/')}
-    assert agent <= {'/_/agent/signin', '/_/agent/control/', '/_/agent/control/status', '/_/agent/control/operation'}
+    assert agent <= {'/_/agent/signin', '/_/agent/control/', '/_/agent/control/status', '/_/agent/control/operation',
+                     '/_/agent/project/caddy'}
     assert served_paths() == set(PUBLIC_PATHS) | {TLS_CHECK, MANAGE} | shell | agent
     assert PUBLIC_PATHS == MCP_PATHS + MAIL_PATHS + OIDC_PATHS and TLS_CHECK not in PUBLIC_PATHS
 

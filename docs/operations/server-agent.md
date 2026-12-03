@@ -51,12 +51,64 @@ folder, restarted after 1, 2, 5, 10, then 30 seconds when it crashes, as the end
 Stopping the agent stops every project; there is no unit per project.
 
 Each project gets its own range of 100 ports, kept in its `.evlet/endpoint.json` as `ports` with the agent's id: the
-endpoint listens on the first port and its instances take the next ones. The first project gets 10000-10099, the
+endpoint listens on the first port and its instances take the next ones. The first project gets 10000-10099 (`first_project_port` in `agent.json` moves it), the
 next 10100-10199. A range never changes once given.
 
 The agent reaches a project only through the endpoint's control channel, `/_/project/*`: loopback, no proxy header,
 and the project's `.evlet/control/endpoint.token`. `GET /_/project/status` answers `project_status`. Every other
 caller gets 404, and the token opens no other route.
+
+## Caddy
+
+Caddy takes one on-demand TLS `ask` URL and one admin API. On a server with an agent, both belong to the agent, and
+the agent is the only process that writes Caddy's running config.
+
+**The global options.** `evlet agent setup --host` writes `deploy/evlet-global.caddy` and installs it on the first
+line of the Caddyfile:
+
+```text
+{
+	admin unix//run/evlet/caddy-admin.sock|0660
+	on_demand_tls {
+		ask http://127.0.0.1:7990/_/tls-allowed
+	}
+	servers :443 {
+		strict_sni_host on
+	}
+}
+```
+
+The admin API listens on a Unix socket, not on `localhost:2019`, so no other process on the server can change
+Caddy's config. `/etc/tmpfiles.d/evlet-agent.conf` makes `/run/evlet` (owned by Caddy, group of the agent's user,
+setgid) at every boot, so only Caddy and the agent's user can open the socket. It needs Caddy 2.7 or newer for the
+socket's file mode. `caddy_admin` in `agent.json` changes the address (a `unix//PATH` or a loopback `http://` URL;
+`null` turns Caddy off for the agent).
+
+**Each project's routes go through the agent.** A project endpoint under an agent builds the same two objects it
+pushes on its own ([Caddy](project-endpoint.md#caddy)): `evlet-<project id>` with its instances' hosts and
+`evlet-<project id>-tls`. It sends them to the agent at `POST /_/agent/project/caddy` (loopback, no proxy header, the
+project's own control token, which the agent reads from the project folder). The agent pushes them only when:
+
+- the ids are that project's;
+- every hostname belongs to that project: not the agent's host, not another project's endpoint host, and not a host
+  another project's route already holds (the first project to claim a host keeps it);
+- every upstream is `127.0.0.1` on a port in that project's range;
+- the route holds only the handlers Evlet builds (`subroute`, `headers`, `static_response`, `reverse_proxy` without
+  options), so a project cannot add a file server or a proxy to elsewhere;
+- no other project has the same project id (a copied project needs a new one).
+
+A refusal answers 409 with the reason, is logged by the agent (`Refused the Caddy routes of project ...`), and shows
+in the project's `project_status` (`caddy.state: failed`); Caddy keeps what it had.
+
+**The projects' endpoint hosts.** The agent keeps one object of its own, `evlet-agent-<agent id>`, that routes each
+running project's endpoint host to its endpoint port. A project under an agent has no unit and no Caddy file: `evlet
+setup --endpoint --endpoint-host` there only records the host.
+
+**The one ask.** `GET /_/tls-allowed?domain=HOST` on the agent answers 200 for the agent's host, for each project's
+endpoint host, and for a host that a running project endpoint allows at its own `/_/tls-allowed` and that no other
+project holds; 404 otherwise, and to anyone but this machine.
+
+`agent_status` shows `caddy`: the admin address, the state of the last push, and the hosts each project holds.
 
 ## Signing in
 

@@ -13,7 +13,9 @@ It breaks the 0.5 API freeze on purpose; the public API snapshot is regenerated 
 
 - Nothing to change for projects and instances. A server without an agent behaves as on 0.5.
 - To put existing projects under an agent, move each project folder into `<agent root>/projects/`. Its endpoint
-  moves to the port range the agent gives it; stop and disable its own `evlet-project` unit first.
+  moves to the port range the agent gives it; stop and disable its own `evlet-project` unit, remove its
+  `evlet-project.caddy` and `evlet-global.caddy` imports from the Caddyfile, then run `evlet agent setup --host ...
+  --apply`, which installs the agent's global options. Give a copied project a new id in `project.json` first.
 
 ### Added
 
@@ -24,6 +26,12 @@ It breaks the 0.5 API freeze on purpose; the public API snapshot is regenerated 
   (two-step optional, warned about on a public host); `evlet agent password set|reset|off`, `evlet agent sessions`
   and `evlet agent link` work on the server shell only. Tools: `agent_status`, `operation_log`, `operation_status`.
   `evlet agent remove` keeps the projects and archives the agent's own files.
+- **The agent owns Caddy** ([Caddy under the agent](docs/operations/server-agent.md#caddy)). Caddy's one on-demand
+  TLS ask points at the agent, and its admin API moves to a Unix socket only the agent's user can open
+  (`unix//run/evlet/caddy-admin.sock`). Project endpoints under an agent send their route objects to the agent, which
+  pushes them only when every hostname belongs to that project, every upstream is in its port range and the route
+  holds only Evlet's handlers. The agent routes each project's endpoint host itself, so several projects with public
+  hosts share one server. A project under an agent installs no unit, Caddy file or global block of its own.
 - The project endpoint's control channel answers `GET /_/project/status` (the agent reads a project through it), and
   `.evlet/endpoint.json` can hold the port range an agent gave the project (`ports`, `agent`).
 

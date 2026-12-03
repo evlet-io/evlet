@@ -18,6 +18,12 @@ from support_cli import SUBPROCESS_ENV, copy_project, free_port, healthy, stop_p
 pytestmark = pytest.mark.slow
 
 
+def project_ports():
+    """A first project port for a test that runs real endpoints, so parallel tests do not share 10000."""
+    import random
+    return random.randrange(20000, 60000, 1000)
+
+
 def literal_routes():
     """Every route path written in Evlet's source, as tests/cli/test_management_channel.py walks them."""
     found = set()
@@ -174,8 +180,8 @@ def test_the_agent_runs_each_project_endpoint_and_restarts_a_crashed_one(tmp_pat
     import sys
     root = tmp_path / 'agent'
     agent.setup(root, out=lambda line: None)
-    port = free_port()
-    agent.save_settings(root, {**agent.read_settings(root), 'port': port})
+    port, first = free_port(), project_ports()
+    agent.save_settings(root, {**agent.read_settings(root), 'port': port, 'first_project_port': first})
     for name in ('shop', 'books'):
         add_project(root, _flat_installed, name)
     process = subprocess.Popen([sys.executable, '-m', 'evlet', 'agent', '--root', str(root), '--no-link'], stdout=subprocess.PIPE,
@@ -185,7 +191,7 @@ def test_the_agent_runs_each_project_endpoint_and_restarts_a_crashed_one(tmp_pat
         found = until(lambda: (value := agent.ask_running(root, '/_/agent/control/status')) and
                       all(item['health'] for item in value['projects']) and value, 90)
         ports = {item['name']: item['port'] for item in found['projects']}
-        assert sorted(ports.values()) == [10000, 10100]
+        assert sorted(ports.values()) == [first, first + 100]
         # The agent reaches each project through its control channel only.
         status = agent.project_call(root / 'projects/shop', 'GET', 'status')
         assert status['id'] and status['instances'][0]['name'] == 'acme'

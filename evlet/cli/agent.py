@@ -6,6 +6,7 @@ by scanning <root>/projects/*/project.json; nothing keeps a list of them that co
 """
 
 import asyncio
+import logging
 from contextlib import closing
 from datetime import datetime, timezone
 import json
@@ -20,6 +21,9 @@ from . import operating
 from .oplog import Log, Operation
 from .project import atomic_json
 from .supervisor import ProcessSupervisor
+
+logger = logging.getLogger('evlet.agent')
+TLS_CHECK = '/_/tls-allowed'
 
 DEFAULT_ROOT = Path('/srv/evlet')
 ROOT_ENVIRONMENT = 'EVLET_AGENT_ROOT'
@@ -90,6 +94,13 @@ def database_path(root):
 
 def url(settings):
     return f'https://{settings["host"]}' if settings['host'] else f'http://127.0.0.1:{settings["port"]}'
+
+
+def caddy_address(settings):
+    """Caddy's admin API the agent writes to: agent.json caddy_admin, by default its Unix socket with a public host."""
+    from .agent_caddy import DEFAULT_ADMIN
+    from .caddy import admin_address
+    return admin_address(settings, DEFAULT_ADMIN, sockets=True)
 
 
 def modes_on(settings):
@@ -293,11 +304,12 @@ def assign_ports(root, folders=None):
         if has_endpoint(path):
             ranges[name] = endpoint.read_settings(path).get('ports')
     taken = {tuple(value)[0] for value in ranges.values() if value}
+    first = settings.get('first_project_port', FIRST_PROJECT_PORT)
     for name, value in sorted(ranges.items()):
         path = folders[name]
         current = endpoint.read_settings(path)
         if not value:
-            start = FIRST_PROJECT_PORT
+            start = first
             while start in taken:
                 start += PORTS_PER_PROJECT
             taken.add(start)
@@ -399,7 +411,64 @@ class Server:
         if scope['type'] == 'http' and scope['path'].startswith('/_/agent/control/'):
             await self.control(scope, receive, send)
             return
+        if scope['type'] == 'http' and scope['path'] == '/_/agent/project/caddy':
+            await self.project_caddy(scope, receive, send)
+            return
+        if scope['type'] == 'http' and scope['path'] == TLS_CHECK:
+            await self.tls_allowed(scope, send)
+            return
         await self.app(scope, receive, send)
+
+    async def tls_allowed(self, scope, send):
+        """Caddy's one on-demand TLS ask for the server: loopback only (docs/operations/server-agent.md#caddy)."""
+        import ipaddress
+        from urllib.parse import parse_qs
+        try:
+            loopback = ipaddress.ip_address(self.app.business.auth.client_address(scope)).is_loopback
+            domain = parse_qs(scope.get('query_string', b'').decode('ascii'), max_num_fields=1).get('domain', [''])[0].lower()
+        except (ValueError, UnicodeError):
+            loopback, domain = False, ''
+        caddy = self.runtime.caddy
+        ok = scope['method'] == 'GET' and loopback and caddy is not None and await asyncio.to_thread(caddy.allowed, domain)
+        await operating.send_json(send, 200 if ok else 404, {'allowed': domain} if ok else {'error': 'Not served here'})
+
+    async def project_caddy(self, scope, receive, send):
+        """A project endpoint's Caddy objects: POST {project, route, policy} pushes them after the agent's checks; GET
+        ?project=NAME says whether Caddy holds them. Loopback, no proxy, and that project's control token; 404 otherwise."""
+        from urllib.parse import parse_qs
+        from . import endpoint
+        from .agent_caddy import Refused
+        from .caddy import AdminError
+        data = await operating.read_body(scope, receive, limit=1_000_000)
+        status, result = 404, {'error': 'Route not found'}
+        try:
+            if scope['method'] == 'POST':
+                body = json.loads(data or b'{}')
+                name = str(body.get('project', ''))
+            else:
+                name = parse_qs(scope.get('query_string', b'').decode('ascii', 'replace')).get('project', [''])[0]
+                body = None
+        except ValueError:
+            name, body = '', None
+        path = project_folders(self.runtime.root).get(name)
+        caddy = self.runtime.caddy
+        allowed = scope['method'] in ('GET', 'POST') and path is not None and operating.from_loopback(scope) \
+            and (path / endpoint.CONTROL).is_file() and operating.token_matches(scope, endpoint.control_token(path))
+        if allowed and caddy is None:
+            status, result = 409, {'error': 'The agent pushes nothing to Caddy: caddy_admin is off in agent.json'}
+        elif allowed:
+            try:
+                if body is None:
+                    status, result = 200, {'holds': await asyncio.to_thread(caddy.holds, name)}
+                else:
+                    await asyncio.to_thread(caddy.accept, name, body.get('route'), body.get('policy'))
+                    status, result = 200, {'pushed': True}
+            except Refused as exc:
+                logger.warning('Refused the Caddy routes of project %s: %s', name, exc)
+                status, result = 409, {'error': str(exc)}
+            except AdminError as exc:
+                status, result = 502, {'error': str(exc)}
+        await operating.send_json(send, status, result)
 
     async def sign_in(self, scope, send):
         """GET /_/agent/signin?token=...: a link from evlet agent link or password reset, used once. Through Caddy on a
@@ -442,6 +511,10 @@ def application(root, *, link=True):
     root = Path(root)
     settings = read_settings(root)
     runtime = Runtime(root, Supervisor(root, assign_ports(root)))
+    address = caddy_address(settings)
+    if address is not None:
+        from .agent_caddy import AgentCaddy
+        runtime.caddy = AgentCaddy(root, address, runtime)
     app = build(root, runtime=runtime)
     runtime.app = app
     served = Server(app, runtime)
@@ -573,19 +646,25 @@ WantedBy=multi-user.target
 
 
 def global_options(root):
-    """Caddy's global options under an agent: strict SNI (the one TLS ask moves to the agent with Caddy ownership)."""
-    from .proxy import GLOBAL_OPTIONS
-    return GLOBAL_OPTIONS
+    """Caddy's global options under the agent: the admin API on its socket, the one TLS ask at the agent, strict SNI."""
+    from .agent_caddy import global_options as options
+    return options(read_settings(root))
 
 
-def install_steps(root, unit, site):
+TMPFILES = '/etc/tmpfiles.d/evlet-agent.conf'
+
+
+def install_steps(root, unit, site, account):
     """The privileged steps for a server, in the format of evlet.cli.site.run_privileged."""
     from . import site as sites
+    from .agent_caddy import socket_folder
     deploy = Path(root) / 'deploy'
     unit_target = Path(sites.SYSTEMD_DIR) / f'{UNIT}.service'
     site_target = Path(sites.CADDY_DIR) / f'{UNIT}.caddy'
     options_target, options = Path(sites.CADDY_DIR) / sites.GLOBAL_FILE, global_options(root)
     return [
+        ('install', str(deploy / 'evlet-agent.tmpfiles'), TMPFILES, socket_folder(account)),
+        ['sudo', 'systemd-tmpfiles', '--create', TMPFILES],
         ('install', str(deploy / f'{UNIT}.service'), str(unit_target), unit),
         ('install', str(deploy / f'{UNIT}.caddy'), str(site_target), site),
         ('install', str(deploy / sites.GLOBAL_FILE), str(options_target), options),
@@ -593,7 +672,7 @@ def install_steps(root, unit, site):
         ('import-first', str(options_target), options),
         ['sudo', 'systemctl', 'daemon-reload'],
         ['sudo', 'systemctl', 'enable', '--now', UNIT],
-        ['sudo', 'systemctl', 'reload', 'caddy'],
+        ['sudo', 'systemctl', 'restart', 'caddy'],
     ]
 
 
@@ -601,7 +680,7 @@ def remove_steps(root):
     from . import site as sites
     return [
         ['sudo', 'systemctl', 'disable', '--now', UNIT],
-        ['sudo', 'rm', '-f', str(Path(sites.SYSTEMD_DIR) / f'{UNIT}.service'), str(Path(sites.CADDY_DIR) / f'{UNIT}.caddy')],
+        ['sudo', 'rm', '-f', str(Path(sites.SYSTEMD_DIR) / f'{UNIT}.service'), str(Path(sites.CADDY_DIR) / f'{UNIT}.caddy'), TMPFILES],
         ['sudo', 'systemctl', 'daemon-reload'],
         ['sudo', 'systemctl', 'reload', 'caddy'],
     ]
@@ -615,6 +694,8 @@ def write_service_files(root, account, settings):
     proxy.write(deploy / f'{UNIT}.service', unit)
     proxy.write(deploy / f'{UNIT}.caddy', site)
     proxy.write(deploy / sites.GLOBAL_FILE, global_options(root))
+    from .agent_caddy import socket_folder
+    proxy.write(deploy / 'evlet-agent.tmpfiles', socket_folder(account))
     return unit, site
 
 
@@ -664,7 +745,7 @@ def setup(root, *, host=None, port=None, user=None, project_hosts=None, password
     import getpass
     account = account or getpass.getuser()
     unit, site = write_service_files(root, account, settings)
-    steps = install_steps(root, unit, site)
+    steps = install_steps(root, unit, site, account)
     from .site import describe, run_privileged
     if not apply:
         out('Run these steps on the server (or run evlet agent setup again with --apply):')

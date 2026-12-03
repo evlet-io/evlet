@@ -262,6 +262,11 @@ development; `null` turns the push off (then keep a Caddy file per instance, as 
 A project without an endpoint never talks to the admin API: `evlet proxy` and `evlet setup --host` write the same
 files as before, one site block per instance.
 
+**One project per server without an agent.** Caddy has one ask URL, so on a server without a
+[server agent](server-agent.md) only one project may have a public endpoint host. Under an agent, the agent owns the
+ask and Caddy's admin API, and each project's endpoint sends its routes to the agent instead
+([Caddy under the agent](server-agent.md#caddy)).
+
 ## Development and production
 
 This table is the whole difference between the modes.

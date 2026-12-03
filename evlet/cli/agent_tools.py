@@ -37,10 +37,14 @@ class Runtime(Operations):
         return agent.read_settings(self.root)
 
     def started(self):
-        """Start the endpoint of every project that has one."""
+        """Start the endpoint of every project that has one, then keep Caddy in step with them."""
         self.supervisor.start_all()
+        if self.caddy is not None:
+            self.caddy.start()
 
     def stopping(self):
+        if self.caddy is not None:
+            self.caddy.stop()
         self.supervisor.stop_all()
 
     def project(self, name):

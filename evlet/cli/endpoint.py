@@ -329,9 +329,18 @@ def application(root, *, link=True):
 
 
 def caddy_sync(root, supervisor, settings):
-    """The thread that pushes the instances' hosts to Caddy's admin API (evlet/cli/caddy.py), or None without one."""
+    """The thread that pushes the instances' hosts to Caddy's admin API (evlet/cli/caddy.py), or None without one.
+
+    Under a server agent that owns Caddy, the objects go to the agent, which checks and pushes them."""
     from ..instances import read_project
     from .caddy import CaddySync, admin_address
+    from .agent_caddy import AgentTarget, agent_root
+    above = agent_root(root)
+    if above is not None:
+        from .agent import caddy_address, read_settings as agent_settings
+        if caddy_address(agent_settings(above)) is None:
+            return None
+        return CaddySync(supervisor, read_project(root)['id'], AgentTarget(root, above))
     address = admin_address(settings)
     return None if address is None else CaddySync(supervisor, read_project(root)['id'], address)
 
