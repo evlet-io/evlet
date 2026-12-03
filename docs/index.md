@@ -108,6 +108,7 @@ Run Evlet on a server.
 - [Backups and recovery](operations/backups.md): Back up, restore, interrupted installs and key rotation.
 - [Production checklist](operations/production.md): Service account, secrets, database choices and monitoring.
 - [The project endpoint](operations/project-endpoint.md): One process for all instances, with a portal and a project MCP.
+- [The server agent](operations/server-agent.md): One agent per server runs every project's endpoint, with its own owner, API and MCP.
 - [Tenants on one server](operations/tenancy.md): A tenant catalog, hostname routing and private files.
 - [S3 storage and AWS Lambda](operations/s3-and-lambda.md): Optional S3-compatible attachments and the Lambda adapter.
 - [Performance and limits](operations/performance.md): Hardening, measurement limits and the SQLite capacity plan.

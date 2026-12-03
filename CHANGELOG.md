@@ -11,7 +11,21 @@ It breaks the 0.5 API freeze on purpose; the public API snapshot is regenerated 
 
 ### Upgrading to 0.6.0
 
-- Nothing to change yet for projects and instances. A server without an agent behaves as on 0.5.
+- Nothing to change for projects and instances. A server without an agent behaves as on 0.5.
+- To put existing projects under an agent, move each project folder into `<agent root>/projects/`. Its endpoint
+  moves to the port range the agent gives it; stop and disable its own `evlet-project` unit first.
+
+### Added
+
+- **The server agent** ([The server agent](docs/operations/server-agent.md)). `evlet agent setup` makes an agent
+  folder (`/srv/evlet` by default) with `agent.json` and `agent.sqlite3`, and on a server its one systemd unit and
+  Caddy site. `evlet agent` serves it: it finds projects in `<root>/projects/`, gives each a range of 100 ports, and
+  runs each project's endpoint as a child that restarts after a crash. The owner signs in with a user id and password
+  (two-step optional, warned about on a public host); `evlet agent password set|reset|off`, `evlet agent sessions`
+  and `evlet agent link` work on the server shell only. Tools: `agent_status`, `operation_log`, `operation_status`.
+  `evlet agent remove` keeps the projects and archives the agent's own files.
+- The project endpoint's control channel answers `GET /_/project/status` (the agent reads a project through it), and
+  `.evlet/endpoint.json` can hold the port range an agent gave the project (`ports`, `agent`).
 
 ### Changed
 

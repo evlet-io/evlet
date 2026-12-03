@@ -104,6 +104,7 @@ The documentation lives in `docs/`; [docs/llms.txt](docs/llms.txt) is the same l
 - [Backups and recovery](docs/operations/backups.md): Back up, restore, interrupted installs and key rotation.
 - [Production checklist](docs/operations/production.md): Service account, secrets, database choices and monitoring.
 - [The project endpoint](docs/operations/project-endpoint.md): One process for all instances, with a portal and a project MCP.
+- [The server agent](docs/operations/server-agent.md): One agent per server runs every project's endpoint, with its own owner, API and MCP.
 - [Tenants on one server](docs/operations/tenancy.md): A tenant catalog, hostname routing and private files.
 - [S3 storage and AWS Lambda](docs/operations/s3-and-lambda.md): Optional S3-compatible attachments and the Lambda adapter.
 - [Performance and limits](docs/operations/performance.md): Hardening, measurement limits and the SQLite capacity plan.
