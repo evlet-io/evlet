@@ -30,6 +30,7 @@ ROOT_ENVIRONMENT = 'EVLET_AGENT_ROOT'
 SETTINGS = 'agent.json'
 DATABASE = 'agent.sqlite3'
 KEY = 'agent-secret.key'
+SIGNING_KEY = 'agent.key'  # the agent's own Ed25519 private key, for its calls to Evlet Cloud
 CONTROL = Path('control/agent.token')
 PROJECTS = 'projects'
 PORT = 7990
@@ -252,13 +253,14 @@ def sessions(root):
              'expires': datetime.fromtimestamp(row['expires'], timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')} for row in rows]
 
 
-def revoke_session(root, session_id):
-    """End one session by its id from sessions(). Returns whether one was found."""
+def revoke_session(root, session_id, connection=None):
+    """End one session by its id from sessions(). Returns whether one was found. connection: an open write transaction."""
     import hashlib
+    from contextlib import nullcontext
     from .. import qb
     from ..controls import audit
     from ..writes import shell_transaction
-    with shell_transaction(database_path(root)) as connection:
+    with nullcontext(connection) if connection is not None else shell_transaction(database_path(root)) as connection:
         rows = connection.run(qb.select('evlet_sessions', 'token', 'user_id')).all() if connection.table_exists('evlet_sessions') else []
         found = [row for row in rows if hashlib.sha256(row['token'].encode()).hexdigest()[:12] == session_id]
         for row in found:
@@ -274,6 +276,133 @@ def end_all_sessions(root):
     with shell_transaction(database_path(root)) as connection:
         for row in connection.run(qb.select('evlet_users', 'id')).all():
             LocalAuth.end_sessions(connection, row['id'])
+
+
+# ---------- API tokens and signing keys (server shell only) ----------
+
+def duration(text):
+    """Seconds of 90d, 12h or 30m."""
+    match = re.fullmatch(r'([1-9][0-9]{0,4})([dhm])', text or '')
+    if match is None:
+        raise ValueError('Give the expiry as a number with d, h or m, such as 90d')
+    return int(match[1]) * {'d': 86400, 'h': 3600, 'm': 60}[match[2]]
+
+
+def _auth(root):
+    """The agent's LocalAuth over agent.sqlite3, for the shell commands; close app.database after use."""
+    app = build(root)
+    app.initialize()
+    return app
+
+
+def create_token(root, label, expires=None):
+    """An API token (an `evk_` key of the owner, docs/guides/api-keys.md), shown once. Turns tokens on."""
+    import time
+    settings = read_settings(root)
+    if not label or len(label) > 100:
+        raise ValueError('Give the token a label of 1 to 100 characters')
+    app = _auth(root)
+    try:
+        with app.database.transaction() as tx:
+            owner = owner_id(tx.connection, settings['user'])
+        _, token = app.business.auth.create_key(owner, label, {'access': 'write', 'models': None},
+                                                expires_at=int(time.time()) + duration(expires) if expires else None)
+    finally:
+        app.database.close()
+    if not settings['auth']['tokens']:
+        settings['auth']['tokens'] = True
+        save_settings(root, settings)
+    return token
+
+
+def tokens(root):
+    app = _auth(root)
+    try:
+        rows = app.business.auth.keys()
+    finally:
+        app.database.close()
+    return [{'id': row['id'], 'label': row['name'], 'prefix': row['prefix'], 'created': row['created_at'],
+             'expires': row.get('expires_at'), 'last_used': row['last_used']} for row in rows]
+
+
+def revoke_token(root, token_id, connection=None):
+    """Revoke a token now. connection: a write transaction already open on agent.sqlite3 (credential_revoke)."""
+    from ..auth import AccessError
+    if connection is not None:
+        import time
+        from .. import qb
+        try:
+            number = int(token_id)
+        except ValueError:
+            number = 0
+        if connection.run(qb.select('evlet_api_keys', 'id').where(id=number, revoked_at=None)).one() is None:
+            raise ValueError(f'No token {token_id}')
+        connection.run(qb.update('evlet_api_keys', revoked_at=int(time.time())).where(id=number))
+        return
+    app = _auth(root)
+    try:
+        app.business.auth.revoke_key(int(token_id))
+    except (AccessError, ValueError):
+        raise ValueError(f'No token {token_id}. evlet agent token list shows them') from None
+    finally:
+        app.database.close()
+
+
+def add_key(root, text, label=''):
+    """Trust a public key for signed requests (Evlet Cloud). Turns keys on, and passes the keys to every project."""
+    from .signing import key_id, public_key
+    public_key(text)
+    settings = read_settings(root)
+    kid = key_id(text.strip())
+    if any(item['id'] == kid for item in settings['keys']):
+        return kid
+    settings['keys'].append({'id': kid, 'label': label or 'Evlet Cloud', 'key': text.strip(),
+                             'added': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')})
+    settings['auth']['keys'] = True
+    save_settings(root, settings)
+    sync_keys(root)
+    return kid
+
+
+def revoke_signing_key(root, kid):
+    settings = read_settings(root)
+    kept = [item for item in settings['keys'] if item['id'] != kid]
+    if len(kept) == len(settings['keys']):
+        raise ValueError(f'No key {kid}. evlet agent keys list shows them')
+    settings['keys'] = kept
+    save_settings(root, settings)
+    sync_keys(root)
+
+
+def trusted_keys(settings):
+    return [{'id': item['id'], 'key': item['key'], 'label': item['label']} for item in settings['keys']] if settings['auth']['keys'] else []
+
+
+def sync_keys(root, folders=None):
+    """Write the agent's trusted keys into each project's .evlet/endpoint.json, so Cloud can call a project directly."""
+    from . import endpoint
+    keys = trusted_keys(read_settings(root))
+    for path in (project_folders(root) if folders is None else folders).values():
+        if has_endpoint(path):
+            current = endpoint.read_settings(path)
+            if current.get('trusted_keys', []) != keys:
+                endpoint.save_settings(path, {**current, 'trusted_keys': keys})
+
+
+def identity(root):
+    """What GET /_/agent/identity answers: the agent id, its own public key, the Evlet version and the host."""
+    from ..framework import version
+    from .signing import key_text, make_key
+    settings = read_settings(root)
+    return {'id': settings['id'], 'key': key_text(make_key(Path(root) / SIGNING_KEY)), 'version': version(), 'host': settings['host']}
+
+
+def level(root):
+    """The agent's settings for signed requests (signing.SignedRequests), read on every request."""
+    settings = read_settings(root)
+    return {'keys': {item['id']: item['key'] for item in trusted_keys(settings)}, 'audience': settings['id'],
+            'secure': bool(settings['host']), 'owner': settings['user'], 'tokens': settings['auth']['tokens'],
+            'password': settings['auth']['password'], 'identity': lambda: identity(root)}
 
 
 # ---------- projects ----------
@@ -321,6 +450,7 @@ def assign_ports(root, folders=None):
             endpoint.save_settings(path, current)
             endpoint.instance_ports(path)
         ranges[name] = list(value)
+    sync_keys(root, folders)
     return {name: value[0] for name, value in ranges.items()}
 
 
@@ -517,7 +647,8 @@ def application(root, *, link=True):
         runtime.caddy = AgentCaddy(root, address, runtime)
     app = build(root, runtime=runtime)
     runtime.app = app
-    served = Server(app, runtime)
+    from .signing import SignedRequests
+    served = SignedRequests(Server(app, runtime), lambda: level(root), lambda: app.business)
     if not settings['host'] and settings['auth']['password']:
         from ..devlink import DevSignIn
         served = DevSignIn(served, announce=link, user=settings['user'])
@@ -700,7 +831,7 @@ def write_service_files(root, account, settings):
 
 
 def setup(root, *, host=None, port=None, user=None, project_hosts=None, password=None, ask_password=None,
-          apply=False, account=None, run=None, out=print):
+          apply=False, account=None, run=None, out=print, pub_key=None):
     """evlet agent setup: the root, agent.json, agent.sqlite3 and, with a host, the unit and Caddy site. Safe to run
     again: what exists is kept, and given options are updated.
 
@@ -712,7 +843,7 @@ def setup(root, *, host=None, port=None, user=None, project_hosts=None, password
     made = not exists(root)
     if made:
         settings = {'id': str(new_id()), 'created': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'), 'host': None,
-                    'port': PORT, 'user': user or OWNER, 'auth': {'password': True, 'tokens': False, 'keys': False},
+                    'port': PORT, 'user': user or OWNER, 'auth': {'password': pub_key is None, 'tokens': False, 'keys': False},
                     'keys': [], 'project_hosts': None, 'sources': []}
     else:
         settings = read_settings(root)
@@ -726,9 +857,18 @@ def setup(root, *, host=None, port=None, user=None, project_hosts=None, password
         if project_hosts and '{id}' not in project_hosts and '{name}' not in project_hosts:
             raise ValueError('--project-hosts needs {id} or {name}, such as {id}.p.example.com')
         settings['project_hosts'] = project_hosts or None
+    if pub_key is not None:
+        from .signing import key_id, public_key
+        public_key(pub_key)
+        if not any(item['key'] == pub_key.strip() for item in settings['keys']):
+            settings['keys'].append({'id': key_id(pub_key.strip()), 'label': 'Evlet Cloud', 'key': pub_key.strip(),
+                                     'added': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')})
+        settings['auth']['keys'] = True
     if not modes_on(settings):
         raise ValueError('Turn on at least one way to sign in: password, tokens or keys')
     save_settings(root, settings)
+    from .signing import make_key
+    make_key(root / SIGNING_KEY)
     initialize(root)
     ensure_owner(root, settings['user'])
     operating.allow_assistants(database_path(root))

@@ -78,7 +78,7 @@ def test_every_framework_route_under_underscore_is_public_or_the_tls_check():
     # and the route its projects send their Caddy objects to.
     agent = {path for path in served_paths() if path.startswith('/_/agent/')}
     assert agent <= {'/_/agent/signin', '/_/agent/control/', '/_/agent/control/status', '/_/agent/control/operation',
-                     '/_/agent/project/caddy'}
+                     '/_/agent/project/caddy', '/_/agent/identity'}
     assert served_paths() == set(PUBLIC_PATHS) | {TLS_CHECK, MANAGE} | shell | agent
     assert PUBLIC_PATHS == MCP_PATHS + MAIL_PATHS + OIDC_PATHS and TLS_CHECK not in PUBLIC_PATHS
 

@@ -162,12 +162,14 @@
       "verify"
     ],
     "agent": [
+      "keys",
       "link",
       "password",
       "remove",
       "sessions",
       "setup",
-      "status"
+      "status",
+      "token"
     ],
     "app": [],
     "backup": [],

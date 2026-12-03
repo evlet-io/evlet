@@ -50,6 +50,13 @@ def read_settings(root):
         settings['ports'] = ports
     if value.get('agent') is not None:
         settings['agent'] = str(value['agent'])
+    keys = value.get('trusted_keys')
+    if keys is not None:
+        # Written by the server agent: the public keys whose signed requests this endpoint accepts (aud = project id).
+        if not isinstance(keys, list) or not all(isinstance(item, dict) and isinstance(item.get('id'), str)
+                                                 and isinstance(item.get('key'), str) for item in keys):
+            raise ValueError(f'{path}: trusted_keys must be a list of {{"id", "key", "label"}}')
+        settings['trusted_keys'] = keys
     return settings
 
 
@@ -321,11 +328,21 @@ def application(root, *, link=True):
     runtime.caddy = caddy_sync(root, supervisor, settings)
     app = build(root, runtime=runtime)
     runtime.app = app
-    served = Endpoint(app, supervisor, runtime.caddy, settings['host'], runtime)
+    from .signing import SignedRequests
+    served = SignedRequests(Endpoint(app, supervisor, runtime.caddy, settings['host'], runtime), lambda: signed_level(root),
+                            lambda: app.business)
     if development and not settings['host']:
         from ..devlink import DevSignIn
         served = DevSignIn(served, announce=link, user=OWNER)
     return served, runtime
+
+
+def signed_level(root):
+    """The endpoint's settings for signed requests from Evlet Cloud (evlet/cli/signing.py), read on every request."""
+    from ..instances import read_project
+    settings = read_settings(root)
+    return {'keys': {item['id']: item['key'] for item in settings.get('trusted_keys', [])},
+            'audience': (read_project(root) or {}).get('id'), 'secure': bool(settings['host']), 'owner': OWNER}
 
 
 def caddy_sync(root, supervisor, settings):

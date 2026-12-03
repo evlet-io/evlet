@@ -115,8 +115,8 @@ project holds; 404 otherwise, and to anyone but this machine.
 The agent has one account, the owner: the built-in Administrator of `agent.sqlite3`, or an admin with the user id
 given to `--user`. Every tool names the permission `(Agent, 'read')`, which only the owner holds.
 
-Sign-in modes are set in `agent.json` and changed only on the server shell; at least one must be on. In this release
-the mode is the user id and password. Two-step sign-in is optional: `agent_status` warns while it is off on a public
+Sign-in modes are set in `agent.json` and changed only on the server shell; any combination may be on, and at least
+one must be: the user id and password, API tokens, and signing keys (Evlet Cloud). Two-step sign-in is optional: `agent_status` warns while it is off on a public
 host. MCP clients sign in through OAuth, as on an instance ([MCP clients](../guides/mcp-clients.md)).
 
 | Command | What |
@@ -127,8 +127,60 @@ host. MCP clients sign in through OAuth, as on an instance ([MCP clients](../gui
 | `evlet agent sessions list`, `sessions revoke ID`, `sessions revoke --all` | The owner's sessions by id (a hash of the token, never the token) |
 | `evlet agent link` | A one-time sign-in link, valid for 15 minutes |
 
+| `evlet agent token create --label ci [--expires 90d]` | An API token, shown once; turns tokens on |
+| `evlet agent token list`, `token revoke ID` | Tokens by id, label, prefix, expiry and last use; never the token |
+| `evlet agent keys add ed25519:... [--label L]`, `keys list`, `keys revoke ID` | The public keys whose signed requests the agent accepts; turns keys on. Every project of the agent gets the same list |
+
 The links open `/_/agent/signin` once. On a public host they work through Caddy, because only someone with the
 server's shell can make one.
+
+### API tokens
+
+A token is one of the framework's API keys ([API keys](../guides/api-keys.md)) of the owner, `evk_...`, sent as
+`Authorization: Bearer evk_...` on `/api/_services/*` and `/_/mcp`. Only its SHA-256 is stored, with its label,
+creation time, expiry and last use. Revoking takes effect on the next request, and an expired token is refused. A token
+never opens the desk; tokens are for scripts. With tokens off in `agent.json`, every token is refused.
+
+### Signed requests
+
+Evlet Cloud keeps an Ed25519 private key; the server knows only the public key, written `ed25519:` followed by the
+base64url of its 32 bytes. The command line carries no secret: `evlet agent setup --pub-key ed25519:...` (key mode,
+no password asked) or `evlet agent keys add`. `agent.json` lists the keys as `{id, label, key, added}`, so a key can be
+rotated.
+
+Every request from Cloud carries `Authorization: EvletSig <compact JWS>`, signed with EdDSA:
+
+| Claim | Meaning |
+| --- | --- |
+| `kid` (header) | which listed key signed it |
+| `aud` | the agent id, or a project id for a call to that project's endpoint |
+| `htm`, `htu` | the method and the full URL, which must match this request |
+| `bh` | the base64url SHA-256 of the body (of an empty body for GET) |
+| `iat`, `exp` | at most 60 seconds apart; 30 seconds of clock skew are allowed |
+| `jti` | random; remembered until `exp`, and a repeat is refused |
+
+Any failure answers 401 `Unauthorized` with no detail and writes one log line with the reason (`evlet.signing`). The
+same check guards `/api/_services/*`, `/_/mcp` and `/api/_tools/*`. A signed call runs as the owner with the Tool
+Engine origin `cloud` ([The Tool log](../reference/tools.md#the-tool-log)): `/api/_services/<tool>` goes through
+`call_service`, so the Tool Engine's approvals apply. Cloud answers an approval of its own calls
+(`/api/_tools/approvals/<id>`) on the owner's behalf, only after the person in Cloud has confirmed.
+
+`GET /_/agent/identity`, signed calls only, answers the agent id, its own public key, the Evlet version and the host.
+`evlet agent setup` makes that key pair: the private key is `agent.key` (0600). Cloud pins the public key on its first
+call; the agent signs its own calls to Cloud with the same format.
+
+**Keys flow down.** The agent writes its trusted keys into each project's `.evlet/endpoint.json` (`trusted_keys`) when
+it starts and whenever `evlet agent keys add|revoke` runs. The project endpoint then accepts the same signed requests,
+with `aud` the project id, as its owner.
+
+### What can change credentials
+
+| Action | Server shell | Agent API and MCP |
+| --- | --- | --- |
+| Set or reset the password, turn a mode on or off | yes | no |
+| Create a token, add a key | yes | no |
+| Revoke a token, key or session | yes | yes: `credential_revoke` (it only removes access) |
+| Remove the agent | yes | no |
 
 ## The agent's tools
 
@@ -138,6 +190,8 @@ The tools are services of the agent at `/api/_services/<tool>` and, for MCP clie
 | --- | --- |
 | `agent_status` | The agent id, host, sign-in modes, Evlet version, disk, memory and load, isolation, and each project with its id, mode, endpoint host, port range and state; `warnings` says what to fix |
 | `operation_log`, `operation_status` | The agent's operations, newest first; one with its output |
+| `credentials_list` | The modes that are on, and the tokens, keys and sessions by id and label; never a secret |
+| `credential_revoke` | Revokes a token, key or session by id |
 
 No tool reads project files or instance records, runs a shell, adds a credential or changes how people sign in.
 
@@ -160,3 +214,5 @@ run each project on its own again (`evlet setup --endpoint --endpoint-host HOSTN
   catalog apps. Do not put two customers' own code on one server.
 - The agent listens on loopback only, behind Caddy, and trusts the client address only from Caddy on loopback.
 - Credentials are changed only on the server shell. Whoever has the shell has every project's files anyway.
+- The uglified Cloud host name is not a security control; the signature is. After `evlet agent remove`, nothing is
+  left to accept a signed request.

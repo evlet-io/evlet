@@ -88,7 +88,35 @@ def endpoints(runtime):
         found['project'] = found.pop('instance')
         return found
 
-    functions = (agent_status, operation_log, operation_status)
+    @tool('operate', 'GET')
+    def credentials_list(context):
+        """The sign-in modes that are on, and the API tokens, signing keys and sessions by id and label. Never a
+        secret. Only the server shell adds credentials or changes the modes."""
+        settings = runtime.settings()
+        return {'modes': agent.modes_on(settings), 'tokens': agent.tokens(runtime.root),
+                'keys': [{'id': item['id'], 'label': item['label'], 'added': item['added']} for item in settings['keys']],
+                'sessions': agent.sessions(runtime.root)}
+
+    @tool('operate')
+    def credential_revoke(context, kind: str, id: str):
+        """Revoke an API token, a signing key or a session by its id from credentials_list. It only removes access:
+        nothing can add a credential through the API. kind is token, key or session."""
+        def work(out):
+            connection = context._tx.connection
+            if kind == 'token':
+                agent.revoke_token(runtime.root, id, connection)
+            elif kind == 'key':
+                agent.revoke_signing_key(runtime.root, id)
+            elif kind == 'session':
+                if not agent.revoke_session(runtime.root, id, connection):
+                    raise ValueError(f'No session {id}')
+            else:
+                raise ValidationError({'kind': 'Use token, key or session'})
+            out(f'Revoked {kind} {id}')
+            return {'revoked': {'kind': kind, 'id': id}}
+        return runtime.record(context, 'credential_revoke', '', {'kind': kind, 'id': id}, work)
+
+    functions = (agent_status, operation_log, operation_status, credentials_list, credential_revoke)
     return tuple(Endpoint(function.__name__, function, function.__api__['method'], function.__api__['permission'], tool=True,
                           ask=approval(runtime.root, function.__name__))
                  for function in functions)

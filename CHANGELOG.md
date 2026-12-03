@@ -11,6 +11,9 @@ It breaks the 0.5 API freeze on purpose; the public API snapshot is regenerated 
 
 ### Upgrading to 0.6.0
 
+- Run `evlet migrate` on every instance after the upgrade: framework step `0023_cloud_origin` rebuilds the tool-call
+  log (rows and ids are kept) and `0024_key_expiry` adds the API keys' expiry. The server agent's and project endpoints' own databases take it when they start.
+
 - Nothing to change for projects and instances. A server without an agent behaves as on 0.5.
 - To put existing projects under an agent, move each project folder into `<agent root>/projects/`. Its endpoint
   moves to the port range the agent gives it; stop and disable its own `evlet-project` unit, remove its
@@ -32,8 +35,25 @@ It breaks the 0.5 API freeze on purpose; the public API snapshot is regenerated 
   pushes them only when every hostname belongs to that project, every upstream is in its port range and the route
   holds only Evlet's handlers. The agent routes each project's endpoint host itself, so several projects with public
   hosts share one server. A project under an agent installs no unit, Caddy file or global block of its own.
+- **API tokens and Evlet Cloud signing keys on the agent** ([Signed requests](docs/operations/server-agent.md#signed-requests)).
+  `evlet agent token create|list|revoke` makes the framework's `evk_` API keys for the owner, with an optional
+  `--expires`. `evlet agent keys add|list|revoke` and `evlet agent setup --pub-key ed25519:...` trust Ed25519 public
+  keys: requests signed with `Authorization: EvletSig <JWS>` (aud, htm, htu, body hash, 60-second lifetime, one-time
+  jti) run as the owner through the Tool Engine with the new origin `cloud`, on the agent and on its projects'
+  endpoints (the keys flow into `trusted_keys` in each `.evlet/endpoint.json`). `GET /_/agent/identity` answers the
+  agent's own public key (`agent.key`). New agent tools: `credentials_list`, `credential_revoke`.
+- **API keys can expire.** `evlet_api_keys.expires_at` (framework step `0024_key_expiry`) and `LocalAuth.create_key(...,
+  expires_at=...)`; an expired key gets 401. Keys made in Controls and Settings still never expire.
+- **Tool log origin `cloud`.** Framework step `0023_cloud_origin` rebuilds `evlet_tool_calls` in its own file so its
+  origin check allows `cloud`, keeping rows, ids and the id counter. Evlet Cloud may answer approvals of its own
+  calls only.
 - The project endpoint's control channel answers `GET /_/project/status` (the agent reads a project through it), and
   `.evlet/endpoint.json` can hold the port range an agent gave the project (`ports`, `agent`).
+
+### Fixed
+
+- Moving a side table into its own file (`0010_split_files`) placed the file name inside a quoted table name, as
+  `ALTER TABLE ... RENAME` stores it, and failed.
 
 ### Changed
 
