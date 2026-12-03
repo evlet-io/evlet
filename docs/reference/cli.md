@@ -101,6 +101,10 @@ evlet build --trust
 evlet instance acme
 evlet instance --list
 evlet instance new-id acme
+evlet instance --archive acme
+evlet archives
+evlet archives restore 01hc1sd9vc1ye
+evlet archives trash 01hc1sd9vc1ye
 evlet install notes --instance acme --trust
 evlet install site --instance acme --trust --yes
 evlet serve acme --port 8000
@@ -187,6 +191,10 @@ instance registers with it.
   made for another folder refuses to serve and names the fix: `evlet instance new-id <name>` gives
   it its own id (stop it first; other commands still work on it). A backup of one instance restored
   into another is a copy in the same way.
+- **Archived.** `evlet instance --archive NAME` (or `--delete NAME`, which does the same) stops nothing itself: stop
+  the instance first. It writes a final backup and moves the folder to the archive root, keeping its id.
+  `evlet archives` lists the archives by id, `evlet archives restore ID` brings one back, and `evlet archives trash ID`
+  removes one for good, the only permanent delete ([Archives](../operations/archives.md)).
 
 `evlet project` prints the project id, its creation date, mode, endpoint (its address and whether it
 answers, or `none`; see [project endpoint](../operations/project-endpoint.md)) and each instance with its id. `evlet instance --list` adds the id as a third column. Controls shows both

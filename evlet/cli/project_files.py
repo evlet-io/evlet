@@ -105,7 +105,7 @@ def write(root, relative, text):
 def delete(root, relative):
     path = inside(root, relative)
     if relative.startswith('instances/') and relative.endswith('/config.py'):
-        raise ValueError('An instance keeps its config.py; delete the instance with instance_delete')
+        raise ValueError('An instance keeps its config.py; archive the instance with instance_archive')
     if not path.is_file():
         raise ValueError(f'{relative} is not a file')
     path.unlink()
