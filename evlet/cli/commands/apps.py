@@ -41,17 +41,33 @@ def run_build(args, context):
 
 
 def add_instance(commands):
-    instance = commands.add_parser('instance', help='Create or list isolated instances, or give a copied one its own id',
+    instance = commands.add_parser('instance', help='Create, list or archive isolated instances, or give a copied one its own id',
                                    description='evlet instance NAME creates an instance; evlet instance --list lists them with their ids; '
-                                               'evlet instance new-id NAME gives an instance a new instance id, such as a copied folder.')
+                                               'evlet instance new-id NAME gives an instance a new instance id, such as a copied folder; '
+                                               'evlet instance --archive NAME archives a stopped instance (--delete does the same: nothing is '
+                                               'deleted). evlet archives restore ID brings it back.')
     instance.add_argument('name', nargs='?', help='The instance to create, or new-id')
     instance.add_argument('target', nargs='?', metavar='INSTANCE', help='With new-id: the instance that gets a new id')
     instance.add_argument('--list', action='store_true', help='List the instances, their installed apps and their ids')
+    instance.add_argument('--archive', '--delete', dest='archive', metavar='NAME',
+                          help='Archive a stopped instance: a final backup, then its folder moves to the archives')
+    instance.add_argument('--reason', default='', help='With --archive: why, kept with the archive')
+    instance.add_argument('--yes', action='store_true', help='With --archive: archive without asking')
+    instance.add_argument('--apply', action='store_true',
+                          help="With --archive: also run the sudo steps that remove the instance's own service and Caddy site")
 
 
 def run_instance(args, context):
     from ..core import instance_create
     root = context.root
+    if args.archive:
+        if args.name or args.target or args.list:
+            raise ValueError('Give evlet instance --archive NAME on its own')
+        from ..core import instance_archive
+        instance_archive(root, args.archive, yes=args.yes, confirm=context.confirm, reason=args.reason, apply=args.apply, out=print)
+        return
+    if args.reason or args.yes or args.apply:
+        raise ValueError('--reason, --yes and --apply go with --archive NAME')
     if args.name == 'new-id':
         if args.list or not args.target:
             raise ValueError('Name the instance: evlet instance new-id NAME')

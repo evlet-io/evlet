@@ -23,11 +23,11 @@ COMMANDS = (
     ('restart', 'lifecycle'), ('upgrade', 'lifecycle'), ('routes', 'routing'), ('proxy', 'routing'), ('host', 'routing'), ('sites', 'sites'),
     ('link-user', 'accounts'), ('controls', 'accounts'), ('users', 'accounts'), ('unblock', 'accounts'), ('secrets', 'accounts'),
     ('ids', 'checks'), ('activity', 'checks'), ('ledger', 'checks'), ('jobs', 'checks'),
-    ('backup', 'backup'), ('restore', 'backup'), ('playground', 'bundled'), ('docs', 'bundled'), ('dev-link', 'bundled'),
+    ('backup', 'backup'), ('restore', 'backup'), ('archives', 'archives'), ('playground', 'bundled'), ('docs', 'bundled'), ('dev-link', 'bundled'),
 )
 
 # Commands that run without a project, so they neither look for one nor continue in its .venv.
-WITHOUT_PROJECT = ('setup', 'docs', 'playground', 'dev-link')
+WITHOUT_PROJECT = ('setup', 'docs', 'playground', 'dev-link', 'archives')
 
 
 def command_entry(name):
@@ -47,7 +47,7 @@ GROUPS = (
     ('Develop', ('dev', 'dev-link', 'playground', 'docs', 'build')),
     ('Change', ('makemigration', 'migrate', 'upgrade')),
     ('Operate', ('serve', 'restart', 'routes', 'proxy', 'host', 'sites', 'link-user', 'jobs', 'ledger', 'backup')),
-    ('Recover', ('restore', 'users', 'unblock', 'controls', 'secrets', 'ids', 'activity')),
+    ('Recover', ('restore', 'archives', 'users', 'unblock', 'controls', 'secrets', 'ids', 'activity')),
     ('Connector', ('login', 'logout', 'describe', 'mcp')),
 )
 

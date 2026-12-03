@@ -105,6 +105,7 @@ Run Evlet on a server.
 - [Several instances behind a proxy](operations/proxy.md): `evlet proxy` for Caddy and nginx, and client addresses.
 - [Upgrade Evlet on a server](operations/upgrade-a-server.md): `evlet upgrade`, rollback and restarts.
 - [Backups and recovery](operations/backups.md): Back up, restore, interrupted installs and key rotation.
+- [Archives](operations/archives.md): Archive and restore a project or an instance; trash, the only permanent delete.
 - [Production checklist](operations/production.md): Service account, secrets, database choices and monitoring.
 - [The project endpoint](operations/project-endpoint.md): One process for all instances, with a portal and a project MCP.
 - [Tenants on one server](operations/tenancy.md): A tenant catalog, hostname routing and private files.
