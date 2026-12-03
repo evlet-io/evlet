@@ -8,6 +8,7 @@ from importlib.util import spec_from_file_location
 from importlib.abc import MetaPathFinder
 from importlib.machinery import PathFinder, SourceFileLoader, SourcelessFileLoader
 import json
+import os
 import re
 import runpy
 import sqlite3
@@ -209,6 +210,8 @@ def read_lock(path):
 # The project id lives in the committed project.json, so a clone shares it; evlet project new-id gives a fork its own.
 PROJECT_FILE = 'project.json'
 PROJECT_MODES = ('development', 'production')
+# Optional "hosting" key: "shared" puts every instance in shared-hosting mode (connectors.shared_hosting).
+PROJECT_HOSTING = ('standard', 'shared')
 
 
 def read_project(root):
@@ -225,12 +228,22 @@ def read_project(root):
     from .identity import decode
     try:
         if not isinstance(value, dict) or not isinstance(value.get('id'), str) or not decode(value['id']) \
-                or value['id'] != value['id'].lower() or not isinstance(value.get('created'), str) or value.get('mode') not in PROJECT_MODES:
+                or value['id'] != value['id'].lower() or not isinstance(value.get('created'), str) or value.get('mode') not in PROJECT_MODES \
+                or value.get('hosting', 'standard') not in PROJECT_HOSTING:
             raise ValueError
     except ValueError:
-        raise ValueError(f'{target} must hold {{"id": a 13-character id, "created": a date, "mode": "development" or "production"}}. '
-                         'Fix it, or remove it and run evlet project for a new id') from None
+        raise ValueError(f'{target} must hold {{"id": a 13-character id, "created": a date, "mode": "development" or "production"}}, '
+                         'and optionally "hosting": "standard" or "shared". Fix it, or remove it and run evlet project for a new id') from None
     return value
+
+
+def apply_hosting(root):
+    """Start an instance process in its project's hosting mode: "hosting": "shared" in project.json sets
+    EVLET_SHARED_HOSTING=1 for this process and its children. The variable may also come from outside (an agent's
+    service environment); a project never turns it off."""
+    from .connectors import SHARED_HOSTING
+    if (read_project(root) or {}).get('hosting') == 'shared':
+        os.environ[SHARED_HOSTING] = '1'
 
 
 def instance_identity(path):
@@ -423,6 +436,7 @@ def migration_plan(definitions, database):
 
 def build_instance(config, path, packages, *, port=8000, database_path=None, storage_path=None, development=False):
     from .builds import prepare
+    apply_hosting(path.parent.parent)
     pinned, manifest = prepare(path.parent.parent, packages)
     definitions = load_definitions(pinned, modules=manifest['modules'])
     registry = Registry(*(model for _, definition in definitions for model in definition.models),

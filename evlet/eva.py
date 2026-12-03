@@ -28,6 +28,7 @@ from .adapter import Column, TableDefinition
 from .auth import AccessError, KeyAccess, User
 from .identity import checked as record_id, text as text_id
 from .connector import ConnectorError, NoRedirect
+from .connectors import SHARED_REFUSED, ConnectionFailed, checked_handlers, public_literal, shared_hosting
 from .models import ValidationError, checked_body
 from .permissions import calling
 from .tools import ApprovalNeeded, NAMES, Tool, label, redacted
@@ -110,10 +111,11 @@ class QuotaError(Exception):
 class OpenAI:
     """Chat Completions over HTTPS with the standard library: streamed text, tool calls and token usage."""
 
-    def __init__(self, base_url, api_key, timeout=90):
+    def __init__(self, base_url, api_key, timeout=90, *, checked=False):
         self.base_url, self.api_key, self.timeout = base_url.rstrip('/'), api_key, timeout
-        # Never follow a redirect: it would send the key to another address.
-        self.opener = build_opener(ProxyHandler({}), NoRedirect())
+        # Never follow a redirect: it would send the key to another address. checked: an address an instance
+        # admin entered, in shared hosting, so each connection goes to a public address it checked.
+        self.opener = opener(checked)
 
     def stream(self, request, *, checkpoint=None):
         """Yield ('text', str), ('tool_call', {id, name, arguments}) and ('usage', dict) for one model request."""
@@ -135,6 +137,8 @@ class OpenAI:
             raise ProviderError(f'The AI provider answered {exc.code}' + (f': {detail[:300]}' if detail else '.'), retry=exc.code in (408, 409, 429, 500, 502, 503, 504)) from None
         except (URLError, OSError, TimeoutError):
             raise ProviderError("The AI provider can't be reached right now.", retry=True) from None
+        except ConnectionFailed as exc:
+            raise ProviderError(str(exc)) from None
         calls = {}
         with response:
             for raw in response:
@@ -169,25 +173,36 @@ class OpenAI:
             yield 'tool_call', calls[index]
 
 
-def safe_address(value):
-    """An https address, or http on this machine, with no credentials, query or fragment."""
+def safe_address(value, *, entered=False):
+    """An https address, or http on this machine, with no credentials, query or fragment.
+
+    entered: an instance admin typed it in Controls. In shared hosting that is https to a public address only;
+    the connection checks the resolved address again (connectors.checked_handlers).
+    """
     try:
         url = urlsplit(value)
     except ValueError:
         return False
-    return isinstance(value, str) and url.scheme in ('https', 'http') and bool(url.hostname) and not (url.username or url.password or url.query or url.fragment) \
-        and (url.scheme == 'https' or url.hostname in ('127.0.0.1', 'localhost', '::1'))
+    if not (isinstance(value, str) and url.scheme in ('https', 'http') and bool(url.hostname) and not (url.username or url.password or url.query or url.fragment)):
+        return False
+    if entered and shared_hosting():
+        return url.scheme == 'https' and public_literal(url.hostname)
+    return url.scheme == 'https' or url.hostname in ('127.0.0.1', 'localhost', '::1')
+
+
+def opener(checked=False):
+    """A urllib opener without proxies or redirects; checked pins each connection to a public address it checked."""
+    return build_opener(ProxyHandler({}), NoRedirect(), *(checked_handlers() if checked else ()))
 
 
 def provider_test(values):
     """Controls' Test button for the OpenAI connector: list models with the key."""
-    from .connectors import ConnectionFailed
     url = (values.get('base_url') or 'https://api.openai.com/v1').rstrip('/')
-    if not safe_address(url):
-        raise ConnectionFailed('Use an https address, or http only on this machine.')
+    if not safe_address(url, entered=True):
+        raise ConnectionFailed(SHARED_REFUSED if shared_hosting() and safe_address(url) else 'Use an https address, or http only on this machine.')
     request = Request(url + '/models', headers={'Authorization': 'Bearer ' + (values.get('api_key') or '')})
     try:
-        with build_opener(ProxyHandler({}), NoRedirect()).open(request, timeout=10) as response:
+        with opener(shared_hosting()).open(request, timeout=10) as response:
             response.read(1024)
     except HTTPError as exc:
         if 300 <= exc.code < 400:
@@ -1297,9 +1312,13 @@ class Eva:
         if not values or not values.get('api_key'):
             raise ProviderError('Eva has no provider key yet. An administrator can add it in Controls, under Connectors, OpenAI.')
         address = values.get('base_url') or self.ai.base_url
-        if not safe_address(address):
+        # config.py's address is the server owner's; one entered in Controls is checked in shared hosting.
+        entered = address.rstrip('/') != self.ai.base_url.rstrip('/')
+        if not safe_address(address, entered=entered):
+            if entered and shared_hosting() and safe_address(address):
+                raise ProviderError(SHARED_REFUSED + ' An administrator can fix the OpenAI address under Connectors.')
             raise ProviderError('The OpenAI connector address must use https (http only on this machine). An administrator can fix it under Connectors.')
-        return OpenAI(address, values['api_key'])
+        return OpenAI(address, values['api_key'], checked=entered and shared_hosting())
 
     def request(self, run, user):
         """The provider request: instructions, as much recent conversation as fits, and the tools this person has."""

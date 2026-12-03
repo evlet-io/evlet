@@ -201,6 +201,7 @@
     "migrate": [],
     "playground": [],
     "project": [
+      "hosting",
       "mode",
       "new-id"
     ],
