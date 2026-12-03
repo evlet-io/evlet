@@ -7,10 +7,12 @@ from dataclasses import dataclass
 from email.message import EmailMessage
 from email.utils import make_msgid
 from collections import deque
+import http.client
 import imaplib
 import ipaddress
 import json
 import logging
+import os
 import re
 import smtplib
 import socket
@@ -18,6 +20,7 @@ import ssl
 import threading
 import time
 from urllib.parse import quote, quote_plus
+from urllib.request import HTTPHandler, HTTPSHandler
 
 from . import qb
 from .adapter import Column, TableDefinition
@@ -51,6 +54,10 @@ TEST_RATE = 10  # connection tests per person per minute
 IDENTIFYING = re.compile(r'url|host|server|port|user|address|account|endpoint|gateway|issuer|domain|tenant|region|bucket|security')
 # Cloud metadata services outside the link-local ranges.
 METADATA = tuple(ipaddress.ip_network(net) for net in ('fd00:ec2::254/128', '100.100.100.200/32'))
+# Shared hosting: many customers' instances on one server and one Unix user. Connections an instance admin
+# sets up then reach public addresses only, never this machine, its siblings or a private network.
+SHARED_HOSTING = 'EVLET_SHARED_HOSTING'
+SHARED_REFUSED = 'This server does not allow connections to local or private addresses.'
 
 
 class ConnectionFailed(Exception):
@@ -129,12 +136,22 @@ def state_context(digest):
 SECURITY = (('starttls', 'STARTTLS'), ('ssl', 'SSL/TLS'), ('none', 'None (this server only)'))
 
 
+def shared_hosting():
+    """Whether this process runs in shared-hosting mode: EVLET_SHARED_HOSTING=1 in its environment.
+
+    An instance's start sets it from its project's project.json ("hosting": "shared"); an agent may set it too.
+    """
+    return os.environ.get(SHARED_HOSTING) == '1'
+
+
 def safe_address(host, port, *, local=False, public=False):
     """Resolve host once and refuse link-local, metadata, multicast, unspecified and reserved addresses.
 
     Loopback only for a local connection, which reaches nothing else. public=True (a person's mailbox) also
-    refuses private ranges. Returns the checked (address, port), so that address is the one used.
+    refuses private ranges, and so does shared-hosting mode, with loopback too. Returns the checked
+    (address, port), so that address is the one used.
     """
+    shared = shared_hosting()
     try:
         found = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
     except (OSError, UnicodeError, ValueError):
@@ -144,6 +161,8 @@ def safe_address(host, port, *, local=False, public=False):
         address = ipaddress.ip_address(sockaddr[0].split('%')[0])
         if address.version == 6 and address.ipv4_mapped:
             address = address.ipv4_mapped
+        if shared and (not address.is_global or address.is_multicast or any(address in network for network in METADATA)):
+            raise ConnectionFailed(SHARED_REFUSED)
         if public and not address.is_global:
             raise ConnectionFailed(PUBLIC_ONLY)
         if (address.is_link_local or address.is_multicast or address.is_unspecified or address.is_reserved
@@ -153,6 +172,53 @@ def safe_address(host, port, *, local=False, public=False):
     if chosen is None:
         raise ConnectionFailed(UNREACHABLE)
     return chosen
+
+
+def public_literal(host):
+    """False for a name or literal address that is plainly local or private (checked again, resolved, on connecting)."""
+    host = (host or '').strip().strip('[]').rstrip('.').lower()
+    if host == 'localhost' or host.endswith('.localhost'):
+        return False
+    try:
+        address = ipaddress.ip_address(host.split('%')[0])
+    except ValueError:
+        return True
+    address = address.ipv4_mapped or address if address.version == 6 else address
+    return address.is_global and not address.is_multicast
+
+
+class _CheckedHTTP(http.client.HTTPConnection):
+    """Connects to the address safe_address checked for the host, so a second DNS answer can't change it."""
+
+    def connect(self):
+        self.sock = socket.create_connection(safe_address(self.host, self.port), self.timeout)
+
+
+class _CheckedHTTPS(http.client.HTTPSConnection):
+    def connect(self):
+        sock = socket.create_connection(safe_address(self.host, self.port), self.timeout)
+        self.sock = self._context.wrap_socket(sock, server_hostname=self.host)
+
+
+class _CheckedHTTPHandler(HTTPHandler):
+    def http_open(self, request):
+        return self.do_open(_CheckedHTTP, request)
+
+
+class _CheckedHTTPSHandler(HTTPSHandler):
+    def __init__(self):
+        super().__init__(context=ssl.create_default_context())
+
+    def https_open(self, request):
+        return self.do_open(_CheckedHTTPS, request, context=self._context)
+
+
+def checked_handlers():
+    """urllib handlers for an address an instance admin entered: each connection goes to a public address it checked.
+
+    Use them with build_opener in shared-hosting mode; a refused address raises ConnectionFailed(SHARED_REFUSED).
+    """
+    return _CheckedHTTPHandler(), _CheckedHTTPSHandler()
 
 
 class _SMTP(smtplib.SMTP):
@@ -479,7 +545,9 @@ class Connectors:
         if connector in FRAMEWORK and not errors:
             if not ADDRESS.fullmatch(settings['address']):
                 errors['address'] = 'Enter a valid email address.'
-            if settings['security'] == 'none' and not is_loopback(settings['host'], name=True):
+            if shared_hosting() and (settings['security'] == 'none' or not public_literal(settings['host'])):
+                errors['security' if settings['security'] == 'none' else 'host'] = SHARED_REFUSED
+            elif settings['security'] == 'none' and not is_loopback(settings['host'], name=True):
                 errors['security'] = 'Without encryption the mail server must be on this machine. Choose STARTTLS or SSL/TLS.'
         if errors:
             raise ValidationError(errors)

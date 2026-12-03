@@ -4,6 +4,17 @@ Evlet is pre-1.0 and not production ready. From 0.3, a public name or argument t
 removed or changed keeps working with a `DeprecationWarning` for at least one minor release
 first ([API stability](docs/reference/api-stability.md)). The notes below say what to change.
 
+## 0.6.0 (unreleased)
+
+### Added
+
+- **Shared-hosting mode.** `evlet project hosting shared` writes `"hosting": "shared"` to `project.json`;
+  each instance sets `EVLET_SHARED_HOSTING=1` when it starts (or gets it from its service environment). In the
+  mode, connections an instance admin sets up in Controls (SMTP and IMAP connectors, mailboxes and their token
+  addresses, the OpenAI connector's address) refuse loopback, private, link-local, metadata and reserved
+  addresses, checked on the resolved address each connection uses. `config.py` settings stay allowed. Off by
+  default ([Shared hosting](docs/operations/production.md#shared-hosting)).
+
 ## 0.5.2 (02-12-2026)
 
 UI polish the owner asked for on 02-12-2026, and one owner-approved addition during the 0.5 freeze:
