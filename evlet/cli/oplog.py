@@ -1,7 +1,9 @@
-"""The project's operation log in project.db: one append-only row when a lifecycle operation starts and one when it ends.
+"""The operation log: one append-only row when a lifecycle operation starts and one when it ends.
 
-Only a project with an endpoint has project.db (.evlet/project.sqlite3, docs/operations/project-endpoint.md);
-without it nothing is written.
+A Log lives in the credentials-and-log database of a level that operates the level below it
+(docs/concepts/levels.md): project.db of a project endpoint, or agent.sqlite3 of the server agent.
+The module functions that take a project root are the project's log. Only a project with an endpoint has
+project.db (.evlet/project.sqlite3, docs/operations/project-endpoint.md); without it nothing is written.
 """
 
 from contextlib import closing
@@ -78,64 +80,98 @@ def _text(value, limit):
     return value if len(value) <= limit else value[:limit - 40] + f'\n[cut: {len(value) - limit + 40} more characters]'
 
 
-def _insert(root, row, tx=None):
-    if tx is not None:
-        return tx.insert_many(Operation, [row])[0]
-    from ..database import Database
-    database = Database(database_path(root), registry())
-    try:
-        with database.transaction() as tx:
+class Log:
+    """The operation log in one database file. registry makes the file's models; it must hold Operation.
+
+    subject is what the log's `instance` column names at this level: an instance for a project, a project for the agent."""
+
+    def __init__(self, path, registry_factory=None):
+        self.path = Path(path)
+        self.registry_factory = registry_factory or registry
+
+    def exists(self):
+        return self.path.is_file() and not self.path.is_symlink()
+
+    def _insert(self, row, tx=None):
+        if tx is not None:
             return tx.insert_many(Operation, [row])[0]
-    finally:
-        database.close()
+        from ..database import Database
+        database = Database(self.path, self.registry_factory())
+        try:
+            with database.transaction() as tx:
+                return tx.insert_many(Operation, [row])[0]
+        finally:
+            database.close()
+
+    def begin(self, kind, subject, arguments, origin, started, tx=None):
+        """Append an operation's start row and return its id. tx: the caller's open transaction on the file, if any."""
+        if origin not in ORIGINS:
+            raise ValueError('origin is ' + ', '.join(ORIGINS[:-1]) + ' or ' + ORIGINS[-1])
+        return self._insert({'kind': kind, 'instance': subject or '', 'arguments': _text(arguments, 20_000), 'origin': origin,
+                             'result': 'started', 'started': started}, tx)
+
+    def end(self, start, *, kind, subject, origin, started, ok, output=(), before=None, error='', tx=None):
+        """Append the end row of the operation whose start row is start."""
+        return self._insert({'kind': kind, 'instance': subject or '', 'origin': origin, 'result': 'ok' if ok else 'failed',
+                             'started': started, 'finished': now(), 'output': _text('\n'.join(output), OUTPUT_LIMIT),
+                             'lock_before': _text(before, 20_000), 'error': _text(error, 4_000), 'ends': start}, tx)
+
+    def operations(self, *, limit=50, before=0):
+        """The newest operations first, each start row merged with its end row.
+
+        One with no end row reads 'started': still running, or interrupted."""
+        from ..writes import read_file
+        if not self.exists():
+            return []
+        with closing(read_file(self.path)) as connection:
+            query = qb.select('operation', *COLUMNS).where(qb.eq('ends', 0))
+            if before:
+                query = query.where(qb.lt('id', before))
+            starts = [dict(row) for row in connection.run(query.order_by(qb.desc('id')).limit(limit)).all()]
+            ids = [row['id'] for row in starts]
+            ends = {row['ends']: dict(row) for row in connection.run(qb.select('operation', *COLUMNS).where(qb.in_('ends', ids))).all()} if ids else {}
+        return [merged(row, ends.get(row['id'])) for row in starts]
+
+    def operation(self, start):
+        """One operation by the id of its start row, or None."""
+        from ..writes import read_file
+        if not self.exists():
+            return None
+        with closing(read_file(self.path)) as connection:
+            row = connection.run(qb.select('operation', *COLUMNS).where(qb.eq('id', start), qb.eq('ends', 0))).one()
+            if row is None:
+                return None
+            finish = connection.run(qb.select('operation', *COLUMNS).where(qb.eq('ends', start))).one()
+        return merged(dict(row), dict(finish) if finish else None)
+
+
+def project_log(root):
+    """The operation log of the project at root (project.db)."""
+    return Log(database_path(root))
 
 
 def begin(root, kind, instance, arguments, origin, started, tx=None):
-    """Append an operation's start row and return its id. tx: the caller's open transaction on project.db, if any."""
-    if origin not in ORIGINS:
-        raise ValueError('origin is cli, portal or mcp')
-    return _insert(root, {'kind': kind, 'instance': instance or '', 'arguments': _text(arguments, 20_000), 'origin': origin,
-                          'result': 'started', 'started': started}, tx)
+    """Append an operation's start row to the project's log and return its id."""
+    return project_log(root).begin(kind, instance, arguments, origin, started, tx)
 
 
 def end(root, start, *, kind, instance, origin, started, ok, output=(), before=None, error='', tx=None):
     """Append the end row of the operation whose start row is start."""
-    return _insert(root, {'kind': kind, 'instance': instance or '', 'origin': origin, 'result': 'ok' if ok else 'failed',
-                          'started': started, 'finished': now(), 'output': _text('\n'.join(output), OUTPUT_LIMIT),
-                          'lock_before': _text(before, 20_000), 'error': _text(error, 4_000), 'ends': start}, tx)
+    return project_log(root).end(start, kind=kind, subject=instance, origin=origin, started=started, ok=ok, output=output,
+                                 before=before, error=error, tx=tx)
 
 
 COLUMNS = ('id', 'kind', 'instance', 'arguments', 'origin', 'result', 'started', 'finished', 'output', 'lock_before', 'error', 'ends')
 
 
 def operations(root, *, limit=50, before=0):
-    """The newest operations first, each start row merged with its end row.
-
-    One with no end row reads 'started': still running, or interrupted."""
-    from ..writes import read_file
-    if not exists(root):
-        return []
-    with closing(read_file(database_path(root))) as connection:
-        query = qb.select('operation', *COLUMNS).where(qb.eq('ends', 0))
-        if before:
-            query = query.where(qb.lt('id', before))
-        starts = [dict(row) for row in connection.run(query.order_by(qb.desc('id')).limit(limit)).all()]
-        ids = [row['id'] for row in starts]
-        ends = {row['ends']: dict(row) for row in connection.run(qb.select('operation', *COLUMNS).where(qb.in_('ends', ids))).all()} if ids else {}
-    return [merged(row, ends.get(row['id'])) for row in starts]
+    """The project's newest operations first (Log.operations)."""
+    return project_log(root).operations(limit=limit, before=before)
 
 
 def operation(root, start):
-    """One operation by the id of its start row, or None."""
-    from ..writes import read_file
-    if not exists(root):
-        return None
-    with closing(read_file(database_path(root))) as connection:
-        row = connection.run(qb.select('operation', *COLUMNS).where(qb.eq('id', start), qb.eq('ends', 0))).one()
-        if row is None:
-            return None
-        finish = connection.run(qb.select('operation', *COLUMNS).where(qb.eq('ends', start))).one()
-    return merged(dict(row), dict(finish) if finish else None)
+    """One of the project's operations by the id of its start row, or None."""
+    return project_log(root).operation(start)
 
 
 def merged(start, finish):

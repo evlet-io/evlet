@@ -4,6 +4,27 @@ Evlet is pre-1.0 and not production ready. From 0.3, a public name or argument t
 removed or changed keeps working with a `DeprecationWarning` for at least one minor release
 first ([API stability](docs/reference/api-stability.md)). The notes below say what to change.
 
+## 0.6.0 (unreleased)
+
+0.6 adds a third level above projects: the server agent ([Agent, project and instance](docs/concepts/levels.md)).
+It breaks the 0.5 API freeze on purpose; the public API snapshot is regenerated on this line.
+
+### Upgrading to 0.6.0
+
+- Nothing to change yet for projects and instances. A server without an agent behaves as on 0.5.
+
+### Changed
+
+- **The project endpoint's reusable parts are shared.** The Application over a credentials-and-log database, the one
+  running operation, the operation log (`oplog.Log`, over any database file), the process supervisor
+  (`ProcessSupervisor`) and the loopback control channel moved into `evlet/cli/operating.py` and base classes, so the
+  server agent builds on the same code. The endpoint behaves exactly as before.
+
+### Docs
+
+- New concept page, [Agent, project and instance](docs/concepts/levels.md): the three levels in one table, what each
+  runs, owns and never touches.
+
 ## 0.5.2 (02-12-2026)
 
 UI polish the owner asked for on 02-12-2026, and one owner-approved addition during the 0.5 freeze:

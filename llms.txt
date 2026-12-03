@@ -19,6 +19,7 @@ The documentation lives in `docs/`; [docs/llms.txt](docs/llms.txt) is the same l
 ## Concepts
 
 - [Projects, apps and instances](docs/concepts/projects-apps-instances.md): Code in apps, data in instances, and the Python objects behind them.
+- [Agent, project and instance](docs/concepts/levels.md): The three levels, what each runs and owns, and what they share.
 - [Models](docs/concepts/models.md): A model class defines the table, validation, API and screens.
 - [Documents and states](docs/concepts/documents-and-states.md): State fields, locks and the confirm, reopen and cancel pattern.
 - [Calculations](docs/concepts/calculations.md): Formulas compiled once and run in the browser and on the server.

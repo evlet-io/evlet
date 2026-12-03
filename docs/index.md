@@ -17,6 +17,7 @@ Install Evlet and build a first site, step by step.
 How Evlet is put together. Read these before the guides.
 
 - [Projects, apps and instances](concepts/projects-apps-instances.md): Code in apps, data in instances, and the Python objects behind them.
+- [Agent, project and instance](concepts/levels.md): The three levels, what each runs and owns, and what they share.
 - [Models](concepts/models.md): A model class defines the table, validation, API and screens.
 - [Documents and states](concepts/documents-and-states.md): State fields, locks and the confirm, reopen and cancel pattern.
 - [Calculations](concepts/calculations.md): Formulas compiled once and run in the browser and on the server.

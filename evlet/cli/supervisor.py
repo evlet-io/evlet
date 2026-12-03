@@ -1,6 +1,8 @@
-"""The endpoint's supervisor: each instance as a child process on 127.0.0.1.
+"""Supervisors: child processes on 127.0.0.1 that are watched and restarted.
 
-Crashed children restart after 1, 2, 5, 10 then 30 seconds. See docs/operations/project-endpoint.md#the-supervisor.
+ProcessSupervisor is the shared part: a level runs the level below as children (docs/concepts/levels.md).
+Supervisor is the project endpoint's, with each instance as a child. Crashed children restart after 1, 2, 5, 10
+then 30 seconds. See docs/operations/project-endpoint.md#the-supervisor.
 """
 
 from collections import deque
@@ -40,11 +42,16 @@ class Child:
         return 'stopped'
 
 
-class Supervisor:
-    """Run, watch and restart the instance children. command(name, port) gives a child's argument list."""
+class ProcessSupervisor:
+    """Run, watch and restart named children. A subclass gives command(child), and may give prepare(child), run
+    before each start, and directory(child), the working directory (root by default).
 
-    def __init__(self, root, ports, *, development, python=None, backoff=BACKOFF, steady=STEADY, poll=0.5):
-        self.root, self.development = Path(root), development
+    label names the supervising level in the lines it adds to a child's output."""
+
+    label = 'supervisor'
+
+    def __init__(self, root, ports, *, python=None, backoff=BACKOFF, steady=STEADY, poll=0.5):
+        self.root = Path(root)
         self.python = python or sys.executable
         self.backoff, self.steady, self.poll = tuple(backoff), steady, poll
         self.children = {name: Child(name, port) for name, port in ports.items()}
@@ -53,10 +60,16 @@ class Supervisor:
         self.watcher = None
 
     def command(self, child):
-        base = [self.python, '-P', '-m', 'evlet', '--project', str(self.root)]
-        if self.development:
-            return [*base, 'dev', child.name, '--no-link', '--port', str(child.port)]
-        return [*base, 'serve', child.name, '--jobs', '--port', str(child.port)]
+        raise NotImplementedError
+
+    def prepare(self, child):
+        """Called before each start of child."""
+
+    def directory(self, child):
+        return self.root
+
+    def environment(self, child):
+        return {**os.environ, 'PYTHONUNBUFFERED': '1'}
 
     # ---------- lifecycle of the supervisor ----------
 
@@ -86,7 +99,7 @@ class Supervisor:
     def child(self, name):
         found = self.children.get(name)
         if found is None:
-            raise ValueError(f'The endpoint runs no instance named {name}')
+            raise ValueError(self.missing(name))
         return found
 
     def start(self, name):
@@ -133,14 +146,19 @@ class Supervisor:
     def logs(self, name, count=200):
         return list(self.child(name).lines)[-count:]
 
+    def missing(self, name):
+        return f'Nothing named {name} is supervised here'
+
+    def shown(self, command):
+        """The part of a child's command shown in its output when it starts."""
+        return command
+
     def _spawn(self, child):
-        from .channel import token
-        token(self.root, child.name)  # the instance's management token (evlet/cli/channel.py), before it starts
-        environment = {**os.environ, 'PYTHONUNBUFFERED': '1'}
-        environment.pop('EVLET_DELEGATED_PROJECT', None)
-        child.lines.append(f'[endpoint] starting: {" ".join(self.command(child)[3:])}')
-        process = subprocess.Popen(self.command(child), cwd=self.root, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                   stderr=subprocess.STDOUT, env=environment, start_new_session=True)
+        self.prepare(child)
+        command = self.command(child)
+        child.lines.append(f'[{self.label}] starting: {" ".join(self.shown(command))}')
+        process = subprocess.Popen(command, cwd=self.directory(child), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                   stderr=subprocess.STDOUT, env=self.environment(child), start_new_session=True)
         child.process, child.started, child.exit_code = process, time.monotonic(), None
         threading.Thread(target=self._read, args=(child, process), name=f'evlet-{child.name}-output', daemon=True).start()
 
@@ -179,7 +197,7 @@ class Supervisor:
             pause = self.backoff[min(child.crashes, len(self.backoff) - 1)]
             child.crashes += 1
             child.next_start = now + pause
-            child.lines.append(f'[endpoint] {child.name} exited with code {child.exit_code}; starting it again in {pause} s')
+            child.lines.append(f'[{self.label}] {child.name} exited with code {child.exit_code}; starting it again in {pause} s')
         elif now >= child.next_start:
             child.next_start = None
             child.restarts += 1
@@ -189,4 +207,35 @@ class Supervisor:
                 pause = self.backoff[min(child.crashes, len(self.backoff) - 1)]
                 child.crashes += 1
                 child.next_start = now + pause
-                child.lines.append(f'[endpoint] {child.name} could not start ({exc}); trying again in {pause} s')
+                child.lines.append(f'[{self.label}] {child.name} could not start ({exc}); trying again in {pause} s')
+
+
+class Supervisor(ProcessSupervisor):
+    """The project endpoint's: each instance as `evlet dev` (development) or `evlet serve --jobs` (production)."""
+
+    label = 'endpoint'
+
+    def __init__(self, root, ports, *, development, python=None, backoff=BACKOFF, steady=STEADY, poll=0.5):
+        super().__init__(root, ports, python=python, backoff=backoff, steady=steady, poll=poll)
+        self.development = development
+
+    def command(self, child):
+        base = [self.python, '-P', '-m', 'evlet', '--project', str(self.root)]
+        if self.development:
+            return [*base, 'dev', child.name, '--no-link', '--port', str(child.port)]
+        return [*base, 'serve', child.name, '--jobs', '--port', str(child.port)]
+
+    def shown(self, command):
+        return command[3:]
+
+    def prepare(self, child):
+        from .channel import token
+        token(self.root, child.name)  # the instance's management token (evlet/cli/channel.py), before it starts
+
+    def environment(self, child):
+        environment = super().environment(child)
+        environment.pop('EVLET_DELEGATED_PROJECT', None)
+        return environment
+
+    def missing(self, name):
+        return f'The endpoint runs no instance named {name}'

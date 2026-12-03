@@ -4,15 +4,14 @@ Each is an owner-only @api(tool=True) service with a tier. Develop tools refuse 
 from project.json on every call and only the server shell changes it. Their docstrings are what MCP clients read.
 """
 
-from contextlib import nullcontext
 import os
 from pathlib import Path
-import threading
 
 from ..models import ValidationError
 from ..services import Endpoint, api
 from .channel import ChannelError
-from .oplog import CURRENT, Project, Running, begin, end, now, operations
+from .operating import Operations
+from .oplog import Project, operations, project_log
 
 TIERS = {}
 # Tools that always ask for the owner's approval in production; instance_delete and backup_restore in both modes.
@@ -34,68 +33,14 @@ def tool(tier, method='POST'):
     return decorate
 
 
-class Runtime:
+class Runtime(Operations):
     """What the tools reach: the project folder, the supervisor and the one operation that may run."""
 
     def __init__(self, root, supervisor):
-        self.root, self.supervisor = Path(root), supervisor
-        self.app = None
-        self.lock = threading.Lock()
-        self.active = None
-        self.thread = None
+        super().__init__(project_log(root), supervisor)
+        self.root = Path(root)
         self.restart_endpoint = False
         self.caddy = None  # the CaddySync of an endpoint that pushes routes to Caddy (evlet/cli/caddy.py)
-
-    # ---------- operations ----------
-
-    @staticmethod
-    def origin(context):
-        if getattr(context, 'origin', None):
-            return context.origin  # the CLI through the endpoint's control route (endpoint.Endpoint.control)
-        return 'mcp' if getattr(context.user, 'access', None) is not None else 'portal'
-
-    def call(self, name, arguments, origin='cli'):
-        """Run a tool for the server shell as the owner, outside any request, logged with origin."""
-        from types import SimpleNamespace
-        endpoint = next(item for item in self.app.business.apis if item.name == name)
-        return endpoint.function(SimpleNamespace(origin=origin, user=None, readonly=True, _tx=None), **arguments)
-
-    def launch(self, context, kind, instance, arguments, work, *, pause=()):
-        """Log the start of an operation and run work(out) in a thread; work returns an Outcome. Returns its id."""
-        with self.lock:
-            if self.active is not None:
-                raise ValidationError({'operation': f'Operation {self.active.id} ({self.active.kind}) is running. '
-                                                    'Wait for it to finish, then try again.'})
-            running = Running(origin=self.origin(context))
-            running.kind, running.started = kind, now()
-            # A POST service holds a write transaction on project.db for its request: the start row goes through it.
-            running.id = begin(self.root, kind, instance, arguments, running.origin, running.started,
-                               tx=None if context.readonly else context._tx)
-            self.active = running
-        self.thread = threading.Thread(target=self.run, args=(running, instance, work, pause), name=f'evlet-{kind}', daemon=True)
-        self.thread.start()
-        return {'operation': running.id, 'result': 'started'}
-
-    def record(self, context, kind, instance, arguments, work):
-        """Run a short change in this request, logged as one operation. A failure answers {'result': 'failed', 'error': ...}
-        instead of raising, so its log rows are kept."""
-        running = Running(origin=self.origin(context))
-        running.kind, running.started = kind, now()
-        running.id = begin(self.root, kind, instance, arguments, running.origin, running.started, tx=context._tx)
-        token = CURRENT.set(running)
-        try:
-            value, ok, error = work(running), True, ''
-        except (ValueError, OSError, ChannelError) as exc:
-            value, ok, error = None, False, getattr(exc, 'message', None) or str(exc) or type(exc).__name__
-            if isinstance(exc, ValidationError):
-                error = '; '.join(f'{key}: {message}' for key, message in exc.errors.items())
-            running(f'Failed: {error}')
-        finally:
-            CURRENT.reset(token)
-        end(self.root, running.id, kind=kind, instance=instance, origin=running.origin, started=running.started, ok=ok,
-            output=running.lines, error=error, tx=context._tx)
-        return {'operation': running.id, 'result': 'ok', **(value or {})} if ok else \
-            {'operation': running.id, 'result': 'failed', 'error': error}
 
     def manage(self, instance, method, route, body=None, query=None):
         """A call on the running instance's management channel."""
@@ -109,24 +54,7 @@ class Runtime:
         child = self.supervisor.children.get(instance)
         return child is not None and child.state == 'running'
 
-    def run(self, running, instance, work, pause):
-        token = CURRENT.set(running)
-        ok, before, error = False, None, ''
-        try:
-            with self.supervisor.paused(pause) if pause else nullcontext():
-                outcome = work(running)
-            ok, before = outcome.ok, outcome.before
-        except Exception as exc:
-            error = str(exc) or type(exc).__name__
-            running(f'Failed: {error}')
-        finally:
-            CURRENT.reset(token)
-            try:
-                end(self.root, running.id, kind=running.kind, instance=instance, origin=running.origin, started=running.started,
-                    ok=ok, output=running.lines, before=before, error=error)
-            finally:
-                with self.lock:
-                    self.active = None
+    def finished(self, running):
         if self.restart_endpoint:
             self.reload()
 
@@ -135,11 +63,6 @@ class Runtime:
         import sys
         self.supervisor.stop_all()
         os.execv(sys.executable, [sys.executable, *sys.orig_argv[1:]])
-
-    def wait(self, timeout=None):
-        """Wait for the operation running in a thread (tests and shutdown)."""
-        if self.thread is not None:
-            self.thread.join(timeout)
 
     # ---------- instances ----------
 
