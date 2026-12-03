@@ -4,6 +4,32 @@ Evlet is pre-1.0 and not production ready. From 0.3, a public name or argument t
 removed or changed keeps working with a `DeprecationWarning` for at least one minor release
 first ([API stability](docs/reference/api-stability.md)). The notes below say what to change.
 
+## 0.6.0 (unreleased)
+
+### Upgrading to 0.6.0
+
+- `AppDefinition` takes a new keyword, `proprietary=False`, and `[tool.evlet]` a new option, `proprietary`. Nothing
+  changes for an app that sets neither.
+- `[tool.evlet] proprietary` must be `true` or `false`; any other value is refused when the app is read.
+
+### Added
+
+- **Portable export and import.** `evlet export [--instance NAME] [--out FILE.zip] [--with-secret-key]` writes a
+  project, or one instance with the apps it needs, to one zip: `project.json`, the app sources, each instance's
+  `config.py`, `routes.py`, `apps.lock`, its four database files from one online snapshot (as `evlet backup`
+  takes them), `files/` and `sites/`, and a `manifest.json` with the SHA-256 of every member. `.venv`, builds,
+  `node_modules`, `__pycache__`, `data/backups/`, `project.db`, `.evlet/` and the management tokens never go in;
+  `secret.key` only with `--with-secret-key`, and the command warns what does not open without it.
+  `evlet import FILE.zip [DIRECTORY] [--new-ids] [--trust]` checks every member against the manifest, refuses ids
+  already live next to the new folder unless `--new-ids`, makes the project's `.venv` as `evlet setup` does,
+  builds the apps and moves the project into place ([Export and import a project](docs/operations/export.md)).
+- **Only your own apps leave.** Export refuses, naming the apps, when an app in scope is proprietary: declared
+  with `[tool.evlet] proprietary = true` or `AppDefinition(..., proprietary=True)`, or installed from a source that
+  starts with one of the `protected_sources` in `.evlet/endpoint.json` (the server agent writes them there from
+  `agent.json`). On a server with shell access the check is a courtesy only.
+- **`export_create`**, a project tool (operate tier) that always asks, runs the same export and check, and answers
+  a download link (`/_/project/download/<token>`) valid for one hour.
+
 ## 0.5.2 (02-12-2026)
 
 UI polish the owner asked for on 02-12-2026, and one owner-approved addition during the 0.5 freeze:

@@ -162,7 +162,7 @@ def test_each_tool_has_a_tier_and_there_is_no_shell_or_mode_tool():
         {name for name, tier in TIERS.items() if tier == 'operate'}
     assert not [name for name in TIERS if re.search(r'mode|shell|exec|command|run_|records?$', name)]
     assert ALWAYS_ASK == {'app_install', 'app_update_plan', 'app_update', 'evlet_upgrade_plan', 'evlet_upgrade',
-                          'backup_restore', 'instance_delete'}
+                          'backup_restore', 'instance_delete', 'export_create'}
 
 
 def test_mcp_clients_reach_the_tools_as_the_owner_and_the_develop_tier_follows_project_json(runtime):

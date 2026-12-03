@@ -133,6 +133,7 @@ read anything there. In production no code changes, so it holds.
 | `app_update_plan`, `app_update` | An installed app from its Git source to a tag, branch or commit: plan, backup, stop, migrate, start, health check, and the previous commit and the backup back on a failure |
 | `app_install` | A Git URL, or in development an app in `apps/`. In production only URLs that start with one of the `sources` in `project.json` |
 | `evlet_upgrade_plan`, `evlet_upgrade` | Stage a newer Evlet and plan; or upgrade every instance, then the endpoint restarts itself on the new Evlet |
+| `export_create` | The project, or one `instance`, as one zip of your own apps and the data ([Export and import a project](export.md)); refused, naming them, when an app is proprietary. Always asks. Its output ends with a download link valid for one hour |
 | `host_add`, `host_remove`, `host_check` | Hosts from data ([Hosts from data](../guides/hosts-and-realms.md#hosts-from-data)): through the running instance's management channel, or straight to its database when it is stopped. No restart |
 
 `sources` is a list of URL prefixes in `project.json`, such as `["https://github.com/acme/"]`. Edit it on the server;
@@ -161,10 +162,10 @@ the owner's approval in Settings, under AI (`GET /api/_tools/approvals`, `POST /
 client calls it again. Reads never ask.
 
 - In production `app_install`, `app_update_plan`, `app_update`, `evlet_upgrade_plan`, `evlet_upgrade`,
-  `backup_restore` and `instance_delete` always ask, whatever else is set. The two plans fetch and run new code, so
+  `backup_restore`, `instance_delete` and `export_create` always ask, whatever else is set. The two plans fetch and run new code, so
   they are changes, not reads. A missing `project.json` counts as production.
-- `backup_restore` and `instance_delete` always ask in development too. The approval says what is lost: every change
-  since the backup, or the instance's folder moved away.
+- `backup_restore`, `instance_delete` and `export_create` always ask in development too. The approval says what is
+  lost, or for an export, that anyone with the download link can fetch the zip.
 - Every other tool may be set never to ask: list it under `never_ask` in `.evlet/endpoint.json`, on the server. The
   portal is the owner's own session and asks no approvals; `backup_restore` there still needs `confirm: true`.
 

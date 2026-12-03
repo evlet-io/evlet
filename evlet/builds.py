@@ -156,7 +156,8 @@ def discover(package, modules=None):
             rules[role, model] = declarations[role]
     return AppDefinition(models=models, reports=reports, apis=endpoints, tasks=tasks, schedules=schedules, extensions=extensions,
                          permissions=rules, migrations=sorted(migrations, key=lambda migration: migration.name), workspaces=workspaces,
-                         roles=roles, frontends=frontends, api_scopes=api_scopes, connectors=connectors, prints=prints, pages=pages)
+                         roles=roles, frontends=frontends, api_scopes=api_scopes, connectors=connectors, prints=prints, pages=pages,
+                         proprietary=package.proprietary)
 
 
 def qualified(package, kind, value):
@@ -349,7 +350,7 @@ def prepare(root, packages):
                     output.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copyfile(source, output)
                 copied.append({'path': str(destination), 'origin': str(package.path), 'name': package.name, 'version': package.version,
-                               'title': package.title, 'layout': package.layout,
+                               'title': package.title, 'layout': package.layout, 'proprietary': package.proprietary,
                                'dependencies': [str(item) for item in package.dependencies]})
             request = stage / 'request.json'
             request.write_text(json.dumps(copied))

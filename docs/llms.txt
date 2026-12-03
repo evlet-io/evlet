@@ -101,6 +101,7 @@
 - [Several instances behind a proxy](operations/proxy.md): `evlet proxy` for Caddy and nginx, and client addresses.
 - [Upgrade Evlet on a server](operations/upgrade-a-server.md): `evlet upgrade`, rollback and restarts.
 - [Backups and recovery](operations/backups.md): Back up, restore, interrupted installs and key rotation.
+- [Export and import a project](operations/export.md): A project or one instance as one zip, own apps only.
 - [Production checklist](operations/production.md): Service account, secrets, database choices and monitoring.
 - [The project endpoint](operations/project-endpoint.md): One process for all instances, with a portal and a project MCP.
 - [Tenants on one server](operations/tenancy.md): A tenant catalog, hostname routing and private files.
