@@ -6,34 +6,10 @@ first ([API stability](docs/reference/api-stability.md)). The notes below say wh
 
 ## 0.6.0 (unreleased)
 
-0.6 adds a third level above projects: the server agent ([Agent, project and instance](docs/concepts/levels.md)).
-It breaks the 0.5 API freeze on purpose; the public API snapshot is regenerated on this line.
-
-### Upgrading to 0.6.0
-
-- Nothing to change yet for projects and instances. A server without an agent behaves as on 0.5.
-
-### Changed
-
-- **The project endpoint's reusable parts are shared.** The Application over a credentials-and-log database, the one
-  running operation, the operation log (`oplog.Log`, over any database file), the process supervisor
-  (`ProcessSupervisor`) and the loopback control channel moved into `evlet/cli/operating.py` and base classes, so the
-  server agent builds on the same code. The endpoint behaves exactly as before.
-
-### Docs
-
-- New concept page, [Agent, project and instance](docs/concepts/levels.md): the three levels in one table, what each
-  runs, owns and never touches.
-### Added
-
-- **Shared-hosting mode.** `evlet project hosting shared` writes `"hosting": "shared"` to `project.json`;
-  each instance sets `EVLET_SHARED_HOSTING=1` when it starts (or gets it from its service environment). In the
-  mode, connections an instance admin sets up in Controls (SMTP and IMAP connectors, mailboxes and their token
-  addresses, the OpenAI connector's address) refuse loopback, private, link-local, metadata and reserved
-  addresses, checked on the resolved address each connection uses. `config.py` settings stay allowed. Off by
-  default ([Shared hosting](docs/operations/production.md#shared-hosting)).
-0.6.0 breaks the 0.5 API freeze on purpose, with the owner's approval (03-12-2026): a server agent above projects,
-and archives in place of every delete.
+0.6 adds a third level above projects: the server agent ([Agent, project and instance](docs/concepts/levels.md)),
+and archives in place of every delete. It breaks the 0.5 API freeze on purpose, with the owner's approval
+(03-12-2026); the public API snapshot is regenerated on this line. A server without an agent behaves as on 0.5,
+except that removing an instance now archives it.
 
 ### Upgrading to 0.6.0
 
@@ -64,6 +40,24 @@ and archives in place of every delete.
 - `project_status` on the project endpoint lists the instances archived from the project under `archived`.
 - `evlet/cli/archives.py`: `root`, `scan`, `find`, `archive_instance`, `archive_project`, `unarchive` and `trash`,
   for the shell commands, the project endpoint and the server agent.
+- **Shared-hosting mode.** `evlet project hosting shared` writes `"hosting": "shared"` to `project.json`;
+  each instance sets `EVLET_SHARED_HOSTING=1` when it starts (or gets it from its service environment). In the
+  mode, connections an instance admin sets up in Controls (SMTP and IMAP connectors, mailboxes and their token
+  addresses, the OpenAI connector's address) refuse loopback, private, link-local, metadata and reserved
+  addresses, checked on the resolved address each connection uses. `config.py` settings stay allowed. Off by
+  default ([Shared hosting](docs/operations/production.md#shared-hosting)).
+
+### Changed
+
+- **The project endpoint's reusable parts are shared.** The Application over a credentials-and-log database, the one
+  running operation, the operation log (`oplog.Log`, over any database file), the process supervisor
+  (`ProcessSupervisor`) and the loopback control channel moved into `evlet/cli/operating.py` and base classes, so the
+  server agent builds on the same code. The endpoint behaves exactly as before.
+
+### Docs
+
+- New concept page, [Agent, project and instance](docs/concepts/levels.md): the three levels in one table, what each
+  runs, owns and never touches.
 
 ## 0.5.2 (02-12-2026)
 
