@@ -177,9 +177,44 @@ def test_cloud_creates_starts_and_stops_a_project_and_installs_an_app_through_it
     say('Cloud -> agent: project_restart shop')
     status, started = cloud_api.tool('project_restart', {'project': 'shop'})
     cloud_api.finished(started)
+
+    say('Cloud -> agent: project_archive shop (always asks)')
+    status, answer = cloud_api.tool('project_archive', {'project': 'shop', 'reason': 'customer left'}, approve=False)
+    assert status == 202 and 'Nothing is deleted' in json.dumps(answer['approval'])
+    status, started = cloud_api.tool('project_archive', {'project': 'shop', 'reason': 'customer left'})
+    cloud_api.finished(started)
+    assert not (runtime.root / 'projects/shop').exists() and not healthy(shop['port']) and not healthy(instance['port'])
+    listed = cloud_api.tool('archives_list', method='GET')[1]['archives']
+    assert [(item['kind'], item['id'], item['by'], item['reason']) for item in listed] == [('project', project_id, 'cloud', 'customer left')]
+    assert cloud_api.tool('agent_status', method='GET')[1]['projects'] == []
+
+    say('Cloud -> agent: project_unarchive (always asks)')
+    status, started = cloud_api.tool('project_unarchive', {'archive': project_id[:6]})
+    cloud_api.finished(started)
+    until(lambda: healthy(shop['port']), 60)
+    status, started = project.tool('instance_start', {'instance': 'acme'})
+    project.finished(started)
+    answer = until(lambda: (found := project.call('GET', '/api/_services/project_status')[1])['instances'][0]['health'] and found, 60)
+    assert answer['id'] == project_id and answer['instances'][0]['id'] == acme_id and list(answer['instances'][0]['apps']) == ['notes']
+    say(f'  serves again with the same ids: project {answer["id"]}, instance acme {answer["instances"][0]["id"]}')
+    assert cloud_api.tool('archives_list', method='GET')[1]['archives'] == []
+
     log = cloud_api.tool('operation_log', method='GET')[1]['operations']
     assert [(row['kind'], row['origin'], row['result']) for row in log] == [
-        ('project_restart', 'cloud', 'ok'), ('project_start', 'cloud', 'ok'), ('project_stop', 'cloud', 'ok'), ('project_create', 'cloud', 'ok')]
+        ('project_unarchive', 'cloud', 'ok'), ('project_archive', 'cloud', 'ok'), ('project_restart', 'cloud', 'ok'),
+        ('project_start', 'cloud', 'ok'), ('project_stop', 'cloud', 'ok'), ('project_create', 'cloud', 'ok')]
+
+
+def test_a_shared_hosting_server_puts_every_project_in_the_mode(served):
+    from evlet.cli import endpoint
+    from support_cli import copy_project, template
+    _, runtime = served
+    agent.save_settings(runtime.root, {**agent.read_settings(runtime.root), 'hosting': 'shared'})
+    path, _ = agent.create_project(runtime.root, 'shop', out=lambda line: None)
+    assert json.loads((path / 'project.json').read_text())['hosting'] == 'shared'
+    child = runtime.endpoint_child('shop')
+    assert runtime.supervisor.environment(child)['EVLET_SHARED_HOSTING'] == '1'
+    assert agent.status(runtime.root, runtime.supervisor)['projects'][0]['hosting'] == 'shared'
 
 
 def test_create_refuses_sources_the_server_does_not_allow_and_upgrades_always_ask(served, cloud):

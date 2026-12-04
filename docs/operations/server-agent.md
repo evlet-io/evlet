@@ -110,6 +110,14 @@ project holds; 404 otherwise, and to anyone but this machine.
 
 `agent_status` shows `caddy`: the admin address, the state of the last push, and the hosts each project holds.
 
+## Shared hosting
+
+`evlet agent setup --hosting shared` (`"hosting": "shared"` in `agent.json`) puts the whole server in shared-hosting
+mode ([Shared hosting](production.md#shared-hosting)): the agent writes `"hosting": "shared"` into every project's
+`project.json`, including projects it creates, and starts each endpoint with `EVLET_SHARED_HOSTING=1`, which its
+instances inherit. `standard`, the default, leaves each project's own setting as it is. `agent_status` shows the
+server's mode and each project's.
+
 ## Signing in
 
 The agent has one account, the owner: the built-in Administrator of `agent.sqlite3`, or an admin with the user id
@@ -194,6 +202,9 @@ The tools are services of the agent at `/api/_services/<tool>` and, for MCP clie
 | `credential_revoke` | Revokes a token, key or session by id |
 | `project_create` | `name`; `source`, `blank` or a Git URL under the `sources` in `agent.json`; `apps`, more such URLs, comma-separated; `instance`, a first instance with the apps installed. It runs `evlet setup` under `<root>/projects/`, turns the endpoint on with its host from `project_hosts`, copies `sources` into the project's `project.json`, gives it a port range and the trusted keys, and starts it. The project id and endpoint URL are in the operation's output |
 | `project_start`, `project_stop`, `project_restart` | The project's endpoint child, and through it its instances. A stopped project stays stopped when the agent restarts (`stopped` in its `.evlet/endpoint.json`) until `project_start` |
+| `archives_list` | The server's archives, as `evlet archives` lists them ([Archives](archives.md)), from `<root>/evlet-archives/` |
+| `project_archive` | Stops the project's endpoint and its instances, takes a final backup of each, removes its routes from Caddy and moves the whole project into the archives. Nothing is deleted. Always asks |
+| `project_unarchive` | Moves an archived project back under `projects/` by its archive id, rebuilds its environment and starts it with the same ids; refused while the same id is live. Always asks |
 | `evlet_versions` | The agent's Evlet, the newest it may take within its minor, and each project's Evlet |
 | `agent_upgrade_plan`, `agent_upgrade` | Evlet in the agent's own environment; the agent restarts on it, and its project endpoints restart with it and keep their own Evlet. Projects upgrade through their own `evlet_upgrade`. Both always ask |
 
@@ -202,7 +213,8 @@ App code never runs in the agent's process: `project_create` fetches, builds and
 in the new project's own environment. `template:<name>` sources are not available yet.
 
 **Approvals.** A tool that changes something goes through the Tool Engine's approvals for MCP clients and for Evlet
-Cloud. `agent_upgrade_plan` and `agent_upgrade` always ask, whatever `never_ask` in `agent.json` says; every other
+Cloud. `project_archive`, `project_unarchive`, `agent_upgrade_plan` and `agent_upgrade` always ask, whatever `never_ask` in
+`agent.json` says; every other
 tool may be listed there to skip the approval.
 
 No tool reads project files or instance records, runs a shell, adds a credential or changes how people sign in.

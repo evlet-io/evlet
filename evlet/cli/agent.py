@@ -80,6 +80,7 @@ def read_settings(root):
     value.setdefault('keys', [])
     value.setdefault('project_hosts', None)
     value.setdefault('sources', [])
+    value.setdefault('hosting', 'standard')
     value['auth'] = {mode: bool(value['auth'].get(mode)) for mode in MODES}
     return value
 
@@ -451,7 +452,27 @@ def assign_ports(root, folders=None):
             endpoint.instance_ports(path)
         ranges[name] = list(value)
     sync_keys(root, folders)
+    sync_hosting(root, folders)
     return {name: value[0] for name, value in ranges.items()}
+
+
+def sync_hosting(root, folders=None):
+    """A server in shared-hosting mode (agent.json hosting: shared) puts every project in it: "hosting": "shared" in
+    its project.json, so each instance refuses loopback and private addresses for the connections its admins set up
+    (docs/operations/production.md#shared-hosting). A standard server leaves each project's own setting alone."""
+    from .project import set_project_hosting
+    if read_settings(root)['hosting'] != 'shared':
+        return
+    for path in (project_folders(root) if folders is None else folders).values():
+        set_project_hosting(path, 'shared')
+
+
+def project_hosting(path):
+    from ..instances import read_project
+    try:
+        return (read_project(path) or {}).get('hosting', 'standard')
+    except ValueError:
+        return None
 
 
 def project_record(path):
@@ -496,6 +517,8 @@ class Supervisor(ProcessSupervisor):
     def environment(self, child):
         environment = super().environment(child)
         environment.pop('EVLET_DELEGATED_PROJECT', None)
+        if read_settings(self.root)['hosting'] == 'shared':
+            environment['EVLET_SHARED_HOSTING'] = '1'  # the endpoint's instances inherit it
         return environment
 
     def missing(self, name):
@@ -586,8 +609,10 @@ def create_project(root, name, *, source='blank', apps=(), instance='', out=prin
     out(f'Creating project {name} in {path}')
     make(path)
     record = read_project(path)
-    if settings.get('sources'):
-        atomic_json(path / 'project.json', {**record, 'sources': list(settings['sources'])})
+    extra = {**({'sources': list(settings['sources'])} if settings.get('sources') else {}),
+             **({'hosting': 'shared'} if settings['hosting'] == 'shared' else {})}
+    if extra:
+        atomic_json(path / 'project.json', {**record, **extra})
     host = endpoint_host(settings, record['id'], name)
     endpoint.create(path, host=host)
     out(f'Endpoint made: {host or "development"}')
@@ -857,7 +882,7 @@ def status(root, supervisor=None, *, caddy=None):
     projects = []
     for name, path in project_folders(root).items():
         item = {'name': name, **project_record(path), 'endpoint': None, 'host': None, 'state': 'no endpoint', 'health': False,
-                'port': None, 'restarts': 0, 'plan': 'shared', 'isolation': ISOLATION}
+                'port': None, 'restarts': 0, 'hosting': project_hosting(path), 'isolation': ISOLATION}
         if has_endpoint(path):
             try:
                 found = endpoint.read_settings(path)
@@ -878,7 +903,10 @@ def status(root, supervisor=None, *, caddy=None):
         warnings.append('Two-step sign-in is off for the agent owner on a public host. Sign in, open Settings and turn it on.')
     warnings.append('Isolation is shared-user: every project runs as the same Unix user and can read the others\' files. '
                     'Do not put two customers\' own code on one server.')
+    from .archives import root as archive_root, size_of
+    archives = archive_root(root)
     return {'id': settings['id'], 'host': settings['host'], 'url': url(settings), 'mcp': url(settings) + '/_/mcp',
+            'hosting': settings['hosting'], 'archives': {'path': str(archives), 'size': size_of(archives) if archives.is_dir() else 0},
             'auth': modes_on(settings), 'user': settings['user'], 'two_step': two_step, 'version': version(),
             'isolation': ISOLATION, 'disk': {'total': usage.total, 'free': usage.free}, **machine(),
             'caddy': caddy, 'projects': projects, 'warnings': warnings}
@@ -973,7 +1001,7 @@ def write_service_files(root, account, settings):
 
 
 def setup(root, *, host=None, port=None, user=None, project_hosts=None, password=None, ask_password=None,
-          apply=False, account=None, run=None, out=print, pub_key=None):
+          apply=False, account=None, run=None, out=print, pub_key=None, hosting=None):
     """evlet agent setup: the root, agent.json, agent.sqlite3 and, with a host, the unit and Caddy site. Safe to run
     again: what exists is kept, and given options are updated.
 
@@ -986,7 +1014,7 @@ def setup(root, *, host=None, port=None, user=None, project_hosts=None, password
     if made:
         settings = {'id': str(new_id()), 'created': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'), 'host': None,
                     'port': PORT, 'user': user or OWNER, 'auth': {'password': pub_key is None, 'tokens': False, 'keys': False},
-                    'keys': [], 'project_hosts': None, 'sources': []}
+                    'keys': [], 'project_hosts': None, 'sources': [], 'hosting': 'standard'}
     else:
         settings = read_settings(root)
     if host is not None:
@@ -999,6 +1027,10 @@ def setup(root, *, host=None, port=None, user=None, project_hosts=None, password
         if project_hosts and '{id}' not in project_hosts and '{name}' not in project_hosts:
             raise ValueError('--project-hosts needs {id} or {name}, such as {id}.p.example.com')
         settings['project_hosts'] = project_hosts or None
+    if hosting is not None:
+        if hosting not in ('standard', 'shared'):
+            raise ValueError('--hosting is standard or shared')
+        settings['hosting'] = hosting
     if pub_key is not None:
         from .signing import key_id, public_key
         public_key(pub_key)

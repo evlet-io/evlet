@@ -18,6 +18,8 @@ def add_agent(commands):
     setup.add_argument('--port', type=int, help='The loopback port (default 7990)')
     setup.add_argument('--user', help='The user id of the owner account (default admin)')
     setup.add_argument('--project-hosts', help="The endpoint host of each new project, such as '{id}.p.example.com'")
+    setup.add_argument('--hosting', choices=('standard', 'shared'),
+                       help='shared: every project in shared-hosting mode (instances refuse loopback and private addresses)')
     setup.add_argument('--pub-key', help='Trust this Evlet Cloud public key (ed25519:...) for signed requests; no password is asked')
     setup.add_argument('--service-user', help='The account the systemd unit runs as (default: you)')
     setup.add_argument('--apply', action='store_true', help='Run the printed sudo steps, each shown first')
@@ -72,7 +74,7 @@ def run_agent(args, context):
     if command == 'setup':
         agent.setup(root, host=args.host, port=args.port, user=args.user, project_hosts=args.project_hosts,
                     ask_password=None if args.pub_key else ask_new_password, apply=args.apply, account=args.service_user,
-                    pub_key=args.pub_key)
+                    pub_key=args.pub_key, hosting=args.hosting)
         return
     if command is None:
         agent.serve(root, link=not args.no_link)

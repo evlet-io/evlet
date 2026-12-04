@@ -238,8 +238,67 @@ def endpoints(runtime):
             return Outcome(True, ('upgrade',), tuple(out.lines))
         return runtime.launch(context, 'agent_upgrade', '', {'to': to}, work)
 
+    from . import archives
+
+    def live_projects():
+        return {record['id']: path for path in agent.project_folders(runtime.root).values()
+                if (record := agent.project_record(path)).get('id')}
+
+    @tool('operate', 'GET')
+    def archives_list(context):
+        """The archives of this server, as evlet archives lists them: kind, id, name, where it came from, when and by
+        whom it was archived, size and state. Ids come from inside each archive."""
+        return {'archives': [{key: value for key, value in item.to_dict().items() if key not in ('path', 'content')}
+                             for item in archives.scan(archives.root(runtime.root))]}
+
+    @tool('operate')
+    def project_archive(context, project: str, reason: str = ''):
+        """Stop the project's endpoint and every instance, take a final backup of each, and move the whole project into
+        the archives. Nothing is deleted: project_unarchive brings it back. Always asks. Returns an operation."""
+        path = runtime.project(project)
+        origin = runtime.origin(context)
+
+        def work(out):
+            if project in runtime.supervisor.children:
+                runtime.supervisor.stop(project)
+                out(f'{project}: endpoint stopped')
+            if runtime.caddy is not None:
+                runtime.caddy.accept(project, None, None)  # its routes leave Caddy before the folder goes
+            found = archives.archive_project(path, archives=archives.root(runtime.root), by=origin, reason=reason, out=out)
+            runtime.supervisor.children.pop(project, None)
+            runtime.supervisor.folders = agent.project_folders(runtime.root)
+            out(f'Archive {found.id} in {found.path}')
+            return Outcome(True, ('archive',), tuple(out.lines))
+        return runtime.launch(context, 'project_archive', project, {'project': project, 'reason': reason}, work)
+
+    @tool('operate')
+    def project_unarchive(context, archive: str):
+        """Move an archived project back under the agent (by its archive id from archives_list, or an unambiguous
+        prefix), rebuild its environment and start it with the same ids. Refused while the same id is live. Always
+        asks. Returns an operation."""
+        try:
+            found = archives.find(archive, archives.root(runtime.root))
+        except ValueError as exc:
+            raise ValidationError({'archive': str(exc)}) from None
+        if found.kind != 'project':
+            raise ValidationError({'archive': f'{found.id} is an {found.kind}; the project endpoint restores instances'})
+
+        def work(out):
+            destination = runtime.root / agent.PROJECTS / Path(found.original or found.name).name
+            path = archives.unarchive(found.id, archives=archives.root(runtime.root), to=destination, live=live_projects(), out=out)
+            name = path.name
+            agent.sync_hosting(runtime.root)
+            child = runtime.endpoint_child(name)
+            agent.set_stopped(path, False)
+            runtime.supervisor.start(name)
+            ok = runtime.healthy(name)
+            out(f'{name}: {child.state} on port {child.port}' + ('' if ok else '; it did not answer within 60 s'))
+            return Outcome(ok, ('unarchive',), tuple(out.lines))
+        return runtime.launch(context, 'project_unarchive', found.name, {'archive': found.id}, work)
+
     functions = (agent_status, operation_log, operation_status, credentials_list, credential_revoke, project_create,
-                 project_start, project_stop, project_restart, evlet_versions, agent_upgrade_plan, agent_upgrade)
+                 project_start, project_stop, project_restart, archives_list, project_archive, project_unarchive,
+                 evlet_versions, agent_upgrade_plan, agent_upgrade)
     return tuple(Endpoint(function.__name__, function, function.__api__['method'], function.__api__['permission'], tool=True,
                           ask=approval(runtime.root, function.__name__))
                  for function in functions)
