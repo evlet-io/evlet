@@ -102,6 +102,7 @@ The documentation lives in `docs/`; [docs/llms.txt](docs/llms.txt) is the same l
 - [Several instances behind a proxy](docs/operations/proxy.md): `evlet proxy` for Caddy and nginx, and client addresses.
 - [Upgrade Evlet on a server](docs/operations/upgrade-a-server.md): `evlet upgrade`, rollback and restarts.
 - [Backups and recovery](docs/operations/backups.md): Back up, restore, interrupted installs and key rotation.
+- [Archives](docs/operations/archives.md): Archive and restore a project or an instance; trash, the only permanent delete.
 - [Production checklist](docs/operations/production.md): Service account, secrets, database choices and monitoring.
 - [The project endpoint](docs/operations/project-endpoint.md): One process for all instances, with a portal and a project MCP.
 - [The server agent](docs/operations/server-agent.md): One agent per server runs every project's endpoint, with its own owner, API and MCP.
