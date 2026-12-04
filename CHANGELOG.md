@@ -24,9 +24,28 @@ except that removing an instance now archives it.
   disk and are never pruned: `evlet archives trash ID` is the only permanent removal.
 - The lifecycle core's `instance_delete(root, name, ...)` is replaced by `instance_archive(root, name, ...)` and
   `instance_unarchive(root, archive, ...)`.
+- To put existing projects under an agent, move each project folder into `<agent root>/projects/`. Its endpoint
+  moves to the port range the agent gives it; stop and disable its own `evlet-project` unit, remove its
+  `evlet-project.caddy` and `evlet-global.caddy` imports from the Caddyfile, then run `evlet agent setup --host ...
+  --apply`, which installs the agent's global options. Give a copied project a new id in `project.json` first.
 
 ### Added
 
+- **The server agent** ([The server agent](docs/operations/server-agent.md)). `evlet agent setup` makes an agent
+  folder (`/srv/evlet` by default) with `agent.json` and `agent.sqlite3`, and on a server its one systemd unit and
+  Caddy site. `evlet agent` serves it: it finds projects in `<root>/projects/`, gives each a range of 100 ports, and
+  runs each project's endpoint as a child that restarts after a crash. The owner signs in with a user id and password
+  (two-step optional, warned about on a public host); `evlet agent password set|reset|off`, `evlet agent sessions`
+  and `evlet agent link` work on the server shell only. Tools: `agent_status`, `operation_log`, `operation_status`.
+  `evlet agent remove` keeps the projects and archives the agent's own files.
+- **The agent owns Caddy** ([Caddy under the agent](docs/operations/server-agent.md#caddy)). Caddy's one on-demand
+  TLS ask points at the agent, and its admin API moves to a Unix socket only the agent's user can open
+  (`unix//run/evlet/caddy-admin.sock`). Project endpoints under an agent send their route objects to the agent, which
+  pushes them only when every hostname belongs to that project, every upstream is in its port range and the route
+  holds only Evlet's handlers. The agent routes each project's endpoint host itself, so several projects with public
+  hosts share one server. A project under an agent installs no unit, Caddy file or global block of its own.
+- The project endpoint's control channel answers `GET /_/project/status` (the agent reads a project through it), and
+  `.evlet/endpoint.json` can hold the port range an agent gave the project (`ports`, `agent`).
 - **Archives** ([Archives](docs/operations/archives.md)). One archive root per server. Archiving stops a project or an
   instance, writes a final backup set and moves the folder whole (with `os.rename`; across disks it copies, checks
   every file's SHA-256, then removes the original). Every listing takes ids from inside: an instance's own database,

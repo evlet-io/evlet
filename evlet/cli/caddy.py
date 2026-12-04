@@ -23,13 +23,17 @@ TIMEOUT = 5.0
 HSTS = 'max-age=31536000'
 
 
-def admin_address(settings):
-    """The admin API URL to push to, or None: endpoint.json `caddy_admin` (a loopback URL, or null for off).
+def admin_address(settings, default=DEFAULT_ADMIN, *, sockets=False):
+    """The admin API address to push to, or None: `caddy_admin` (a loopback URL, a unix//PATH socket, or null for off).
 
-    Unset, it is localhost:2019 with a public host and None in development."""
-    value = settings.get('caddy_admin', DEFAULT_ADMIN if settings.get('host') else None)
+    Unset, it is default with a public host and None in development. A socket only for the server agent (sockets)."""
+    value = settings.get('caddy_admin', default if settings.get('host') else None)
     if value is None or value is False:
         return None
+    if sockets and isinstance(value, str) and value.startswith('unix//'):
+        if len(value) < 8 or '\x00' in value:
+            raise ValueError('caddy_admin must be unix//ABSOLUTE/PATH for a socket')
+        return value.split('|')[0]
     parts = urllib.parse.urlsplit(value) if isinstance(value, str) else None
     if parts is None or parts.scheme != 'http' or parts.hostname not in LOOPBACK_NAMES or parts.path not in ('', '/') \
             or parts.query or parts.fragment or parts.username:
@@ -90,16 +94,38 @@ class Admin:
         # Never through an HTTP proxy from the environment: the admin API is on this machine.
         self.opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
+    def _send(self, method, path, data):
+        """(status, body) of one request: over a unix socket for unix//PATH, else through urllib."""
+        headers = {'Content-Type': 'application/json'} if data is not None else {}
+        if self.address.startswith('unix//'):
+            import http.client
+            import socket
+
+            class Connection(http.client.HTTPConnection):
+                def connect(inner):
+                    inner.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                    inner.sock.settimeout(self.timeout)
+                    inner.sock.connect(self.address[len('unix/'):])
+            connection = Connection('localhost', timeout=self.timeout)
+            try:
+                # Caddy checks the Host of admin requests; on a socket it accepts any.
+                connection.request(method, path, body=data, headers=headers)
+                response = connection.getresponse()
+                return response.status, response.read()
+            finally:
+                connection.close()
+        request = urllib.request.Request(self.address + path, data=data, method=method, headers=headers)
+        try:
+            with self.opener.open(request, timeout=self.timeout) as response:
+                return response.status, response.read()
+        except urllib.error.HTTPError as error:
+            return error.code, error.read()
+
     def call(self, method, path, value=None, missing=False):
         """(status, decoded body). Raises AdminError on no answer or an error; with missing, a 4xx gives (status, None)."""
         data = None if value is None else json.dumps(value).encode()
-        request = urllib.request.Request(self.address + path, data=data, method=method,
-                                         headers={'Content-Type': 'application/json'} if data is not None else {})
         try:
-            with self.opener.open(request, timeout=self.timeout) as response:
-                status, body = response.status, response.read()
-        except urllib.error.HTTPError as error:
-            status, body = error.code, error.read()
+            status, body = self._send(method, path, data)
         except (OSError, ValueError) as error:
             raise AdminError(f'Caddy admin API at {self.address} does not answer: {error}') from None
         try:
@@ -204,12 +230,29 @@ def instance_allows(port, domain):
     return _local(port, '/_/tls-allowed?' + urllib.parse.urlencode({'domain': domain}))[0] == 200
 
 
+class AdminTarget:
+    """Where a CaddySync puts its objects: Caddy's admin API itself."""
+
+    def __init__(self, address):
+        self.address = address
+        self.admin = Admin(address)
+
+    def push(self, project_id, route, policy, previous):
+        push(self.admin, project_id, route, policy, previous)
+
+    def holds(self, project_id):
+        return self.admin.has(ids(project_id)[0])
+
+
 class CaddySync:
-    """The endpoint's thread that keeps Caddy's routes in step with the instances' hosts."""
+    """The endpoint's thread that keeps Caddy's routes in step with the instances' hosts.
+
+    address is Caddy's admin API, or a target with push() and holds(): the server agent under an agent."""
 
     def __init__(self, supervisor, project_id, address, *, poll=POLL, verify=VERIFY, backoff=BACKOFF):
         self.supervisor, self.project_id = supervisor, project_id
-        self.admin = Admin(address)
+        self.target = AdminTarget(address) if isinstance(address, str) else address
+        address = getattr(self.target, 'address', address)
         self.poll, self.verify, self.backoff = poll, verify, tuple(backoff)
         self.known = {}  # name: the hosts it served when last asked
         self.pushed = None  # (route, policy) Caddy holds
@@ -268,12 +311,12 @@ class CaddySync:
         try:
             if not changed and now - self.verified_at >= self.verify:
                 # Caddy dropped the route (a reload of its Caddyfile, a restart): push it again.
-                changed = route is not None and not self.admin.has(ids(self.project_id)[0])
+                changed = route is not None and not self.target.holds(self.project_id)
                 self.verified_at = now
             if not changed:
                 return
             previous = self.pushed[1] if self.pushed else None
-            push(self.admin, self.project_id, route, policy, previous)
+            self.target.push(self.project_id, route, policy, previous)
         except AdminError as error:
             pause = self.backoff[min(self.failures, len(self.backoff) - 1)]
             self.failures += 1

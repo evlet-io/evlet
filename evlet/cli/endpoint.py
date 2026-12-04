@@ -42,6 +42,14 @@ def read_settings(root):
     settings = {'port': value['port'], 'host': value.get('host'), 'instances': dict(value.get('instances', {})), 'never_ask': never}
     if 'caddy_admin' in value:
         settings['caddy_admin'] = value['caddy_admin']  # docs/operations/project-endpoint.md#caddy; checked by caddy.admin_address
+    ports = value.get('ports')
+    if ports is not None:
+        # Under a server agent: the port range it gave this project (docs/operations/server-agent.md#projects)
+        if not (isinstance(ports, list) and len(ports) == 2 and all(type(item) is int for item in ports) and ports[0] < ports[1]):
+            raise ValueError(f'{path}: ports must be [first, last], the range the agent gave this project')
+        settings['ports'] = ports
+    if value.get('agent') is not None:
+        settings['agent'] = str(value['agent'])
     return settings
 
 
@@ -57,11 +65,17 @@ def instance_names(root):
 
 
 def instance_ports(root):
-    """The port of each instance, kept in endpoint.json: its systemd unit's port, else the next free one from 8000."""
+    """The port of each instance, kept in endpoint.json: its systemd unit's port, else the next free one from 8000.
+
+    Under an agent the ports come from the project's range: the endpoint has the first, the instances the next ones."""
     from .restart import unit_options
     settings = read_settings(root)
     ports = {name: port for name, port in settings['instances'].items() if name in instance_names(root)}
     changed = ports != settings['instances']
+    span = settings.get('ports')
+    if span:
+        ports = {name: port for name, port in ports.items() if span[0] < port <= span[1]}
+        changed = ports != settings['instances']
     for name in instance_names(root):
         if name in ports:
             continue
@@ -72,10 +86,12 @@ def instance_ports(root):
         except (OSError, UnicodeError):
             pass
         taken = {*ports.values(), settings['port']}
-        if port is None or port in taken:
-            port = FIRST_INSTANCE_PORT
+        if span or port is None or port in taken:
+            port = span[0] + 1 if span else FIRST_INSTANCE_PORT
             while port in taken:
                 port += 1
+            if span and port > span[1]:
+                raise ValueError(f'The project has no free port left in {span[0]}-{span[1]}, the range its agent gave it')
         ports[name], changed = port, True
     if changed:
         save_settings(root, {**settings, 'instances': ports})
@@ -171,6 +187,8 @@ CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
 
 CONTROL = Path('.evlet/control/endpoint.token')
 CONTROL_PATHS = {('POST', '/_/project/restart'): 'instance_restart', ('POST', '/_/project/upgrade'): 'evlet_upgrade'}
+# Reads for the shell and the server agent: GET /_/project/<route> answers the tool.
+CONTROL_READS = {('GET', '/_/project/status'): 'project_status'}
 
 
 def control_token(root):
@@ -225,14 +243,14 @@ class Endpoint:
         self.supervisor.stop_all()
 
     async def control(self, scope, receive, send):
-        """POST /_/project/restart, POST /_/project/upgrade, GET /_/project/operation?id=N.
+        """POST /_/project/restart, POST /_/project/upgrade, GET /_/project/status, GET /_/project/operation?id=N.
 
         Loopback only, not through a proxy, with the control token; 404 otherwise."""
         from urllib.parse import parse_qs
         route = (scope['method'], scope['path'])
         allowed = self.runtime is not None and operating.from_loopback(scope) \
             and operating.token_matches(scope, control_token(self.supervisor.root)) \
-            and (route in CONTROL_PATHS or route == ('GET', '/_/project/operation'))
+            and (route in CONTROL_PATHS or route in CONTROL_READS or route == ('GET', '/_/project/operation'))
         data = await operating.read_body(scope, receive)
         status, result = 404, {'error': 'Route not found'}
         if allowed:
@@ -241,6 +259,8 @@ class Endpoint:
                     body = json.loads(data or b'{}')
                     arguments = {'instance': str(body.get('instance', ''))} if route[1].endswith('restart') else {'to': str(body.get('to') or '')}
                     status, result = 200, await asyncio.to_thread(self.runtime.call, CONTROL_PATHS[route], arguments)
+                elif route in CONTROL_READS:
+                    status, result = 200, await asyncio.to_thread(self.runtime.call, CONTROL_READS[route], {})
                 else:
                     query = parse_qs(scope.get('query_string', b'').decode('ascii', 'replace'))
                     found = self.runtime.live(self.runtime.log.operation(int(query.get('id', ['0'])[0])))
@@ -309,9 +329,18 @@ def application(root, *, link=True):
 
 
 def caddy_sync(root, supervisor, settings):
-    """The thread that pushes the instances' hosts to Caddy's admin API (evlet/cli/caddy.py), or None without one."""
+    """The thread that pushes the instances' hosts to Caddy's admin API (evlet/cli/caddy.py), or None without one.
+
+    Under a server agent that owns Caddy, the objects go to the agent, which checks and pushes them."""
     from ..instances import read_project
     from .caddy import CaddySync, admin_address
+    from .agent_caddy import AgentTarget, agent_root
+    above = agent_root(root)
+    if above is not None:
+        from .agent import caddy_address, read_settings as agent_settings
+        if caddy_address(agent_settings(above)) is None:
+            return None
+        return CaddySync(supervisor, read_project(root)['id'], AgentTarget(root, above))
     address = admin_address(settings)
     return None if address is None else CaddySync(supervisor, read_project(root)['id'], address)
 

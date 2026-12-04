@@ -21,11 +21,11 @@ OWNER = 'admin'  # The owner is the framework's built-in Administrator of the le
 
 # ---------- the Application over a credentials-and-log database ----------
 
-def application(path, registry, *, host, port, production, name, apis=(), secret_key=None):
+def application(path, registry, *, host, port, production, name, apis=(), secret_key=None, two_step=None):
     """An Application over the database at path, with the owner's sign-in.
 
     A host means HTTPS behind Caddy (`__Host-` cookie, trusted loopback proxy); production requires two-step sign-in
-    and turns Docs off."""
+    and turns Docs off; two_step, when given, decides two-step sign-in instead."""
     from types import SimpleNamespace
     from ..app import Application
     from ..auth import LocalAuth, Security
@@ -38,7 +38,7 @@ def application(path, registry, *, host, port, production, name, apis=(), secret
     auth = LocalAuth(database, origins=routes.origins(), secure_cookies=bool(host),
                      cookie_name='__Host-evlet_session' if host else 'evlet_session',
                      trusted_proxies=('127.0.0.1', '::1') if host else (),
-                     security=Security(admin_two_step=production, admin_sign_in=True))
+                     security=Security(admin_two_step=production if two_step is None else two_step, admin_sign_in=True))
     app = Application(database, auth=auth, routes=routes, apis=apis, name=name)
     if secret_key is not None:
         app.business.secret_key = SecretKey(secret_key)

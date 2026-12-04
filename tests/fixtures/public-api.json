@@ -161,6 +161,14 @@
     "activity": [
       "verify"
     ],
+    "agent": [
+      "link",
+      "password",
+      "remove",
+      "sessions",
+      "setup",
+      "status"
+    ],
     "app": [],
     "archives": [
       "restore",
