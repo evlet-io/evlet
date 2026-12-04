@@ -142,6 +142,10 @@ current state.
 Eva has its own settings for this, and one more rule: once an Eva chat has read stored data,
 every change asks ([When Eva asks first](../guides/eva.md#when-eva-asks-first)).
 
+Evlet Cloud is the one caller that is not a signed-in person and may answer approvals: a request signed by Cloud
+([Signed requests](../operations/server-agent.md#signed-requests)) lists and answers, through `/api/_tools/approvals`,
+only the approvals its own calls (origin `cloud`) created, and only after the person in Cloud has confirmed.
+
 ## Routes
 
 | Route | Purpose |
@@ -158,8 +162,8 @@ its write tools are refused. Called directly, `POST /api/_reports/<name>` still 
 
 ## The Tool log
 
-`evlet_tool_calls` keeps one row per call for 90 days: when, who, origin (`mcp`, `api`, and
-later `eva` and `schedule`), client, tool, record, read or write, outcome (`ok`, `denied`,
+`evlet_tool_calls` keeps one row per call for 90 days: when, who, origin (`mcp`, `api`, `eva`,
+`schedule`, and `cloud` for a request signed by Evlet Cloud on the server agent or a project endpoint), client, tool, record, read or write, outcome (`ok`, `denied`,
 `failed`, `approval`), time, redacted inputs and the error. Inputs keep identifiers as they
 are and only the names of the fields sent in values and filters, never their values. It
 replaces `evlet_mcp_calls`. The framework migration `0002_tool_calls` moves its rows over and

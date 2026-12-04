@@ -43,7 +43,9 @@ Instances, apps and hosts are never copied into it. The endpoint reads them from
 sealed with `.evlet/project-secret.key`, kept apart from project.db.
 
 `.evlet/endpoint.json` holds the endpoint's port, its public host (null in development) and the port of each
-instance: the port of an existing `evlet setup --host` unit when there is one, else the next free port from 8000.
+instance: the port of an existing `evlet setup --host` unit when there is one, else the next free port from 8000. Under a
+[server agent](server-agent.md) it also holds the project's port range (`ports`) and the agent's id: the endpoint
+takes the first port of the range and its instances the next ones.
 
 ## The owner
 
@@ -199,6 +201,9 @@ While the endpoint runs, `evlet restart NAME` and `evlet upgrade` ask it to do t
 loopback with `.evlet/control/endpoint.token` (0600). With `--service`, with `--check`, or when the endpoint does not
 answer, they use systemd as before.
 
+The same channel answers `GET /_/project/status` with `project_status`. The [server agent](server-agent.md) reads
+each project through it; nothing else does.
+
 ## Caddy
 
 Caddy takes one on-demand TLS `ask` URL. With an endpoint, that URL is the endpoint's, and the endpoint also tells
@@ -257,6 +262,11 @@ development; `null` turns the push off (then keep a Caddy file per instance, as 
 
 A project without an endpoint never talks to the admin API: `evlet proxy` and `evlet setup --host` write the same
 files as before, one site block per instance.
+
+**One project per server without an agent.** Caddy has one ask URL, so on a server without a
+[server agent](server-agent.md) only one project may have a public endpoint host. Under an agent, the agent owns the
+ask and Caddy's admin API, and each project's endpoint sends its routes to the agent instead
+([Caddy under the agent](server-agent.md#caddy)).
 
 ## Development and production
 

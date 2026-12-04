@@ -210,6 +210,11 @@ connections an instance admin sets up ([Shared hosting](../operations/production
 `evlet endpoint` serves the project endpoint and runs every instance as its child process; `evlet endpoint link`
 prints a new one-time sign-in link for the owner in development ([project endpoint](../operations/project-endpoint.md)).
 
+`evlet agent` serves the server agent, which runs every project's endpoint under `--root` (`/srv/evlet` by default);
+`evlet agent setup` makes it, `evlet agent status` shows it, `evlet agent password set|reset|off`,
+`evlet agent sessions list|revoke` and `evlet agent link` manage the owner's sign-in from the server shell, and
+`evlet agent remove` removes it and keeps the projects ([The server agent](../operations/server-agent.md)).
+
 `python -m evlet` accepts the same commands. It drops the working directory from
 `sys.path` before loading apps, but modules Python imports at startup can still be
 shadowed by files there; run it with `python -P -m evlet` (or set
