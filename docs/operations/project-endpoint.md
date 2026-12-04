@@ -126,7 +126,7 @@ read anything there. In production no code changes, so it holds.
 
 | Tool | What it does |
 | --- | --- |
-| `project_status` | The project id, mode, endpoint and MCP address, each instance with id, host, version, apps, status and health, and the tools available now with their tiers |
+| `project_status` | The project id, mode, endpoint and MCP address, each instance with id, host, version, apps, status and health, the tools available now with their tiers, and `archived`: the instances archived from this project, by archive id |
 | `operation_log`, `operation_status` | The newest operations; one operation with its output, live while it runs |
 | `instance_logs` | The last lines an instance's process printed. They can hold values that tracebacks print |
 | `instance_restart`, `instance_stop`, `instance_start` | Through the supervisor; restart and start wait for `/health` |
@@ -136,6 +136,7 @@ read anything there. In production no code changes, so it holds.
 | `app_install` | A Git URL, or in development an app in `apps/`. In production only URLs that start with one of the `sources` in `project.json` |
 | `evlet_upgrade_plan`, `evlet_upgrade` | Stage a newer Evlet and plan; or upgrade every instance, then the endpoint restarts itself on the new Evlet |
 | `host_add`, `host_remove`, `host_check` | Hosts from data ([Hosts from data](../guides/hosts-and-realms.md#hosts-from-data)): through the running instance's management channel, or straight to its database when it is stopped. No restart |
+| `instance_archive`, `instance_unarchive` | Stop an instance, write a final backup and move its folder (database, files, `secret.key`) to the server's [archives](archives.md); or bring one archived from this project back by its archive id, under its old name or a new one. Nothing is deleted. Both always ask |
 
 `sources` is a list of URL prefixes in `project.json`, such as `["https://github.com/acme/"]`. Edit it on the server;
 no tool changes it.
@@ -148,7 +149,7 @@ no tool changes it.
 | `app_create`, `app_fetch` | `evlet app NAME`; `evlet app --get URL` from any Git URL |
 | `makemigration`, `migrate`, `build` | The commands, through the lifecycle core. `migrate` stops the instance, backs up and starts it again; a destructive step is refused |
 | `tests_run` | pytest in the project's `.venv` on `apps/` or one app or test path in it, for at most `seconds` (300 by default, up to 900); the operation keeps pytest's last 400 lines and is `ok` when it passed |
-| `instance_create`, `instance_delete` | A new instance with its own port; or stop one and move its folder (database, files, `secret.key`) to `.evlet/deleted/`. Delete always asks |
+| `instance_create` | A new instance with its own port |
 | `controls_override_set`, `settings_set` | A Controls override, or an app's settings, of the running instance, through the management channel |
 | `site_files_write`, `site_publish`, `site_rollback` | A site's draft files, a release, or an earlier release again ([Instance sites](../guides/sites.md)), through the management channel |
 
@@ -163,10 +164,10 @@ the owner's approval in Settings, under AI (`GET /api/_tools/approvals`, `POST /
 client calls it again. Reads never ask.
 
 - In production `app_install`, `app_update_plan`, `app_update`, `evlet_upgrade_plan`, `evlet_upgrade`,
-  `backup_restore` and `instance_delete` always ask, whatever else is set. The two plans fetch and run new code, so
+  `backup_restore`, `instance_archive` and `instance_unarchive` always ask, whatever else is set. The two plans fetch and run new code, so
   they are changes, not reads. A missing `project.json` counts as production.
-- `backup_restore` and `instance_delete` always ask in development too. The approval says what is lost: every change
-  since the backup, or the instance's folder moved away.
+- `backup_restore`, `instance_archive` and `instance_unarchive` always ask in development too. The approval says what
+  is lost or moved: every change since the backup, or the instance's folder moved to the archives (or back).
 - Every other tool may be set never to ask: list it under `never_ask` in `.evlet/endpoint.json`, on the server. The
   portal is the owner's own session and asks no approvals; `backup_restore` there still needs `confirm: true`.
 
