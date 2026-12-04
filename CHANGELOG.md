@@ -6,15 +6,27 @@ first ([API stability](docs/reference/api-stability.md)). The notes below say wh
 
 ## 0.6.0 (unreleased)
 
-0.6 adds a third level above projects: the server agent ([Agent, project and instance](docs/concepts/levels.md)).
-It breaks the 0.5 API freeze on purpose; the public API snapshot is regenerated on this line.
+0.6 adds a third level above projects: the server agent ([Agent, project and instance](docs/concepts/levels.md)),
+and archives in place of every delete. It breaks the 0.5 API freeze on purpose, with the owner's approval
+(03-12-2026); the public API snapshot is regenerated on this line. A server without an agent behaves as on 0.5,
+except that removing an instance now archives it.
 
 ### Upgrading to 0.6.0
 
+- **`instance_delete` is gone from the project endpoint.** Use `instance_archive` (stop, final backup, move to the
+  archives) and `instance_unarchive` (bring it back by archive id). Both are operate tools now, so they are there in
+  production too, and both always ask for the owner's approval. MCP clients and scripts that called `instance_delete`
+  call `instance_archive` instead; `never_ask` cannot list them.
+- **`.evlet/deleted/` is no longer written.** Instances deleted before 0.6 stay in `<project>/.evlet/deleted/`.
+  To keep one as an archive, move its folder back to `instances/<name>` and run `evlet instance --archive <name>`;
+  or remove the folder yourself when you no longer need it.
+- **Archives live in `~/evlet-archives/`** of the user that runs Evlet, or in `EVLET_ARCHIVES`. They count against the
+  disk and are never pruned: `evlet archives trash ID` is the only permanent removal.
+- The lifecycle core's `instance_delete(root, name, ...)` is replaced by `instance_archive(root, name, ...)` and
+  `instance_unarchive(root, archive, ...)`.
 - Run `evlet migrate` on every instance after the upgrade: framework step `0023_cloud_origin` rebuilds the tool-call
-  log (rows and ids are kept) and `0024_key_expiry` adds the API keys' expiry. The server agent's and project endpoints' own databases take it when they start.
-
-- Nothing to change for projects and instances. A server without an agent behaves as on 0.5.
+  log (rows and ids are kept) and `0024_key_expiry` adds the API keys' expiry. The server agent's and project
+  endpoints' own databases take both when they start.
 - To put existing projects under an agent, move each project folder into `<agent root>/projects/`. Its endpoint
   moves to the port range the agent gives it; stop and disable its own `evlet-project` unit, remove its
   `evlet-project.caddy` and `evlet-global.caddy` imports from the Caddyfile, then run `evlet agent setup --host ...
@@ -49,6 +61,25 @@ It breaks the 0.5 API freeze on purpose; the public API snapshot is regenerated 
   calls only.
 - The project endpoint's control channel answers `GET /_/project/status` (the agent reads a project through it), and
   `.evlet/endpoint.json` can hold the port range an agent gave the project (`ports`, `agent`).
+- **Archives** ([Archives](docs/operations/archives.md)). One archive root per server. Archiving stops a project or an
+  instance, writes a final backup set and moves the folder whole (with `os.rename`; across disks it copies, checks
+  every file's SHA-256, then removes the original). Every listing takes ids from inside: an instance's own database,
+  a project's `project.json`. A renamed folder still resolves, an `archive.json` that disagrees is shown with a
+  warning (the database wins), and an unknown folder is listed and never touched.
+- `evlet archives` lists them; `evlet archives restore ID [--to PATH]` brings one back, refusing an existing path or
+  an id that is already live; `evlet archives trash ID` removes one for good after you type its id (`--yes ID` for
+  automation), writing a line to `trash.log` first. It exists only on the shell.
+- `evlet instance --archive NAME` (`--delete NAME` does the same) archives a stopped instance. With its own service and
+  Caddy site, it prints the `sudo` steps that remove them; `--apply` runs them.
+- `project_status` on the project endpoint lists the instances archived from the project under `archived`.
+- `evlet/cli/archives.py`: `root`, `scan`, `find`, `archive_instance`, `archive_project`, `unarchive` and `trash`,
+  for the shell commands, the project endpoint and the server agent.
+- **Shared-hosting mode.** `evlet project hosting shared` writes `"hosting": "shared"` to `project.json`;
+  each instance sets `EVLET_SHARED_HOSTING=1` when it starts (or gets it from its service environment). In the
+  mode, connections an instance admin sets up in Controls (SMTP and IMAP connectors, mailboxes and their token
+  addresses, the OpenAI connector's address) refuse loopback, private, link-local, metadata and reserved
+  addresses, checked on the resolved address each connection uses. `config.py` settings stay allowed. Off by
+  default ([Shared hosting](docs/operations/production.md#shared-hosting)).
 
 ### Fixed
 

@@ -175,6 +175,44 @@ base config `evlet setup --endpoint --endpoint-host` installs). A load Caddy ref
 place; the endpoint retries with backoff and shows the error in the portal and `project_status`. After a
 `systemctl reload caddy` the endpoint restores its routes within about 10 seconds.
 
+## Shared hosting
+
+A shared project holds many customers on one server, one instance each, all running as one Unix user
+with only the server owner's apps. That is safe only with all four of these rules; the server agent
+enforces them for a project marked shared (0.6), and the fourth exists in Evlet itself:
+
+1. Apps come only from the owner's allow-list (`sources` in the agent's `agent.json`); customers give no Git URLs.
+2. No develop tier: no file tools, `app_create`, `app_fetch`, `build` or `tests_run`.
+3. Customers get instance access only (the desk, Controls, Eva and MCP of their own instance), never the
+   project endpoint and never a server shell.
+4. **Shared-hosting mode:** outbound connections an instance admin sets up refuse loopback and private
+   addresses.
+
+Turn the mode on for a project with `evlet project hosting shared` (it writes `"hosting": "shared"` to
+`project.json`; `evlet project hosting standard` writes it back). Every instance process reads it when it
+starts and sets `EVLET_SHARED_HOSTING=1` in its environment, so restart the instances after a change. An
+outside supervisor, such as the server agent, may instead set `EVLET_SHARED_HOSTING=1` in each instance's
+service environment; a project marked standard never turns off a mode set that way. Off by default: a server
+without it behaves as before.
+
+In the mode, these addresses entered in Controls must resolve only to public addresses:
+
+- Email sending and Email receiving connectors (SMTP and IMAP servers); security None is refused;
+- personal mailboxes, and the Microsoft 365 and Google connectors' sign-in and token addresses;
+- the OpenAI connector's API address (Eva's provider), both for Test and for every request.
+
+Loopback, private (RFC 1918, unique local), carrier-grade NAT, link-local, cloud metadata, multicast,
+unspecified and reserved addresses are refused with "This server does not allow connections to local or
+private addresses." The check runs on the address the connection then uses: a name is resolved once, every
+answer must be public, and the socket connects to the checked address, so a second DNS answer can't point it
+at this machine. Settings in the project's `config.py`, such as `AI(base_url=...)`, are the server owner's
+code and stay allowed; the OpenAI connector's address is checked only when it differs from `config.py`'s.
+
+Not covered, and why: OpenID Connect sign-in is set in `config.py` only; the MCP reachability check and the
+Controls certificate check connect only to the instance's own public host. An app's own connector (an app
+`Connector` with a `test`) makes its own connections; apps for shared hosting check the addresses they
+are given themselves.
+
 ## Monitoring and capacity
 
 Monitor request/error latency, 401/403/429/503 rates, CPU, memory, open connections,
