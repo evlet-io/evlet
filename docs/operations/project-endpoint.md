@@ -43,7 +43,9 @@ Instances, apps and hosts are never copied into it. The endpoint reads them from
 sealed with `.evlet/project-secret.key`, kept apart from project.db.
 
 `.evlet/endpoint.json` holds the endpoint's port, its public host (null in development) and the port of each
-instance: the port of an existing `evlet setup --host` unit when there is one, else the next free port from 8000.
+instance: the port of an existing `evlet setup --host` unit when there is one, else the next free port from 8000. Under a
+[server agent](server-agent.md) it also holds the project's port range (`ports`) and the agent's id: the endpoint
+takes the first port of the range and its instances the next ones.
 
 ## The owner
 
@@ -198,6 +200,9 @@ While the endpoint runs, `evlet restart NAME` and `evlet upgrade` ask it to do t
 `evlet_upgrade`) and print the operation's output as it comes; it is logged with origin `cli`. They reach it on
 loopback with `.evlet/control/endpoint.token` (0600). With `--service`, with `--check`, or when the endpoint does not
 answer, they use systemd as before.
+
+The same channel answers `GET /_/project/status` with `project_status`. The [server agent](server-agent.md) reads
+each project through it; nothing else does.
 
 ## Caddy
 
