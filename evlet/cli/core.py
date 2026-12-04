@@ -356,25 +356,40 @@ def instance_create(root, name, *, out=None):
     return log.outcome(after=lock_state(root, name), value=target)
 
 
-@logged('instance_delete', instance='name')
-def instance_delete(root, name, *, yes=False, confirm=None, out=None):
-    """Move a stopped instance's folder to .evlet/deleted/<name>-<time>/. value is where it went."""
-    import shutil
+@logged('instance_archive', instance='name')
+def instance_archive(root, name, *, yes=False, confirm=None, by='cli', reason='', apply=False, run=None, out=None):
+    """Archive a stopped instance (evlet/cli/archives.py): a final backup, then its folder moves to the archive root.
+    Nothing is deleted; evlet archives restore ID brings it back. value is the Archive."""
+    from . import archives
     log, root = _Log(out), Path(root)
-    path = child(root, 'instances', name)
-    if not (path / 'config.py').is_file():
+    if not (child(root, 'instances', name) / 'config.py').is_file():
         raise ValueError(f'Instance does not exist: {name}')
-    if not _agreed(yes, confirm, f'Delete instance {name} with its database and files?'):
-        raise ValueError('Deleting an instance needs confirmation')
-    target = root / '.evlet' / 'deleted' / f'{name}-{time.strftime("%Y%m%d-%H%M%S")}'
-    target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if not _agreed(yes, confirm, f'Archive instance {name}? It stops being served; evlet archives restore brings it back.'):
+        raise ValueError('Archiving an instance needs confirmation')
     before = lock_state(root, name)
-    with instance_guard(path):  # refuses while a server or another command uses the instance
-        shutil.move(str(path), str(target))
-    (root / '.evlet' / 'control' / f'{name}.token').unlink(missing_ok=True)
-    log.step('delete')
-    log(f'Instance {name} deleted; its folder is in {target}')
-    return log.outcome(before=before, value=target)
+    found = archives.archive_instance(root, name, by=by, reason=reason, apply=apply, run=run, out=log)
+    log.step('archive')
+    log(f'Restore it with: evlet archives restore {found.id}')
+    return log.outcome(before=before, value=found)
+
+
+@logged('instance_unarchive', instance=None)
+def instance_unarchive(root, archive, *, name=None, out=None):
+    """Bring an archived instance back into this project, under its old name or name. Only an instance archived from
+    this project; refuses when the folder exists or its id is live. value is its path."""
+    from . import archives
+    from ..instances import read_project
+    log, root = _Log(out), Path(root)
+    found = archives.find(archive)
+    record = read_project(root) or {}
+    if found.kind != 'instance':
+        raise ValueError(f'Archive {found.id} is a {found.kind}, not an instance')
+    if found.project != record.get('id'):
+        raise ValueError(f'Instance {found.id} was archived from project {found.project}, not this one')
+    target = child(root, 'instances', name or Path(found.original or found.name).name)
+    path = archives.unarchive(found.id, to=target, out=log)
+    log.step('unarchive')
+    return log.outcome(after=lock_state(root, path.name), value=path)
 
 
 TESTS_SECONDS = 300
