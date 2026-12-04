@@ -773,6 +773,8 @@ _INDEX_SQL = re.compile(r'\s*CREATE\s+(UNIQUE\s+)?INDEX\s+("?)(\w+)\2\s+ON', re.
 
 
 def _in_store(sql, store, pattern, group):
+    """sql with store. before the name; group is the name's opening quote, so a quoted name (as ALTER TABLE ... RENAME
+    stores it) becomes store."name", never "store.name"."""
     match = pattern.match(sql)
     return sql[:match.start(group)] + f'{store}.' + sql[match.start(group):]
 
@@ -822,10 +824,10 @@ def split_files(database, *, after_copy=None):
                 indexes = [row[0] for row in connection.execute(
                     "SELECT sql FROM main.sqlite_master WHERE type='index' AND tbl_name=? AND sql IS NOT NULL", (table,))]
                 connection.execute(f'DROP TABLE IF EXISTS {store}.{table}')
-                created = _REFERENCE.sub(lambda found: found[0] if STORE_OF.get(found[1]) == store else '', _in_store(sql, store, _TABLE_SQL, 2))
+                created = _REFERENCE.sub(lambda found: found[0] if STORE_OF.get(found[1]) == store else '', _in_store(sql, store, _TABLE_SQL, 1))
                 connection.execute(created)
                 for index in indexes:
-                    connection.execute(_in_store(index, store, _INDEX_SQL, 3))
+                    connection.execute(_in_store(index, store, _INDEX_SQL, 2))
                 columns = ', '.join(f'"{row[1]}"' for row in connection.execute(f'PRAGMA main.table_info({table})'))
                 connection.execute(f'INSERT INTO {store}.{table} ({columns}) SELECT {columns} FROM main.{table}')
                 if connection.execute("SELECT 1 FROM main.sqlite_master WHERE name='sqlite_sequence'").fetchone():

@@ -164,6 +164,11 @@ class Connection:
     def rename_table(self, old, new):
         raise NotImplementedError
 
+    def rebuild_table(self, definition):
+        """Recreate a framework table from its changed definition (such as a wider CHECK) in the same file, keeping its
+        rows, their ids and the id counter."""
+        raise NotImplementedError
+
     def add_column(self, table, column, default=None):
         """Add one Column; existing rows get `default`, a fixed value."""
         raise NotImplementedError

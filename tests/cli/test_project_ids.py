@@ -124,7 +124,7 @@ def test_an_older_database_gets_an_id_when_it_migrates(flat):
     database = flat / 'instances/acme/data/database.sqlite3'
     connection = sqlite3.connect(database)
     connection.execute('DROP TABLE evlet_instance')
-    connection.execute("DELETE FROM evlet_framework_migrations WHERE name IN ('0018_instance_id', '0019_hosts', '0021_sites', '0022_manage_sites')")
+    connection.execute("DELETE FROM evlet_framework_migrations WHERE name IN ('0018_instance_id', '0019_hosts', '0021_sites', '0022_manage_sites', '0023_cloud_origin', '0024_key_expiry')")
     lock = json.loads((flat / 'instances/acme/apps.lock').read_text())
     lock['evlet']['schema'] = '0017_prompt_tickets'
     (flat / 'instances/acme/apps.lock').write_text(json.dumps(lock))
@@ -134,7 +134,7 @@ def test_an_older_database_gets_an_id_when_it_migrates(flat):
     assert instance_identity(flat / 'instances/acme') is None
     with pytest.raises(ValueError, match='evlet migrate acme'):
         load_runtime(flat, 'acme')
-    assert install(flat, 'acme', trust=True)['framework'] == ['0018_instance_id', '0019_hosts', '0021_sites', '0022_manage_sites']
+    assert install(flat, 'acme', trust=True)['framework'] == ['0018_instance_id', '0019_hosts', '0021_sites', '0022_manage_sites', '0023_cloud_origin', '0024_key_expiry']
     found = instance_identity(flat / 'instances/acme')
     assert text_id(found['id']) and found['name'] == 'acme'
 
