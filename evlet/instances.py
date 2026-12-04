@@ -106,6 +106,8 @@ class AppDefinition:
     extensions: tuple = ()
     # Pages drawn inside the desk's main area (evlet.Page; a flat app declares them in pages.py).
     pages: tuple = ()
+    # The app is not the owner's own: evlet export refuses a project or instance holding it (docs/operations/export.md).
+    proprietary: bool = False
 
     def __post_init__(self):
         # Kept so app definitions that pass views=() still work.
@@ -114,6 +116,8 @@ class AppDefinition:
         for name in ('models', 'views', 'children', 'attachments', 'migrations', 'tasks', 'schedules', 'reports', 'apis', 'frontends', 'api_scopes', 'connectors', 'workspaces', 'prints', 'pages', 'extensions'):
             object.__setattr__(self, name, tuple(getattr(self, name)))
         object.__setattr__(self, 'permissions', dict(self.permissions))
+        if not isinstance(self.proprietary, bool):
+            raise ValueError('AppDefinition proprietary is True or False')
         from .auth import PORTAL, RESERVED_ROLES, ROLE_ID, ROLES
         object.__setattr__(self, 'roles', dict(self.roles))
         for role, base in self.roles.items():

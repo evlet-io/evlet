@@ -24,6 +24,9 @@ except that removing an instance now archives it.
   disk and are never pruned: `evlet archives trash ID` is the only permanent removal.
 - The lifecycle core's `instance_delete(root, name, ...)` is replaced by `instance_archive(root, name, ...)` and
   `instance_unarchive(root, archive, ...)`.
+- `AppDefinition` takes a new keyword, `proprietary=False`, and `[tool.evlet]` a new option, `proprietary`. Nothing
+  changes for an app that sets neither.
+- `[tool.evlet] proprietary` must be `true` or `false`; any other value is refused when the app is read.
 
 ### Added
 
@@ -46,6 +49,21 @@ except that removing an instance now archives it.
   addresses, the OpenAI connector's address) refuse loopback, private, link-local, metadata and reserved
   addresses, checked on the resolved address each connection uses. `config.py` settings stay allowed. Off by
   default ([Shared hosting](docs/operations/production.md#shared-hosting)).
+- **Portable export and import.** `evlet export [--instance NAME] [--out FILE.zip] [--with-secret-key]` writes a
+  project, or one instance with the apps it needs, to one zip: `project.json`, the app sources, each instance's
+  `config.py`, `routes.py`, `apps.lock`, its four database files from one online snapshot (as `evlet backup`
+  takes them), `files/` and `sites/`, and a `manifest.json` with the SHA-256 of every member. `.venv`, builds,
+  `node_modules`, `__pycache__`, `data/backups/`, `project.db`, `.evlet/` and the management tokens never go in;
+  `secret.key` only with `--with-secret-key`, and the command warns what does not open without it.
+  `evlet import FILE.zip [DIRECTORY] [--new-ids] [--trust]` checks every member against the manifest, refuses ids
+  already live next to the new folder unless `--new-ids`, makes the project's `.venv` as `evlet setup` does,
+  builds the apps and moves the project into place ([Export and import a project](docs/operations/export.md)).
+- **Only your own apps leave.** Export refuses, naming the apps, when an app in scope is proprietary: declared
+  with `[tool.evlet] proprietary = true` or `AppDefinition(..., proprietary=True)`, or installed from a source that
+  starts with one of the `protected_sources` in `.evlet/endpoint.json` (the server agent writes them there from
+  `agent.json`). On a server with shell access the check is a courtesy only.
+- **`export_create`**, a project tool (operate tier) that always asks, runs the same export and check, and answers
+  a download link (`/_/project/download/<token>`) valid for one hour.
 
 ### Changed
 

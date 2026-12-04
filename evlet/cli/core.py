@@ -189,6 +189,17 @@ def backup_create(root, instance, *, to=None, with_files=False, out=None):
     return log.outcome(backup=str(written[0]), before=state, after=state, value=written)
 
 
+@logged('export_create')
+def export_create(root, instance=None, *, to=None, with_secret_key=False, out=None):
+    """evlet export [--instance INSTANCE]: the project, or one instance, as one zip of the owner's own apps and data.
+    Refused when an app in scope is proprietary (evlet/cli/export.py). value is the zip's path."""
+    from .export import export
+    log, root = _Log(out), Path(root)
+    written = export(root, to, instance=instance, with_secret_key=with_secret_key, log=log)
+    log.step('export')
+    return log.outcome(value=written)
+
+
 def backup_list(root, instance, *, out=None):
     """The main files of the instance's backup sets, newest first. Only names are read."""
     from ..writes import STORES

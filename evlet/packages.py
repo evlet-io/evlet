@@ -27,6 +27,8 @@ class Package:
     title: str
     dependencies: tuple
     layout: str = 'legacy'
+    # [tool.evlet] proprietary = true: evlet export refuses a project or instance holding it (evlet/cli/export.py).
+    proprietary: bool = False
 
     @property
     def source_root(self):
@@ -145,8 +147,10 @@ def read_package(path):
         raise ValueError('tool.evlet metadata must be a TOML table')
     if options.get('app') is not True:
         raise ValueError('App metadata must declare [tool.evlet] app = true')
-    if set(options) - {'app', 'title'}:
-        raise ValueError('Unknown tool.evlet option; supported options are app and title')
+    if set(options) - {'app', 'title', 'proprietary'}:
+        raise ValueError('Unknown tool.evlet option; supported options are app, title and proprietary')
+    if not isinstance(options.get('proprietary', False), bool):
+        raise ValueError('[tool.evlet] proprietary must be true or false')
     name = valid_name(project.get('name'))
     reserved = {'evlet', 'uvicorn', 'packaging', 'boto3', 'botocore'}
     if name in reserved or name in sys.stdlib_module_names or (name in metadata.packages_distributions() and not owned_distribution(name, path)):
@@ -184,7 +188,7 @@ def read_package(path):
     title = options.get('title', name)
     if not isinstance(title, str) or not title.strip():
         raise ValueError('App title must be nonempty text')
-    package = Package(path, name, version, title, requirements, layout)
+    package = Package(path, name, version, title, requirements, layout, options.get('proprietary', False))
     package.locked()  # Inspect source paths without importing Python.
     return package
 

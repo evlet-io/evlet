@@ -14,16 +14,22 @@ from .operating import Operations
 from .oplog import Project, operations, project_log
 
 TIERS = {}
-# Tools that always ask for the owner's approval in production; backup_restore and the archive tools in both modes.
+# Tools that always ask for the owner's approval in production; backup_restore, the archive tools and export_create in both modes.
 ALWAYS_ASK = frozenset(('app_install', 'app_update_plan', 'app_update', 'evlet_upgrade_plan', 'evlet_upgrade', 'backup_restore',
-                        'instance_archive', 'instance_unarchive'))
-ASK_IN_DEVELOPMENT = frozenset(('backup_restore', 'instance_archive', 'instance_unarchive'))
+                        'instance_archive', 'instance_unarchive', 'export_create'))
+ASK_IN_DEVELOPMENT = frozenset(('backup_restore', 'instance_archive', 'instance_unarchive', 'export_create'))
 PRODUCTION_REFUSAL = 'Not available in production'
 ARCHIVE_WARNING = ('Archiving {instance} stops it, writes a final backup and moves its folder, with its database, files and '
                    'secret.key, to the server\'s archives. It is no longer served. Nothing is deleted: instance_unarchive '
                    'brings it back.')
 UNARCHIVE_WARNING = ('Unarchiving {archive} moves the archived instance back into this project; once started it serves '
                      'its hosts again.')
+EXPORT_WARNING = ('Exporting {scope} writes one zip with its app sources, database and files{key}, and answers a download link '
+                  'that works for one hour. Anyone who has the link can download the zip.')
+# The download links export_create answers: /_/project/download/<token>, valid this long, kept in the endpoint's memory.
+DOWNLOAD = '/_/project/download/'
+DOWNLOAD_SECONDS = 3600
+EXPORTS = Path('.evlet/exports')
 RESTORE_WARNING = ('Restoring {backup} replaces every database file of {instance}. Every change made in {instance} since '
                    'that backup was written is lost. A safety copy of the replaced files is kept.')
 
@@ -45,6 +51,48 @@ class Runtime(Operations):
         self.root = Path(root)
         self.restart_endpoint = False
         self.caddy = None  # the CaddySync of an endpoint that pushes routes to Caddy (evlet/cli/caddy.py)
+        self.downloads = {}  # SHA-256 of a download token: (zip path, expiry time)
+
+    # ---------- export downloads ----------
+
+    def exports(self):
+        """The folder export_create writes into, after removing the zips whose link has expired."""
+        import time
+        folder = self.root / EXPORTS
+        folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+        with self.lock:
+            for key, (_, expires) in list(self.downloads.items()):
+                if expires <= time.time():
+                    del self.downloads[key]
+            offered = {path for path, _ in self.downloads.values()}
+        for path in folder.glob('*.zip'):
+            if path not in offered and path.stat().st_mtime + DOWNLOAD_SECONDS <= time.time():
+                path.unlink(missing_ok=True)
+        return folder
+
+    def offer(self, path):
+        """A download link for path, valid for DOWNLOAD_SECONDS: (url, expiry as ISO text). Only its hash is kept."""
+        import hashlib
+        import secrets
+        import time
+        from .endpoint import url
+        token = secrets.token_urlsafe(32)
+        expires = time.time() + DOWNLOAD_SECONDS
+        with self.lock:
+            self.downloads[hashlib.sha256(token.encode()).hexdigest()] = (Path(path), expires)
+        return url(self.root) + DOWNLOAD + token, time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(expires))
+
+    def download(self, token):
+        """The zip a live download token names, or None."""
+        import hashlib
+        import hmac
+        import time
+        digest = hashlib.sha256(token.encode('utf-8', 'replace')).hexdigest()
+        with self.lock:
+            for key, (path, expires) in self.downloads.items():
+                if hmac.compare_digest(key, digest):
+                    return path if expires > time.time() and path.is_file() else None
+        return None
 
     def manage(self, instance, method, route, body=None, query=None):
         """A call on the running instance's management channel."""
@@ -307,6 +355,27 @@ def endpoints(runtime):
             return outcome
         return runtime.launch(context, 'evlet_upgrade', '', {'to': to}, work, pause=tuple(runtime.supervisor.children))
 
+    @tool('operate')
+    def export_create(context, instance: str = '', with_secret_key: bool = False):
+        """Export the project, or one instance with the apps it needs, to one zip: app sources, project.json, and each
+        instance's settings, database (one snapshot taken while it serves), files and sites. Never .venv, builds,
+        backups, credentials or tokens; secret.key only with with_secret_key. Refused, naming the apps, when an app in
+        scope is proprietary. It always asks. Returns an operation; its output ends with a download link valid for one hour."""
+        from . import export
+        if instance:
+            runtime.instance(instance)
+        try:
+            export.check(runtime.root, instance or None)
+        except export.Proprietary as exc:
+            raise ValidationError({'instance' if instance else 'project': str(exc)}) from None
+
+        def work(out):
+            outcome = core.export_create(runtime.root, instance or None, to=runtime.exports(), with_secret_key=with_secret_key, out=out)
+            link, expires = runtime.offer(outcome.value)
+            out(f'Download: {link} (until {expires} UTC)')
+            return outcome
+        return runtime.launch(context, 'export_create', instance, {'instance': instance, 'with_secret_key': with_secret_key}, work)
+
     # ---------- operate: hosts from data ----------
 
     @tool('operate')
@@ -564,7 +633,7 @@ def endpoints(runtime):
 
     functions = (project_status, operation_log, operation_status, instance_logs, instance_restart, instance_stop,
                  instance_start, backup_create, backup_list, backup_restore, app_update_plan, app_update, app_install,
-                 evlet_upgrade_plan, evlet_upgrade, host_add, host_remove, host_check,
+                 evlet_upgrade_plan, evlet_upgrade, export_create, host_add, host_remove, host_check,
                  files_list, file_read, file_write, file_delete, app_create, app_fetch, makemigration, migrate, build,
                  tests_run, instance_create, instance_archive, instance_unarchive, controls_override_set, settings_set, site_files_write,
                  site_publish, site_rollback)
@@ -604,7 +673,9 @@ def approval(root, name):
         if name in ASK_IN_DEVELOPMENT or name in ALWAYS_ASK and production(root):
             warning = {'backup_restore': RESTORE_WARNING.format(backup=arguments.get('backup', ''), instance=instance),
                        'instance_archive': ARCHIVE_WARNING.format(instance=instance),
-                       'instance_unarchive': UNARCHIVE_WARNING.format(archive=arguments.get('archive', '') if isinstance(arguments, dict) else '')
+                       'instance_unarchive': UNARCHIVE_WARNING.format(archive=arguments.get('archive', '') if isinstance(arguments, dict) else ''),
+                       'export_create': EXPORT_WARNING.format(scope=f'instance {instance}' if instance else 'the project',
+                                                              key=', and secret.key' if arguments.get('with_secret_key') else '')
                        }.get(name, 'Production: this tool always asks.')
             return {'warning': warning}
         from .endpoint import read_settings

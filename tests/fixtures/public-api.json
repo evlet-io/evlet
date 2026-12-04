@@ -8,7 +8,7 @@
     "AlterField": "class(table: str, name: str, field: evlet.fields.Field, fill: object = None) -> None",
     "AnyLink": "class(**kwargs)",
     "ApiScope": "class(name: str, models: tuple = (), actions: tuple = (), endpoints: tuple = (), extras: tuple = ()) -> None",
-    "AppDefinition": "class(models: tuple = (), views: tuple = (), children: tuple = (), attachments: tuple = (), permissions: dict = <factory>, migrations: tuple = (), tasks: tuple = (), schedules: tuple = (), ui: object = None, reports: tuple = (), apis: tuple = (), frontends: tuple = (), api_scopes: tuple = (), roles: dict = <factory>, scopes: dict = <factory>, settings: type | None = None, preferences: type | None = None, connectors: tuple = (), workspaces: tuple = (), prints: tuple = (), extensions: tuple = (), pages: tuple = ()) -> None",
+    "AppDefinition": "class(models: tuple = (), views: tuple = (), children: tuple = (), attachments: tuple = (), permissions: dict = <factory>, migrations: tuple = (), tasks: tuple = (), schedules: tuple = (), ui: object = None, reports: tuple = (), apis: tuple = (), frontends: tuple = (), api_scopes: tuple = (), roles: dict = <factory>, scopes: dict = <factory>, settings: type | None = None, preferences: type | None = None, connectors: tuple = (), workspaces: tuple = (), prints: tuple = (), extensions: tuple = (), pages: tuple = (), proprietary: bool = False) -> None",
     "AppSettings": "class()",
     "Application": "class(database, *, auth=None, policy=None, children=(), attachments=(), storage=None, jobs=None, events=None, name='Evlet', hosts=None, reports=(), apis=(), playground=False, routes=None, connectors=(), secret_key=None, ai=None, prints=(), workspaces=())",
     "Attachments": "class(max_files: int = 10, max_size: int = 1048576) -> None",
@@ -178,6 +178,7 @@
     "endpoint": [
       "link"
     ],
+    "export": [],
     "host": [
       "add",
       "check",
@@ -189,6 +190,7 @@
     "ids": [
       "check"
     ],
+    "import": [],
     "install": [],
     "instance": [],
     "jobs": [

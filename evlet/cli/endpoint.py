@@ -40,6 +40,11 @@ def read_settings(root):
     if not isinstance(never, list) or not all(isinstance(item, str) for item in never):
         raise ValueError(f'{path}: never_ask must be a list of tool names')
     settings = {'port': value['port'], 'host': value.get('host'), 'instances': dict(value.get('instances', {})), 'never_ask': never}
+    protected = value.get('protected_sources', [])
+    if not isinstance(protected, list) or not all(isinstance(item, str) and item for item in protected):
+        raise ValueError(f'{path}: protected_sources must be a list of source prefixes')
+    if protected:
+        settings['protected_sources'] = protected  # apps from these sources are never exported (evlet/cli/export.py)
     if 'caddy_admin' in value:
         settings['caddy_admin'] = value['caddy_admin']  # docs/operations/project-endpoint.md#caddy; checked by caddy.admin_address
     return settings
@@ -170,6 +175,7 @@ CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
 
 
 CONTROL = Path('.evlet/control/endpoint.token')
+DOWNLOAD = '/_/project/download/'  # project_tools.DOWNLOAD
 CONTROL_PATHS = {('POST', '/_/project/restart'): 'instance_restart', ('POST', '/_/project/upgrade'): 'evlet_upgrade'}
 
 
@@ -205,6 +211,9 @@ class Endpoint:
             return
         if scope['type'] == 'http' and scope['method'] in ('GET', 'HEAD') and scope['path'] in ('/', '/index.html'):
             await self.portal(scope, send)
+            return
+        if scope['type'] == 'http' and scope['method'] in ('GET', 'HEAD') and scope['path'].startswith(DOWNLOAD) and self.runtime:
+            await self.download(scope, send)
             return
         if scope['type'] == 'http' and scope['path'].startswith('/_/project/'):
             await self.control(scope, receive, send)
@@ -248,6 +257,37 @@ class Endpoint:
             except Exception as exc:  # a refusal (another operation runs, no such instance) goes back to the shell
                 status, result = 422, {'error': operating.refusal(exc)}
         await operating.send_json(send, status, result)
+
+    async def download(self, scope, send):
+        """GET /_/project/download/<token>: the zip export_create made, while its link lives; 404 otherwise.
+
+        The token is the credential, as with a one-time sign-in link; the Host check is the portal's."""
+        host = dict(scope.get('headers') or ()).get(b'host', b'')
+        if host not in self.app.business.auth.hosts:
+            await self.app(scope, _no_body, send)
+            return
+        path = self.runtime.download(scope['path'][len(DOWNLOAD):])
+        if path is None:
+            body = b'{"error": "This download link is not valid or has expired"}'
+            await send({'type': 'http.response.start', 'status': 404, 'headers': [(b'content-type', b'application/json'),
+                        (b'cache-control', b'no-store'), (b'content-length', str(len(body)).encode())]})
+            await send({'type': 'http.response.body', 'body': body})
+            return
+        size = path.stat().st_size
+        await send({'type': 'http.response.start', 'status': 200, 'headers': [
+            (b'content-type', b'application/zip'), (b'content-length', str(size).encode()), (b'cache-control', b'no-store'),
+            (b'content-disposition', f'attachment; filename="{path.name}"'.encode()), (b'x-content-type-options', b'nosniff'),
+            (b'referrer-policy', b'no-referrer')]})
+        if scope['method'] == 'HEAD':
+            await send({'type': 'http.response.body', 'body': b''})
+            return
+        with path.open('rb') as stream:
+            while True:
+                block = await asyncio.to_thread(stream.read, 2**20)
+                more = len(block) == 2**20
+                await send({'type': 'http.response.body', 'body': block, 'more_body': more})
+                if not more:
+                    break
 
     async def portal(self, scope, send):
         # The Host check of every page: a request for another host is refused as the Application refuses it.
