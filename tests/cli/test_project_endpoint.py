@@ -22,7 +22,7 @@ from support import PASSWORD, client, http
 from support_cli import approve, commit_all, connect, copy_project, free_port, git, pending, template, tool, tool_result
 
 DEVELOP = {'files_list', 'file_read', 'file_write', 'file_delete', 'app_create', 'app_fetch', 'makemigration', 'migrate',
-           'build', 'tests_run', 'instance_create', 'instance_delete', 'controls_override_set', 'settings_set',
+           'build', 'tests_run', 'instance_create', 'controls_override_set', 'settings_set',
            'site_files_write', 'site_publish', 'site_rollback'}
 
 
@@ -158,11 +158,13 @@ def test_each_tool_has_a_tier_and_there_is_no_shell_or_mode_tool():
     from evlet.cli.project_tools import endpoints
     endpoints(SimpleNamespace(root=Path('.')))
     assert {name for name, tier in TIERS.items() if tier == 'develop'} == DEVELOP
-    assert {'host_add', 'host_remove', 'host_check', 'instance_restart', 'app_update', 'app_install'} <= \
+    assert {'host_add', 'host_remove', 'host_check', 'instance_restart', 'app_update', 'app_install', 'instance_archive',
+            'instance_unarchive'} <= \
         {name for name, tier in TIERS.items() if tier == 'operate'}
     assert not [name for name in TIERS if re.search(r'mode|shell|exec|command|run_|records?$', name)]
     assert ALWAYS_ASK == {'app_install', 'app_update_plan', 'app_update', 'evlet_upgrade_plan', 'evlet_upgrade',
-                          'backup_restore', 'instance_delete', 'export_create'}
+                          'backup_restore', 'instance_archive', 'instance_unarchive', 'export_create'}
+    assert 'instance_delete' not in TIERS  # nothing at any level deletes an instance
 
 
 def test_mcp_clients_reach_the_tools_as_the_owner_and_the_develop_tier_follows_project_json(runtime):
@@ -204,8 +206,8 @@ def test_production_always_asks_for_the_locked_tools_and_never_ask_holds_for_the
     # Development: never_ask is honoured, except for the tools that always ask.
     started = tool_result(tool(app, token, 'call_service', {'service': 'file_write', 'arguments': {'path': 'apps/notes/extra.py', 'text': 'X = 1\n'}}))
     assert started['result'] == 'ok' and (project / 'apps/notes/extra.py').read_text() == 'X = 1\n' and not pending(owner)
-    asked = tool(app, token, 'call_service', {'service': 'instance_delete', 'arguments': {'instance': 'acme'}})
-    assert asked['isError'] and pending(owner)[0]['summary']['warning'].startswith('Deleting acme')
+    asked = tool(app, token, 'call_service', {'service': 'instance_archive', 'arguments': {'instance': 'acme'}})
+    assert asked['isError'] and pending(owner)[0]['summary']['warning'].startswith('Archiving acme')
     approve(owner, False)
     assert (project / 'instances/acme/config.py').is_file()
     set_mode(project, 'production')
@@ -293,18 +295,35 @@ def test_the_file_tools_reach_only_apps_and_the_instance_files(runtime):
         ('file_delete', 'ok', 'portal'), ('file_delete', 'failed', 'portal'), ('file_write', 'ok', 'portal'), ('file_write', 'ok', 'portal')]
 
 
-def test_instance_create_and_instance_delete(runtime):
+def test_instance_create_and_the_archive_tools(runtime):
+    from evlet.cli import archives
     project = runtime.root
     owner = client(runtime.app)
     started = owner('POST', '/api/_services/instance_create', {'name': 'beta'})[1]
     runtime.wait()
     assert oplog.operation(project, started['operation'])['result'] == 'ok' and 'beta' in runtime.supervisor.children
     assert 'beta' in endpoint.read_settings(project)['instances']
-    started = owner('POST', '/api/_services/instance_delete', {'instance': 'beta'})[1]
+    # beta has no database yet: no data and no id, so it is not archived.
+    started = owner('POST', '/api/_services/instance_archive', {'instance': 'beta'})[1]
+    runtime.wait()
+    assert 'no database yet' in oplog.operation(project, started['operation'])['error'] and (project / 'instances/beta').is_dir()
+    identity = archives.instance_id(project / 'instances/acme')
+    started = owner('POST', '/api/_services/instance_archive', {'instance': 'acme', 'reason': 'moved to beta'})[1]
+    runtime.wait()
+    done = oplog.operation(project, started['operation'])
+    assert done['result'] == 'ok' and f'Restore it with: evlet archives restore {identity["id"]}' in done['output']
+    assert not (project / 'instances/acme').exists() and not (project / '.evlet/deleted').exists()
+    assert 'acme' not in runtime.supervisor.children and 'acme' not in endpoint.read_settings(project)['instances']
+    listed = owner('GET', '/api/_services/project_status')[1]['archived']
+    assert [(item['archive'], item['name'], item['by'], item['reason']) for item in listed] == [(identity['id'], 'acme', 'portal', 'moved to beta')]
+    found, = archives.scan()
+    assert found.project == read_project(project)['id'] and (found.content / 'data/backups').is_dir()
+    # Back under another name; the id is the same, and a second restore of it is refused.
+    started = owner('POST', '/api/_services/instance_unarchive', {'archive': identity['id'][:6], 'name': 'gamma'})[1]
     runtime.wait()
     assert oplog.operation(project, started['operation'])['result'] == 'ok'
-    assert not (project / 'instances/beta').exists() and [path.name[:5] for path in (project / '.evlet/deleted').iterdir()] == ['beta-']
-    assert 'beta' not in runtime.supervisor.children and 'beta' not in endpoint.read_settings(project)['instances']
+    assert archives.instance_id(project / 'instances/gamma')['id'] == identity['id'] and 'gamma' in runtime.supervisor.children
+    assert archives.scan() == []
 
 
 @pytest.mark.slow

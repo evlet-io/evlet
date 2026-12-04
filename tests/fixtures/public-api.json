@@ -162,6 +162,10 @@
       "verify"
     ],
     "app": [],
+    "archives": [
+      "restore",
+      "trash"
+    ],
     "backup": [],
     "build": [],
     "controls": [
@@ -203,6 +207,7 @@
     "migrate": [],
     "playground": [],
     "project": [
+      "hosting",
       "mode",
       "new-id"
     ],

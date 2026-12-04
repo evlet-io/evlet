@@ -99,8 +99,28 @@ def new_project_id(root):
     with file_lock(root / '.evlet' / 'project.lock'):
         old = read_project(root)
         record = project_record(old['mode'] if old else 'development')
+        if old and 'hosting' in old:
+            record['hosting'] = old['hosting']
         atomic_json(root / PROJECT_FILE, record)
     return (old or {}).get('id'), record
+
+
+def set_project_hosting(root, hosting):
+    """Rewrite the hosting key of project.json (evlet project hosting); the shell only, never an HTTP route."""
+    from ..instances import PROJECT_FILE, PROJECT_HOSTING, read_project
+    if hosting not in PROJECT_HOSTING:
+        raise ValueError('Use evlet project hosting standard or evlet project hosting shared')
+    root = Path(root)
+    ensure_project(root)
+    (root / '.evlet').mkdir(exist_ok=True)
+    with file_lock(root / '.evlet' / 'project.lock'):
+        record = read_project(root)
+        if record is None:
+            raise ValueError(f'{root / PROJECT_FILE} could not be written')
+        changed = record.get('hosting', 'standard') != hosting
+        if changed:
+            atomic_json(root / PROJECT_FILE, {**record, 'hosting': hosting})
+    return changed
 
 
 def set_project_mode(root, mode):

@@ -37,7 +37,10 @@ commands in `evlet/cli/commands/` print it and keep their prompts ([Lifecycle co
 needs the same lifecycle steps calls that module from `evlet/cli/`, above the layers. The project endpoint
 ([The project endpoint](../operations/project-endpoint.md)) is such code: `evlet/cli/endpoint.py` builds an `Application` over
 project.db, `evlet/cli/project_tools.py` holds its services, `evlet/cli/supervisor.py` runs the instances and
-`evlet/cli/oplog.py` the operation log the core's functions append to. `evlet/cli/project_files.py` is what the
+`evlet/cli/oplog.py` the operation log the core's functions append to. `evlet/cli/operating.py` holds what the
+endpoint shares with the server agent ([Agent, project and instance](../concepts/levels.md)): the Application over a
+credentials-and-log database, the one running operation and the loopback control channel; `ProcessSupervisor` in
+`supervisor.py` and `Log` in `oplog.py` are the shared parts of those two modules. `evlet/cli/project_files.py` is what the
 develop tools may read and write, and `evlet/cli/channel.py` the endpoint's side of the management channel, whose
 instance side is `evlet/manage.py` in the admin layer (it reads Controls, settings, hosts and sites, never records).
 

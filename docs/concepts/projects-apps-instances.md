@@ -11,6 +11,9 @@ Evlet separates the code of an application from the sites that run it.
   private files and `config.py`. `evlet instance NAME` creates one and `evlet serve NAME`
   serves it. The same app can be installed on several instances.
 
+A project with an endpoint, and a server with an agent, add levels that operate the instances and the projects;
+[Agent, project and instance](levels.md) describes the three levels.
+
 Installing an app on an instance (`evlet install APP --instance NAME`) asks whether you
 trust the app, because app code runs on your computer. It creates the app's tables and
 records the app version in `instances/NAME/apps.lock`. Later model changes need an

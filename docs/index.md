@@ -17,6 +17,7 @@ Install Evlet and build a first site, step by step.
 How Evlet is put together. Read these before the guides.
 
 - [Projects, apps and instances](concepts/projects-apps-instances.md): Code in apps, data in instances, and the Python objects behind them.
+- [Agent, project and instance](concepts/levels.md): The three levels, what each runs and owns, and what they share.
 - [Models](concepts/models.md): A model class defines the table, validation, API and screens.
 - [Documents and states](concepts/documents-and-states.md): State fields, locks and the confirm, reopen and cancel pattern.
 - [Calculations](concepts/calculations.md): Formulas compiled once and run in the browser and on the server.
@@ -106,6 +107,7 @@ Run Evlet on a server.
 - [Upgrade Evlet on a server](operations/upgrade-a-server.md): `evlet upgrade`, rollback and restarts.
 - [Backups and recovery](operations/backups.md): Back up, restore, interrupted installs and key rotation.
 - [Export and import a project](operations/export.md): A project or one instance as one zip, own apps only.
+- [Archives](operations/archives.md): Archive and restore a project or an instance; trash, the only permanent delete.
 - [Production checklist](operations/production.md): Service account, secrets, database choices and monitoring.
 - [The project endpoint](operations/project-endpoint.md): One process for all instances, with a portal and a project MCP.
 - [Tenants on one server](operations/tenancy.md): A tenant catalog, hostname routing and private files.
