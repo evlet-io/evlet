@@ -185,7 +185,7 @@ enforces them for a project marked shared (0.6), and the fourth exists in Evlet 
 2. No develop tier: no file tools, `app_create`, `app_fetch`, `build` or `tests_run`.
 3. Customers get instance access only (the desk, Controls, Eva and MCP of their own instance), never the
    project endpoint and never a server shell. An instance cannot have [custom apps](../guides/custom-apps.md):
-   Evlet refuses to create, install or load one in shared hosting.
+   Evlet refuses to create, install or load one in shared hosting until instances are isolated from each other.
 4. **Shared-hosting mode:** outbound connections an instance admin sets up refuse loopback and private
    addresses.
 

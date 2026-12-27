@@ -37,7 +37,7 @@ CIDR ranges) so client addresses come from `X-Forwarded-For`. It is empty by def
 
 `custom_apps` says whether admins may create, install and change the instance's [custom apps](../guides/custom-apps.md)
 through its MCP: `True`, `False`, or `None` (the default: in development only). Shared hosting refuses custom apps
-whatever it says.
+for now, whatever it says.
 
 Next to `instance`, config.py sets the sign-in rules. `evlet instance` writes them with their defaults and a
 short comment:

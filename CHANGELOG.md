@@ -32,7 +32,7 @@ except that removing an instance now archives it.
   instead of `apps/`. An admin's MCP client can create, fetch, edit, apply, push and pull them with twelve
   `custom_app_*` tools; an apply is approved in Evlet, writes the migration, backs up, restarts the instance and puts
   everything back when it fails. Each can have its own Git repository. In production the server owner allows the tools
-  with `Instance(custom_apps=True)`; shared hosting refuses custom apps. On the shell: `evlet app NAME --custom INSTANCE`.
+  with `Instance(custom_apps=True)`; shared hosting refuses custom apps until its instances are isolated. On the shell: `evlet app NAME --custom INSTANCE`.
 - **Archives** ([Archives](docs/operations/archives.md)). One archive root per server. Archiving stops a project or an
   instance, writes a final backup set and moves the folder whole (with `os.rename`; across disks it copies, checks
   every file's SHA-256, then removes the original). Every listing takes ids from inside: an instance's own database,

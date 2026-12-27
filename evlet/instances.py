@@ -251,18 +251,26 @@ def apply_hosting(root):
         os.environ[SHARED_HOSTING] = '1'
 
 
+def customers_isolated(root):
+    """Whether app code in one instance of the project at root is kept from the instances of other customers.
+
+    The one switch for custom apps in shared hosting. False there: every instance, and the project endpoint that builds,
+    installs and migrates custom apps, runs as the same Unix user."""
+    from .connectors import shared_hosting
+    return not (shared_hosting() or (read_project(root) or {}).get('hosting') == 'shared')
+
+
 def custom_apps_refusal(root, config=None):
     """Why the project at root cannot have custom apps, or None.
 
-    Never in shared hosting: an app is Python that runs as the project's own user, so one customer's app could read
-    another customer's instance. With config (the Instance), also why its admins may not manage them through MCP."""
-    from .connectors import shared_hosting
-    record = read_project(root)
-    if shared_hosting() or (record or {}).get('hosting') == 'shared':
-        return ('Custom apps are not available in shared hosting: their code could read the other instances of the project. '
+    Not while one customer's app could read another customer's instance (customers_isolated). With config (the
+    Instance), also why its admins may not manage them through MCP."""
+    if not customers_isolated(root):
+        return ('Custom apps are not available in shared hosting yet: their code could read the other instances of the project. '
                 'Move the instance to a project of its own')
     if config is None:
         return None
+    record = read_project(root)
     if config.custom_apps is False:
         return 'Custom apps are turned off for this instance (custom_apps=False in config.py)'
     # A missing project.json counts as production, as for the project tools.

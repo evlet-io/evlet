@@ -106,7 +106,7 @@ change after. The log keeps the file paths a write named, never their content.
 
 An instance's own apps ([Custom apps](../guides/custom-apps.md)) have twelve tools, for MCP clients of people with the
 built-in `admin` role only. They are listed when the project endpoint runs the instance and the instance allows them
-(by default in development; in production with `Instance(custom_apps=True)`; never in shared hosting). The instance
+(by default in development; in production with `Instance(custom_apps=True)`; not yet in shared hosting). The instance
 passes each call to the project endpoint, which knows the instance by a key it gave that process, so a call reaches
 the apps of its own instance and no other. `custom_app_apply` and `custom_app_push` are approved in Evlet; the
 approval of an apply holds only for the draft it was given for.

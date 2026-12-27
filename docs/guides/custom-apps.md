@@ -71,9 +71,9 @@ other instances. So the tools are there only when all of this is true:
 ## Shared hosting
 
 In [shared hosting](../operations/production.md#shared-hosting) the instances of different customers run as one Unix
-user, so one customer's app could read another customer's data. Custom apps are therefore off there: they cannot be
-created, fetched or installed, and an instance that has one does not start. Give a customer who needs a custom app a
-project of their own, under its own Unix user.
+user, so one customer's app could read another customer's data. Until Evlet isolates those instances from each other, custom
+apps are off there: they cannot be created, fetched or installed, and an instance that has one does not start. A
+customer who needs one now gets a project of their own, under its own Unix user.
 
 ## A repository of its own
 
