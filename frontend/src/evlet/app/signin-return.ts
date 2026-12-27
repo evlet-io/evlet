@@ -1,8 +1,15 @@
 // Where to go after a provider sign-in, kept in this tab. A navigation hint only, never a credential.
 const KEY = 'evlet.oidc-next';
 const MAX_AGE = 5 * 60 * 1000;
+// First segments the framework owns (evlet/routing.py, RESERVED): not pages an app mounts.
+const RESERVED = new Set(['controls', 'settings', 'api', 'app', 'assets', 'files', 'reports', 'login', 'logout', 'auth', 'setup',
+  'health', 'ws', 'form', 'kb', 'docs', 'report', 'dashboard', 'search', 'print']);
+
+/** Controls, the AI consent page or a page an app mounts (Frontend(path=...)), on this origin. Null for anything else. */
 export function safeSignInNext(value: unknown): string | null {
   if (typeof value !== 'string' || value.length > 2048 || /[\u0000-\u0020\u007f\\]/.test(value)) return null;
+  const mounted = /^\/([a-z0-9][a-z0-9_-]*)(?:\/[A-Za-z0-9_-]+)*\/?(?:\?[^#]*)?$/.exec(value);
+  if (mounted && !RESERVED.has(mounted[1])) return value;
   return /^\/controls(\/[a-z]+)?$/.test(value) || /^\/_\/oauth\/authorize\?[^#]*$/.test(value) ? value : null;
 }
 export function rememberOidcNext(value: unknown) {

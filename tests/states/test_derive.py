@@ -361,6 +361,17 @@ def test_a_preview_runs_derive_before_its_calculations(app):
         assert tx.count(Trip) == 0
 
 
+def test_a_value_its_field_refuses_reads_as_empty_in_derive(app):
+    """Half-typed numbers reach every preview: derive() must see None, never the raw text, and a save still says 422."""
+    c = signed(app)
+    body = {'children': {'stops': [{'_key': 'a', 'place': 'A', 'minutes': '7x'}, {'_key': 'b', 'place': 'A', 'minutes': 5}]}}
+    status, draft, _ = c('POST', '/api/_draft/trip', {'values': body})
+    assert status == 200 and set(draft['errors']) == {'stops.a.minutes'}
+    assert draft['values']['total_minutes'] == '5.00'
+    status, answer, _ = c('POST', '/api/trip', body)
+    assert status == 422 and 'stops.a.minutes' in answer['fields']
+
+
 def test_derived_values_with_more_decimal_places_than_the_field_allows_are_field_errors(app):
     saved = create(app)
     row = saved['children']['places'][0]['id']

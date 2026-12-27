@@ -1341,12 +1341,19 @@ def derive(context, draft, internal, errors, targets, after):
             frozenset(row_fields.get(top, ())) if item.parent is draft else frozenset()
         object.__setattr__(item, '_derives', allowed)
         object.__setattr__(item, '_stale', ('' if item is draft else top + '.', after) if item is draft or item.parent is draft else None)
+    # A value its field refused ("12x" while somebody types) reads as empty in derive(), like one not filled in yet.
+    refused = [(item, name, value) for prefix, item in before for name, value in item._values.items()
+               if value is not None and prefix + name in errors]
+    for item, name, _ in refused:
+        item._values[name] = None
     try:
         with trusted(), hook_context(context, draft):
             draft.derive()
     except ValidationError as exc:
         errors.update(exc.errors)
     finally:
+        for item, name, value in refused:
+            item._values[name] = value
         for _, item in [*before, *walk(draft)]:
             object.__setattr__(item, '_derives', None)
             object.__setattr__(item, '_stale', None)

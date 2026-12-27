@@ -6,6 +6,9 @@ Portal users sign in there only, and see the customer they are linked to and its
     user = app.business.auth.create_user(username='acme-buyer', password=..., role='portal')
     app.business.auth.link_user(user.id, Customer, customer_id)
 
+The Quotes page (quotes/) is a page of our own on the main host, http://localhost:8000/quotes, over a model with no
+screen settings (quotes.py). It uses the desk sign-in.
+
 The public website (site/) is served at http://site.localhost:8000 with routing="pages": about/index.html
 is /about/, and a missing page gets site/404.html. That host serves nothing else of the instance.
 """
@@ -25,6 +28,7 @@ from .settings import ProjectPreferences, ProjectSettings
 from .prints import PRINTS, REPORTS as PRINTED_REPORTS
 from .reports import REPORTS
 from .prompts import close_period, quick_invoice
+from .quotes import quotes
 from .workspaces import WORKSPACES
 
 portal = Frontend('portal', kind='static', dist='portal', path='/portal', title='Customer portal', auth='portal', api=('playground.portal',))
@@ -47,7 +51,7 @@ def playground_routes(port=8000):
 
     More hosts need no restart: in Controls, Routing, Add host www.localhost serving playground.site, then Check.
     It is a row of evlet_hosts (evlet/hosts.py), served within a second at http://www.localhost:8000."""
-    definition = AppDefinition(frontends=(portal, website), api_scopes=(ApiScope('portal', models=(Customer, Invoice)),))
+    definition = AppDefinition(frontends=(portal, website, quotes), api_scopes=(ApiScope('portal', models=(Customer, Invoice)),))
     hosts = (Host('portal.localhost', root=portal, also_on_primary=True), Host('site.localhost', root='playground.site'))
     return resolve_routes([('playground', definition)], None, {'hosts': hosts},
                           port=port, roots={'playground': Path(__file__).parent})

@@ -47,12 +47,24 @@ except that removing an instance now archives it.
   addresses, checked on the resolved address each connection uses. `config.py` settings stay allowed. Off by
   default ([Shared hosting](docs/operations/production.md#shared-hosting)).
 
+- **Custom pages** ([Custom pages](docs/guides/custom-pages.md)), the first step to headless Evlet. `/assets/evlet-client.js`
+  is a public browser client for pages an app writes itself, in any framework or none: one file (about 4 KB compressed) at a
+  stable address, with sign-in, records, moves, actions, prompts, typed errors, previews (`evlet.preview`) and live
+  updates (`evlet.watch`). The Playground's Quotes page (`/quotes`) is written on it, over a model with no screen settings.
+- `POST /api/_draft/{model}` is documented in the [HTTP API](docs/reference/http-api.md#previewing-a-draft).
+
 ### Changed
 
 - **The project endpoint's reusable parts are shared.** The Application over a credentials-and-log database, the one
   running operation, the operation log (`oplog.Log`, over any database file), the process supervisor
   (`ProcessSupervisor`) and the loopback control channel moved into `evlet/cli/operating.py` and base classes, so the
   server agent builds on the same code. The endpoint behaves exactly as before.
+
+### Fixed
+
+- A preview or save with a value its field refuses (`12x` half typed in a quantity) answered 500 when `derive()` calculated
+  with it. `derive()` now reads such a value as `None`, and the answer names the field.
+- Signing in from `/login?next=...` returns to a page an app mounts (`Frontend(path="/quotes")`), not only to Controls.
 
 ### Docs
 

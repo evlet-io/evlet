@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quotes</title>
+<link rel="stylesheet" href="quotes.css">
+<script type="module" src="quotes.js"></script>
+</head>
+<body>
+<header>
+  <h1>Quotes</h1>
+  <button id="new" type="button">New quote</button>
+</header>
+<p id="notice" role="status"></p>
+<main hidden>
+  <nav aria-label="Quotes"><ul id="list"></ul></nav>
+  <form id="quote" novalidate>
+    <div class="title">
+      <input name="title" aria-label="Title" placeholder="What is this quote for?">
+      <span id="state"></span>
+    </div>
+    <p class="error" data-error="title"></p>
+    <label>Customer <select name="customer"></select></label>
+    <p class="error" data-error="customer"></p>
+    <table>
+      <thead><tr><th>Description</th><th>Qty</th><th>Rate</th><th>Amount</th><th><span class="quiet">Remove</span></th></tr></thead>
+      <tbody id="lines"></tbody>
+    </table>
+    <p class="error" data-error="lines"></p>
+    <button id="add" type="button">Add a line</button>
+    <dl>
+      <dt>Net total</dt><dd data-total="net_total"></dd>
+      <dt><label for="discount">Discount %</label></dt><dd><input id="discount" name="discount_percent" inputmode="decimal"></dd>
+      <dt>Discount</dt><dd data-total="discount"></dd>
+      <dt>Grand total</dt><dd data-total="grand_total"></dd>
+      <dt>Valid until</dt><dd id="valid"></dd>
+    </dl>
+    <p class="error" data-error="discount_percent"></p>
+    <div id="actions"><button id="save">Save</button></div>
+  </form>
+</main>
+<dialog id="ask">
+  <form method="dialog">
+    <h2></h2>
+    <label><span></span> <input></label>
+    <p class="error" role="alert"></p>
+    <button value="ok"></button> <button value="cancel" type="button">Cancel</button>
+  </form>
+</dialog>
+</body>
+</html>

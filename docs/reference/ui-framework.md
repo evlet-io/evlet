@@ -4,7 +4,8 @@ The browser interface Evlet ships is built on its own UI framework. `frontend/in
 `npm run build` bundles it and the Python package serves it. The code lives in
 `frontend/src/evlet/`. It has no runtime dependencies.
 
-Only the [model script API](../guides/model-scripts.md) is a public part of `frontend/`; the rest
+Only the [model script API](../guides/model-scripts.md) and the [browser client](../guides/custom-pages.md) of
+hand-written pages are public parts of `frontend/`; the rest
 of this page describes how the interface is built and may change in any release
 ([API stability](api-stability.md#internal)).
 
