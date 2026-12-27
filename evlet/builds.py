@@ -381,7 +381,12 @@ def prepare(root, packages):
             raise ValueError('Build generation content differs from its manifest: ' + name)
     pinned = tuple(replace(package, path=target / 'sources' / package.name) for package in packages)
     SOURCES.update({str(copy.path): str(package.path) for copy, package in zip(pinned, packages)})
-    atomic_json(base / 'current.json', {'fingerprint': fingerprint})
+    try:
+        same = json.loads((base / 'current.json').read_text()).get('fingerprint') == fingerprint
+    except (OSError, ValueError):
+        same = False
+    if not same:
+        atomic_json(base / 'current.json', {'fingerprint': fingerprint})
     return pinned, manifest
 
 
