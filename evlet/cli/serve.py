@@ -192,7 +192,7 @@ class SourceReload(BaseReload):
 
     def inputs(self):
         result = {}
-        excluded = {'.git', '.venv', '.evlet', '__pycache__', 'node_modules', 'dist', 'build'}
+        excluded = {'.drafts', '.previous', '.git', '.venv', '.evlet', '__pycache__', 'node_modules', 'dist', 'build'}
         for root in self.config.reload_dirs:
             for path in Path(root).rglob('*'):
                 if any(part in excluded for part in path.relative_to(root).parts): continue
@@ -358,6 +358,9 @@ def serve(root, name, *, host='127.0.0.1', port=8000, development=False, jobs=Fa
     from ..instances import read_instance
     path = child(root, 'instances', name)
     config = read_instance(path)
+    from .custom import settle
+    for app in settle(root, name):
+        print(f'An interrupted change to the custom app {app} was undone; its draft is kept', flush=True)
     if not development and (warning := proxy_warning(root, name, config.domain, port)):
         logging.getLogger(__name__).warning('%s', warning)
     primary = declares_primary(path)

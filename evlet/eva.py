@@ -732,7 +732,8 @@ class Eva:
     def tool_definitions(self):
         disabled = set(self.business.controls.settings['eva.disabled_tools'])
         from .tools import TOOLS
-        return [tool for tool in (*TOOLS, *(entry[0] for entry in self.business.tools.extra.values())) if tool.name not in disabled]
+        return [tool for tool in (*TOOLS, *(entry[0] for entry in self.business.tools.extra.values()))
+                if tool.name not in disabled and 'eva' in tool.origins]
 
     # ---------- the HTTP API: /api/_eva ----------
 

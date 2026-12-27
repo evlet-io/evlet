@@ -6,6 +6,7 @@ def add_app(commands):
     app.add_argument('name', nargs='?')
     app.add_argument('--legacy', action='store_true', help='Create the older nested AppDefinition layout (kept for existing apps)')
     app.add_argument('--trust', action='store_true', help='Trust acquired application and dependency build code')
+    app.add_argument('--custom', metavar='INSTANCE', help='Create, fetch or list the app in the custom_apps folder of this one instance')
     group = app.add_mutually_exclusive_group()
     group.add_argument('--get', metavar='GIT_URL', help='Statically fetch, then prepare and build after explicit trust')
     group.add_argument('--list', action='store_true')
@@ -16,16 +17,20 @@ def run_app(args, context):
     root = context.root
     if args.name and (args.get or args.list):
         raise ValueError('Choose an app name, --get, or --list')
-    if args.list:
+    if args.list and args.custom:
+        from ..custom import listing
+        for item in listing(root, args.custom):
+            print(f'{item["app"]}\t{item["version"] or "not installed"}\t{item["repository"] or "no repository"}' + ('\tdraft' if item['draft'] else ''))
+    elif args.list:
         from ...packages import read_package
         for path in sorted((root / 'apps').iterdir()):
             if path.is_dir() and not path.name.startswith('.'):
                 package = read_package(path)
                 print(f'{package.name}\t{package.version}\t{package.title}')
     elif args.get:
-        core.app_fetch(root, args.get, trust=args.trust, confirm=context.confirm, out=print)
+        core.app_fetch(root, args.get, trust=args.trust, confirm=context.confirm, custom=args.custom, out=print)
     elif args.name:
-        core.app_create(root, args.name, legacy=args.legacy, out=print)
+        core.app_create(root, args.name, legacy=args.legacy, custom=args.custom, out=print)
     else:
         raise ValueError('Provide an app name, --get URL, or --list')
 

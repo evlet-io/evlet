@@ -121,16 +121,17 @@ class System:
         if self.path is None:
             return {}
         from .instances import read_lock
-        from .packages import portable_lock_entry, read_package
+        from .packages import app_source, custom_sources, portable_lock_entry
         try:
-            locked = read_lock(self.path)['apps']
+            state = read_lock(self.path)
+            locked, custom = state['apps'], custom_sources(self.path.parent.parent, self.path, state)
         except ValueError:
             return {}
         result = {}
         for name, entry in locked.items():
             entry = portable_lock_entry(name, entry)
             try:
-                package = read_package(self.path.parent.parent / 'apps' / name)
+                package = app_source(self.path.parent.parent, name, custom)
                 update = None if package.locked() == entry else {'from': entry['version'], 'to': package.version, 'error': None}
             except (OSError, ValueError) as exc:
                 update = {'from': entry['version'], 'to': None, 'error': str(exc)}

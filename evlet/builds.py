@@ -59,7 +59,7 @@ def unfinished_migrations(package):
             continue
         for number, line in enumerate(path.read_text(encoding='utf-8').splitlines(), 1):
             if UNFINISHED in line:
-                raise ValueError(f'apps/{package.name}/{path.relative_to(package.path)}:{number}: finish this line before migrating; replace ... with '
+                raise ValueError(f'{package.label}/{path.relative_to(package.path)}:{number}: finish this line before migrating; replace ... with '
                                  f'what the field has in models.py and delete the "{UNFINISHED[2:]}" comment')
 
 
@@ -349,7 +349,7 @@ def prepare(root, packages):
                     output.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copyfile(source, output)
                 copied.append({'path': str(destination), 'origin': str(package.path), 'name': package.name, 'version': package.version,
-                               'title': package.title, 'layout': package.layout,
+                               'title': package.title, 'layout': package.layout, 'custom': package.custom,
                                'dependencies': [str(item) for item in package.dependencies]})
             request = stage / 'request.json'
             request.write_text(json.dumps(copied))

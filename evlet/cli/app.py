@@ -10,12 +10,13 @@ from ..packages import read_package, validate_url
 from .project import child, valid_name
 
 
-def create_app(root, name, *, legacy=False):
+def create_app(root, name, *, legacy=False, folder=None):
+    """Scaffold an app in the project's apps/, or in folder (an instance's custom_apps or its drafts)."""
     valid_name(name)
-    target = child(root, 'apps', name)
+    target = child(root, 'apps', name) if folder is None else folder / name
     if target.exists():
         raise ValueError(f'App already exists: {name}')
-    with tempfile.TemporaryDirectory(prefix='.create-', dir=root / 'apps') as directory:
+    with tempfile.TemporaryDirectory(prefix='.create-', dir=folder or root / 'apps') as directory:
         stage = Path(directory) / name
         stage.mkdir()
         templates = files('evlet.resources').joinpath('templates/app' if legacy else 'templates/app_flat')
@@ -29,9 +30,10 @@ def create_app(root, name, *, legacy=False):
     return target
 
 
-def fetch_app(root, url, *, return_package=False):
+def fetch_app(root, url, *, return_package=False, folder=None):
+    """Clone an app into the project's apps/, or into folder (an instance's custom_apps or its drafts), and check it statically."""
     validate_url(url)
-    with tempfile.TemporaryDirectory(prefix='.fetch-', dir=root / 'apps') as directory:
+    with tempfile.TemporaryDirectory(prefix='.fetch-', dir=folder or root / 'apps') as directory:
         stage = Path(directory) / 'source'
         # Disable clone-time hooks and checkout filters inherited from local Git config.
         env = {key: value for key, value in os.environ.items() if not key.startswith('GIT_CONFIG')}
@@ -42,13 +44,13 @@ def fetch_app(root, url, *, return_package=False):
         if (stage / '.gitmodules').exists():
             raise ValueError('App submodules are not supported; distribute a complete app repository')
         package = read_package(stage)
-        target = child(root, 'apps', package.name)
+        target = child(root, 'apps', package.name) if folder is None else folder / package.name
         if target.exists():
             raise ValueError(f'App already exists: {package.name}')
         revision = package.locked()['commit']
         os.rename(stage, target)
     dependencies = ', '.join(map(str, package.dependencies)) or 'none'
-    if return_package: return read_package(target)
+    if return_package: return read_package(target, custom=folder is not None)
     return f'Fetched {package.name} {package.version} at {revision}\nDeclared dependencies: {dependencies}\nStatic validation passed; no app code was run. Install only code you trust.'
 
 
@@ -64,8 +66,11 @@ def get_app(root, url, *, trust=False, confirm=None, out=print):
     return package
 
 
-def prepare_dependencies(root, names):
-    """Run reviewed package hooks only in this project's environment."""
+def prepare_dependencies(root, names, custom=None):
+    """Run reviewed package hooks only in this project's environment.
+
+    A custom app (custom, as resolve_packages takes it) never installs anything there: every instance of the project
+    shares the environment, so what the app needs must be installed already."""
     import sys
     from importlib import metadata
     from packaging.utils import canonicalize_name
@@ -73,25 +78,31 @@ def prepare_dependencies(root, names):
     if Path(sys.prefix).resolve() != (root / '.venv').resolve():
         # Existing projects keep their explicit environment; never pip into it implicitly.
         from ..packages import resolve_packages
-        return resolve_packages(root, names)
-    available = {canonicalize_name(path.name): path for path in (root / 'apps').iterdir() if path.is_dir() and not path.name.startswith('.')}
+        return resolve_packages(root, names, custom=custom)
+    from ..packages import app_source, local_app, project_apps
+    custom, available = custom or {}, project_apps(root)
     packages, requirements, visiting = {}, {}, set()
     def visit(name):
         if name in visiting: raise ValueError('Circular app dependency involving ' + name)
         if name in packages: return
         visiting.add(name)
-        package = read_package(root / 'apps' / name)
+        package = app_source(root, name, custom)
         for requirement in package.dependencies:
             if requirement.marker and not requirement.marker.evaluate(): continue
             normalized = canonicalize_name(requirement.name)
-            if normalized in available:
-                visit(available[normalized].name)
+            local = local_app(requirement, package, custom, available)
+            if local is not None:
+                visit(local)
             elif normalized != 'evlet':
                 from ..packages import check_extras
                 try:
                     if not requirement.specifier.contains(metadata.version(requirement.name), prereleases=True): raise ValueError('Version mismatch')
                     check_extras(requirement)
-                except (metadata.PackageNotFoundError, ValueError): requirements[str(requirement)] = requirement
+                except (metadata.PackageNotFoundError, ValueError):
+                    if package.custom:
+                        raise ValueError(f'The custom app {package.name} needs {requirement}, which this project does not have. Custom apps '
+                                         'cannot install Python packages; the server owner adds it to the project\'s .venv first') from None
+                    requirements[str(requirement)] = requirement
         visiting.remove(name)
         packages[name] = package
     for name in names: visit(name)
@@ -103,8 +114,9 @@ def prepare_dependencies(root, names):
             if result.returncode: raise ValueError('Project dependency preparation failed: ' + result.stderr.strip())
         for package in packages.values():
             from ..packages import owned_distribution
+            if package.custom: continue  # imported from its folder; two instances may each have an app of one name
             if owned_distribution(package.name, package.path) and metadata.version(package.name) == package.version: continue
             result = subprocess.run([str(python_in(root)), '-m', 'pip', 'install', '--disable-pip-version-check', '--no-deps', '-e', str(package.path)], capture_output=True, text=True)
             if result.returncode: raise ValueError('App package preparation failed: ' + result.stderr.strip())
     from ..packages import resolve_packages
-    return resolve_packages(root, names)
+    return resolve_packages(root, names, custom=custom)

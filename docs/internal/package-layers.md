@@ -12,7 +12,7 @@ points upward; every module must be in the map.
 | 4 | `engine` | Document behaviour | documents, statemanager, guards, activity, measures, unsaved, mentions, meaning, prompts |
 | 5 | `web` | HTTP application and routes | app, runtime, oidc, routing, business, forms, workspaces, services, events, jobs, framework, devlink, discovery, search, imports, hosts, sites, site_pages |
 | 6 | `admin` | Controls and settings | controls, controls_export, controls_system, customization, settings, printing, manage |
-| 7 | `ai` | Eva, MCP, tools | eva, tools, mcp, connector, connectors, assistants, mailboxes |
+| 7 | `ai` | Eva, MCP, tools | eva, tools, app_tools, mcp, connector, connectors, assistants, mailboxes |
 | 8 | `site` | Sites, apps, deployment, app tests | instances, packages, builds, deployment, tenancy, serverless, testing |
 
 The state manager's declarations (`State`, `State.Step`, `State.Move`, `State.Level`, `State.Remark`) live in

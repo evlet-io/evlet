@@ -25,7 +25,7 @@ def _instance(root, name):
 def backup(root, name, directory=None, *, with_files=False):
     """Write the instance's four SQLite files as one set into data/backups (or directory). Returns their paths.
 
-    with_files=True adds `<time>-files.tar.gz` (files/ and sites/); otherwise sites/ alone goes into
+    with_files=True adds `<time>-files.tar.gz` (files/, sites/ and custom_apps/); otherwise sites/ alone goes into
     `<time>-sites.tar.gz`. secret.key is never included (docs/operations/backups.md)."""
     path, data = _instance(root, name)
     main = data / 'database.sqlite3'
@@ -37,7 +37,8 @@ def backup(root, name, directory=None, *, with_files=False):
     target = target_dir / (datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ') + '.sqlite3')
     sites = path / 'sites'
     with_sites = sites.is_dir() and not sites.is_symlink() and any(sites.iterdir())
-    folders = [name for name, wanted in (('files', with_files), ('sites', with_sites)) if wanted]
+    own_apps = with_files and (path / 'custom_apps').is_dir()  # this instance alone has their code
+    folders = [name for name, wanted in (('files', with_files), ('sites', with_sites), ('custom_apps', own_apps)) if wanted]
     for name in folders:
         size += sum(item.stat().st_size for item in (path / name).rglob('*') if item.is_file() and not item.is_symlink())
     require_space(target_dir, size + 16 * 2**20, 'write the backup')
@@ -52,7 +53,7 @@ def backup(root, name, directory=None, *, with_files=False):
 
 
 def _files_archive(path, folders, archive):
-    """A gzip tar of the instance folders named (files, sites), readable by its owner only. Symbolic links are left out."""
+    """A gzip tar of the instance folders named (files, sites, custom_apps), readable by its owner only. Symbolic links are left out."""
     import os
     import tarfile
     fd = os.open(archive, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)

@@ -8,6 +8,7 @@ instances/acme/
   data/database.sqlite3
   data/backups/
   files/private/
+  custom_apps/     (apps of this instance alone, when it has any)
   secret.key       (URL-safe base64 keys, mode 0600; created when a secret is first kept)
 ```
 
@@ -33,6 +34,10 @@ is set. See [Frontends and routing](../concepts/routing.md).
 
 Behind a reverse proxy, set `trusted_proxies=("127.0.0.1", "::1")` (addresses or
 CIDR ranges) so client addresses come from `X-Forwarded-For`. It is empty by default.
+
+`custom_apps` says whether admins may create, install and change the instance's [custom apps](../guides/custom-apps.md)
+through its MCP: `True`, `False`, or `None` (the default: in development only). Shared hosting refuses custom apps
+whatever it says.
 
 Next to `instance`, config.py sets the sign-in rules. `evlet instance` writes them with their defaults and a
 short comment:
