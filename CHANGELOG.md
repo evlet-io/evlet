@@ -127,6 +127,8 @@ except that removing an instance now archives it.
   running operation, the operation log (`oplog.Log`, over any database file), the process supervisor
   (`ProcessSupervisor`) and the loopback control channel moved into `evlet/cli/operating.py` and base classes, so the
   server agent builds on the same code. The endpoint behaves exactly as before.
+- An instance whose apps did not change no longer rewrites `.evlet/current.json` when it starts, so a user who may
+  only read the project's code can run it.
 
 ### Fixed
 
