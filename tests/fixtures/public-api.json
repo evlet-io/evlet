@@ -50,7 +50,7 @@
     "Host": "class(name: str, root: evlet.routing.Frontend | str | None = None, also_on_primary: bool = False) -> None",
     "Html": "class(content)",
     "Image": "class(**kwargs)",
-    "Instance": "class(name: str, database: str = 'sqlite', storage: str = 'local', domain: str | None = None, timezone: str = 'UTC', trusted_proxies: tuple = ()) -> None",
+    "Instance": "class(name: str, database: str = 'sqlite', storage: str = 'local', domain: str | None = None, timezone: str = 'UTC', custom_apps: bool | None = None, trusted_proxies: tuple = ()) -> None",
     "Integer": "class(*, minimum=None, maximum=None, rounding=None, grouping=True, **kwargs)",
     "JobContext": "class(id: int, tenant: str, attempt: int, user: evlet.auth.User | None, idempotency_key: str, checkpoint: object = None) -> None",
     "JobQueue": "class(database, tasks, *, tenant='local', events=None, policy=None)",

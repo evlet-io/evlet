@@ -199,6 +199,7 @@ CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
        "frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'")
 
 
+CUSTOM_APPS_BODY = 1024 * 1024
 CONTROL = Path('.evlet/control/endpoint.token')
 DOWNLOAD = '/_/project/download/'  # project_tools.DOWNLOAD
 CONTROL_PATHS = {('POST', '/_/project/restart'): 'instance_restart', ('POST', '/_/project/upgrade'): 'evlet_upgrade'}
@@ -228,6 +229,8 @@ class Endpoint:
         from ..app import TLS_CHECK
         self.app, self.supervisor, self.caddy, self.host, self.tls_check = app, supervisor, caddy, host, TLS_CHECK
         self.runtime = runtime
+        from ..app_tools import ROUTE
+        self.custom_apps_route = ROUTE
 
     async def __call__(self, scope, receive, send):
         if scope['type'] == 'lifespan':
@@ -241,6 +244,9 @@ class Endpoint:
             return
         if scope['type'] == 'http' and scope['method'] in ('GET', 'HEAD') and scope['path'].startswith(DOWNLOAD) and self.runtime:
             await self.download(scope, send)
+            return
+        if scope['type'] == 'http' and scope['path'] == self.custom_apps_route:
+            await self.custom_apps(scope, receive, send)
             return
         if scope['type'] == 'http' and scope['path'].startswith('/_/project/'):
             await self.control(scope, receive, send)
@@ -318,6 +324,26 @@ class Endpoint:
                 if not more:
                     break
 
+    async def custom_apps(self, scope, receive, send):
+        """POST {tool, arguments} from an instance's custom app tools (evlet/app_tools.py).
+
+        Loopback only, not through a proxy; the key the supervisor gave the child says which instance calls. 404 otherwise."""
+        from .custom import CustomApps
+        instance = next((name for name, child in list(self.supervisor.children.items()) if operating.token_matches(scope, child.key)), None) \
+            if self.runtime is not None and scope['method'] == 'POST' and operating.from_loopback(scope) else None
+        if instance is None:
+            await operating.send_json(send, 404, {'error': 'Route not found'})
+            return
+        data = await operating.read_body(scope, receive, CUSTOM_APPS_BODY)
+        try:
+            if len(data) > CUSTOM_APPS_BODY:
+                raise ValueError('Send less in one call')
+            body = json.loads(data)
+            status, result = 200, await asyncio.to_thread(CustomApps(self.runtime).call, instance, body.get('tool'), body.get('arguments'))
+        except Exception as exc:  # a refusal goes back to the assistant as the tool's answer
+            status, result = 422, {'error': operating.refusal(exc)}
+        await operating.send_json(send, status, result)
+
     async def portal(self, scope, send):
         # The Host check of every page: a request for another host is refused as the Application refuses it.
         host = dict(scope.get('headers') or ()).get(b'host', b'')
@@ -364,9 +390,9 @@ def application(root, *, link=True):
     if not exists(root):
         raise ValueError(f'This project has no endpoint. Add one with: evlet setup {root} --endpoint')
     development = mode(root) == 'development'
-    supervisor = Supervisor(root, instance_ports(root), development=development)
+    ports, settings = instance_ports(root), read_settings(root)
+    supervisor = Supervisor(root, ports, development=development, address=f'http://127.0.0.1:{settings["port"]}')
     runtime = Runtime(root, supervisor)
-    settings = read_settings(root)
     runtime.caddy = caddy_sync(root, supervisor, settings)
     app = build(root, runtime=runtime)
     runtime.app = app

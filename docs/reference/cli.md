@@ -97,6 +97,7 @@ evlet project hosting shared
 evlet app notes
 evlet app --get https://github.com/company/notes.git
 evlet app --list
+evlet app visits --custom acme
 evlet build --trust
 evlet instance acme
 evlet instance --list

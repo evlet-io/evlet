@@ -59,6 +59,7 @@ The documentation lives in `docs/`; [docs/llms.txt](docs/llms.txt) is the same l
 - [Background jobs](docs/guides/jobs.md): Queue jobs, schedules, progress and the worker.
 - [Custom pages](docs/guides/custom-pages.md): Write a page yourself, in any framework or none, over the browser client.
 - [Live updates](docs/guides/live-updates.md): Record events over SSE and polling.
+- [Custom apps](docs/guides/custom-apps.md): Apps of one instance, made or installed through its MCP, with their own repository.
 - [Instance sites](docs/guides/sites.md): Public websites an instance publishes, with collections and templates.
 - [Hosts, realms and portals](docs/guides/hosts-and-realms.md): Sub-hosts, portal users, public endpoints and `routes.py`.
 - [Controls](docs/guides/controls.md): The admin page: access, roles, MCP and AI, and the audit log.

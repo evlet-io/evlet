@@ -148,6 +148,7 @@ class Business:
         self.assistants = Assistants(self)
         from .tools import Tools
         self.tools = Tools(self)
+        self.custom_apps = None  # evlet.app_tools.AppTools, set by build_instance when a project endpoint runs the instance
         # Eva, when config.py turns AI on (Application(ai=AI(...))); None keeps every Eva route and table away.
         self.eva = None
         self.actions, self.children, self.child_models = {}, {}, set()

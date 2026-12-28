@@ -27,6 +27,8 @@ it.
 | `delete_record` | Destructive |
 | `site_list`, `site_files_list`, `site_file_read` | Read; MCP and Eva, with "Manage sites" |
 | `site_files_write`, `site_publish`, `site_rollback` | Write; MCP and Eva, with "Manage sites" |
+| `custom_app_list`, `custom_app_status`, `custom_app_files_list`, `custom_app_file_read` | Read; MCP only, the `admin` role |
+| `custom_app_create`, `custom_app_fetch`, `custom_app_files_write`, `custom_app_file_delete`, `custom_app_discard`, `custom_app_pull`, `custom_app_apply`, `custom_app_push` | Write; MCP only, the `admin` role |
 
 A tool is listed only when it can apply (an app with reports, actions, documents, files or
 Activity), but listing grants nothing: every call is authorized again by the route it uses.
@@ -99,6 +101,15 @@ settings). `site_publish` `{site, note?}` and `site_rollback` `{site, release?}`
 public sees, so they are in the confirm group and approved in Evlet. `site_file_read`
 `{site, path, release?}` returns stored content, so an Eva chat that used it asks before every
 change after. The log keeps the file paths a write named, never their content.
+
+### Custom app tools
+
+An instance's own apps ([Custom apps](../guides/custom-apps.md)) have twelve tools, for MCP clients of people with the
+built-in `admin` role only. They are listed when the project endpoint runs the instance and the instance allows them
+(by default in development; in production with `Instance(custom_apps=True)`; not yet in shared hosting). The instance
+passes each call to the project endpoint, which knows the instance by a key it gave that process, so a call reaches
+the apps of its own instance and no other. `custom_app_apply` and `custom_app_push` are approved in Evlet; the
+approval of an apply holds only for the draft it was given for.
 
 ## Approvals
 

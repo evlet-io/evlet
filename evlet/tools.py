@@ -169,7 +169,53 @@ SITE_TOOLS = (
          {'site': SITE, 'release': SITE_RELEASE}, ('site',), kind='write', group='confirm', origins=SITE_ORIGINS,
          label='Rolling back site {site}'),
 )
-TOOLS = TOOLS + SITE_TOOLS
+# The instance's own apps (docs/guides/custom-apps.md): for admins, through MCP only, when the project endpoint runs the instance.
+APP_NAME = {'type': 'string', 'pattern': '^[a-z][a-z0-9_]{0,47}$'}
+APP_PATH = {'type': 'string', 'maxLength': 400}
+GIT_URL = {'type': 'string', 'maxLength': 500}
+GIT_REF = {'type': 'string', 'pattern': '^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$', 'maxLength': 200}
+APP_TOOLS = tuple(Tool(origins=('mcp',), **values) for values in (
+    dict(name='custom_app_list', description="List this instance's custom apps: installed version, repository, and the digest of a "
+         "draft waiting to be applied. project_apps are the installed apps of the project, which can't be changed here.", properties={},
+         label='Looking at the custom apps'),
+    dict(name='custom_app_status', description='Read an operation a custom app tool started: its result (running, ok or failed), error and output. '
+         'While custom_app_apply runs, the instance restarts and does not answer for a moment; try again.',
+         properties={'operation': ID}, required=('operation',), label='Checking operation {operation}'),
+    dict(name='custom_app_create', description='Create a new custom app as a draft, with a sample model to replace. Write its files with '
+         'custom_app_files_write, then run it with custom_app_apply.', properties={'app': APP_NAME}, required=('app',),
+         kind='write', group='create', label='Creating the app {app}'),
+    dict(name='custom_app_fetch', description='Fetch an app from its Git repository (https:// or ssh://) as a draft. None of its code runs until '
+         'custom_app_apply. Returns an operation.', properties={'url': GIT_URL}, required=('url',), kind='write', group='create',
+         label='Fetching an app'),
+    dict(name='custom_app_files_list', description="List the files of a custom app: its draft, or the installed version when it has none.",
+         properties={'app': APP_NAME}, required=('app',), label='Listing the files of {app}'),
+    dict(name='custom_app_file_read', description="Read a text file of a custom app: from its draft, or the installed version when it has none.",
+         properties={'app': APP_NAME, 'path': APP_PATH}, required=('app', 'path'), label='Reading {path} of {app}', content=True),
+    dict(name='custom_app_files_write', description="Write text files into a custom app's draft as {path: text}, such as models/visit.py. Nothing "
+         'runs until custom_app_apply, which also writes the migration for changed models.',
+         properties={'app': APP_NAME, 'files': {'type': 'object'}}, required=('app', 'files'), kind='write', group='update',
+         label='Writing files of {app}'),
+    dict(name='custom_app_file_delete', description="Delete a file from a custom app's draft.", properties={'app': APP_NAME, 'path': APP_PATH},
+         required=('app', 'path'), kind='write', group='update', label='Deleting {path} of {app}'),
+    dict(name='custom_app_discard', description="Throw away a custom app's draft. The installed version stays.", properties={'app': APP_NAME},
+         required=('app',), kind='write', group='update', label='Discarding the draft of {app}'),
+    dict(name='custom_app_pull', description="Put a custom app's draft at a branch, tag or commit of its repository (default main). Run it with "
+         'custom_app_apply. Returns an operation.', properties={'app': APP_NAME, 'ref': GIT_REF}, required=('app',), kind='write', group='update',
+         label='Pulling {app}'),
+    dict(name='custom_app_apply', description="Install a custom app's draft in this instance, or update the installed app to it: migration, commit, "
+         'backup, restart and a health check; a failure puts everything back. The draft runs as trusted Python on the server. '
+         'message is the commit message. Returns an operation.',
+         properties={'app': APP_NAME, 'message': {'type': 'string', 'maxLength': 500}}, required=('app',), kind='write', group='action',
+         label='Applying {app}'),
+    dict(name='custom_app_push', description="Push a custom app's applied commits to its own Git repository. Give url (an empty repository) the "
+         "first time. The server's SSH key needs write access to it. Returns an operation.",
+         properties={'app': APP_NAME, 'url': GIT_URL, 'branch': GIT_REF}, required=('app',), kind='write', group='confirm',
+         label='Pushing {app}'),
+))
+# Tool name -> its name at the project endpoint (evlet/cli/custom.py).
+APP_CALLS = {tool.name: tool.name.removeprefix('custom_app_') for tool in APP_TOOLS} | {
+    'custom_app_files_list': 'files', 'custom_app_file_read': 'read', 'custom_app_files_write': 'write', 'custom_app_file_delete': 'delete'}
+TOOLS = TOOLS + SITE_TOOLS + APP_TOOLS
 SITE_NAMES = tuple(tool.name for tool in SITE_TOOLS)
 BY_NAME = {tool.name: tool for tool in TOOLS}
 NAMES = tuple(BY_NAME)
@@ -378,10 +424,14 @@ class Tools:
                 continue
             if tool.name in ('list_files', 'read_file') and not files or tool.name == 'record_history' and not activities:
                 continue
-            if tool.name in SITE_NAMES and not sites:
+            if tool.name in SITE_NAMES and not sites or tool.name in APP_CALLS and not self.manages_apps(user):
                 continue
             result.append(tool)
         return result
+
+    def manages_apps(self, user):
+        """Whether user may manage the instance's custom apps: the built-in admin role only, since an app is code on the server."""
+        return self.business.custom_apps is not None and user.role == 'admin'
 
     def services(self, user, origin=None, *, any_origin=False):
         """Business services an app marked for assistants (@api(..., tool=...)) that this user may call through this
@@ -543,6 +593,8 @@ class Tools:
             return {'services': [self.describe_service(endpoint) for endpoint in self.services(user, origin)]}
         if name in SITE_NAMES:
             return self.site_call(user, origin, tool, values, run_id, client, request)
+        if name in APP_CALLS:
+            return self.app_call(user, origin, tool, values, run_id, client)
         if name == 'call_service':
             from .services import refusal
             endpoint = next((item for item in self.services(user, origin) if item.name == values['service']), None)
@@ -646,6 +698,29 @@ class Tools:
         return self.approved(user, origin, tool, values, run_id, client,
                              {'operation': 'roll back site', 'record': {'site': site, 'release': values.get('release', 'the one before the current release')}},
                              lambda: request('POST', f'/api/_sites/{site}/rollback', body)[0])
+
+    def app_call(self, user, origin, tool, values, run_id, client):
+        """A custom app tool: a call to the project endpoint, which runs this instance (evlet/app_tools.py)."""
+        self.permitted(user, tool, values)
+        call = lambda **more: self.business.custom_apps.call(APP_CALLS[tool.name], {**values, **more})
+        if tool.name == 'custom_app_apply':
+            # The approval is for the draft as it is now: a later write needs a new one.
+            found = next((item for item in self.business.custom_apps.call('list', {})['apps'] if item['app'] == values['app']), None)
+            if found is None:
+                raise ConnectorError(404, f"This instance has no custom app named {values['app']}")
+            if found['draft'] is None and found['installed']:
+                raise ConnectorError(409, f"{values['app']} has no draft to apply")
+            summary = {'operation': 'run app code on the server', 'record': {
+                'app': values['app'], 'change': 'update' if found['installed'] else 'install', 'repository': found['repository'] or 'none',
+                'message': values.get('message', '')}}
+            draft = found['draft'] or ''
+            return self.approved(user, origin, tool, values, run_id, client, summary,
+                                 lambda: call(**({'expected': draft} if draft else {})), draft.encode())
+        if tool.name == 'custom_app_push':
+            summary = {'operation': 'push app code', 'record': {'app': values['app'], 'repository': values.get('url') or 'the connected one',
+                                                                'branch': values.get('branch', 'main')}}
+            return self.approved(user, origin, tool, values, run_id, client, summary, call)
+        return self.approved(user, origin, tool, values, run_id, client, {'record': values}, call) if tool.writes else call()
 
     def opens_prompt(self, model, action):
         """Whether running this action only opens a prompt (`return SomePrompt`, or it takes inputs=)."""
@@ -785,6 +860,10 @@ class Tools:
             from .sites import manages_sites
             if not manages_sites(self.business, user):
                 raise ConnectorError(403, 'Managing sites needs an admin, or a role with "Manage sites" on.')
+            return
+        if tool.name in APP_CALLS:
+            if not self.manages_apps(user):
+                raise ConnectorError(403, 'Custom apps are managed by an admin, on an instance its server owner allows them for.')
             return
         if 'model' not in values:
             return

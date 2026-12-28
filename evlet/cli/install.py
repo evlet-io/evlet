@@ -1,5 +1,6 @@
 """Stage installation, preserve a backup, and recover the database/lock boundary."""
 
+from contextlib import nullcontext
 from datetime import datetime, timezone
 import json
 import os
@@ -12,7 +13,7 @@ from .. import qb
 from ..instances import (INSTALLED_APPS, read_instance, require_consistent, database_state,
                          build_instance, register_schedules)
 from ..builds import trust_question
-from ..packages import resolve_packages, portable_lock_entry
+from ..packages import custom_sources, resolve_packages, portable_lock_entry
 from ..writes import files, file_digest, release_idle, require_space, settle, snapshot_set, sync_file
 from .project import child, instance_guard, atomic_json, json_text, sync_directory
 
@@ -126,11 +127,13 @@ def _finish_publish(path, value):
 
 
 def install(root, name, *, app_name=None, app_names=(), trust=False, confirm=None, recompute_posted=False, allow_destructive=False,
-            allow_maintenance=False):
+            allow_maintenance=False, held=False):
+    """Install app_name (and app_names) in the instance, or migrate the apps it has. An app the project's apps/ does not
+    have comes from the instance's custom_apps. held: the caller holds the instance's exclusive guard already."""
     path = child(root, 'instances', name)
     if not path.is_dir():
         raise ValueError(f'Instance does not exist: {name}')
-    with instance_guard(path):
+    with nullcontext() if held else instance_guard(path):
         # Configuration is local trusted Python; downloaded apps are not imported yet.
         config = read_instance(path)
         recover(path)
@@ -138,7 +141,8 @@ def install(root, name, *, app_name=None, app_names=(), trust=False, confirm=Non
         names = sorted(set(before['apps']) | ({app_name} if app_name else set()) | set(app_names))
         if not names:
             raise ValueError('No installed apps to migrate')
-        packages = resolve_packages(root, names, check_installed=False)
+        custom = custom_sources(root, path, before)
+        packages = resolve_packages(root, names, check_installed=False, custom=custom)
         from ..framework import name_instance, state, upgrade
         after = {'apps': {package.name: package.locked() for package in packages}, 'evlet': state()}
         changed = [package.name for package in packages if package.name not in before['apps'] or portable_lock_entry(package.name, before['apps'][package.name]) != after['apps'][package.name]]
@@ -146,7 +150,7 @@ def install(root, name, *, app_name=None, app_names=(), trust=False, confirm=Non
             if confirm is None or not confirm(trust_question(packages, changed)):
                 raise ValueError('Installation requires explicit trust. Review the apps, then use --trust for non-interactive installation')
         from .app import prepare_dependencies
-        packages = prepare_dependencies(root, names)
+        packages = prepare_dependencies(root, names, custom)
         if before == after:
             app, _ = build_instance(config, path, packages)
             try:
@@ -259,11 +263,12 @@ def removed_tables(app, packages, planned):
     return claims
 
 
-def plan(root, name, *, trust=False, confirm=None, label='changes'):
+def plan(root, name, *, trust=False, confirm=None, label='changes', custom=None):
     """What `migrate` would do to an instance, worked out on a temporary copy of its database.
 
     Returns (MigrationPlan, {app: (suggested migration name, Python or '')}, packages, pending framework steps).
-    Writes nothing to the instance."""
+    custom, {app: folder}, plans with a custom app from another folder, such as its draft. Writes nothing to the
+    instance."""
     path = child(root, 'instances', name)
     if not path.is_dir():
         raise ValueError(f'Instance does not exist: {name}')
@@ -275,14 +280,15 @@ def plan(root, name, *, trust=False, confirm=None, label='changes'):
         names = sorted(before['apps'])
         if not names:
             raise ValueError('No installed apps to migrate')
-        packages = resolve_packages(root, names, check_installed=False)
+        custom = {**custom_sources(root, path, before), **(custom or {})}
+        packages = resolve_packages(root, names, check_installed=False, custom=custom)
         changed = [package.name for package in packages
                    if portable_lock_entry(package.name, before['apps'][package.name]) != package.locked()]
         if changed and not trust:
             if confirm is None or not confirm(trust_question(packages, changed)):
                 raise ValueError('Planning imports the apps and requires explicit trust. Review the apps, then use --trust')
         from .app import prepare_dependencies
-        packages = prepare_dependencies(root, names)
+        packages = prepare_dependencies(root, names, custom)
         database = path / 'data/database.sqlite3'
         with tempfile.TemporaryDirectory(prefix='evlet-plan-') as directory:
             stage = Path(directory) / 'database.sqlite3'
@@ -323,7 +329,12 @@ def makemigration(root, app_name, instance, *, name='changes', trust=False, conf
         raise ValueError(f'{app_name} is not installed on {instance}. Install it first with evlet install {app_name} --instance {instance} '
                          '--trust: an app new to an instance gets its tables from its models, so it needs no first migration. '
                          'Run makemigration for changes after that')
-    migration, code = suggestions[app_name]
+    return write_migration(package, instance, *suggestions[app_name])
+
+
+def write_migration(package, instance, migration, code):
+    """Write the migration plan() suggests for a flat app. Returns (file, whether it needs editing before migrate)."""
+    app_name = package.name
     if not code:
         raise ValueError(f'{app_name}: the migrations already produce the current models')
     if package.layout != 'flat':

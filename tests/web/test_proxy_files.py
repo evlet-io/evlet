@@ -75,7 +75,7 @@ def test_every_framework_route_under_underscore_is_public_or_the_tls_check():
     from evlet.app import MANAGE
     shell = {path for path in served_paths() if path.startswith('/_/project/')}
     assert shell <= {'/_/project/', '/_/project/restart', '/_/project/upgrade', '/_/project/operation', '/_/project/status',
-                     '/_/project/download/'}
+                     '/_/project/download/', '/_/project/custom-apps'}
     # The server agent's own routes answer on the agent's host only: its sign-in link, and on loopback its shell routes
     # and the route its projects send their Caddy objects to.
     agent = {path for path in served_paths() if path.startswith('/_/agent/')}

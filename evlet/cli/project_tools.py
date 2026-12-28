@@ -153,7 +153,7 @@ def instance_status(runtime, name):
     from .core import lock_state
     from .restart import health
     path = runtime.root / 'instances' / name
-    result = {'name': name, 'id': None, 'host': None, 'version': None, 'apps': {}, 'status': 'stopped', 'health': False,
+    result = {'name': name, 'id': None, 'host': None, 'version': None, 'apps': {}, 'custom_apps': [], 'status': 'stopped', 'health': False,
               'port': None, 'restarts': 0, 'error': None}
     try:
         identity = instance_identity(path)
@@ -164,6 +164,7 @@ def instance_status(runtime, name):
     lock = lock_state(runtime.root, name)
     if lock:
         result['apps'] = {app: entry['version'] for app, entry in lock['apps'].items()}
+        result['custom_apps'] = sorted(app for app, entry in lock['apps'].items() if entry.get('custom'))
         result['version'] = (lock.get('evlet') or {}).get('version')
     child = runtime.supervisor.children.get(name)
     if child is not None:

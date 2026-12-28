@@ -19,6 +19,10 @@ from packaging.utils import canonicalize_name
 from packaging.version import Version
 
 
+# The folder of an instance that holds its own apps. apps.lock marks each installed one with "custom": true.
+CUSTOM_APPS = 'custom_apps'
+
+
 @dataclass(frozen=True)
 class Package:
     path: Path
@@ -29,6 +33,13 @@ class Package:
     layout: str = 'legacy'
     # [tool.evlet] proprietary = true: evlet export refuses a project or instance holding it (evlet/cli/export.py).
     proprietary: bool = False
+    # The app belongs to one instance and lives in its custom_apps folder (docs/guides/custom-apps.md).
+    custom: bool = False
+
+    @property
+    def label(self):
+        """Where the app lives, for messages and apps.lock: apps/NAME, or custom_apps/NAME inside its instance."""
+        return f'{CUSTOM_APPS if self.custom else "apps"}/{self.name}'
 
     @property
     def source_root(self):
@@ -70,20 +81,27 @@ class Package:
                 found.append(path)
         yield from sorted(found)
 
-    def locked(self):
+    def source_digest(self):
         digest = hashlib.sha256()
         for path in self.source_files():
             digest.update(str(path.relative_to(self.path)).encode() + b'\0')
             digest.update(hashlib.sha256(path.read_bytes()).digest())
-        source, commit = 'apps/' + self.name, None
+        return digest.hexdigest()
+
+    def locked(self):
+        digest = self.source_digest()
+        source, commit = self.label, None
         if (self.path / '.git').exists():
             commit = git(self.path, 'rev-parse', 'HEAD').strip()
             if not re.fullmatch('[0-9a-f]{40}|[0-9a-f]{64}', commit):
                 raise ValueError('Git did not return a full commit SHA')
-            result = subprocess.run(['git', '-C', str(self.path), 'config', '--get', 'remote.origin.url'], capture_output=True, text=True)
-            if result.returncode == 0:
+            # A custom app keeps its folder as the source, so connecting it to a repository needs no migrate.
+            result = None if self.custom else \
+                subprocess.run(['git', '-C', str(self.path), 'config', '--get', 'remote.origin.url'], capture_output=True, text=True)
+            if result is not None and result.returncode == 0:
                 source = result.stdout.strip()
-        return {'version': self.version, 'source': source, 'commit': commit, 'sha256': digest.hexdigest()}
+        return {'version': self.version, 'source': source, 'commit': commit, 'sha256': digest,
+                **({'custom': True} if self.custom else {})}
 
 
 def portable_lock_entry(name, entry):
@@ -130,7 +148,7 @@ def owned_distribution(name, path):
     return bool(distributions)
 
 
-def read_package(path):
+def read_package(path, *, custom=False):
     from .cli.project import valid_name
     path = Path(path).resolve()
     file = path / 'pyproject.toml'
@@ -188,18 +206,64 @@ def read_package(path):
     title = options.get('title', name)
     if not isinstance(title, str) or not title.strip():
         raise ValueError('App title must be nonempty text')
-    package = Package(path, name, version, title, requirements, layout, options.get('proprietary', False))
+    package = Package(path, name, version, title, requirements, layout, options.get('proprietary', False), custom=custom)
     package.locked()  # Inspect source paths without importing Python.
     return package
 
 
-def resolve_packages(root, names, *, check_installed=True):
-    """Resolve local apps in dependency order and check installed Python dependencies."""
+def custom_sources(root, path, locked):
+    """{name: folder} of the custom apps of the instance at path, for resolve_packages.
+
+    An app apps.lock marks as custom always comes from custom_apps. A folder there that is not installed yet counts
+    too, unless the project's apps/ has an app of that name."""
+    folder = Path(path) / CUSTOM_APPS
+    if folder.is_symlink():
+        raise ValueError(f'{CUSTOM_APPS} cannot be a symbolic link')
+    found = {name: folder / name for name, entry in locked['apps'].items() if entry.get('custom')}
+    for item in sorted(folder.iterdir()) if folder.is_dir() else ():
+        if item.is_dir() and not item.name.startswith('.') and item.name not in locked['apps'] and not (Path(root) / 'apps' / item.name).exists():
+            found[item.name] = item
+    for item in found.values():
+        if item.is_symlink():
+            raise ValueError(f'{CUSTOM_APPS}/{item.name} cannot be a symbolic link')
+    return found
+
+
+def local_app(requirement, package, custom, available):
+    """The local app a requirement of package names, or None when it is an installed Python package.
+
+    A custom app can use the instance's other custom apps and the project's apps; an app of the project only those."""
+    name = canonicalize_name(requirement.name)
+    if package.custom:
+        found = next((item for item in custom if canonicalize_name(item) == name), None)
+        if found is not None:
+            return found
+    found = available.get(name)
+    if found is not None and found in custom:
+        raise ValueError(f'{package.name} needs the project\'s app {found}, but this instance has a custom app of that name')
+    return found
+
+
+def project_apps(root):
+    """{canonical name: folder name} of the apps in the project's apps/."""
+    return {canonicalize_name(path.name): path.name for path in sorted((Path(root) / 'apps').iterdir())
+            if path.is_dir() and not path.name.startswith('.')}
+
+
+def app_source(root, name, custom):
+    """The package of an app: from custom (custom_sources) when it is listed there, else from the project's apps/."""
     from .cli.project import child
-    available = {}
-    for path in sorted((root / 'apps').iterdir()):
-        if path.is_dir() and not path.name.startswith('.'):
-            available[canonicalize_name(path.name)] = path.name
+    package = read_package(custom[name], custom=True) if name in custom else read_package(child(root, 'apps', name))
+    if package.name != name:
+        raise ValueError(f'App directory {name} does not match package name {package.name}')
+    return package
+
+
+def resolve_packages(root, names, *, check_installed=True, custom=None):
+    """Resolve local apps in dependency order and check installed Python dependencies.
+
+    custom is {name: folder} of the instance's own apps (custom_sources)."""
+    custom, available = custom or {}, project_apps(root)
     result, visiting = {}, set()
 
     def visit(name):
@@ -208,17 +272,16 @@ def resolve_packages(root, names, *, check_installed=True):
         if name in result:
             return result[name]
         visiting.add(name)
-        package = read_package(child(root, 'apps', name))
-        if package.name != name:
-            raise ValueError(f'App directory {name} does not match package name {package.name}')
+        package = app_source(root, name, custom)
         for requirement in package.dependencies:
             if requirement.marker and not requirement.marker.evaluate():
                 continue
             normalized = canonicalize_name(requirement.name)
-            if normalized in available:
+            local = local_app(requirement, package, custom, available)
+            if local is not None:
                 if requirement.extras:
                     raise ValueError('Optional extras on local app dependencies are not supported')
-                version = visit(available[normalized]).version
+                version = visit(local).version
             else:
                 if not check_installed and normalized != 'evlet': continue
                 try:

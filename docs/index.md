@@ -59,6 +59,7 @@ One task per page.
 - [Background jobs](guides/jobs.md): Queue jobs, schedules, progress and the worker.
 - [Custom pages](guides/custom-pages.md): Write a page yourself, in any framework or none, over the browser client.
 - [Live updates](guides/live-updates.md): Record events over SSE and polling.
+- [Custom apps](guides/custom-apps.md): Apps of one instance, made or installed through its MCP, with their own repository.
 - [Instance sites](guides/sites.md): Public websites an instance publishes, with collections and templates.
 - [Hosts, realms and portals](guides/hosts-and-realms.md): Sub-hosts, portal users, public endpoints and `routes.py`.
 - [Controls](guides/controls.md): The admin page: access, roles, MCP and AI, and the audit log.

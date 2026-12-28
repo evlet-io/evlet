@@ -140,8 +140,8 @@ def migration_plan(root, instance, *, trust=False, confirm=None, out=None):
         migration, code = suggestions[package.name]
         if not code:
             continue
-        where = f'apps/{package.path.name}/migrations/m{migration}.py' if package.layout == 'flat' \
-            else f'the migrations tuple in apps/{package.path.name}/{package.name}/migrations/__init__.py'
+        where = f'{package.label}/migrations/m{migration}.py' if package.layout == 'flat' \
+            else f'the migrations tuple in {package.label}/{package.name}/migrations/__init__.py'
         log(f'Suggested migration for {package.name} (save as {where}; review it and fill in any ...):')
         log('\n'.join(('    ' + line).rstrip() for line in code.splitlines()))
         if package.layout == 'flat':
@@ -324,20 +324,33 @@ def host_check(root, instance, host, frontend=None, *, ips=None, out=None):
 
 
 @logged('app_create', instance=None)
-def app_create(root, name, *, legacy=False, out=None):
-    """evlet app NAME: scaffold an app. value is its folder."""
+def app_create(root, name, *, legacy=False, custom=None, out=None):
+    """evlet app NAME: scaffold an app, in the custom_apps of the instance custom names, if any. value is its folder."""
     from .app import create_app
-    log = _Log(out)
-    target = create_app(Path(root), name, legacy=legacy)
+    log, folder = _Log(out), None
+    if custom:
+        from .custom import apps_folder, free_name, refuse_shared
+        refuse_shared(root)
+        free_name(root, custom, name)
+        folder = apps_folder(root, custom, make=True)
+    target = create_app(Path(root), name, legacy=legacy, folder=folder)
     log(f'App created: {target}')
     return log.outcome(value=target)
 
 
 @logged('app_fetch', instance=None)
-def app_fetch(root, url, *, trust=False, confirm=None, out=None):
-    """evlet app --get URL: fetch statically, then prepare and build after trust. value is the Package."""
+def app_fetch(root, url, *, trust=False, confirm=None, custom=None, out=None):
+    """evlet app --get URL: fetch statically, then prepare and build after trust. value is the Package.
+
+    custom: an instance whose custom_apps gets the app instead; evlet install builds it there."""
     from .app import get_app
     log = _Log(out)
+    if custom:
+        from .custom import fetch
+        package = fetch(Path(root), custom, url, live=True)
+        log(f'Fetched {package.name} {package.version} into {custom}/{package.label}; no app code has run. '
+            f'Review it, then run evlet install {package.name} --instance {custom}')
+        return log.outcome(value=package)
     package = get_app(Path(root), url, trust=trust, confirm=confirm, out=log)
     return log.outcome(value=package)
 
