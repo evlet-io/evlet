@@ -28,6 +28,12 @@ def archive_root(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def standard_hosting(monkeypatch):
+    """Reading an instance of a shared project turns the mode on for the whole process; the next test starts without it."""
+    monkeypatch.setenv('EVLET_SHARED_HOSTING', '')
+
+
+@pytest.fixture(autouse=True)
 def environment_stub(monkeypatch):
     """evlet setup makes an empty .venv instead of a real environment with pip."""
     stub_environment(monkeypatch)

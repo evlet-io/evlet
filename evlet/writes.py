@@ -228,8 +228,14 @@ def file_lock(path, *, shared=False):
     path = Path(path)
     if path.is_symlink():
         raise ValueError('Lock file cannot be a symbolic link')
-    fd = os.open(path, os.O_RDWR | os.O_CREAT | getattr(os, 'O_NOFOLLOW', 0), 0o600)
-    with os.fdopen(fd, 'r+b') as stream:
+    keep, mode = getattr(os, 'O_NOFOLLOW', 0), 'r+b'
+    try:
+        fd = os.open(path, os.O_RDWR | os.O_CREAT | keep, 0o600)
+    except PermissionError:
+        if not shared or os.name == 'nt':
+            raise
+        fd, mode = os.open(path, os.O_RDONLY | keep), 'rb'  # enough to share it: a sandboxed instance (evlet/sandbox.py)
+    with os.fdopen(fd, mode) as stream:
         try:
             if os.name == 'nt':
                 unlock = _windows_lock(stream, exclusive=not shared)

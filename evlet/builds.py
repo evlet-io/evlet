@@ -388,7 +388,10 @@ def prepare(root, packages):
     except (OSError, ValueError):
         same = False
     if not same:
-        atomic_json(base / 'current.json', {'fingerprint': fingerprint})
+        try:
+            atomic_json(base / 'current.json', {'fingerprint': fingerprint})
+        except PermissionError:
+            pass  # only a note of the last build; a sandboxed instance may not write it (evlet/sandbox.py)
     return pinned, manifest
 
 

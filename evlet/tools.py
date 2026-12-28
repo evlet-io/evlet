@@ -276,6 +276,16 @@ def log_inputs(values):
     return json.dumps({'truncated': True, 'fields': [str(key)[:80] for key in list(values)[:30]]}, separators=(',', ':'))
 
 
+def without_long_texts(value):
+    """value with each text over 64 KiB, which only a tool with its own limit takes, replaced by its length: what
+    an approval keeps and shows. The approval still holds for the whole call, through its digest."""
+    if isinstance(value, dict):
+        return {key: without_long_texts(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [without_long_texts(item) for item in value]
+    return f'({len(value):,} characters)' if isinstance(value, str) and len(value) > 65536 else value
+
+
 def saved_inputs(value):
     """Read a logged JSON value; a damaged old row must not hide the log."""
     if not value:
@@ -821,8 +831,9 @@ class Tools:
                 waiting = row
             else:
                 approval_id = tx.connection.run(qb.insert(
-                    'evlet_tool_approvals', user_id=user.id, origin=origin, client=client, run_id=run_id, tool=tool.name, arguments=canonical,
-                    digest=digest, summary=json.dumps({**summary, 'group': group}, default=str), status='pending', created_at=now,
+                    'evlet_tool_approvals', user_id=user.id, origin=origin, client=client, run_id=run_id, tool=tool.name,
+                    arguments=json.dumps(without_long_texts(values), sort_keys=True, separators=(',', ':')),
+                    digest=digest, summary=json.dumps(without_long_texts({**summary, 'group': group}), default=str), status='pending', created_at=now,
                     expires_at=now + APPROVAL_SECONDS).returning_id()).id
                 waiting = tx.connection.run(qb.select('evlet_tool_approvals').where(id=approval_id)).one()
         # Raised after the commit, so the pending approval is kept.

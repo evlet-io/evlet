@@ -18,6 +18,20 @@ and the screens a business needs are pages of their own ([Custom pages](docs/gui
 - **`Extend` adds only `@validate` checks** ([Extend a model](docs/guides/extend-a-model.md)); its `Meta` takes `model` alone.
 - App pages (`evlet.Page`) and their scripts are unchanged.
 
+## 0.6.1 (unreleased)
+
+### Added
+
+- **A customer's instance in one operation.** On a production project, `instance_provision` creates an instance with its
+  public host, installs apps the server's owner put in `apps/`, starts it and publishes a first website;
+  `instance_signin_link` signs its owner in once to choose a password. A project that only signed requests can reach may
+  switch to production without two-step sign-in. See [A customer's instance](docs/operations/project-endpoint.md#a-customers-instance).
+- **Customers kept apart in shared hosting.** On Linux 6.12 or later, the project endpoint runs each instance of a shared
+  project in production inside a sandbox: it reaches only its own data, port and processes, and the outside only on web, mail
+  and DNS ports. See [Keeping customers apart](docs/operations/production.md#keeping-customers-apart). An app that connects to
+  another port, a Unix socket or a service on the same server stops working there. An instance of a shared project that has no
+  `secret.key` yet needs one before it can save its first secret; new instances get it when they are made.
+
 ## 0.6.0 (28-12-2026)
 
 0.6 adds a third level above projects: the server agent ([Agent, project and instance](docs/concepts/levels.md)),

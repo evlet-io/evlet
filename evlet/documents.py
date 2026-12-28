@@ -2296,7 +2296,7 @@ def typed_arguments(function, values, *, skip=0):
         if value is inspect.Parameter.empty or not (type(value) is kind or kind is RecordId):
             raise ValidationError({parameter.name: 'Expected ' + kind.__name__})
         import math
-        if kind is int and abs(value) > 2**53-1 or kind is float and not math.isfinite(value) or kind is str and len(value) > 65536:
+        if kind is int and abs(value) > 2**53-1 or kind is float and not math.isfinite(value) or kind is str and len(value) > getattr(function, '__text_limit__', 65536):
             raise ValidationError({parameter.name: 'Input exceeds the supported bounds'})
         result[parameter.name] = value
     return result
