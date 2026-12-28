@@ -57,6 +57,23 @@ def test_a_flat_app_is_discovered_and_a_failed_build_keeps_the_published_generat
     assert not list((bare / 'instances').rglob('*.sqlite3')) and not list((bare / '.evlet/builds').glob('.build-*'))
 
 
+def test_an_unchanged_generation_is_prepared_without_writing(bare, monkeypatch):
+    """So a process that may only read the project's code can start an instance built by another user."""
+    from evlet.cli import project
+    create_app(bare, 'notes')
+    packages = resolve_packages(bare, ['notes'])
+    _, first = prepare(bare, packages)
+
+    def refuse(*args, **kwargs):
+        raise PermissionError('read-only project')
+    with monkeypatch.context() as patch:
+        patch.setattr(project, 'atomic_json', refuse)
+        assert prepare(bare, packages)[1]['fingerprint'] == first['fingerprint']
+    (bare / '.evlet/current.json').write_text('{"fingerprint": "older"}')
+    prepare(bare, packages)
+    assert first['fingerprint'] in (bare / '.evlet/current.json').read_text()
+
+
 def test_build_errors_name_the_app_file_not_the_build_copy(bare):
     create_app(bare, 'notes')
     model = bare / 'apps/notes/models/item.py'

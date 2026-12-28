@@ -425,7 +425,8 @@ model_keyed.register('evlet_user_links', 'model')
 API_KEYS = TableDefinition('evlet_api_keys', (
     Column('user_id', 'INTEGER', required=True, references='evlet_users', on_delete='cascade'), Column('name', 'TEXT', required=True),
     Column('prefix', 'TEXT', required=True), Column('hash', 'TEXT', required=True), Column('scope', 'TEXT', required=True),
-    Column('created_at', 'INTEGER', required=True), Column('last_used', 'INTEGER'), Column('revoked_at', 'INTEGER')),
+    Column('created_at', 'INTEGER', required=True), Column('last_used', 'INTEGER'), Column('revoked_at', 'INTEGER'),
+    Column('expires_at', 'INTEGER')),
     numbered=True, unique=(('prefix',),))
 # AI assistants: registered OAuth clients, each person's connections, their tokens (hashed) and calls.
 OAUTH_CLIENTS = TableDefinition('evlet_oauth_clients', (
@@ -736,7 +737,8 @@ class LocalAuth:
                     qb.select(qb.table('evlet_api_keys', 'k'), qb.named('k.id', 'key_id'), 'k.hash', 'k.scope', 'k.last_used', 'u.id', 'u.username', 'u.role')
                     .join(qb.table('evlet_users', 'u'), qb.eq('u.id', qb.col('k.user_id')))
                     .join(qb.table('evlet_roles', 'r'), qb.and_(qb.eq('r.id', qb.col('u.role')), qb.eq('r.realm', 'desk')))
-                    .where(qb.eq('k.prefix', match[1]), qb.is_null('k.revoked_at'), qb.eq('u.active', 1))).one()
+                    .where(qb.eq('k.prefix', match[1]), qb.is_null('k.revoked_at'), qb.eq('u.active', 1),
+                           qb.or_(qb.is_null('k.expires_at'), qb.gt('k.expires_at', int(time.time()))))).one()
                 if row is not None:
                     links = tuple((item['model'], RecordId(item['record_id'])) for item in connection.run(
                         qb.select('evlet_user_links', 'model', 'record_id').where(user_id=row['id']).order_by('model', 'record_id')))
@@ -800,8 +802,10 @@ class LocalAuth:
         if keys and connection.table_exists('evlet_api_keys'):
             connection.run(qb.update('evlet_api_keys', revoked_at=now).where(user_id=user_id, revoked_at=None))
 
-    def create_key(self, user_id, name, scope, check=None):
-        """Store a new key and return (row, key). The key itself is shown once and only its hash is kept."""
+    def create_key(self, user_id, name, scope, check=None, *, expires_at=None):
+        """Store a new key and return (row, key). The key itself is shown once and only its hash is kept.
+
+        expires_at, a Unix time, makes the key stop working then."""
         alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789'
         with self.database.transaction() as tx:
             for _ in range(5):
@@ -812,7 +816,7 @@ class LocalAuth:
                 raise AccessError(503, 'Could not create a key. Try again.')
             token = prefix + '_' + secrets.token_urlsafe(32)
             tx.connection.run(qb.insert('evlet_api_keys', user_id=user_id, name=name, prefix=prefix, hash=hashlib.sha256(token.encode()).hexdigest(),
-                                        scope=json.dumps(scope, sort_keys=True), created_at=int(time.time())))
+                                        scope=json.dumps(scope, sort_keys=True), created_at=int(time.time()), expires_at=expires_at))
             row = self.key_rows(tx.connection, qb.eq('k.prefix', prefix))[0]
             if check is not None:
                 check(tx.connection, row)
@@ -821,7 +825,8 @@ class LocalAuth:
     @staticmethod
     def key_rows(connection, *conditions):
         rows = connection.run(
-            qb.select(qb.table('evlet_api_keys', 'k'), 'k.id', 'k.user_id', 'u.username', 'u.role', 'k.name', 'k.prefix', 'k.scope', 'k.created_at', 'k.last_used')
+            qb.select(qb.table('evlet_api_keys', 'k'), 'k.id', 'k.user_id', 'u.username', 'u.role', 'k.name', 'k.prefix', 'k.scope', 'k.created_at',
+                      'k.last_used', 'k.expires_at')
             .join(qb.table('evlet_users', 'u'), qb.eq('u.id', qb.col('k.user_id')))
             .where(qb.is_null('k.revoked_at'), *conditions).order_by('-k.id').limit(200))
         return [{**dict(row), 'scope': json.loads(row['scope'])} for row in rows]

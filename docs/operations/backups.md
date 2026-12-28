@@ -22,7 +22,7 @@ sessions, logs and Eva are still inside it, so restore clears the other three fi
 run `evlet migrate acme`, which moves them out again before you serve.
 
 Backups hold only the database unless you add `--with-files`, which also writes
-`<time>-files.tar.gz`: the instance's `files/` folder (uploaded attachments), readable by its
+`<time>-files.tar.gz`: the instance's `files/` folder (uploaded attachments) and its `custom_apps/`, readable by its
 owner only (mode 0600), symbolic links left out, with the instance's `sites/` folder. Without
 `--with-files`, an instance with [sites](../guides/sites.md) gets `<time>-sites.tar.gz`, its `sites/` folder
 alone. Restore either by extracting it into `instances/<name>/` with the server stopped; `evlet

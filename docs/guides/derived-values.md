@@ -72,6 +72,9 @@ class Invoice(Model):
   a Decimal, defaults fill the fields a row it builds leaves out, fetches run on those rows),
   then calculated, validated and stored, and the save or preview response returns it. A
   `ValidationError` it raises is reported like a field error, and the save writes nothing.
+* **What it reads.** A value the field refuses, such as `12x` half typed in a preview, reads as `None`
+  in `derive()`, like one not filled in yet, and is reported under its field. So write
+  `(line.qty or 0) * (line.rate or 0)`: a preview is asked for long before a form is complete.
 * **What it may set.** Only the fields and Tables declared `derived=True`, and the rows of those
   Tables. Assigning anything else raises `AttributeError`. Rows are dictionaries of the row's
   fields. A derived Table's row keeps the id of the saved row in the same place, so a Table

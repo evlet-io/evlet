@@ -27,6 +27,8 @@ it.
 | `delete_record` | Destructive |
 | `site_list`, `site_files_list`, `site_file_read` | Read; MCP and Eva, with "Manage sites" |
 | `site_files_write`, `site_publish`, `site_rollback` | Write; MCP and Eva, with "Manage sites" |
+| `custom_app_list`, `custom_app_status`, `custom_app_files_list`, `custom_app_file_read` | Read; MCP only, the `admin` role |
+| `custom_app_create`, `custom_app_fetch`, `custom_app_files_write`, `custom_app_file_delete`, `custom_app_discard`, `custom_app_pull`, `custom_app_apply`, `custom_app_push` | Write; MCP only, the `admin` role |
 
 A tool is listed only when it can apply (an app with reports, actions, documents, files or
 Activity), but listing grants nothing: every call is authorized again by the route it uses.
@@ -100,6 +102,15 @@ public sees, so they are in the confirm group and approved in Evlet. `site_file_
 `{site, path, release?}` returns stored content, so an Eva chat that used it asks before every
 change after. The log keeps the file paths a write named, never their content.
 
+### Custom app tools
+
+An instance's own apps ([Custom apps](../guides/custom-apps.md)) have twelve tools, for MCP clients of people with the
+built-in `admin` role only. They are listed when the project endpoint runs the instance and the instance allows them
+(by default in development; in production with `Instance(custom_apps=True)`; not yet in shared hosting). The instance
+passes each call to the project endpoint, which knows the instance by a key it gave that process, so a call reaches
+the apps of its own instance and no other. `custom_app_apply` and `custom_app_push` are approved in Evlet; the
+approval of an apply holds only for the draft it was given for.
+
 ## Approvals
 
 Being allowed to make a change does not always mean making it without a click. These are
@@ -142,6 +153,10 @@ current state.
 Eva has its own settings for this, and one more rule: once an Eva chat has read stored data,
 every change asks ([When Eva asks first](../guides/eva.md#when-eva-asks-first)).
 
+Evlet Cloud is the one caller that is not a signed-in person and may answer approvals: a request signed by Cloud
+([Signed requests](../operations/server-agent.md#signed-requests)) lists and answers, through `/api/_tools/approvals`,
+only the approvals its own calls (origin `cloud`) created, and only after the person in Cloud has confirmed.
+
 ## Routes
 
 | Route | Purpose |
@@ -158,8 +173,8 @@ its write tools are refused. Called directly, `POST /api/_reports/<name>` still 
 
 ## The Tool log
 
-`evlet_tool_calls` keeps one row per call for 90 days: when, who, origin (`mcp`, `api`, and
-later `eva` and `schedule`), client, tool, record, read or write, outcome (`ok`, `denied`,
+`evlet_tool_calls` keeps one row per call for 90 days: when, who, origin (`mcp`, `api`, `eva`,
+`schedule`, and `cloud` for a request signed by Evlet Cloud on the server agent or a project endpoint), client, tool, record, read or write, outcome (`ok`, `denied`,
 `failed`, `approval`), time, redacted inputs and the error. Inputs keep identifiers as they
 are and only the names of the fields sent in values and filters, never their values. It
 replaces `evlet_mcp_calls`. The framework migration `0002_tool_calls` moves its rows over and

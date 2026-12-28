@@ -79,14 +79,14 @@ def check_apps(root, name, state):
     """The installed apps match apps.lock and import, without building the instance."""
     from ..builds import prepare
     from ..instances import load_definitions, require_consistent
-    from ..packages import portable_lock_entry, resolve_packages
+    from ..packages import custom_sources, portable_lock_entry, resolve_packages
     path = child(root, 'instances', name)
     if 'config' not in state:
         raise Failed('skipped until the instance loads')
     locked = require_consistent(path)
     if not locked['apps']:
         raise Failed(f'no apps are installed. Run evlet install APP --instance {name}')
-    packages = resolve_packages(root, sorted(locked['apps']))
+    packages = resolve_packages(root, sorted(locked['apps']), custom=custom_sources(root, path, locked))
     if {package.name for package in packages} != set(locked['apps']):
         raise Failed(f'app dependencies changed since the last migrate. Run evlet migrate {name} first')
     for package in packages:

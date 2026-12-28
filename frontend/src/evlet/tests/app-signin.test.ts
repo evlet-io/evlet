@@ -249,12 +249,17 @@ describe('company sign-in', () => {
     expect(new URLSearchParams(location.search).get('next')).toBe('/controls/users');
   });
 
+  it('returns to a page an app mounts', () => {
+    for (const value of ['/quotes', '/quotes/', '/crm/customer/01hc1sd9vc1ye?tab=lines']) expect(safeSignInNext(value)).toBe(value);
+  });
+
   it('takes each return hint once and refuses external, stale and oversized ones', () => {
     const consent = '/_/oauth/authorize?client_id=desktop&state=example';
     rememberOidcNext(consent);
     expect(takeOidcNext()).toBe(consent);
     expect(takeOidcNext()).toBeNull();
-    for (const value of ['//foreign.test', 'https://foreign.test', '/controls/../other', '/controls\\foreign', '/_/oauth/authorize?' + 'x'.repeat(2048)]) {
+    for (const value of ['//foreign.test', 'https://foreign.test', '/controls/../other', '/controls\\foreign', '/_/oauth/authorize?' + 'x'.repeat(2048),
+      '/quotes/../api', '/quotes//foreign.test', '/api/quote', '/logout', '/quotes#x', '/_/mcp', '/Quotes']) {
       expect(safeSignInNext(value)).toBeNull();
       rememberOidcNext(value);
       expect(takeOidcNext()).toBeNull();

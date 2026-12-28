@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createClient } from '../api';
 import { RecordStore } from '../model/record';
 import { SchemaIndex, type AppSchema, type FieldSchema } from '../model/schema';
@@ -276,6 +276,7 @@ describe('date ranges', () => {
   });
 
   it('marks today and a chosen day in a calendar', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-20T08:00:00Z') });
     const chosen = cell<string | null>('2026-11-04');
     render(() => Calendar({ value: () => chosen.get(), onPick: next => chosen.set(next) }));
     expect(document.querySelector('[aria-current="date"]')).not.toBeNull();

@@ -97,6 +97,7 @@ evlet project hosting shared
 evlet app notes
 evlet app --get https://github.com/company/notes.git
 evlet app --list
+evlet app visits --custom acme
 evlet build --trust
 evlet instance acme
 evlet instance --list
@@ -124,6 +125,8 @@ evlet ledger list --instance acme
 evlet jobs list --instance acme
 evlet backup --instance acme
 evlet restore instances/acme/data/backups/20261112T061500000000Z.sqlite3 --instance acme
+evlet export --instance acme --out acme.zip
+evlet import acme.zip ../acme-copy --new-ids
 evlet routes acme
 evlet proxy acme --caddy --check
 evlet proxy --endpoint --caddy
@@ -145,10 +148,10 @@ evlet playground --port 8000
 evlet docs --port 8001
 ```
 
-`evlet --help` lists the commands in groups: Start (`setup`, `project`, `app`, `instance`, `install`),
+`evlet --help` lists the commands in groups: Start (`setup`, `import`, `project`, `app`, `instance`, `install`),
 Develop (`dev`, `dev-link`, `playground`, `docs`, `build`), Change (`makemigration`, `migrate`,
 `upgrade`), Operate (`serve`, `restart`, `routes`, `proxy`, `host`, `sites` ([Instance sites](../guides/sites.md)), `link-user`, `jobs`,
-`ledger`, `backup`), Recover (`restore`, `users`, `unblock`, `controls`, `secrets`, `ids`, `activity`) and
+`ledger`, `backup`, `export`), Recover (`restore`, `users`, `unblock`, `controls`, `secrets`, `ids`, `activity`) and
 Connector (`login`, `logout`, `describe`, `mcp`). `install`, `migrate` and `dev` build the apps
 themselves, so `evlet build` is optional: it only checks and builds ahead of time.
 
@@ -209,6 +212,11 @@ connections an instance admin sets up ([Shared hosting](../operations/production
 
 `evlet endpoint` serves the project endpoint and runs every instance as its child process; `evlet endpoint link`
 prints a new one-time sign-in link for the owner in development ([project endpoint](../operations/project-endpoint.md)).
+
+`evlet agent` serves the server agent, which runs every project's endpoint under `--root` (`/srv/evlet` by default);
+`evlet agent setup` makes it, `evlet agent status` shows it, `evlet agent password set|reset|off`,
+`evlet agent sessions list|revoke` and `evlet agent link` manage the owner's sign-in from the server shell, and
+`evlet agent remove` removes it and keeps the projects ([The server agent](../operations/server-agent.md)).
 
 `python -m evlet` accepts the same commands. It drops the working directory from
 `sys.path` before loading apps, but modules Python imports at startup can still be
@@ -415,6 +423,10 @@ app = true
 title = "Notes"
 ```
 
+`[tool.evlet]` takes `app = true`, an optional `title`, and `proprietary = true` for an app that is not
+yours to give away: `evlet export` then refuses a project or instance that holds it
+([Export and import a project](../operations/export.md#only-your-own-apps)).
+
 Use a lowercase Python package name, at most 48 characters, with letters, digits
 and underscores. Framework, standard-library and installed-library names are reserved. The current
 legacy layout is a package directly below the app directory, with a static name/version
@@ -437,7 +449,7 @@ app = AppDefinition(
 ```
 
 The contract composes the existing APIs. It also accepts `children`, `attachments`,
-`tasks` and `schedules`. An empty `views=()` is accepted; a non-empty one is refused, since
+`tasks` and `schedules`, and `proprietary=True` for an app `evlet export` may not take along. An empty `views=()` is accepted; a non-empty one is refused, since
 there are no Python pages. App directories and
 Python source stay private. Hooks, helpers and `@action` methods are trusted code.
 

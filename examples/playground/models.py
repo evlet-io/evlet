@@ -427,5 +427,6 @@ class Expense(Model):
 # Items have about 200 fields and two child tables: the list filters at scale. Imported here so the
 # registry lists every Playground model; items.py links to customers by name, not by import.
 from .items import Item  # noqa: E402
+from .quotes import Quote  # noqa: E402
 
-registry = Registry(Customer, Invoice, Payment, LedgerEntry, Project, ProjectTask, Item, Employee, PointMove, PointBalance, Recognition, Expense)
+registry = Registry(Customer, Invoice, Payment, LedgerEntry, Project, ProjectTask, Item, Employee, PointMove, PointBalance, Recognition, Expense, Quote)

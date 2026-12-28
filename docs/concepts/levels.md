@@ -34,7 +34,7 @@ one by one, as they always were.
 The agent is one process per server, outside any project. It runs each project's endpoint as a child, owns Caddy's
 one on-demand TLS ask, and gives the server's owner one HTTPS address with its own API and MCP to create, start,
 stop and archive projects. It reaches a project only through the endpoint's control channel (`/_/project/*`), as
-the endpoint reaches its instances.
+the endpoint reaches its instances. [The server agent](../operations/server-agent.md) sets it up.
 
 A server without an agent keeps working exactly as before: a project endpoint is then its own systemd unit and
 installs Caddy's global options itself, so only one project per server may have a public endpoint host.

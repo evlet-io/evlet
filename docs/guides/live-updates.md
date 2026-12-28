@@ -38,6 +38,9 @@ of a user's scope is also omitted. Such clients need an ordinary list refresh to
 remove stale local rows. This event log is an invalidation hint, not an audit log
 or a source of record contents.
 
+A page an app writes itself gets all of this from `evlet.watch()` in the
+[browser client](custom-pages.md#live-updates).
+
 The Playground establishes its cursor before its initial list read, reconnects
 SSE automatically, and falls back to polling after stream failures. Polling is
 roughly every three seconds when healthy. If the initial cursor request fails,

@@ -146,6 +146,27 @@ After 24 hours the key may create a new record; callers must not depend on a lon
 retry window. Expired receipts are removed on keyed creates. The receipt stores a
 key hash, request hash and record reference, not request or response contents.
 
+## Previewing a draft
+
+`POST /api/_draft/{model}` works out a record that is not saved and saves nothing. A form sends what has been typed so
+far and shows the totals and errors that come back, so the arithmetic lives only in the model
+([Derived values](../guides/derived-values.md)). It needs the same permissions as the save.
+
+```json
+{"id": null, "values": {"discount_percent": "10", "children": {"lines": [{"_key": "a", "qty": "3", "rate": "100.50"}]}}}
+```
+
+`id` is the record being edited, or `null` for a new one, and `values` is what a create or an update takes. The answer is 200 even while the form is
+incomplete:
+
+| Key | Holds |
+|---|---|
+| `values` | Every field the person may read, calculated, and `children` with each row under its `id` or the `_key` it was sent with. A value its field refuses is `null` |
+| `errors` | Messages by path, such as `lines.a.qty` |
+| `states` | Why a value is still empty, by path: `required-input` for a required field nobody has filled in |
+
+A field nobody may write (calculated, derived, the State) is refused here as on a save.
+
 ## Login and revocation
 
 Password verification and session admission use the sessions database, so an

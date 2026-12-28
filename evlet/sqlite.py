@@ -132,6 +132,25 @@ class SQLiteConnection(adapter.Connection, sqlite3.Connection):
     def rename_table(self, old, new):
         self.execute(f'ALTER TABLE {identifier(old)} RENAME TO {identifier(new)}')
 
+    def rebuild_table(self, definition):
+        from .writes import STORE_OF
+        identifier(definition.name)
+        name = definition.name
+        attached = {row[1] for row in self.execute('PRAGMA database_list')}
+        schema = STORE_OF.get(name) if STORE_OF.get(name) in attached else 'main'
+        old = name + '_rebuilt'
+        self.execute(f'ALTER TABLE {schema}.{name} RENAME TO {old}')
+        self.ensure_table(definition)
+        present = {row[1] for row in self.execute(f'PRAGMA {schema}.table_info({old})')}
+        columns = ', '.join(f'"{column}"' for column in ('id', *(item.name for item in definition.columns)) if column in present)
+        self.execute(f'INSERT INTO {schema}.{name} ({columns}) SELECT {columns} FROM {schema}.{old}')
+        if self.execute(f"SELECT 1 FROM {schema}.sqlite_master WHERE name='sqlite_sequence'").fetchone():
+            counter = self.execute(f'SELECT seq FROM {schema}.sqlite_sequence WHERE name=?', (old,)).fetchone()
+            if counter is not None:
+                self.execute(f'DELETE FROM {schema}.sqlite_sequence WHERE name=?', (name,))
+                self.execute(f'INSERT INTO {schema}.sqlite_sequence(name, seq) VALUES (?, ?)', (name, counter[0]))
+        self.execute(f'DROP TABLE {schema}.{old}')
+
     def add_column(self, table, column, default=None):
         sql = f'ALTER TABLE {identifier(table)} ADD COLUMN {column_sql(column)}'
         if default is not None:

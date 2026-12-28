@@ -31,7 +31,7 @@ def find(tree, object_id, path=()):
 
 
 class FakeCaddy:
-    def __init__(self, config):
+    def __init__(self, config, unix=None):
         self.config = {'apps': config} if 'apps' not in config else config
         self.requests = []  # (method, path, body)
         self.refusing = False
@@ -55,8 +55,21 @@ class FakeCaddy:
 
             do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = handle_any
 
-        self.server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
-        self.url = f'http://localhost:{self.server.server_address[1]}'
+        if unix is not None:
+            # The admin API on a Unix socket, as the server agent sets it (docs/operations/server-agent.md#caddy).
+            import socketserver
+
+            class UnixServer(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
+                daemon_threads = True
+
+            class UnixHandler(Handler):
+                def address_string(self):
+                    return 'unix'
+            self.server = UnixServer(str(unix), UnixHandler)
+            self.url = f'unix//{unix}'
+        else:
+            self.server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+            self.url = f'http://localhost:{self.server.server_address[1]}'
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
 

@@ -57,7 +57,9 @@ One task per page.
 - [Import CSV and remembered values](guides/import-csv.md): CSV import into a model and values a form remembers.
 - [Model scripts](guides/model-scripts.md): Browser behaviour in one JavaScript file per model.
 - [Background jobs](guides/jobs.md): Queue jobs, schedules, progress and the worker.
+- [Custom pages](guides/custom-pages.md): Write a page yourself, in any framework or none, over the browser client.
 - [Live updates](guides/live-updates.md): Record events over SSE and polling.
+- [Custom apps](guides/custom-apps.md): Apps of one instance, made or installed through its MCP, with their own repository.
 - [Instance sites](guides/sites.md): Public websites an instance publishes, with collections and templates.
 - [Hosts, realms and portals](guides/hosts-and-realms.md): Sub-hosts, portal users, public endpoints and `routes.py`.
 - [Controls](guides/controls.md): The admin page: access, roles, MCP and AI, and the audit log.
@@ -106,9 +108,11 @@ Run Evlet on a server.
 - [Several instances behind a proxy](operations/proxy.md): `evlet proxy` for Caddy and nginx, and client addresses.
 - [Upgrade Evlet on a server](operations/upgrade-a-server.md): `evlet upgrade`, rollback and restarts.
 - [Backups and recovery](operations/backups.md): Back up, restore, interrupted installs and key rotation.
+- [Export and import a project](operations/export.md): A project or one instance as one zip, own apps only.
 - [Archives](operations/archives.md): Archive and restore a project or an instance; trash, the only permanent delete.
 - [Production checklist](operations/production.md): Service account, secrets, database choices and monitoring.
 - [The project endpoint](operations/project-endpoint.md): One process for all instances, with a portal and a project MCP.
+- [The server agent](operations/server-agent.md): One agent per server runs every project's endpoint, with its own owner, API and MCP.
 - [Tenants on one server](operations/tenancy.md): A tenant catalog, hostname routing and private files.
 - [S3 storage and AWS Lambda](operations/s3-and-lambda.md): Optional S3-compatible attachments and the Lambda adapter.
 - [Performance and limits](operations/performance.md): Hardening, measurement limits and the SQLite capacity plan.

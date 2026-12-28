@@ -9,6 +9,7 @@ from collections import deque
 from contextlib import contextmanager
 import os
 from pathlib import Path
+import secrets
 import signal
 import subprocess
 import sys
@@ -32,6 +33,7 @@ class Child:
         self.next_start = None
         self.exit_code = None
         self.lines = deque(maxlen=LINES)
+        self.key = secrets.token_urlsafe(32)  # what the child calls its supervisor with; kept in memory only
 
     @property
     def state(self):
@@ -215,9 +217,10 @@ class Supervisor(ProcessSupervisor):
 
     label = 'endpoint'
 
-    def __init__(self, root, ports, *, development, python=None, backoff=BACKOFF, steady=STEADY, poll=0.5):
+    def __init__(self, root, ports, *, development, address=None, python=None, backoff=BACKOFF, steady=STEADY, poll=0.5):
         super().__init__(root, ports, python=python, backoff=backoff, steady=steady, poll=poll)
         self.development = development
+        self.address = address  # the endpoint's own http://127.0.0.1:PORT, for the instances' custom app tools
 
     def command(self, child):
         base = [self.python, '-P', '-m', 'evlet', '--project', str(self.root)]
@@ -235,6 +238,10 @@ class Supervisor(ProcessSupervisor):
     def environment(self, child):
         environment = super().environment(child)
         environment.pop('EVLET_DELEGATED_PROJECT', None)
+        from ..app_tools import ENDPOINT, KEY
+        environment.pop(ENDPOINT, None)
+        if self.address is not None:
+            environment.update({ENDPOINT: self.address, KEY: child.key})
         return environment
 
     def missing(self, name):
