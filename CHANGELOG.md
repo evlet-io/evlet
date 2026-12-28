@@ -9,7 +9,8 @@ first ([API stability](docs/reference/api-stability.md)). The notes below say wh
 ### Added
 
 - **A customer's instance in one operation.** On a production project, `instance_provision` creates an instance with its
-  public host, installs apps the server's owner put in `apps/`, starts it and publishes a first website;
+  public host, installs apps the server's owner put in `apps/`, starts it and publishes a first website, which
+  may call the public endpoints those apps offer in an `ApiScope`;
   `instance_signin_link` signs its owner in once to choose a password. A project that only signed requests can reach may
   switch to production without two-step sign-in. See [A customer's instance](docs/operations/project-endpoint.md#a-customers-instance).
 - **Customers kept apart in shared hosting.** On Linux 6.12 or later, the project endpoint runs each instance of a shared

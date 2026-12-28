@@ -72,6 +72,15 @@ def visit(port, path, host='blue-shop.example.com'):
 
 
 def test_a_customers_instance_is_made_served_and_handed_over_once(cloud):
+    # The app offers its contact form to websites; the first website may call it at once.
+    (cloud.root / 'apps/notes/services').mkdir(exist_ok=True)
+    (cloud.root / 'apps/notes/services/__init__.py').write_text('')
+    (cloud.root / 'apps/notes/services/contact.py').write_text(
+        "from evlet import api\nfrom ..models.item import NotesItem\n\n"
+        "@api(permission=(NotesItem, 'read'), name='notes.contact', public=True)\ndef contact(context, message: str):\n    return {'sent': True}\n")
+    (cloud.root / 'apps/notes/frontends.py').write_text("from evlet import ApiScope\nsite = ApiScope('site', endpoints=('notes.contact',))\n")
+    item = cloud.root / 'apps/notes/models/item.py'
+    item.write_text(item.read_text().replace("permissions = {", "permissions = {'public': Rule(('read',)),", 1))
     status, started = cloud('POST', 'instance_provision', CALL)
     assert status == 200, started
     cloud.runtime.wait()
@@ -98,6 +107,7 @@ def test_a_customers_instance_is_made_served_and_handed_over_once(cloud):
         kept = connection.run(qb.select('evlet_tool_approvals').order_by('id').limit(1)).one()
     assert len(kept['arguments']) < 1000 and 'characters)' in kept['arguments'] and len(kept['summary']) < 1000
     assert cloud.runtime.manage('blue_shop', 'GET', 'hosts')['hosts'][0]['host'] == 'blue-shop.example.org'
+    assert cloud.runtime.manage('blue_shop', 'GET', 'sites')['sites'][0]['api'] == ['notes.site']
     # Once the owner has a password, Cloud can sign nobody in and change no website.
     set_password_from_shell(folder / 'data/database.sqlite3', 'admin', PASSWORD)
     _, refused = cloud('POST', 'instance_signin_link', {'instance': 'blue_shop'})

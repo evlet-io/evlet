@@ -153,6 +153,7 @@ text, or `{"base64": "..."}` for a font or a picture; the request is at most 4 M
 site `website`. A step that fails takes the new instance away again.
 
 - `apps` are names of apps already in the project's `apps/`, where the server's owner put them. It fetches no code.
+- The website may call every public endpoint those apps offer in an `ApiScope`, so its contact form works at once.
 - `instance_signin_link` then answers with `https://HOST/_/signin?token=...`. It works once, for 30 minutes, on the
   instance's own host, and signs the built-in Administrator in. The operation log never holds it.
 - Both the link and the management channel's `provision` route work only while the Administrator has no password. Once
