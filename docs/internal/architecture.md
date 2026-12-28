@@ -188,7 +188,8 @@ writes stdout.
 | `app_create`, `app_fetch`, `build`, `instance_create` | `evlet app NAME`, `evlet app --get`, `evlet build`, `evlet instance NAME` |
 | `app_update_plan(root, instance, app, ref, *, trust, confirm, out)` | the new commits of an app fetched from Git and the migration plan on them |
 | `app_update(root, instance, app, ref, *, trust, confirm, stop, start, healthy, out)` | plan, back up, stop, migrate, start, health check; the previous commit and the backup come back on a failure |
-| `instance_delete(root, name, *, yes, confirm, out)` | the project tool `instance_delete`: moves the stopped instance's folder to `.evlet/deleted/<name>-<time>/` |
+| `instance_archive(root, name, *, yes, confirm, by, reason, apply, run, out)` | `evlet instance --archive` and the project tool `instance_archive`: a final backup, then the stopped instance's folder moves to the archive root (`evlet/cli/archives.py`, [Archives](../operations/archives.md)); `value` is the `Archive` |
+| `instance_unarchive(root, archive, *, name, out)` | the project tool `instance_unarchive`: an instance archived from this project comes back, under its old name or `name` |
 | `tests_run(root, target='', *, seconds=300, out)` | the project tool `tests_run`: pytest in the project's `.venv` on `apps/` or `apps/<target>`, stopped after `seconds`; `ok` when it passed, `value` its exit code |
 
 `Outcome(ok, steps, messages, backup, before, after, value)` is a frozen dataclass. `messages` are the lines the

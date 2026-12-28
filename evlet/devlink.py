@@ -92,14 +92,17 @@ def link(origin, token):
     return f'{origin}{PATH}?token={token}'
 
 
-def sign_in(business, scope):
-    """GET /_dev/signin?token=...: use the token once and start a normal session. Returns (status, body, headers)."""
+def sign_in(business, scope, *, local_only=True):
+    """GET /_dev/signin?token=...: use the token once and start a normal session. Returns (status, body, headers).
+
+    local_only=False also takes a request through the trusted proxy: the server agent's links from the server shell."""
     from .auth import AccessError
     from .controls import audit
     auth = business.auth
     peer = (scope.get('client') or (None,))[0]
     bound = (scope.get('server') or (None,))[0]
-    if scope['method'] != 'GET' or not is_loopback(peer) or not is_loopback(auth.client_address(scope)) or not (bound is None or is_loopback(bound)):
+    local = is_loopback(peer) and is_loopback(auth.client_address(scope)) and (bound is None or is_loopback(bound))
+    if scope['method'] != 'GET' or local_only and not local:
         return 404, b'Not found', []
     try:
         auth.guard(scope)

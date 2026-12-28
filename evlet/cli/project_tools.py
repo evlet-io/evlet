@@ -4,23 +4,32 @@ Each is an owner-only @api(tool=True) service with a tier. Develop tools refuse 
 from project.json on every call and only the server shell changes it. Their docstrings are what MCP clients read.
 """
 
-from contextlib import nullcontext
 import os
 from pathlib import Path
-import threading
 
 from ..models import ValidationError
 from ..services import Endpoint, api
 from .channel import ChannelError
-from .oplog import CURRENT, Project, Running, begin, end, now, operations
+from .operating import Operations
+from .oplog import Project, operations, project_log
 
 TIERS = {}
-# Tools that always ask for the owner's approval in production; instance_delete and backup_restore in both modes.
-ALWAYS_ASK = frozenset(('app_install', 'app_update_plan', 'app_update', 'evlet_upgrade_plan', 'evlet_upgrade', 'backup_restore', 'instance_delete'))
-ASK_IN_DEVELOPMENT = frozenset(('backup_restore', 'instance_delete'))
+# Tools that always ask for the owner's approval in production; backup_restore, the archive tools and export_create in both modes.
+ALWAYS_ASK = frozenset(('app_install', 'app_update_plan', 'app_update', 'evlet_upgrade_plan', 'evlet_upgrade', 'backup_restore',
+                        'instance_archive', 'instance_unarchive', 'export_create'))
+ASK_IN_DEVELOPMENT = frozenset(('backup_restore', 'instance_archive', 'instance_unarchive', 'export_create'))
 PRODUCTION_REFUSAL = 'Not available in production'
-DELETE_WARNING = ('Deleting {instance} stops it and moves its folder, with its database, files and secret.key, to '
-                  '.evlet/deleted/ on the server. It is no longer served or listed.')
+ARCHIVE_WARNING = ('Archiving {instance} stops it, writes a final backup and moves its folder, with its database, files and '
+                   'secret.key, to the server\'s archives. It is no longer served. Nothing is deleted: instance_unarchive '
+                   'brings it back.')
+UNARCHIVE_WARNING = ('Unarchiving {archive} moves the archived instance back into this project; once started it serves '
+                     'its hosts again.')
+EXPORT_WARNING = ('Exporting {scope} writes one zip with its app sources, database and files{key}, and answers a download link '
+                  'that works for one hour. Anyone who has the link can download the zip.')
+# The download links export_create answers: /_/project/download/<token>, valid this long, kept in the endpoint's memory.
+DOWNLOAD = '/_/project/download/'
+DOWNLOAD_SECONDS = 3600
+EXPORTS = Path('.evlet/exports')
 RESTORE_WARNING = ('Restoring {backup} replaces every database file of {instance}. Every change made in {instance} since '
                    'that backup was written is lost. A safety copy of the replaced files is kept.')
 
@@ -34,68 +43,56 @@ def tool(tier, method='POST'):
     return decorate
 
 
-class Runtime:
+class Runtime(Operations):
     """What the tools reach: the project folder, the supervisor and the one operation that may run."""
 
     def __init__(self, root, supervisor):
-        self.root, self.supervisor = Path(root), supervisor
-        self.app = None
-        self.lock = threading.Lock()
-        self.active = None
-        self.thread = None
+        super().__init__(project_log(root), supervisor)
+        self.root = Path(root)
         self.restart_endpoint = False
         self.caddy = None  # the CaddySync of an endpoint that pushes routes to Caddy (evlet/cli/caddy.py)
+        self.downloads = {}  # SHA-256 of a download token: (zip path, expiry time)
 
-    # ---------- operations ----------
+    # ---------- export downloads ----------
 
-    @staticmethod
-    def origin(context):
-        if getattr(context, 'origin', None):
-            return context.origin  # the CLI through the endpoint's control route (endpoint.Endpoint.control)
-        return 'mcp' if getattr(context.user, 'access', None) is not None else 'portal'
-
-    def call(self, name, arguments, origin='cli'):
-        """Run a tool for the server shell as the owner, outside any request, logged with origin."""
-        from types import SimpleNamespace
-        endpoint = next(item for item in self.app.business.apis if item.name == name)
-        return endpoint.function(SimpleNamespace(origin=origin, user=None, readonly=True, _tx=None), **arguments)
-
-    def launch(self, context, kind, instance, arguments, work, *, pause=()):
-        """Log the start of an operation and run work(out) in a thread; work returns an Outcome. Returns its id."""
+    def exports(self):
+        """The folder export_create writes into, after removing the zips whose link has expired."""
+        import time
+        folder = self.root / EXPORTS
+        folder.mkdir(mode=0o700, parents=True, exist_ok=True)
         with self.lock:
-            if self.active is not None:
-                raise ValidationError({'operation': f'Operation {self.active.id} ({self.active.kind}) is running. '
-                                                    'Wait for it to finish, then try again.'})
-            running = Running(origin=self.origin(context))
-            running.kind, running.started = kind, now()
-            # A POST service holds a write transaction on project.db for its request: the start row goes through it.
-            running.id = begin(self.root, kind, instance, arguments, running.origin, running.started,
-                               tx=None if context.readonly else context._tx)
-            self.active = running
-        self.thread = threading.Thread(target=self.run, args=(running, instance, work, pause), name=f'evlet-{kind}', daemon=True)
-        self.thread.start()
-        return {'operation': running.id, 'result': 'started'}
+            for key, (_, expires) in list(self.downloads.items()):
+                if expires <= time.time():
+                    del self.downloads[key]
+            offered = {path for path, _ in self.downloads.values()}
+        for path in folder.glob('*.zip'):
+            if path not in offered and path.stat().st_mtime + DOWNLOAD_SECONDS <= time.time():
+                path.unlink(missing_ok=True)
+        return folder
 
-    def record(self, context, kind, instance, arguments, work):
-        """Run a short change in this request, logged as one operation. A failure answers {'result': 'failed', 'error': ...}
-        instead of raising, so its log rows are kept."""
-        running = Running(origin=self.origin(context))
-        running.kind, running.started = kind, now()
-        running.id = begin(self.root, kind, instance, arguments, running.origin, running.started, tx=context._tx)
-        token = CURRENT.set(running)
-        try:
-            value, ok, error = work(running), True, ''
-        except (ValueError, OSError, ChannelError) as exc:
-            value, ok, error = None, False, getattr(exc, 'message', None) or str(exc) or type(exc).__name__
-            if isinstance(exc, ValidationError):
-                error = '; '.join(f'{key}: {message}' for key, message in exc.errors.items())
-            running(f'Failed: {error}')
-        finally:
-            CURRENT.reset(token)
-        end(self.root, running.id, kind=kind, instance=instance, origin=running.origin, started=running.started, ok=ok,
-            output=running.lines, error=error, tx=context._tx)
-        return {'operation': running.id, 'result': 'ok', **(value or {})} if ok else \
-            {'operation': running.id, 'result': 'failed', 'error': error}
+    def offer(self, path):
+        """A download link for path, valid for DOWNLOAD_SECONDS: (url, expiry as ISO text). Only its hash is kept."""
+        import hashlib
+        import secrets
+        import time
+        from .endpoint import url
+        token = secrets.token_urlsafe(32)
+        expires = time.time() + DOWNLOAD_SECONDS
+        with self.lock:
+            self.downloads[hashlib.sha256(token.encode()).hexdigest()] = (Path(path), expires)
+        return url(self.root) + DOWNLOAD + token, time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(expires))
+
+    def download(self, token):
+        """The zip a live download token names, or None."""
+        import hashlib
+        import hmac
+        import time
+        digest = hashlib.sha256(token.encode('utf-8', 'replace')).hexdigest()
+        with self.lock:
+            for key, (path, expires) in self.downloads.items():
+                if hmac.compare_digest(key, digest):
+                    return path if expires > time.time() and path.is_file() else None
+        return None
 
     def manage(self, instance, method, route, body=None, query=None):
         """A call on the running instance's management channel."""
@@ -109,24 +106,7 @@ class Runtime:
         child = self.supervisor.children.get(instance)
         return child is not None and child.state == 'running'
 
-    def run(self, running, instance, work, pause):
-        token = CURRENT.set(running)
-        ok, before, error = False, None, ''
-        try:
-            with self.supervisor.paused(pause) if pause else nullcontext():
-                outcome = work(running)
-            ok, before = outcome.ok, outcome.before
-        except Exception as exc:
-            error = str(exc) or type(exc).__name__
-            running(f'Failed: {error}')
-        finally:
-            CURRENT.reset(token)
-            try:
-                end(self.root, running.id, kind=running.kind, instance=instance, origin=running.origin, started=running.started,
-                    ok=ok, output=running.lines, before=before, error=error)
-            finally:
-                with self.lock:
-                    self.active = None
+    def finished(self, running):
         if self.restart_endpoint:
             self.reload()
 
@@ -135,11 +115,6 @@ class Runtime:
         import sys
         self.supervisor.stop_all()
         os.execv(sys.executable, [sys.executable, *sys.orig_argv[1:]])
-
-    def wait(self, timeout=None):
-        """Wait for the operation running in a thread (tests and shutdown)."""
-        if self.thread is not None:
-            self.thread.join(timeout)
 
     # ---------- instances ----------
 
@@ -178,7 +153,7 @@ def instance_status(runtime, name):
     from .core import lock_state
     from .restart import health
     path = runtime.root / 'instances' / name
-    result = {'name': name, 'id': None, 'host': None, 'version': None, 'apps': {}, 'status': 'stopped', 'health': False,
+    result = {'name': name, 'id': None, 'host': None, 'version': None, 'apps': {}, 'custom_apps': [], 'status': 'stopped', 'health': False,
               'port': None, 'restarts': 0, 'error': None}
     try:
         identity = instance_identity(path)
@@ -189,6 +164,7 @@ def instance_status(runtime, name):
     lock = lock_state(runtime.root, name)
     if lock:
         result['apps'] = {app: entry['version'] for app, entry in lock['apps'].items()}
+        result['custom_apps'] = sorted(app for app, entry in lock['apps'].items() if entry.get('custom'))
         result['version'] = (lock.get('evlet') or {}).get('version')
     child = runtime.supervisor.children.get(name)
     if child is not None:
@@ -206,7 +182,8 @@ def endpoints(runtime):
     def project_status(context):
         """The project at a glance: its id, mode and endpoint, the MCP address, and each instance with its id, host,
         Evlet version, installed apps, process status and health. Also the operation running now, if any, and caddy:
-        whether the endpoint's last push of routes to Caddy's admin API worked (null without one)."""
+        whether the endpoint's last push of routes to Caddy's admin API worked (null without one), and archived: the
+        instances archived from this project, by archive id (instance_unarchive brings one back)."""
         from ..instances import read_project
         from .endpoint import instance_names, two_step_ready, url
         record = read_project(runtime.root) or {}
@@ -216,7 +193,8 @@ def endpoints(runtime):
                 'instances': [instance_status(runtime, name) for name in instance_names(runtime.root)],
                 'running': {'operation': active.id, 'kind': active.kind} if active else None,
                 'tools': {name: tier for name, tier in TIERS.items() if tier == 'operate' or record.get('mode') != 'production'},
-                'caddy': runtime.caddy.status() if runtime.caddy is not None else None}
+                'caddy': runtime.caddy.status() if runtime.caddy is not None else None,
+                'archived': archived_instances(record.get('id'))}
 
     @tool('operate', 'GET')
     def operation_log(context, limit: int = 50, before: int = 0):
@@ -378,6 +356,27 @@ def endpoints(runtime):
             return outcome
         return runtime.launch(context, 'evlet_upgrade', '', {'to': to}, work, pause=tuple(runtime.supervisor.children))
 
+    @tool('operate')
+    def export_create(context, instance: str = '', with_secret_key: bool = False):
+        """Export the project, or one instance with the apps it needs, to one zip: app sources, project.json, and each
+        instance's settings, database (one snapshot taken while it serves), files and sites. Never .venv, builds,
+        backups, credentials or tokens; secret.key only with with_secret_key. Refused, naming the apps, when an app in
+        scope is proprietary. It always asks. Returns an operation; its output ends with a download link valid for one hour."""
+        from . import export
+        if instance:
+            runtime.instance(instance)
+        try:
+            export.check(runtime.root, instance or None)
+        except export.Proprietary as exc:
+            raise ValidationError({'instance' if instance else 'project': str(exc)}) from None
+
+        def work(out):
+            outcome = core.export_create(runtime.root, instance or None, to=runtime.exports(), with_secret_key=with_secret_key, out=out)
+            link, expires = runtime.offer(outcome.value)
+            out(f'Download: {link} (until {expires} UTC)')
+            return outcome
+        return runtime.launch(context, 'export_create', instance, {'instance': instance, 'with_secret_key': with_secret_key}, work)
+
     # ---------- operate: hosts from data ----------
 
     @tool('operate')
@@ -534,23 +533,47 @@ def endpoints(runtime):
             return outcome
         return runtime.launch(context, 'instance_create', name, {'name': name}, work)
 
-    @tool('develop')
-    def instance_delete(context, instance: str):
-        """Destructive: stop the instance and delete it. Its folder, with its database, files and secret.key, moves to
-        .evlet/deleted/ on the server. It always asks for the owner's approval. Returns an operation to follow."""
+    # ---------- operate: archives ----------
+
+    @tool('operate')
+    def instance_archive(context, instance: str, reason: str = ''):
+        """Stop the instance and archive it: a final backup, then its folder (database, files, secret.key) moves to the
+        server's archives. Nothing is deleted; instance_unarchive brings it back. It always asks for the owner's
+        approval. Returns an operation to follow; its output names the archive id."""
         runtime.instance(instance)
+        by = 'mcp' if runtime.origin(context) == 'mcp' else 'portal' if runtime.origin(context) == 'portal' else 'cli'
 
         def work(out):
-            from .endpoint import read_settings, save_settings
-            if instance in runtime.supervisor.children:
+            child = runtime.supervisor.children.get(instance)
+            serving = child is not None and child.wanted
+            if child is not None:
                 runtime.supervisor.stop(instance)
-            outcome = core.instance_delete(runtime.root, instance, yes=True, out=out)
+            try:
+                outcome = core.instance_archive(runtime.root, instance, yes=True, by=by, reason=reason, out=out)
+            except BaseException:
+                if serving:
+                    runtime.supervisor.start(instance)  # nothing moved: serve it again
+                raise
             runtime.supervisor.children.pop(instance, None)
-            settings = read_settings(runtime.root)
-            settings['instances'].pop(instance, None)
-            save_settings(runtime.root, settings)
+            if runtime.caddy is not None:
+                runtime.caddy.tick()  # its hosts leave Caddy now, not on the next poll
             return outcome
-        return runtime.launch(context, 'instance_delete', instance, {'instance': instance}, work)
+        return runtime.launch(context, 'instance_archive', instance, {'instance': instance, 'reason': reason}, work)
+
+    @tool('operate')
+    def instance_unarchive(context, archive: str, name: str = ''):
+        """Bring an instance archived from this project back, by its archive id (instance_archive's output, or
+        project_status's archived list), under its old name or name. Start it with instance_start. Refuses when that
+        folder exists or the same instance id is live. It always asks for the owner's approval. Returns an operation."""
+        def work(out):
+            from .endpoint import instance_ports
+            outcome = core.instance_unarchive(runtime.root, archive, name=name or None, out=out)
+            restored = outcome.value.name
+            port = instance_ports(runtime.root)[restored]
+            runtime.supervisor.add(restored, port)
+            out(f'{restored} will serve on 127.0.0.1:{port}; start it with instance_start')
+            return outcome
+        return runtime.launch(context, 'instance_unarchive', name, {'archive': archive, 'name': name}, work)
 
     # ---------- develop: Controls overrides, app settings and site files, through the running instance ----------
 
@@ -611,14 +634,23 @@ def endpoints(runtime):
 
     functions = (project_status, operation_log, operation_status, instance_logs, instance_restart, instance_stop,
                  instance_start, backup_create, backup_list, backup_restore, app_update_plan, app_update, app_install,
-                 evlet_upgrade_plan, evlet_upgrade, host_add, host_remove, host_check,
+                 evlet_upgrade_plan, evlet_upgrade, export_create, host_add, host_remove, host_check,
                  files_list, file_read, file_write, file_delete, app_create, app_fetch, makemigration, migrate, build,
-                 tests_run, instance_create, instance_delete, controls_override_set, settings_set, site_files_write,
+                 tests_run, instance_create, instance_archive, instance_unarchive, controls_override_set, settings_set, site_files_write,
                  site_publish, site_rollback)
     return tuple(Endpoint(function.__name__, function, function.__api__['method'], function.__api__['permission'], tool=True,
                           available=(lambda: develop_refusal(runtime.root)) if function.__tier__ == 'develop' else None,
                           ask=approval(runtime.root, function.__name__))
                  for function in functions)
+
+
+def archived_instances(project_id):
+    """The archives of this project's instances: id, name, archived at and by, reason and size."""
+    from . import archives
+    if not project_id:
+        return []
+    return [{'archive': item.id, 'name': item.name, 'archived_at': item.archived_at, 'by': item.by, 'reason': item.reason,
+             'size': item.size} for item in archives.scan() if item.kind == 'instance' and item.project == project_id]
 
 
 def production(root):
@@ -641,7 +673,11 @@ def approval(root, name):
         instance = arguments.get('instance', '') if isinstance(arguments, dict) else ''
         if name in ASK_IN_DEVELOPMENT or name in ALWAYS_ASK and production(root):
             warning = {'backup_restore': RESTORE_WARNING.format(backup=arguments.get('backup', ''), instance=instance),
-                       'instance_delete': DELETE_WARNING.format(instance=instance)}.get(name, 'Production: this tool always asks.')
+                       'instance_archive': ARCHIVE_WARNING.format(instance=instance),
+                       'instance_unarchive': UNARCHIVE_WARNING.format(archive=arguments.get('archive', '') if isinstance(arguments, dict) else ''),
+                       'export_create': EXPORT_WARNING.format(scope=f'instance {instance}' if instance else 'the project',
+                                                              key=', and secret.key' if arguments.get('with_secret_key') else '')
+                       }.get(name, 'Production: this tool always asks.')
             return {'warning': warning}
         from .endpoint import read_settings
         return False if name in read_settings(root)['never_ask'] else None

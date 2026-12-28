@@ -43,13 +43,11 @@ never bypass account, tenant, row, field, or action checks.
   and installation when changing packaging. Never substitute mocks for SQLite.
 - Update documentation and demonstrate applicable public APIs in the Playground.
   A feature is done only when its tests and all existing tests pass.
-- Versions follow `docs/reference/api-stability.md` (Version plan): stay on 0.5.x patch releases;
+- Versions follow `docs/reference/api-stability.md` (Version plan): stay on 0.6.x patch releases;
   1.0 comes with the first real users. Never bump the minor or major version on your own.
-- **Feature freeze (0.5).** Evlet is frozen from 0.5.0. Releases are fixes, polish, performance
-  and docs only: add no new feature areas. Do not change the public API (the snapshot in
+- **Public API.** 0.6.0 ended the 0.5 feature freeze. Do not change the public API (the snapshot in
   `tests/fixtures/public-api.json`: exports, signatures, `evlet` commands, migration operations)
-  without the owner's approval; it changes only for a fix, or for a gap an app is actually
-  blocked on.
+  without the owner's approval.
 - Work on feature branches and prepare PRs; never merge automatically or push
   experimental implementation into `main`.
 - Cloud tasks are already isolated. Use the existing checkout; create no Git

@@ -4,6 +4,142 @@ Evlet is pre-1.0 and not production ready. From 0.3, a public name or argument t
 removed or changed keeps working with a `DeprecationWarning` for at least one minor release
 first ([API stability](docs/reference/api-stability.md)). The notes below say what to change.
 
+## 0.6.0 (28-12-2026)
+
+0.6 adds a third level above projects: the server agent ([Agent, project and instance](docs/concepts/levels.md)),
+and archives in place of every delete. It breaks the 0.5 API freeze on purpose, with the owner's approval
+(03-12-2026); the public API snapshot is regenerated on this line. A server without an agent behaves as on 0.5,
+except that removing an instance now archives it.
+
+### Upgrading to 0.6.0
+
+- **Raise the Evlet pin** from `evlet>=0.5.0,<0.6` to `evlet>=0.6.0,<0.7`. New apps from `evlet app` and the bundled
+  examples pin `evlet>=0.6.0,<0.7`.
+- **`instance_delete` is gone from the project endpoint.** Use `instance_archive` (stop, final backup, move to the
+  archives) and `instance_unarchive` (bring it back by archive id). Both are operate tools now, so they are there in
+  production too, and both always ask for the owner's approval. MCP clients and scripts that called `instance_delete`
+  call `instance_archive` instead; `never_ask` cannot list them.
+- **`.evlet/deleted/` is no longer written.** Instances deleted before 0.6 stay in `<project>/.evlet/deleted/`.
+  To keep one as an archive, move its folder back to `instances/<name>` and run `evlet instance --archive <name>`;
+  or remove the folder yourself when you no longer need it.
+- **Archives live in `~/evlet-archives/`** of the user that runs Evlet, or in `EVLET_ARCHIVES`. They count against the
+  disk and are never pruned: `evlet archives trash ID` is the only permanent removal.
+- The lifecycle core's `instance_delete(root, name, ...)` is replaced by `instance_archive(root, name, ...)` and
+  `instance_unarchive(root, archive, ...)`.
+- `AppDefinition` takes a new keyword, `proprietary=False`, and `[tool.evlet]` a new option, `proprietary`. Nothing
+  changes for an app that sets neither.
+- `[tool.evlet] proprietary` must be `true` or `false`; any other value is refused when the app is read.
+- Run `evlet migrate` on every instance after the upgrade: framework step `0023_cloud_origin` rebuilds the tool-call
+  log (rows and ids are kept) and `0024_key_expiry` adds the API keys' expiry. The server agent's and project
+  endpoints' own databases take both when they start.
+- To put existing projects under an agent, move each project folder into `<agent root>/projects/`. Its endpoint
+  moves to the port range the agent gives it; stop and disable its own `evlet-project` unit, remove its
+  `evlet-project.caddy` and `evlet-global.caddy` imports from the Caddyfile, then run `evlet agent setup --host ...
+  --apply`, which installs the agent's global options. Give a copied project a new id in `project.json` first.
+
+### Added
+
+- **The server agent** ([The server agent](docs/operations/server-agent.md)). `evlet agent setup` makes an agent
+  folder (`/srv/evlet` by default) with `agent.json` and `agent.sqlite3`, and on a server its one systemd unit and
+  Caddy site. `evlet agent` serves it: it finds projects in `<root>/projects/`, gives each a range of 100 ports, and
+  runs each project's endpoint as a child that restarts after a crash. The owner signs in with a user id and password
+  (two-step optional, warned about on a public host); `evlet agent password set|reset|off`, `evlet agent sessions`
+  and `evlet agent link` work on the server shell only. Tools: `agent_status`, `operation_log`, `operation_status`.
+  `evlet agent remove` keeps the projects and archives the agent's own files.
+- **The agent owns Caddy** ([Caddy under the agent](docs/operations/server-agent.md#caddy)). Caddy's one on-demand
+  TLS ask points at the agent, and its admin API moves to a Unix socket only the agent's user can open
+  (`unix//run/evlet/caddy-admin.sock`). Project endpoints under an agent send their route objects to the agent, which
+  pushes them only when every hostname belongs to that project, every upstream is in its port range and the route
+  holds only Evlet's handlers. The agent routes each project's endpoint host itself, so several projects with public
+  hosts share one server. A project under an agent installs no unit, Caddy file or global block of its own.
+- **API tokens and Evlet Cloud signing keys on the agent** ([Signed requests](docs/operations/server-agent.md#signed-requests)).
+  `evlet agent token create|list|revoke` makes the framework's `evk_` API keys for the owner, with an optional
+  `--expires`. `evlet agent keys add|list|revoke` and `evlet agent setup --pub-key ed25519:...` trust Ed25519 public
+  keys: requests signed with `Authorization: EvletSig <JWS>` (aud, htm, htu, body hash, 60-second lifetime, one-time
+  jti) run as the owner through the Tool Engine with the new origin `cloud`, on the agent and on its projects'
+  endpoints (the keys flow into `trusted_keys` in each `.evlet/endpoint.json`). `GET /_/agent/identity` answers the
+  agent's own public key (`agent.key`). New agent tools: `credentials_list`, `credential_revoke`.
+- **Project tools on the agent** ([The agent's tools](docs/operations/server-agent.md#the-agents-tools)):
+  `project_create` (blank or from the allowed Git `sources`, with a first instance), `project_start`, `project_stop`
+  (kept across agent restarts), `project_restart`, `archives_list`, `project_archive` and `project_unarchive` (the
+  archives of this release; both always ask), `evlet_versions`, and `agent_upgrade_plan` / `agent_upgrade`, which
+  always ask. A server set up with `evlet agent setup --hosting shared` puts every project in shared-hosting mode. The operation log records Cloud's operations with the origin `cloud`.
+- **API keys can expire.** `evlet_api_keys.expires_at` (framework step `0024_key_expiry`) and `LocalAuth.create_key(...,
+  expires_at=...)`; an expired key gets 401. Keys made in Controls and Settings still never expire.
+- **Tool log origin `cloud`.** Framework step `0023_cloud_origin` rebuilds `evlet_tool_calls` in its own file so its
+  origin check allows `cloud`, keeping rows, ids and the id counter. Evlet Cloud may answer approvals of its own
+  calls only.
+- The project endpoint's control channel answers `GET /_/project/status` (the agent reads a project through it), and
+  `.evlet/endpoint.json` can hold the port range an agent gave the project (`ports`, `agent`).
+- **Custom apps** ([Custom apps](docs/guides/custom-apps.md)). An instance can hold apps of its own in
+  `instances/NAME/custom_apps/`; their `apps.lock` entries have `"custom": true`, and Evlet loads them from there
+  instead of `apps/`. An admin's MCP client can create, fetch, edit, apply, push and pull them with twelve
+  `custom_app_*` tools; an apply is approved in Evlet, writes the migration, backs up, restarts the instance and puts
+  everything back when it fails. Each can have its own Git repository. In production the server owner allows the tools
+  with `Instance(custom_apps=True)`; shared hosting refuses custom apps until its instances are isolated. On the shell: `evlet app NAME --custom INSTANCE`.
+- **Archives** ([Archives](docs/operations/archives.md)). One archive root per server. Archiving stops a project or an
+  instance, writes a final backup set and moves the folder whole (with `os.rename`; across disks it copies, checks
+  every file's SHA-256, then removes the original). Every listing takes ids from inside: an instance's own database,
+  a project's `project.json`. A renamed folder still resolves, an `archive.json` that disagrees is shown with a
+  warning (the database wins), and an unknown folder is listed and never touched.
+- `evlet archives` lists them; `evlet archives restore ID [--to PATH]` brings one back, refusing an existing path or
+  an id that is already live; `evlet archives trash ID` removes one for good after you type its id (`--yes ID` for
+  automation), writing a line to `trash.log` first. It exists only on the shell.
+- `evlet instance --archive NAME` (`--delete NAME` does the same) archives a stopped instance. With its own service and
+  Caddy site, it prints the `sudo` steps that remove them; `--apply` runs them.
+- `project_status` on the project endpoint lists the instances archived from the project under `archived`.
+- `evlet/cli/archives.py`: `root`, `scan`, `find`, `archive_instance`, `archive_project`, `unarchive` and `trash`,
+  for the shell commands, the project endpoint and the server agent.
+- **Shared-hosting mode.** `evlet project hosting shared` writes `"hosting": "shared"` to `project.json`;
+  each instance sets `EVLET_SHARED_HOSTING=1` when it starts (or gets it from its service environment). In the
+  mode, connections an instance admin sets up in Controls (SMTP and IMAP connectors, mailboxes and their token
+  addresses, the OpenAI connector's address) refuse loopback, private, link-local, metadata and reserved
+  addresses, checked on the resolved address each connection uses. `config.py` settings stay allowed. Off by
+  default ([Shared hosting](docs/operations/production.md#shared-hosting)).
+- **Portable export and import.** `evlet export [--instance NAME] [--out FILE.zip] [--with-secret-key]` writes a
+  project, or one instance with the apps it needs, to one zip: `project.json`, the app sources, each instance's
+  `config.py`, `routes.py`, `apps.lock`, its four database files from one online snapshot (as `evlet backup`
+  takes them), `files/`, `sites/` and its own apps in `custom_apps/` (without drafts), and a `manifest.json` with
+  the SHA-256 of every member. `.venv`, builds,
+  `node_modules`, `__pycache__`, `data/backups/`, `project.db`, `.evlet/` and the management tokens never go in;
+  `secret.key` only with `--with-secret-key`, and the command warns what does not open without it.
+  `evlet import FILE.zip [DIRECTORY] [--new-ids] [--trust]` checks every member against the manifest, refuses ids
+  already live next to the new folder unless `--new-ids`, makes the project's `.venv` as `evlet setup` does,
+  builds the apps and moves the project into place ([Export and import a project](docs/operations/export.md)).
+- **Only your own apps leave.** Export refuses, naming the apps, when an app in scope is proprietary: declared
+  with `[tool.evlet] proprietary = true` or `AppDefinition(..., proprietary=True)`, or installed from a source that
+  starts with one of the `protected_sources` in `.evlet/endpoint.json` (the server agent writes them there from
+  `agent.json`). On a server with shell access the check is a courtesy only.
+- **`export_create`**, a project tool (operate tier) that always asks, runs the same export and check, and answers
+  a download link (`/_/project/download/<token>`) valid for one hour.
+- **Custom pages** ([Custom pages](docs/guides/custom-pages.md)), the first step to headless Evlet. `/assets/evlet-client.js`
+  is a public browser client for pages an app writes itself, in any framework or none: one file (about 4 KB compressed) at a
+  stable address, with sign-in, records, moves, actions, prompts, typed errors, previews (`evlet.preview`) and live
+  updates (`evlet.watch`). The Playground's Quotes page (`/quotes`) is written on it, over a model with no screen settings.
+- `POST /api/_draft/{model}` is documented in the [HTTP API](docs/reference/http-api.md#previewing-a-draft).
+
+### Changed
+
+- **The project endpoint's reusable parts are shared.** The Application over a credentials-and-log database, the one
+  running operation, the operation log (`oplog.Log`, over any database file), the process supervisor
+  (`ProcessSupervisor`) and the loopback control channel moved into `evlet/cli/operating.py` and base classes, so the
+  server agent builds on the same code. The endpoint behaves exactly as before.
+- An instance whose apps did not change no longer rewrites `.evlet/current.json` when it starts, so a user who may
+  only read the project's code can run it.
+
+### Fixed
+
+- Moving a side table into its own file (`0010_split_files`) placed the file name inside a quoted table name, as
+  `ALTER TABLE ... RENAME` stores it, and failed.
+- A preview or save with a value its field refuses (`12x` half typed in a quantity) answered 500 when `derive()` calculated
+  with it. `derive()` now reads such a value as `None`, and the answer names the field.
+- Signing in from `/login?next=...` returns to a page an app mounts (`Frontend(path="/quotes")`), not only to Controls.
+
+### Docs
+
+- New concept page, [Agent, project and instance](docs/concepts/levels.md): the three levels in one table, what each
+  runs, owns and never touches.
+
 ## 0.5.2 (02-12-2026)
 
 UI polish the owner asked for on 02-12-2026, and one owner-approved addition during the 0.5 freeze:

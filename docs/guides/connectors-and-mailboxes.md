@@ -182,7 +182,9 @@ Organization has no email field).
   mailbox on a private server stops with an error. For a mail server on a private network, an
   admin sets it up as an Email sending or Email receiving connector instead. Microsoft 365 and
   Google mailboxes use the servers the admin set on their connector, with the connector address
-  rules. Token addresses must be https, or http on this machine. Every
+  rules. Token addresses must be https, or http on this machine. In
+  [shared hosting](../operations/production.md#shared-hosting) every server and token address must be
+  public, and security None is refused. Every
   connection has the 10-second time limit, and connecting and Sync now count toward the
   connection test rate.
 

@@ -21,6 +21,13 @@ def _installed_distributions():
 
 
 @pytest.fixture(autouse=True)
+def archive_root(tmp_path, monkeypatch):
+    """Archives go under the test's folder, never ~/evlet-archives."""
+    monkeypatch.setenv('EVLET_ARCHIVES', str(tmp_path / 'archives'))
+    return tmp_path / 'archives'
+
+
+@pytest.fixture(autouse=True)
 def environment_stub(monkeypatch):
     """evlet setup makes an empty .venv instead of a real environment with pip."""
     stub_environment(monkeypatch)

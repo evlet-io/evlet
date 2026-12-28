@@ -12,7 +12,7 @@ points upward; every module must be in the map.
 | 4 | `engine` | Document behaviour | documents, statemanager, guards, activity, measures, unsaved, mentions, meaning, prompts |
 | 5 | `web` | HTTP application and routes | app, runtime, oidc, routing, business, forms, workspaces, services, events, jobs, framework, devlink, discovery, search, imports, hosts, sites, site_pages |
 | 6 | `admin` | Controls and settings | controls, controls_export, controls_system, customization, settings, printing, manage |
-| 7 | `ai` | Eva, MCP, tools | eva, tools, mcp, connector, connectors, assistants, mailboxes |
+| 7 | `ai` | Eva, MCP, tools | eva, tools, app_tools, mcp, connector, connectors, assistants, mailboxes |
 | 8 | `site` | Sites, apps, deployment, app tests | instances, packages, builds, deployment, tenancy, serverless, testing |
 
 The state manager's declarations (`State`, `State.Step`, `State.Move`, `State.Level`, `State.Remark`) live in
@@ -37,7 +37,10 @@ commands in `evlet/cli/commands/` print it and keep their prompts ([Lifecycle co
 needs the same lifecycle steps calls that module from `evlet/cli/`, above the layers. The project endpoint
 ([The project endpoint](../operations/project-endpoint.md)) is such code: `evlet/cli/endpoint.py` builds an `Application` over
 project.db, `evlet/cli/project_tools.py` holds its services, `evlet/cli/supervisor.py` runs the instances and
-`evlet/cli/oplog.py` the operation log the core's functions append to. `evlet/cli/project_files.py` is what the
+`evlet/cli/oplog.py` the operation log the core's functions append to. `evlet/cli/operating.py` holds what the
+endpoint shares with the server agent ([Agent, project and instance](../concepts/levels.md)): the Application over a
+credentials-and-log database, the one running operation and the loopback control channel; `ProcessSupervisor` in
+`supervisor.py` and `Log` in `oplog.py` are the shared parts of those two modules. `evlet/cli/project_files.py` is what the
 develop tools may read and write, and `evlet/cli/channel.py` the endpoint's side of the management channel, whose
 instance side is `evlet/manage.py` in the admin layer (it reads Controls, settings, hosts and sites, never records).
 

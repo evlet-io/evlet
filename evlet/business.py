@@ -148,6 +148,7 @@ class Business:
         self.assistants = Assistants(self)
         from .tools import Tools
         self.tools = Tools(self)
+        self.custom_apps = None  # evlet.app_tools.AppTools, set by build_instance when a project endpoint runs the instance
         # Eva, when config.py turns AI on (Application(ai=AI(...))); None keeps every Eva route and table away.
         self.eva = None
         self.actions, self.children, self.child_models = {}, {}, set()
@@ -632,7 +633,10 @@ class Business:
             user = self.assistants.narrow(user)
         if user.access is not None:
             assistant = user.access.assistant is not None or user.access.origin is not None
-            if path.startswith(('/api/auth/', '/api/_settings/', '/api/_oauth/', '/api/_eva', '/api/_tools/approvals', '/api/_tools/calls', '/api/_unsaved')):
+            # Evlet Cloud answers the approvals of its own calls, after the person in Cloud confirmed (evlet/tools.py).
+            cloud_approvals = user.access.origin == 'cloud' and path.startswith('/api/_tools/approvals')
+            if path.startswith(('/api/auth/', '/api/_settings/', '/api/_oauth/', '/api/_eva', '/api/_tools/approvals', '/api/_tools/calls', '/api/_unsaved')) \
+                    and not cloud_approvals:
                 raise AccessError(403, 'AI assistants cannot use this.' if assistant else 'API keys cannot be used here. Sign in instead.')
             # Tool calls are POST; the Tool Engine checks each write itself, and its run_report only reads.
             inner = scope.get('evlet.assistant') is not None

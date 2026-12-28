@@ -8,13 +8,14 @@ production ready, but the rules below hold from 0.3 on.
 
 - **0.4.x: finishing (done).** Releases fixed bugs and added the pending features. Breaking
   changes happened, each with an upgrade note in the changelog.
-- **0.5: feature freeze.** 0.5.0 freezes Evlet's features and its app-facing list, the snapshot in
+- **0.5: feature freeze (done).** 0.5.0 froze Evlet's features and its app-facing list, the snapshot in
   `tests/fixtures/public-api.json`:
   - 0.5.x releases are fixes, polish, performance and documentation only. No new feature areas.
   - The snapshot changes only for a fix, or for a gap an app is actually blocked on. Each such
     change needs the owner's approval first, and gets a `CHANGELOG.md` entry.
-- **1.0: first real users.** Evlet moves to 1.0 when it has its first real users, skipping any
-  further 0.x minors.
+- **0.6: the server agent and headless Evlet.** 0.6.0 ends the freeze with the owner's approval. A minor release
+  may change the snapshot again, each change with an upgrade note in the changelog.
+- **1.0: first real users.** Evlet moves to 1.0 when it has its first real users.
 
 ## The public surface
 
@@ -41,6 +42,7 @@ details.
 | Site collections, templates and site tools | [Instance sites](../guides/sites.md) |
 | Job progress, resumable tasks and a job's business context | [Background jobs](../guides/jobs.md) |
 | The model script API: `Js`, the field hooks, `Meta.script`, `Meta.on_open` and the browser `evlet` global | [Model scripts](../guides/model-scripts.md) |
+| The browser client of hand-written pages: `/assets/evlet-client.js`, its exports and the calls its guide lists | [Custom pages](../guides/custom-pages.md) |
 | The stored `RichText` HTML subset | [Rich text](../internal/rich-text.md) |
 | `evlet.testing`: `TestApp`, `Client`, `TestResponse` | [Testing an app](../guides/testing-an-app.md) |
 | The `evlet` command names and their subcommands | [CLI](cli.md) |
@@ -78,7 +80,7 @@ import warnings
 warnings.warn("Foo(bar=...) is deprecated; use Foo(baz=...)", DeprecationWarning, stacklevel=2)
 ```
 
-Apps should pin Evlet to one minor series, such as `evlet>=0.5.0,<0.6`, and run their tests
+Apps should pin Evlet to one minor series, such as `evlet>=0.6.0,<0.7`, and run their tests
 with `-W error::DeprecationWarning` before they move to the next series.
 
 ## Deprecated names

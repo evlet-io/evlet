@@ -4,12 +4,11 @@ project.db holds credentials and logs only. See docs/operations/project-endpoint
 """
 
 import asyncio
-from contextlib import closing
 import json
 from pathlib import Path
 import re
-from types import SimpleNamespace
 
+from . import operating
 from .oplog import database_path, exists, registry
 from .project import atomic_json
 
@@ -18,7 +17,7 @@ KEY = Path('.evlet/project-secret.key')
 DEV_PORT = 7999
 FIRST_INSTANCE_PORT = 8000
 UNIT = 'evlet-project'
-OWNER = 'admin'  # The owner is the framework's built-in Administrator of project.db.
+OWNER = operating.OWNER  # The owner is the framework's built-in Administrator of project.db.
 
 
 # ---------- settings: .evlet/endpoint.json ----------
@@ -41,8 +40,30 @@ def read_settings(root):
     if not isinstance(never, list) or not all(isinstance(item, str) for item in never):
         raise ValueError(f'{path}: never_ask must be a list of tool names')
     settings = {'port': value['port'], 'host': value.get('host'), 'instances': dict(value.get('instances', {})), 'never_ask': never}
+    protected = value.get('protected_sources', [])
+    if not isinstance(protected, list) or not all(isinstance(item, str) and item for item in protected):
+        raise ValueError(f'{path}: protected_sources must be a list of source prefixes')
+    if protected:
+        settings['protected_sources'] = protected  # apps from these sources are never exported (evlet/cli/export.py)
     if 'caddy_admin' in value:
         settings['caddy_admin'] = value['caddy_admin']  # docs/operations/project-endpoint.md#caddy; checked by caddy.admin_address
+    ports = value.get('ports')
+    if ports is not None:
+        # Under a server agent: the port range it gave this project (docs/operations/server-agent.md#projects)
+        if not (isinstance(ports, list) and len(ports) == 2 and all(type(item) is int for item in ports) and ports[0] < ports[1]):
+            raise ValueError(f'{path}: ports must be [first, last], the range the agent gave this project')
+        settings['ports'] = ports
+    if value.get('agent') is not None:
+        settings['agent'] = str(value['agent'])
+    if value.get('stopped') is True:
+        settings['stopped'] = True  # Under an agent: project_stop keeps the endpoint stopped, also across agent restarts.
+    keys = value.get('trusted_keys')
+    if keys is not None:
+        # Written by the server agent: the public keys whose signed requests this endpoint accepts (aud = project id).
+        if not isinstance(keys, list) or not all(isinstance(item, dict) and isinstance(item.get('id'), str)
+                                                 and isinstance(item.get('key'), str) for item in keys):
+            raise ValueError(f'{path}: trusted_keys must be a list of {{"id", "key", "label"}}')
+        settings['trusted_keys'] = keys
     return settings
 
 
@@ -58,11 +79,17 @@ def instance_names(root):
 
 
 def instance_ports(root):
-    """The port of each instance, kept in endpoint.json: its systemd unit's port, else the next free one from 8000."""
+    """The port of each instance, kept in endpoint.json: its systemd unit's port, else the next free one from 8000.
+
+    Under an agent the ports come from the project's range: the endpoint has the first, the instances the next ones."""
     from .restart import unit_options
     settings = read_settings(root)
     ports = {name: port for name, port in settings['instances'].items() if name in instance_names(root)}
     changed = ports != settings['instances']
+    span = settings.get('ports')
+    if span:
+        ports = {name: port for name, port in ports.items() if span[0] < port <= span[1]}
+        changed = ports != settings['instances']
     for name in instance_names(root):
         if name in ports:
             continue
@@ -73,10 +100,12 @@ def instance_ports(root):
         except (OSError, UnicodeError):
             pass
         taken = {*ports.values(), settings['port']}
-        if port is None or port in taken:
-            port = FIRST_INSTANCE_PORT
+        if span or port is None or port in taken:
+            port = span[0] + 1 if span else FIRST_INSTANCE_PORT
             while port in taken:
                 port += 1
+            if span and port > span[1]:
+                raise ValueError(f'The project has no free port left in {span[0]}-{span[1]}, the range its agent gave it')
         ports[name], changed = port, True
     if changed:
         save_settings(root, {**settings, 'instances': ports})
@@ -104,17 +133,7 @@ def describe(root):
 
 def two_step_ready(root):
     """Whether the owner has two-step sign-in set up in project.db."""
-    from .. import qb
-    from ..writes import read_file
-    if not exists(root):
-        return False
-    with closing(read_file(database_path(root))) as connection:
-        if not connection.table_exists('evlet_user_profile'):
-            return False
-        row = connection.run(qb.select(qb.table('evlet_users', 'u'), 'p.two_step_secret')
-                             .join(qb.table('evlet_user_profile', 'p'), qb.eq('p.user_id', qb.col('u.id')))
-                             .where(qb.eq('u.username', OWNER))).one()
-    return row is not None and row['two_step_secret'] is not None
+    return exists(root) and operating.two_step_ready(database_path(root))
 
 
 # ---------- the Application ----------
@@ -128,30 +147,15 @@ def mode(root):
 def build(root, *, runtime=None):
     """The endpoint Application over project.db. runtime (project_tools.Runtime) supplies the services; without it
     the Application has none (setup uses it to create project.db)."""
-    from ..app import Application
-    from ..auth import LocalAuth, Security
-    from ..database import Database
-    from ..routing import Docs, resolve_routes
-    from ..secrets import SecretKey
     settings = read_settings(root)
     production = mode(root) == 'production'
     if production and not settings['host']:
         raise ValueError('This project is in production mode, so its endpoint needs a public host: '
                          'evlet setup --endpoint --endpoint-host project.example.com')
-    # A host means HTTPS behind Caddy; the mode decides two-step sign-in and Docs.
-    host = settings['host']
-    routes = resolve_routes(instance_config=SimpleNamespace(name='project', domain=host),
-                            routes_module={'docs': Docs(enabled=not production)}, port=settings['port'])
-    database = Database(database_path(root), registry())
-    auth = LocalAuth(database, origins=routes.origins(), secure_cookies=bool(host),
-                     cookie_name='__Host-evlet_session' if host else 'evlet_session',
-                     trusted_proxies=('127.0.0.1', '::1') if host else (),
-                     security=Security(admin_two_step=production, admin_sign_in=True))
     from .project_tools import endpoints
-    app = Application(database, auth=auth, routes=routes, apis=endpoints(runtime) if runtime is not None else (),
-                      name='Project ' + Path(root).name)
-    app.business.secret_key = SecretKey(Path(root) / KEY)
-    return app
+    return operating.application(database_path(root), registry(), host=settings['host'], port=settings['port'],
+                                 production=production, name='Project ' + Path(root).name,
+                                 apis=endpoints(runtime) if runtime is not None else (), secret_key=Path(root) / KEY)
 
 
 def create(root, *, host=None, port=None):
@@ -175,12 +179,7 @@ def create(root, *, host=None, port=None):
 
 def allow_assistants(root):
     """Let the owner connect MCP clients and call changing tools (each still waits for approval)."""
-    from .. import qb
-    from ..writes import shell_transaction
-    with shell_transaction(database_path(root)) as connection:
-        connection.run(qb.update('evlet_users', allow_mcp=1).where(qb.eq('username', OWNER)))
-        connection.run(qb.insert('evlet_overrides', kind='setting', key='mcp.allow_writes', value='true')
-                       .on_conflict('kind', 'key').do_update(value='true'))
+    operating.allow_assistants(database_path(root))
 
 
 def set_owner_password(root, password):
@@ -189,11 +188,7 @@ def set_owner_password(root, password):
 
 
 def owner_has_password(root):
-    from .. import qb
-    from ..writes import read_file
-    with closing(read_file(database_path(root))) as connection:
-        row = connection.run(qb.select('evlet_users', 'password').where(qb.eq('username', OWNER))).one()
-    return row is not None and row['password'] != ''
+    return operating.owner_has_password(database_path(root))
 
 
 # ---------- the portal and the supervisor around the Application ----------
@@ -204,8 +199,12 @@ CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
        "frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'")
 
 
+CUSTOM_APPS_BODY = 1024 * 1024
 CONTROL = Path('.evlet/control/endpoint.token')
+DOWNLOAD = '/_/project/download/'  # project_tools.DOWNLOAD
 CONTROL_PATHS = {('POST', '/_/project/restart'): 'instance_restart', ('POST', '/_/project/upgrade'): 'evlet_upgrade'}
+# Reads for the shell and the server agent: GET /_/project/<route> answers the tool.
+CONTROL_READS = {('GET', '/_/project/status'): 'project_status'}
 
 
 def control_token(root):
@@ -230,27 +229,12 @@ class Endpoint:
         from ..app import TLS_CHECK
         self.app, self.supervisor, self.caddy, self.host, self.tls_check = app, supervisor, caddy, host, TLS_CHECK
         self.runtime = runtime
+        from ..app_tools import ROUTE
+        self.custom_apps_route = ROUTE
 
     async def __call__(self, scope, receive, send):
         if scope['type'] == 'lifespan':
-            async def relay(message):
-                if message['type'] == 'lifespan.startup.complete':
-                    # Instances with a database; an empty one is started with instance_start once an app is installed.
-                    root = self.supervisor.root
-                    await asyncio.to_thread(self.supervisor.start_all, [name for name in self.supervisor.children
-                                                                         if (root / 'instances' / name / 'data/database.sqlite3').is_file()])
-                    if self.caddy is not None:
-                        self.caddy.start()
-                await send(message)
-
-            async def incoming():
-                message = await receive()
-                if message['type'] == 'lifespan.shutdown':
-                    if self.caddy is not None:
-                        await asyncio.to_thread(self.caddy.stop)
-                    await asyncio.to_thread(self.supervisor.stop_all)
-                return message
-            await self.app(scope, incoming, relay)
+            await operating.lifespan_around(self.app, scope, receive, send, started=self.started, stopping=self.stopping)
             return
         if scope['type'] == 'http' and scope['path'] == self.tls_check:
             await self.tls_allowed(scope, send)
@@ -258,34 +242,40 @@ class Endpoint:
         if scope['type'] == 'http' and scope['method'] in ('GET', 'HEAD') and scope['path'] in ('/', '/index.html'):
             await self.portal(scope, send)
             return
+        if scope['type'] == 'http' and scope['method'] in ('GET', 'HEAD') and scope['path'].startswith(DOWNLOAD) and self.runtime:
+            await self.download(scope, send)
+            return
+        if scope['type'] == 'http' and scope['path'] == self.custom_apps_route:
+            await self.custom_apps(scope, receive, send)
+            return
         if scope['type'] == 'http' and scope['path'].startswith('/_/project/'):
             await self.control(scope, receive, send)
             return
         await self.app(scope, receive, send)
 
+    def started(self):
+        # Instances with a database; an empty one is started with instance_start once an app is installed.
+        root = self.supervisor.root
+        self.supervisor.start_all([name for name in self.supervisor.children
+                                   if (root / 'instances' / name / 'data/database.sqlite3').is_file()])
+        if self.caddy is not None:
+            self.caddy.start()
+
+    def stopping(self):
+        if self.caddy is not None:
+            self.caddy.stop()
+        self.supervisor.stop_all()
+
     async def control(self, scope, receive, send):
-        """POST /_/project/restart, POST /_/project/upgrade, GET /_/project/operation?id=N.
+        """POST /_/project/restart, POST /_/project/upgrade, GET /_/project/status, GET /_/project/operation?id=N.
 
         Loopback only, not through a proxy, with the control token; 404 otherwise."""
-        import hmac
-        import ipaddress
         from urllib.parse import parse_qs
-        headers = dict(scope.get('headers') or ())
-        try:
-            loopback = ipaddress.ip_address((scope.get('client') or ('',))[0]).is_loopback
-        except ValueError:
-            loopback = False
-        sent = headers.get(b'authorization', b'').decode('latin-1')
         route = (scope['method'], scope['path'])
-        allowed = self.runtime is not None and loopback and b'forwarded' not in headers and b'x-forwarded-for' not in headers \
-            and sent.startswith('Bearer ') and hmac.compare_digest(sent[7:].encode(), control_token(self.supervisor.root).encode()) \
-            and (route in CONTROL_PATHS or route == ('GET', '/_/project/operation'))
-        data = bytearray()
-        while scope['method'] == 'POST':
-            message = await receive()
-            data.extend(message.get('body', b''))
-            if len(data) > 4096 or not message.get('more_body'):
-                break
+        allowed = self.runtime is not None and operating.from_loopback(scope) \
+            and operating.token_matches(scope, control_token(self.supervisor.root)) \
+            and (route in CONTROL_PATHS or route in CONTROL_READS or route == ('GET', '/_/project/operation'))
+        data = await operating.read_body(scope, receive)
         status, result = 404, {'error': 'Route not found'}
         if allowed:
             try:
@@ -293,21 +283,66 @@ class Endpoint:
                     body = json.loads(data or b'{}')
                     arguments = {'instance': str(body.get('instance', ''))} if route[1].endswith('restart') else {'to': str(body.get('to') or '')}
                     status, result = 200, await asyncio.to_thread(self.runtime.call, CONTROL_PATHS[route], arguments)
+                elif route in CONTROL_READS:
+                    status, result = 200, await asyncio.to_thread(self.runtime.call, CONTROL_READS[route], {})
                 else:
-                    from .oplog import operation
                     query = parse_qs(scope.get('query_string', b'').decode('ascii', 'replace'))
-                    found = operation(self.supervisor.root, int(query.get('id', ['0'])[0]))
-                    active = self.runtime.active
-                    if found is not None and active is not None and active.id == found['id']:
-                        found.update(result='running', output=list(active.lines))
+                    found = self.runtime.live(self.runtime.log.operation(int(query.get('id', ['0'])[0])))
                     status, result = (200, found) if found else (404, {'error': 'No such operation'})
             except Exception as exc:  # a refusal (another operation runs, no such instance) goes back to the shell
-                errors = getattr(exc, 'errors', None)
-                status, result = 422, {'error': '; '.join(map(str, errors.values())) if isinstance(errors, dict) else str(exc)}
-        body = json.dumps(result, default=str).encode()
-        await send({'type': 'http.response.start', 'status': status, 'headers': [(b'content-type', b'application/json'),
-                    (b'cache-control', b'no-store'), (b'content-length', str(len(body)).encode())]})
-        await send({'type': 'http.response.body', 'body': body})
+                status, result = 422, {'error': operating.refusal(exc)}
+        await operating.send_json(send, status, result)
+
+    async def download(self, scope, send):
+        """GET /_/project/download/<token>: the zip export_create made, while its link lives; 404 otherwise.
+
+        The token is the credential, as with a one-time sign-in link; the Host check is the portal's."""
+        host = dict(scope.get('headers') or ()).get(b'host', b'')
+        if host not in self.app.business.auth.hosts:
+            await self.app(scope, _no_body, send)
+            return
+        path = self.runtime.download(scope['path'][len(DOWNLOAD):])
+        if path is None:
+            body = b'{"error": "This download link is not valid or has expired"}'
+            await send({'type': 'http.response.start', 'status': 404, 'headers': [(b'content-type', b'application/json'),
+                        (b'cache-control', b'no-store'), (b'content-length', str(len(body)).encode())]})
+            await send({'type': 'http.response.body', 'body': body})
+            return
+        size = path.stat().st_size
+        await send({'type': 'http.response.start', 'status': 200, 'headers': [
+            (b'content-type', b'application/zip'), (b'content-length', str(size).encode()), (b'cache-control', b'no-store'),
+            (b'content-disposition', f'attachment; filename="{path.name}"'.encode()), (b'x-content-type-options', b'nosniff'),
+            (b'referrer-policy', b'no-referrer')]})
+        if scope['method'] == 'HEAD':
+            await send({'type': 'http.response.body', 'body': b''})
+            return
+        with path.open('rb') as stream:
+            while True:
+                block = await asyncio.to_thread(stream.read, 2**20)
+                more = len(block) == 2**20
+                await send({'type': 'http.response.body', 'body': block, 'more_body': more})
+                if not more:
+                    break
+
+    async def custom_apps(self, scope, receive, send):
+        """POST {tool, arguments} from an instance's custom app tools (evlet/app_tools.py).
+
+        Loopback only, not through a proxy; the key the supervisor gave the child says which instance calls. 404 otherwise."""
+        from .custom import CustomApps
+        instance = next((name for name, child in list(self.supervisor.children.items()) if operating.token_matches(scope, child.key)), None) \
+            if self.runtime is not None and scope['method'] == 'POST' and operating.from_loopback(scope) else None
+        if instance is None:
+            await operating.send_json(send, 404, {'error': 'Route not found'})
+            return
+        data = await operating.read_body(scope, receive, CUSTOM_APPS_BODY)
+        try:
+            if len(data) > CUSTOM_APPS_BODY:
+                raise ValueError('Send less in one call')
+            body = json.loads(data)
+            status, result = 200, await asyncio.to_thread(CustomApps(self.runtime).call, instance, body.get('tool'), body.get('arguments'))
+        except Exception as exc:  # a refusal goes back to the assistant as the tool's answer
+            status, result = 422, {'error': operating.refusal(exc)}
+        await operating.send_json(send, status, result)
 
     async def portal(self, scope, send):
         # The Host check of every page: a request for another host is refused as the Application refuses it.
@@ -355,23 +390,42 @@ def application(root, *, link=True):
     if not exists(root):
         raise ValueError(f'This project has no endpoint. Add one with: evlet setup {root} --endpoint')
     development = mode(root) == 'development'
-    supervisor = Supervisor(root, instance_ports(root), development=development)
+    ports, settings = instance_ports(root), read_settings(root)
+    supervisor = Supervisor(root, ports, development=development, address=f'http://127.0.0.1:{settings["port"]}')
     runtime = Runtime(root, supervisor)
-    settings = read_settings(root)
     runtime.caddy = caddy_sync(root, supervisor, settings)
     app = build(root, runtime=runtime)
     runtime.app = app
-    served = Endpoint(app, supervisor, runtime.caddy, settings['host'], runtime)
+    from .signing import SignedRequests
+    served = SignedRequests(Endpoint(app, supervisor, runtime.caddy, settings['host'], runtime), lambda: signed_level(root),
+                            lambda: app.business)
     if development and not settings['host']:
         from ..devlink import DevSignIn
         served = DevSignIn(served, announce=link, user=OWNER)
     return served, runtime
 
 
+def signed_level(root):
+    """The endpoint's settings for signed requests from Evlet Cloud (evlet/cli/signing.py), read on every request."""
+    from ..instances import read_project
+    settings = read_settings(root)
+    return {'keys': {item['id']: item['key'] for item in settings.get('trusted_keys', [])},
+            'audience': (read_project(root) or {}).get('id'), 'secure': bool(settings['host']), 'owner': OWNER}
+
+
 def caddy_sync(root, supervisor, settings):
-    """The thread that pushes the instances' hosts to Caddy's admin API (evlet/cli/caddy.py), or None without one."""
+    """The thread that pushes the instances' hosts to Caddy's admin API (evlet/cli/caddy.py), or None without one.
+
+    Under a server agent that owns Caddy, the objects go to the agent, which checks and pushes them."""
     from ..instances import read_project
     from .caddy import CaddySync, admin_address
+    from .agent_caddy import AgentTarget, agent_root
+    above = agent_root(root)
+    if above is not None:
+        from .agent import caddy_address, read_settings as agent_settings
+        if caddy_address(agent_settings(above)) is None:
+            return None
+        return CaddySync(supervisor, read_project(root)['id'], AgentTarget(root, above))
     address = admin_address(settings)
     return None if address is None else CaddySync(supervisor, read_project(root)['id'], address)
 

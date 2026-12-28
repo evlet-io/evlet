@@ -3,6 +3,7 @@
 Only files inside apps/, and the config.py and routes.py of an instance. Never .venv, .evlet, an instance's data/,
 secret.key or control.key, and never a link: a path is relative, uses / between parts, names no part that starts
 with a dot (.git, .env) and no part that is a link on disk. Files are UTF-8 text of at most FILE_BYTES.
+The custom app tools use the same functions with an instance's drafts as root (evlet/cli/custom.py).
 """
 
 import os
@@ -44,7 +45,7 @@ def inside(root, relative, *, roots=('apps', 'instances')):
     return path
 
 
-def listing(root, relative='apps'):
+def listing(root, relative='apps', *, roots=('apps',)):
     """The files and folders under relative (apps/ by default; 'instances' lists each instance's two files)."""
     root = Path(root)
     if relative == 'instances':
@@ -52,7 +53,7 @@ def listing(root, relative='apps'):
         found = [f'instances/{name}/{item}' for name in instance_names(root) for item in INSTANCE_FILES
                  if (root / 'instances' / name / item).is_file()]
         return {'path': relative, 'files': found, 'folders': [], 'truncated': False}
-    top = inside(root, relative, roots=('apps',))
+    top = inside(root, relative, roots=roots)
     if not top.is_dir():
         raise ValueError(f'{relative} is not a folder')
     files, folders = [], []
@@ -68,8 +69,8 @@ def listing(root, relative='apps'):
     return {'path': relative, 'files': files, 'folders': folders, 'truncated': False}
 
 
-def read(root, relative):
-    path = inside(root, relative)
+def read(root, relative, *, roots=('apps', 'instances')):
+    path = inside(root, relative, roots=roots)
     if not path.is_file():
         raise ValueError(f'{relative} is not a file')
     size = path.stat().st_size
@@ -81,9 +82,9 @@ def read(root, relative):
         return {'path': relative, 'bytes': size, 'text': None, 'note': 'Not UTF-8 text; not read'}
 
 
-def write(root, relative, text):
+def write(root, relative, text, *, roots=('apps', 'instances')):
     """Write text to the file, making its folders inside apps/; atomic. Returns its size."""
-    path = inside(root, relative)
+    path = inside(root, relative, roots=roots)
     data = text.encode('utf-8') if isinstance(text, str) else None
     if data is None or len(data) > FILE_BYTES:
         raise ValueError(f'Send the file as text of at most {FILE_BYTES} bytes')
@@ -93,7 +94,7 @@ def write(root, relative, text):
         raise ValueError(f'There is no instance named {relative.split("/")[1]}')
     if not relative.startswith('instances/'):
         path.parent.mkdir(parents=True, exist_ok=True)
-        inside(root, relative)  # Nothing on the way became a link meanwhile.
+        inside(root, relative, roots=roots)  # Nothing on the way became a link meanwhile.
     temporary = path.with_name(f'.{path.name}.evlet-write')
     descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, 'O_NOFOLLOW', 0), 0o644)
     with os.fdopen(descriptor, 'wb') as file:
@@ -102,10 +103,10 @@ def write(root, relative, text):
     return {'path': relative, 'bytes': len(data)}
 
 
-def delete(root, relative):
-    path = inside(root, relative)
+def delete(root, relative, *, roots=('apps', 'instances')):
+    path = inside(root, relative, roots=roots)
     if relative.startswith('instances/') and relative.endswith('/config.py'):
-        raise ValueError('An instance keeps its config.py; delete the instance with instance_delete')
+        raise ValueError('An instance keeps its config.py; archive the instance with instance_archive')
     if not path.is_file():
         raise ValueError(f'{relative} is not a file')
     path.unlink()

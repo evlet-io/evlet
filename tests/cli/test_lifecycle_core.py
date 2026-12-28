@@ -243,11 +243,12 @@ def test_apps_instances_and_builds(project):
     assert built.messages == ('Built generation: ' + built.value['fingerprint'],)
 
 
-def test_instance_delete_refuses_an_instance_in_use(project):
+def test_instance_archive_refuses_an_instance_in_use(installed):
     from evlet.cli.project import instance_guard
-    path = project / 'instances' / 'acme'
+    path = installed / 'instances' / 'acme'
     with instance_guard(path, serving=True):  # as a running server holds it
         with pytest.raises(ValueError, match='in use'):
-            core.instance_delete(project, 'acme', yes=True)
+            core.instance_archive(installed, 'acme', yes=True)
     assert (path / 'config.py').is_file()
-    assert core.instance_delete(project, 'acme', yes=True).ok and not path.exists()
+    outcome = core.instance_archive(installed, 'acme', yes=True)
+    assert outcome.ok and not path.exists() and outcome.value.kind == 'instance' and outcome.steps[-1] == 'archive'

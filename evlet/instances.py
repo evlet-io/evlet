@@ -8,6 +8,7 @@ from importlib.util import spec_from_file_location
 from importlib.abc import MetaPathFinder
 from importlib.machinery import PathFinder, SourceFileLoader, SourcelessFileLoader
 import json
+import os
 import re
 import runpy
 import sqlite3
@@ -37,6 +38,8 @@ class Instance:
     storage: str = 'local'
     domain: str | None = None
     timezone: str = 'UTC'
+    # Whether admins may create, install and change this instance's custom apps through its MCP. None: in development only.
+    custom_apps: bool | None = None
     # Reverse proxies whose X-Forwarded-For is believed, such as ("127.0.0.1", "::1"). Empty: none.
     trusted_proxies: tuple = ()
     # `security = Security(...)` beside `instance` in config.py; read_instance fills it in.
@@ -52,6 +55,8 @@ class Instance:
         valid_name(self.name)
         object.__setattr__(self, 'trusted_proxies', proxy_networks(self.trusted_proxies))
         ZoneInfo(self.timezone)
+        if self.custom_apps not in (None, True, False):
+            raise ValueError('Instance custom_apps is True, False or None (in development only)')
         if self.database in ('postgres', 'postgresql'):
             raise ValueError(POSTGRESQL_REMOVED)
         if self.database != 'sqlite':
@@ -105,6 +110,8 @@ class AppDefinition:
     extensions: tuple = ()
     # Pages drawn inside the desk's main area (evlet.Page; a flat app declares them in pages.py).
     pages: tuple = ()
+    # The app is not the owner's own: evlet export refuses a project or instance holding it (docs/operations/export.md).
+    proprietary: bool = False
 
     def __post_init__(self):
         # Kept so app definitions that pass views=() still work.
@@ -113,6 +120,8 @@ class AppDefinition:
         for name in ('models', 'views', 'children', 'attachments', 'migrations', 'tasks', 'schedules', 'reports', 'apis', 'frontends', 'api_scopes', 'connectors', 'workspaces', 'prints', 'pages', 'extensions'):
             object.__setattr__(self, name, tuple(getattr(self, name)))
         object.__setattr__(self, 'permissions', dict(self.permissions))
+        if not isinstance(self.proprietary, bool):
+            raise ValueError('AppDefinition proprietary is True or False')
         from .auth import PORTAL, RESERVED_ROLES, ROLE_ID, ROLES
         object.__setattr__(self, 'roles', dict(self.roles))
         for role, base in self.roles.items():
@@ -145,7 +154,7 @@ class AppDefinition:
 def read_instance(path):
     if not path.is_dir() or not (path / 'config.py').is_file() or (path / 'config.py').is_symlink():
         raise ValueError(f'Instance does not exist or has invalid configuration: {path.name}')
-    for relative in ('data', 'data/database.sqlite3', 'data/sessions.sqlite3', 'data/logs.sqlite3', 'data/eva.sqlite3', 'data/backups', 'files', 'files/private', 'apps.lock', '.evlet.lock', 'routes.py', 'secret.key'):
+    for relative in ('data', 'data/database.sqlite3', 'data/sessions.sqlite3', 'data/logs.sqlite3', 'data/eva.sqlite3', 'data/backups', 'files', 'files/private', 'custom_apps', 'apps.lock', '.evlet.lock', 'routes.py', 'secret.key'):
         target = path / relative
         if target.is_symlink() or not target.resolve().is_relative_to(path.resolve()):
             raise ValueError(f'Instance path cannot escape through a symbolic link: {relative}')
@@ -197,7 +206,8 @@ def read_lock(path):
     from .cli.project import valid_name
     for name, entry in value['apps'].items():
         valid_name(name)
-        if not isinstance(entry, dict) or set(entry) != {'version', 'source', 'commit', 'sha256'}:
+        # "custom": true marks an app of this instance alone, loaded from its custom_apps folder.
+        if not isinstance(entry, dict) or set(entry) - {'custom'} != {'version', 'source', 'commit', 'sha256'} or entry.get('custom', True) is not True:
             raise ValueError(f'Invalid lock entry for {name}')
         if any(not isinstance(entry[key], str) or not entry[key] for key in ('version', 'source', 'sha256')) or not re.fullmatch('[0-9a-f]{64}', entry['sha256']):
             raise ValueError(f'Invalid lock metadata for {name}')
@@ -209,6 +219,8 @@ def read_lock(path):
 # The project id lives in the committed project.json, so a clone shares it; evlet project new-id gives a fork its own.
 PROJECT_FILE = 'project.json'
 PROJECT_MODES = ('development', 'production')
+# Optional "hosting" key: "shared" puts every instance in shared-hosting mode (connectors.shared_hosting).
+PROJECT_HOSTING = ('standard', 'shared')
 
 
 def read_project(root):
@@ -225,12 +237,50 @@ def read_project(root):
     from .identity import decode
     try:
         if not isinstance(value, dict) or not isinstance(value.get('id'), str) or not decode(value['id']) \
-                or value['id'] != value['id'].lower() or not isinstance(value.get('created'), str) or value.get('mode') not in PROJECT_MODES:
+                or value['id'] != value['id'].lower() or not isinstance(value.get('created'), str) or value.get('mode') not in PROJECT_MODES \
+                or value.get('hosting', 'standard') not in PROJECT_HOSTING:
             raise ValueError
     except ValueError:
-        raise ValueError(f'{target} must hold {{"id": a 13-character id, "created": a date, "mode": "development" or "production"}}. '
-                         'Fix it, or remove it and run evlet project for a new id') from None
+        raise ValueError(f'{target} must hold {{"id": a 13-character id, "created": a date, "mode": "development" or "production"}}, '
+                         'and optionally "hosting": "standard" or "shared". Fix it, or remove it and run evlet project for a new id') from None
     return value
+
+
+def apply_hosting(root):
+    """Start an instance process in its project's hosting mode: "hosting": "shared" in project.json sets
+    EVLET_SHARED_HOSTING=1 for this process and its children. The variable may also come from outside (an agent's
+    service environment); a project never turns it off."""
+    from .connectors import SHARED_HOSTING
+    if (read_project(root) or {}).get('hosting') == 'shared':
+        os.environ[SHARED_HOSTING] = '1'
+
+
+def customers_isolated(root):
+    """Whether app code in one instance of the project at root is kept from the instances of other customers.
+
+    The one switch for custom apps in shared hosting. False there: every instance, and the project endpoint that builds,
+    installs and migrates custom apps, runs as the same Unix user."""
+    from .connectors import shared_hosting
+    return not (shared_hosting() or (read_project(root) or {}).get('hosting') == 'shared')
+
+
+def custom_apps_refusal(root, config=None):
+    """Why the project at root cannot have custom apps, or None.
+
+    Not while one customer's app could read another customer's instance (customers_isolated). With config (the
+    Instance), also why its admins may not manage them through MCP."""
+    if not customers_isolated(root):
+        return ('Custom apps are not available in shared hosting yet: their code could read the other instances of the project. '
+                'Move the instance to a project of its own')
+    if config is None:
+        return None
+    record = read_project(root)
+    if config.custom_apps is False:
+        return 'Custom apps are turned off for this instance (custom_apps=False in config.py)'
+    # A missing project.json counts as production, as for the project tools.
+    if config.custom_apps is None and (record is None or record['mode'] == 'production'):
+        return 'In production, custom apps need custom_apps=True in the config.py of the instance. The server owner sets it'
+    return None
 
 
 def instance_identity(path):
@@ -423,6 +473,9 @@ def migration_plan(definitions, database):
 
 def build_instance(config, path, packages, *, port=8000, database_path=None, storage_path=None, development=False):
     from .builds import prepare
+    apply_hosting(path.parent.parent)
+    if any(package.custom for package in packages) and (refused := custom_apps_refusal(path.parent.parent)):
+        raise ValueError(refused)
     pinned, manifest = prepare(path.parent.parent, packages)
     definitions = load_definitions(pinned, modules=manifest['modules'])
     registry = Registry(*(model for _, definition in definitions for model in definition.models),
@@ -462,6 +515,10 @@ def build_instance(config, path, packages, *, port=8000, database_path=None, sto
                       storage=storage, name=config.name.replace('_', ' ').title(), routes=routes, ai=config.ai,
                       prints=tuple(design for _, definition in definitions for design in definition.prints), **options)
     app.managed_framework = True
+    # The custom app tools of this instance's MCP, when a project endpoint runs it and its configuration allows them.
+    if custom_apps_refusal(path.parent.parent, config) is None:
+        from .app_tools import AppTools
+        app.business.custom_apps = AppTools.from_environment()
     app.business.timezone = config.timezone
     # One key for connector secrets, two-step secrets and backup codes (evlet.secrets).
     from .secrets import SecretKey
@@ -599,7 +656,7 @@ def register_schedules(app, schedules):
 
 def load_runtime(root, name, *, port=8000, development=False, public=False, serving=False):
     from .cli.project import child
-    from .packages import resolve_packages, portable_lock_entry
+    from .packages import custom_sources, resolve_packages, portable_lock_entry
     path = child(root, 'instances', name)
     config = read_instance(path)
     locked = require_consistent(path)
@@ -610,7 +667,7 @@ def load_runtime(root, name, *, port=8000, development=False, public=False, serv
         recorded = locked.get('evlet', {}).get('version', 'a release before framework versioning')
         raise ValueError(f'Evlet {state()["version"]} is installed but instance {name} was migrated with Evlet {recorded}; '
                          f'stop serving and run evlet migrate {name}')
-    packages = resolve_packages(root, sorted(locked['apps']))
+    packages = resolve_packages(root, sorted(locked['apps']), custom=custom_sources(root, path, locked))
     if {package.name for package in packages} != set(locked['apps']):
         raise ValueError('App dependencies changed; run evlet migrate before serving')
     for package in packages:

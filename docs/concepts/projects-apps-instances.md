@@ -9,7 +9,11 @@ Evlet separates the code of an application from the sites that run it.
   [the app layout](../reference/app-layout.md) lists what Evlet finds in it.
 - An **instance** is one site in `instances/NAME/`: its own SQLite database, accounts,
   private files and `config.py`. `evlet instance NAME` creates one and `evlet serve NAME`
-  serves it. The same app can be installed on several instances.
+  serves it. The same app can be installed on several instances. An instance can also hold
+  [custom apps](../guides/custom-apps.md) of its own, in `instances/NAME/custom_apps/`.
+
+A project with an endpoint, and a server with an agent, add levels that operate the instances and the projects;
+[Agent, project and instance](levels.md) describes the three levels.
 
 Installing an app on an instance (`evlet install APP --instance NAME`) asks whether you
 trust the app, because app code runs on your computer. It creates the app's tables and

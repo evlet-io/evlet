@@ -19,6 +19,7 @@ The documentation lives in `docs/`; [docs/llms.txt](docs/llms.txt) is the same l
 ## Concepts
 
 - [Projects, apps and instances](docs/concepts/projects-apps-instances.md): Code in apps, data in instances, and the Python objects behind them.
+- [Agent, project and instance](docs/concepts/levels.md): The three levels, what each runs and owns, and what they share.
 - [Models](docs/concepts/models.md): A model class defines the table, validation, API and screens.
 - [Documents and states](docs/concepts/documents-and-states.md): State fields, locks and the confirm, reopen and cancel pattern.
 - [Calculations](docs/concepts/calculations.md): Formulas compiled once and run in the browser and on the server.
@@ -56,7 +57,9 @@ The documentation lives in `docs/`; [docs/llms.txt](docs/llms.txt) is the same l
 - [Import CSV and remembered values](docs/guides/import-csv.md): CSV import into a model and values a form remembers.
 - [Model scripts](docs/guides/model-scripts.md): Browser behaviour in one JavaScript file per model.
 - [Background jobs](docs/guides/jobs.md): Queue jobs, schedules, progress and the worker.
+- [Custom pages](docs/guides/custom-pages.md): Write a page yourself, in any framework or none, over the browser client.
 - [Live updates](docs/guides/live-updates.md): Record events over SSE and polling.
+- [Custom apps](docs/guides/custom-apps.md): Apps of one instance, made or installed through its MCP, with their own repository.
 - [Instance sites](docs/guides/sites.md): Public websites an instance publishes, with collections and templates.
 - [Hosts, realms and portals](docs/guides/hosts-and-realms.md): Sub-hosts, portal users, public endpoints and `routes.py`.
 - [Controls](docs/guides/controls.md): The admin page: access, roles, MCP and AI, and the audit log.
@@ -101,8 +104,11 @@ The documentation lives in `docs/`; [docs/llms.txt](docs/llms.txt) is the same l
 - [Several instances behind a proxy](docs/operations/proxy.md): `evlet proxy` for Caddy and nginx, and client addresses.
 - [Upgrade Evlet on a server](docs/operations/upgrade-a-server.md): `evlet upgrade`, rollback and restarts.
 - [Backups and recovery](docs/operations/backups.md): Back up, restore, interrupted installs and key rotation.
+- [Export and import a project](docs/operations/export.md): A project or one instance as one zip, own apps only.
+- [Archives](docs/operations/archives.md): Archive and restore a project or an instance; trash, the only permanent delete.
 - [Production checklist](docs/operations/production.md): Service account, secrets, database choices and monitoring.
 - [The project endpoint](docs/operations/project-endpoint.md): One process for all instances, with a portal and a project MCP.
+- [The server agent](docs/operations/server-agent.md): One agent per server runs every project's endpoint, with its own owner, API and MCP.
 - [Tenants on one server](docs/operations/tenancy.md): A tenant catalog, hostname routing and private files.
 - [S3 storage and AWS Lambda](docs/operations/s3-and-lambda.md): Optional S3-compatible attachments and the Lambda adapter.
 - [Performance and limits](docs/operations/performance.md): Hardening, measurement limits and the SQLite capacity plan.

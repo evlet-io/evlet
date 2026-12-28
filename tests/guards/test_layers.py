@@ -22,7 +22,7 @@ LAYERS = {
     'engine': 'documents statemanager guards activity measures unsaved mentions meaning prompts',
     'web': 'app runtime oidc routing business forms workspaces services events jobs framework devlink discovery search imports hosts sites site_pages',
     'admin': 'controls controls_export controls_system customization settings printing manage',
-    'ai': 'eva tools mcp connector connectors assistants mailboxes',
+    'ai': 'eva tools app_tools mcp connector connectors assistants mailboxes',
     'site': 'instances packages builds deployment tenancy serverless testing',
 }
 LAYER = {module: number for number, modules in enumerate(LAYERS.values()) for module in modules.split()}

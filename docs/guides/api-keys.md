@@ -33,8 +33,10 @@ whole key are stored in `evlet_api_keys`.
   looked up, so a valid key is never slowed by someone else's failures. The network is the
   one the trusted proxy settings report, when they are configured. At most 20 active keys
   per user. `last_used` is updated at most once a minute.
-- **No expiry.** Keys don't expire. Revoke a key that is no longer used; Controls marks keys
-  unused for 30 days.
+- **Expiry.** Keys made in Controls and Settings don't expire. A key may carry an expiry time
+  (`expires_at`): the server agent's tokens do (`evlet agent token create --expires 90d`), and the
+  key is refused from then on. Revoke a key that is no longer used; Controls marks keys unused for
+  30 days.
 - **Controls** lists every key and creates keys that act as any active user; only admins
   create or revoke keys that act as admins. **Personal keys** use
   `GET/POST /api/_settings/me/keys` and `DELETE /api/_settings/me/keys/<id>`, for the person

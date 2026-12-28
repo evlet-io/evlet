@@ -30,9 +30,9 @@ from . import qb
 from .adapter import Column, TableDefinition
 from .auth import AccessError, User, is_loopback
 from . import secrets as vault
-from .connectors import (ADDRESS, NOT_ALLOWED, PUBLIC_ONLY, REJECTED, TIMEOUT, UNREACHABLE, ConnectionFailed, Connector, ConnectorField,
+from .connectors import (ADDRESS, NOT_ALLOWED, PUBLIC_ONLY, REJECTED, SHARED_REFUSED, TIMEOUT, UNREACHABLE, ConnectionFailed, Connector, ConnectorField,
                          Connectors, SecretKeyError, check_imap, check_smtp, mailbox_context, open_imap, run_with_timeout,
-                         safe_address, scrub, state_context)
+                         public_literal, safe_address, scrub, shared_hosting, state_context)
 from .controls import NOT_FOUND, audit
 from .fields import Email
 from .models import ValidationError, checked_body
@@ -239,12 +239,15 @@ def security_for(host, port):
 
 
 def safe_url(value, *, fetch):
-    """An https address, or http on this machine only. Fetched addresses resolve to an allowed address first."""
+    """An https address, or http on this machine only (https to a public address in shared hosting).
+    Fetched addresses resolve to an allowed address first."""
     url = urlsplit(value or '')
     try:
         port = url.port or (443 if url.scheme == 'https' else 80)
     except ValueError:
         raise ConnectionFailed(NOT_ALLOWED) from None
+    if shared_hosting() and url.hostname and (url.scheme == 'http' or not public_literal(url.hostname)):
+        raise ConnectionFailed(SHARED_REFUSED)
     if url.scheme not in ('https', 'http') or not url.hostname or url.username or url.password or url.fragment \
             or (url.scheme == 'http' and not is_loopback(url.hostname, name=True)):
         raise ConnectionFailed(NOT_ALLOWED)

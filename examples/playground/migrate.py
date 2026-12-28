@@ -6,7 +6,7 @@ from pathlib import Path
 import sqlite3
 
 from evlet import (AddField, AddIndex, AlterField, Boolean, CreateModel, State, Currency, Database, Date, DateTime, Decimal, Image, Integer,
-                   Link, LongText, Migration, Model, Recompute, Registry, RenameField, RetireField, RichText, RunData, Select, Text)
+                   Link, LongText, Migration, Model, Percent, Recompute, Registry, RenameField, RetireField, RichText, RunData, Select, Text)
 from .items import core_fields, item_fields
 from .models import Customer, Invoice, registry
 
@@ -288,6 +288,34 @@ class ExpenseReceiptRow(Model):
 
 # Expense claims, whose form shows what the payment needs (visible_when, and applies_when on a Table).
 migrations.append(Migration('0022_expenses', CreateModel(ExpenseRecord), CreateModel(ExpenseSplitRow), CreateModel(ExpenseReceiptRow)))
+
+
+class QuoteRecord(Model):
+    """Frozen creation schema of a quote."""
+    storage_name = 'quote'
+    title = Text(required=True, max_length=120)
+    customer = Link('customer', required=True)
+    valid_until = Date()
+    discount_percent = Percent(minimum='0', maximum='100', default='0')
+    net_total = Currency()
+    discount = Currency()
+    grand_total = Currency()
+    docstate = State(State.Step('draft'), State.Step('sent', lock=True), State.Step('accepted', final=True), State.Step('declined', final=True))
+
+
+class QuoteLineRow(Model):
+    """Frozen creation schema of a quote's lines."""
+    storage_name = 'quote_lines'
+    evlet_owner = Link(QuoteRecord, required=True, index=True)
+    evlet_position = Integer(required=True, default=0)
+    description = Text(required=True, max_length=160)
+    qty = Decimal(scale=2, minimum='0.01', default='1')
+    rate = Currency(minimum='0', default='0.00')
+    amount = Currency()
+
+
+# Quotes, the model behind the page at /quotes (quotes.py).
+migrations.append(Migration('0023_quotes', CreateModel(QuoteRecord), CreateModel(QuoteLineRow)))
 
 
 def configured_database():

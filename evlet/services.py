@@ -63,7 +63,7 @@ class Endpoint:
 
 
 # Which Tool Engine origins may use a service as a tool, by its @api(tool=...) value.
-TOOL_ORIGINS = {False: (), True: ('eva', 'schedule', 'mcp', 'api'), 'eva': ('eva', 'schedule'), 'mcp': ('mcp',)}
+TOOL_ORIGINS = {False: (), True: ('eva', 'schedule', 'mcp', 'api', 'cloud'), 'eva': ('eva', 'schedule'), 'mcp': ('mcp',)}
 
 
 def tool_origins(tool):

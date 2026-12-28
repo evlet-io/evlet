@@ -43,7 +43,9 @@ Instances, apps and hosts are never copied into it. The endpoint reads them from
 sealed with `.evlet/project-secret.key`, kept apart from project.db.
 
 `.evlet/endpoint.json` holds the endpoint's port, its public host (null in development) and the port of each
-instance: the port of an existing `evlet setup --host` unit when there is one, else the next free port from 8000.
+instance: the port of an existing `evlet setup --host` unit when there is one, else the next free port from 8000. Under a
+[server agent](server-agent.md) it also holds the project's port range (`ports`) and the agent's id: the endpoint
+takes the first port of the range and its instances the next ones.
 
 ## The owner
 
@@ -124,7 +126,7 @@ read anything there. In production no code changes, so it holds.
 
 | Tool | What it does |
 | --- | --- |
-| `project_status` | The project id, mode, endpoint and MCP address, each instance with id, host, version, apps, status and health, and the tools available now with their tiers |
+| `project_status` | The project id, mode, endpoint and MCP address, each instance with id, host, version, apps, status and health, the tools available now with their tiers, and `archived`: the instances archived from this project, by archive id |
 | `operation_log`, `operation_status` | The newest operations; one operation with its output, live while it runs |
 | `instance_logs` | The last lines an instance's process printed. They can hold values that tracebacks print |
 | `instance_restart`, `instance_stop`, `instance_start` | Through the supervisor; restart and start wait for `/health` |
@@ -133,7 +135,9 @@ read anything there. In production no code changes, so it holds.
 | `app_update_plan`, `app_update` | An installed app from its Git source to a tag, branch or commit: plan, backup, stop, migrate, start, health check, and the previous commit and the backup back on a failure |
 | `app_install` | A Git URL, or in development an app in `apps/`. In production only URLs that start with one of the `sources` in `project.json` |
 | `evlet_upgrade_plan`, `evlet_upgrade` | Stage a newer Evlet and plan; or upgrade every instance, then the endpoint restarts itself on the new Evlet |
+| `export_create` | The project, or one `instance`, as one zip of your own apps and the data ([Export and import a project](export.md)); refused, naming them, when an app is proprietary. Always asks. Its output ends with a download link valid for one hour |
 | `host_add`, `host_remove`, `host_check` | Hosts from data ([Hosts from data](../guides/hosts-and-realms.md#hosts-from-data)): through the running instance's management channel, or straight to its database when it is stopped. No restart |
+| `instance_archive`, `instance_unarchive` | Stop an instance, write a final backup and move its folder (database, files, `secret.key`) to the server's [archives](archives.md); or bring one archived from this project back by its archive id, under its old name or a new one. Nothing is deleted. Both always ask |
 
 `sources` is a list of URL prefixes in `project.json`, such as `["https://github.com/acme/"]`. Edit it on the server;
 no tool changes it.
@@ -146,7 +150,7 @@ no tool changes it.
 | `app_create`, `app_fetch` | `evlet app NAME`; `evlet app --get URL` from any Git URL |
 | `makemigration`, `migrate`, `build` | The commands, through the lifecycle core. `migrate` stops the instance, backs up and starts it again; a destructive step is refused |
 | `tests_run` | pytest in the project's `.venv` on `apps/` or one app or test path in it, for at most `seconds` (300 by default, up to 900); the operation keeps pytest's last 400 lines and is `ok` when it passed |
-| `instance_create`, `instance_delete` | A new instance with its own port; or stop one and move its folder (database, files, `secret.key`) to `.evlet/deleted/`. Delete always asks |
+| `instance_create` | A new instance with its own port |
 | `controls_override_set`, `settings_set` | A Controls override, or an app's settings, of the running instance, through the management channel |
 | `site_files_write`, `site_publish`, `site_rollback` | A site's draft files, a release, or an earlier release again ([Instance sites](../guides/sites.md)), through the management channel |
 
@@ -161,10 +165,11 @@ the owner's approval in Settings, under AI (`GET /api/_tools/approvals`, `POST /
 client calls it again. Reads never ask.
 
 - In production `app_install`, `app_update_plan`, `app_update`, `evlet_upgrade_plan`, `evlet_upgrade`,
-  `backup_restore` and `instance_delete` always ask, whatever else is set. The two plans fetch and run new code, so
+  `backup_restore`, `instance_archive`, `instance_unarchive` and `export_create` always ask, whatever else is set. The two plans fetch and run new code, so
   they are changes, not reads. A missing `project.json` counts as production.
-- `backup_restore` and `instance_delete` always ask in development too. The approval says what is lost: every change
-  since the backup, or the instance's folder moved away.
+- `backup_restore`, `instance_archive`, `instance_unarchive` and `export_create` always ask in development too. The approval
+  says what is lost or moved: every change since the backup, or the instance's folder moved to the archives (or back); for
+  an export, that anyone with the download link can fetch the zip.
 - Every other tool may be set never to ask: list it under `never_ask` in `.evlet/endpoint.json`, on the server. The
   portal is the owner's own session and asks no approvals; `backup_restore` there still needs `confirm: true`.
 
@@ -197,6 +202,9 @@ While the endpoint runs, `evlet restart NAME` and `evlet upgrade` ask it to do t
 `evlet_upgrade`) and print the operation's output as it comes; it is logged with origin `cli`. They reach it on
 loopback with `.evlet/control/endpoint.token` (0600). With `--service`, with `--check`, or when the endpoint does not
 answer, they use systemd as before.
+
+The same channel answers `GET /_/project/status` with `project_status`. The [server agent](server-agent.md) reads
+each project through it; nothing else does.
 
 ## Caddy
 
@@ -256,6 +264,11 @@ development; `null` turns the push off (then keep a Caddy file per instance, as 
 
 A project without an endpoint never talks to the admin API: `evlet proxy` and `evlet setup --host` write the same
 files as before, one site block per instance.
+
+**One project per server without an agent.** Caddy has one ask URL, so on a server without a
+[server agent](server-agent.md) only one project may have a public endpoint host. Under an agent, the agent owns the
+ask and Caddy's admin API, and each project's endpoint sends its routes to the agent instead
+([Caddy under the agent](server-agent.md#caddy)).
 
 ## Development and production
 

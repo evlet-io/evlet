@@ -59,7 +59,7 @@ def unfinished_migrations(package):
             continue
         for number, line in enumerate(path.read_text(encoding='utf-8').splitlines(), 1):
             if UNFINISHED in line:
-                raise ValueError(f'apps/{package.name}/{path.relative_to(package.path)}:{number}: finish this line before migrating; replace ... with '
+                raise ValueError(f'{package.label}/{path.relative_to(package.path)}:{number}: finish this line before migrating; replace ... with '
                                  f'what the field has in models.py and delete the "{UNFINISHED[2:]}" comment')
 
 
@@ -156,7 +156,8 @@ def discover(package, modules=None):
             rules[role, model] = declarations[role]
     return AppDefinition(models=models, reports=reports, apis=endpoints, tasks=tasks, schedules=schedules, extensions=extensions,
                          permissions=rules, migrations=sorted(migrations, key=lambda migration: migration.name), workspaces=workspaces,
-                         roles=roles, frontends=frontends, api_scopes=api_scopes, connectors=connectors, prints=prints, pages=pages)
+                         roles=roles, frontends=frontends, api_scopes=api_scopes, connectors=connectors, prints=prints, pages=pages,
+                         proprietary=package.proprietary)
 
 
 def qualified(package, kind, value):
@@ -349,7 +350,8 @@ def prepare(root, packages):
                     output.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copyfile(source, output)
                 copied.append({'path': str(destination), 'origin': str(package.path), 'name': package.name, 'version': package.version,
-                               'title': package.title, 'layout': package.layout,
+                               'title': package.title, 'layout': package.layout, 'proprietary': package.proprietary,
+                               'custom': package.custom,
                                'dependencies': [str(item) for item in package.dependencies]})
             request = stage / 'request.json'
             request.write_text(json.dumps(copied))
@@ -381,7 +383,12 @@ def prepare(root, packages):
             raise ValueError('Build generation content differs from its manifest: ' + name)
     pinned = tuple(replace(package, path=target / 'sources' / package.name) for package in packages)
     SOURCES.update({str(copy.path): str(package.path) for copy, package in zip(pinned, packages)})
-    atomic_json(base / 'current.json', {'fingerprint': fingerprint})
+    try:
+        same = json.loads((base / 'current.json').read_text()).get('fingerprint') == fingerprint
+    except (OSError, ValueError):
+        same = False
+    if not same:
+        atomic_json(base / 'current.json', {'fingerprint': fingerprint})
     return pinned, manifest
 
 

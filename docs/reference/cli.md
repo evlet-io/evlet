@@ -93,13 +93,19 @@ evlet setup myproject --app notes --instance acme --host erp.example.com
 evlet project
 evlet project new-id
 evlet project mode production
+evlet project hosting shared
 evlet app notes
 evlet app --get https://github.com/company/notes.git
 evlet app --list
+evlet app visits --custom acme
 evlet build --trust
 evlet instance acme
 evlet instance --list
 evlet instance new-id acme
+evlet instance --archive acme
+evlet archives
+evlet archives restore 01hc1sd9vc1ye
+evlet archives trash 01hc1sd9vc1ye
 evlet install notes --instance acme --trust
 evlet install site --instance acme --trust --yes
 evlet serve acme --port 8000
@@ -119,6 +125,8 @@ evlet ledger list --instance acme
 evlet jobs list --instance acme
 evlet backup --instance acme
 evlet restore instances/acme/data/backups/20261112T061500000000Z.sqlite3 --instance acme
+evlet export --instance acme --out acme.zip
+evlet import acme.zip ../acme-copy --new-ids
 evlet routes acme
 evlet proxy acme --caddy --check
 evlet proxy --endpoint --caddy
@@ -140,10 +148,10 @@ evlet playground --port 8000
 evlet docs --port 8001
 ```
 
-`evlet --help` lists the commands in groups: Start (`setup`, `project`, `app`, `instance`, `install`),
+`evlet --help` lists the commands in groups: Start (`setup`, `import`, `project`, `app`, `instance`, `install`),
 Develop (`dev`, `dev-link`, `playground`, `docs`, `build`), Change (`makemigration`, `migrate`,
 `upgrade`), Operate (`serve`, `restart`, `routes`, `proxy`, `host`, `sites` ([Instance sites](../guides/sites.md)), `link-user`, `jobs`,
-`ledger`, `backup`), Recover (`restore`, `users`, `unblock`, `controls`, `secrets`, `ids`, `activity`) and
+`ledger`, `backup`, `export`), Recover (`restore`, `users`, `unblock`, `controls`, `secrets`, `ids`, `activity`) and
 Connector (`login`, `logout`, `describe`, `mcp`). `install`, `migrate` and `dev` build the apps
 themselves, so `evlet build` is optional: it only checks and builds ahead of time.
 
@@ -186,6 +194,10 @@ instance registers with it.
   made for another folder refuses to serve and names the fix: `evlet instance new-id <name>` gives
   it its own id (stop it first; other commands still work on it). A backup of one instance restored
   into another is a copy in the same way.
+- **Archived.** `evlet instance --archive NAME` (or `--delete NAME`, which does the same) stops nothing itself: stop
+  the instance first. It writes a final backup and moves the folder to the archive root, keeping its id.
+  `evlet archives` lists the archives by id, `evlet archives restore ID` brings one back, and `evlet archives trash ID`
+  removes one for good, the only permanent delete ([Archives](../operations/archives.md)).
 
 `evlet project` prints the project id, its creation date, mode, endpoint (its address and whether it
 answers, or `none`; see [project endpoint](../operations/project-endpoint.md)) and each instance with its id. `evlet instance --list` adds the id as a third column. Controls shows both
@@ -194,10 +206,17 @@ on public hosts. `evlet project mode production|development` rewrites only the `
 `project.json`; it is a shell command, and no HTTP route can change it. With an endpoint, `production`
 refuses until the endpoint has a public host and the owner has set up two-step sign-in. The project tools follow the
 new mode from their next call (in production the develop tools are gone); restart the endpoint so its instances,
-Docs and sign-in follow it too.
+Docs and sign-in follow it too. `evlet project hosting shared|standard` rewrites only the optional `hosting` key
+(`standard` when absent); instances read it when they start, and `shared` refuses local and private addresses in
+connections an instance admin sets up ([Shared hosting](../operations/production.md#shared-hosting)).
 
 `evlet endpoint` serves the project endpoint and runs every instance as its child process; `evlet endpoint link`
 prints a new one-time sign-in link for the owner in development ([project endpoint](../operations/project-endpoint.md)).
+
+`evlet agent` serves the server agent, which runs every project's endpoint under `--root` (`/srv/evlet` by default);
+`evlet agent setup` makes it, `evlet agent status` shows it, `evlet agent password set|reset|off`,
+`evlet agent sessions list|revoke` and `evlet agent link` manage the owner's sign-in from the server shell, and
+`evlet agent remove` removes it and keeps the projects ([The server agent](../operations/server-agent.md)).
 
 `python -m evlet` accepts the same commands. It drops the working directory from
 `sys.path` before loading apps, but modules Python imports at startup can still be
@@ -397,12 +416,16 @@ versions and distributions. Their `pyproject.toml` uses standard Python metadata
 name = "notes"
 version = "0.1.0"
 requires-python = ">=3.12"
-dependencies = ["evlet>=0.5.0,<0.6"]
+dependencies = ["evlet>=0.6.0,<0.7"]
 
 [tool.evlet]
 app = true
 title = "Notes"
 ```
+
+`[tool.evlet]` takes `app = true`, an optional `title`, and `proprietary = true` for an app that is not
+yours to give away: `evlet export` then refuses a project or instance that holds it
+([Export and import a project](../operations/export.md#only-your-own-apps)).
 
 Use a lowercase Python package name, at most 48 characters, with letters, digits
 and underscores. Framework, standard-library and installed-library names are reserved. The current
@@ -426,7 +449,7 @@ app = AppDefinition(
 ```
 
 The contract composes the existing APIs. It also accepts `children`, `attachments`,
-`tasks` and `schedules`. An empty `views=()` is accepted; a non-empty one is refused, since
+`tasks` and `schedules`, and `proprietary=True` for an app `evlet export` may not take along. An empty `views=()` is accepted; a non-empty one is refused, since
 there are no Python pages. App directories and
 Python source stay private. Hooks, helpers and `@action` methods are trusted code.
 
