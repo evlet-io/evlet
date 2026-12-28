@@ -3,16 +3,18 @@ would: a process inside the sandbox, beside a neighbour of the same Unix user.""
 
 import json
 import os
-from pathlib import Path
 import socket
 import subprocess
 import sys
+import time
 
 import pytest
 
 from evlet import sandbox
 from evlet.cli.project import set_project_hosting
+from evlet.cli.restart import health
 from evlet.cli.supervisor import Supervisor
+from support_cli import free_port
 
 needs_kernel = pytest.mark.skipif(sandbox.problem() is not None, reason='needs Linux 6.12 with Landlock')
 
@@ -88,12 +90,6 @@ print(json.dumps({'allowed': {name: found[name] for name in allowed}, 'refused':
 '''
 
 
-def free_port():
-    with socket.socket() as opened:
-        opened.bind(('127.0.0.1', 0))
-        return opened.getsockname()[1]
-
-
 @pytest.fixture
 def pair(tmp_path):
     """A project with the instances acme and other; other has a process, a port and a Unix socket open."""
@@ -154,6 +150,22 @@ def test_a_link_in_place_of_a_folder_and_one_key_for_everybody_are_refused(pair,
     (root / 'instances/acme/files').rmdir()
     (root / 'instances/acme/files').symlink_to(root / 'instances/other')
     assert 'is a link' in start()
+
+
+@needs_kernel
+def test_an_instance_starts_when_a_neighbour_with_other_apps_was_built_last(flat):
+    set_project_hosting(flat, 'shared')
+    (flat / '.evlet/current.json').write_text('{"fingerprint": "a neighbour\'s"}')
+    supervisor = Supervisor(flat, {'acme': free_port()}, development=False)
+    try:
+        child = supervisor.start('acme')
+        until = time.monotonic() + 30
+        while not health(child.port, None):
+            assert time.monotonic() < until, supervisor.logs('acme')
+            time.sleep(0.1)
+        assert 'evlet.sandbox' in supervisor.command(child)
+    finally:
+        supervisor.stop_all()
 
 
 def test_only_production_instances_of_a_shared_project_are_sandboxed_and_an_old_kernel_is_named(flat, monkeypatch):
