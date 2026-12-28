@@ -266,6 +266,20 @@ def _sites(connection):
     from .sites import ensure
     ensure(connection)
 
+def _cloud_origin(connection):
+    """Rebuild evlet_tool_calls so its origin check also allows `cloud`: calls signed by Evlet Cloud (evlet/tools.py).
+
+    SQLite cannot change a CHECK in place: the table is rebuilt in its own file with its rows and id counter."""
+    from .tools import CALLS, ensure_calls
+    if connection.table_exists('evlet_tool_calls'):
+        connection.rebuild_table(CALLS)
+    ensure_calls(connection)
+
+def _key_expiry(connection):
+    """API keys may expire: evlet_api_keys.expires_at, empty for every key made before (evlet/auth.py)."""
+    if connection.table_exists('evlet_api_keys') and 'expires_at' not in connection.columns('evlet_api_keys'):
+        connection.add_column('evlet_api_keys', Column('expires_at', 'INTEGER'))
+
 def _manage_sites(connection):
     """The role flag Manage sites (evlet_roles.manage_sites): off for every role; admin always has it (evlet/sites.py)."""
     if connection.table_exists('evlet_roles') and 'manage_sites' not in connection.columns('evlet_roles'):
@@ -310,6 +324,10 @@ STEPS = (
                   'origins, public API scopes, current release and limits; their files are in the instance sites folder.', _sites),
     FrameworkStep('0022_manage_sites', 'Add the role flag Manage sites, off for every role: who manages the instance '
                   "sites through the site routes and the site tools. Admin always does.", _manage_sites),
+    FrameworkStep('0023_cloud_origin', 'Let the tool-call log record calls signed by Evlet Cloud: evlet_tool_calls is '
+                  'rebuilt in its own file with the origin cloud allowed, keeping every row.', _cloud_origin),
+    FrameworkStep('0024_key_expiry', 'Let an API key expire: add evlet_api_keys.expires_at, empty for every existing key.',
+                  _key_expiry),
 )
 
 LEDGER = TableDefinition('evlet_framework_migrations', (

@@ -27,7 +27,8 @@ RECORD = dict(ID_SCHEMA)
 # A rule key: it becomes one path segment of the move route.
 RULE_KEY = {'type': 'string', 'pattern': '^[a-z][a-z0-9_]{0,62}$'}
 PAGE = {'limit': {'type': 'integer', 'minimum': 1, 'maximum': 100}, 'offset': {'type': 'integer', 'minimum': 0, 'maximum': SAFE_INTEGER}}
-ORIGINS = ('eva', 'schedule', 'mcp', 'api')
+# cloud: a call signed by Evlet Cloud on the server agent or a project endpoint (docs/operations/server-agent.md).
+ORIGINS = ('eva', 'schedule', 'mcp', 'api', 'cloud')
 # Confirmation groups: which kinds of allowed change can still need an approval click.
 GROUPS = ('create', 'update', 'confirm', 'action', 'destructive')
 OUTCOMES = ('ok', 'denied', 'failed', 'approval')
@@ -249,7 +250,7 @@ def origin_of(user):
     access = getattr(user, 'access', None)
     if access is None:
         return 'api'
-    if access.origin in ('eva', 'schedule'):
+    if access.origin in ('eva', 'schedule', 'cloud'):
         return access.origin
     return 'mcp' if access.assistant is not None else 'api'
 
@@ -454,6 +455,8 @@ class Tools:
             return None
         if access.origin in ('eva', 'schedule'):
             return 'Eva'
+        if access.origin == 'cloud':
+            return 'Evlet Cloud'
         if access.assistant is not None:
             if not access.assistant:
                 return LOCAL_CLIENT
@@ -828,14 +831,15 @@ class Tools:
         return [self.public_approval({**dict(row), 'status': 'declined'} if row['run_id'] in cancelled and row['status'] in ('pending', 'approved') else row)
                 for row in rows]
 
-    def decide(self, user, approval_id, approve):
-        """A person answers one of their own pending approvals. Only signed-in sessions get here (Business checks)."""
+    def decide(self, user, approval_id, approve, *, origin=None):
+        """A person answers one of their own pending approvals. Only signed-in sessions get here (Business checks), and
+        Evlet Cloud for its own calls: origin='cloud' finds only those."""
         if type(approve) is not bool:
             raise ValidationError({'approve': 'Use true or false'})
         now = int(time.time())
         with self.database.transaction() as tx:
             row = tx.connection.run(qb.select('evlet_tool_approvals').where(id=approval_id, user_id=user.id)).one()
-            if row is None:
+            if row is None or origin is not None and row['origin'] != origin:
                 raise AccessError(404, 'Approval not found')
             if row['status'] != 'pending' or row['expires_at'] <= now:
                 raise AccessError(409, 'This approval was already answered or has expired.')
@@ -846,7 +850,8 @@ class Tools:
             from .controls import audit
             summary = json.loads(row['summary'])
             target = ' '.join(str(part) for part in (row['tool'], summary.get('model', ''), summary.get('id', '')) if part != '')
-            audit(tx.connection, user.username, 'Eva' if row['origin'] in ('eva', 'schedule') else 'MCP', target, 'Approved' if approve else 'Declined')
+            area = 'Eva' if row['origin'] in ('eva', 'schedule') else 'Evlet Cloud' if row['origin'] == 'cloud' else 'MCP'
+            audit(tx.connection, user.username, area, target, 'Approved' if approve else 'Declined')
             row = tx.connection.run(qb.select('evlet_tool_approvals').where(id=approval_id)).one()
         return self.public_approval(row)
 
@@ -890,15 +895,18 @@ class Tools:
                              'approve_at': '/settings/ai#approvals'}, []
             except ConnectorError as exc:
                 return exc.status, exc.public(), []
-        # A person's own approvals and calls: signed-in sessions only, never keys or assistants.
-        if user.access is not None:
+        # A person's own approvals and calls: signed-in sessions only, never keys or assistants. Evlet Cloud is the
+        # one exception: it answers the approvals of its own calls (origin cloud), never any other.
+        cloud = user.access is not None and user.access.origin == 'cloud'
+        if user.access is not None and not (cloud and path.startswith('/api/_tools/approvals')):
             raise AccessError(403, 'Sign in to Evlet to answer approvals.')
         if path == '/api/_tools/approvals' and method == 'GET':
-            return 200, {'items': self.approvals(user)}, []
+            items = self.approvals(user)
+            return 200, {'items': [item for item in items if item['origin'] == 'cloud'] if cloud else items}, []
         match = re.fullmatch(r'/api/_tools/approvals/([1-9][0-9]{0,18})', path)
         if match and method == 'POST':
             checked_body(body, {'approve'}, 'Send approve: true or false', exact=True, field='approve')
-            decided = self.decide(user, int(match[1]), body['approve'])
+            decided = self.decide(user, int(match[1]), body['approve'], origin='cloud' if cloud else None)
             eva = self.business.eva
             if eva is not None and decided['run_id'] and decided['origin'] == 'eva':
                 eva.answered(user, decided, scope)

@@ -22,7 +22,7 @@ from ..models import Model, Registry
 from ..permissions import Rule
 
 DATABASE = Path('.evlet/project.sqlite3')
-ORIGINS = ('cli', 'portal', 'mcp')
+ORIGINS = ('cli', 'portal', 'mcp', 'cloud')
 # Arguments that are callables or test doubles, never written to the log.
 UNLOGGED = frozenset(('root', 'confirm', 'ask', 'out', 'run', 'which', 'fetch', 'sleep', 'clock', 'unit_dir', 'capture'))
 OUTPUT_LIMIT = 400_000

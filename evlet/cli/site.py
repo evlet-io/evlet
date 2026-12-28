@@ -489,6 +489,12 @@ def endpoint_site(root, args, *, ask=None, run=None):
         else:
             endpoint.set_owner_password(root, (ask or ask_admin)())
             print('Password set for the owner (admin)')
+    from .agent_caddy import agent_root
+    if agent_root(root) is not None:
+        print(f'This project runs under the server agent in {agent_root(root)}: the agent runs its endpoint and routes '
+              f'https://{host} through Caddy, so it gets no unit or Caddy file of its own. Restart its endpoint for the '
+              'new host (or restart the agent).')
+        return
     with step('Caddy and service files'):
         account, chosen = service_account('project', getattr(args, 'service_user', None))
         unit, site = endpoint.write_service_files(root, account)
