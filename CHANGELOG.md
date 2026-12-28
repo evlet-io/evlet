@@ -4,6 +4,20 @@ Evlet is pre-1.0 and not production ready. From 0.3, a public name or argument t
 removed or changed keeps working with a `DeprecationWarning` for at least one minor release
 first ([API stability](docs/reference/api-stability.md)). The notes below say what to change.
 
+## 0.7.0 (unreleased)
+
+0.7 takes the browser out of the models: a model keeps its fields, validations, events, APIs, states and permissions,
+and the screens a business needs are pages of their own ([Custom pages](docs/guides/custom-pages.md)).
+
+### Upgrading to 0.7.0
+
+- **Model scripts are removed.** `Meta.script`, `Meta.on_open`, `Js`, the field options `on_change=` and `control=`,
+  `look=Js(...)`, `tooltip=Js(...)`, and the layout blocks `Main(custom=...)` and `Section(custom=...)` are gone, for
+  models and prompts, with the browser's `evlet.Model`. A model or prompt that still names a script fails at start-up.
+  Move the behaviour to a page of your own. A fixed `look="warning"` and a text `tooltip=` stay.
+- **`Extend` adds only `@validate` checks** ([Extend a model](docs/guides/extend-a-model.md)); its `Meta` takes `model` alone.
+- App pages (`evlet.Page`) and their scripts are unchanged.
+
 ## 0.6.0 (28-12-2026)
 
 0.6 adds a third level above projects: the server agent ([Agent, project and instance](docs/concepts/levels.md)),

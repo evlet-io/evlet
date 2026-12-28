@@ -101,7 +101,7 @@ loopback origins on port 8000. A deployed site must supply its database and expl
 ## No Python pages
 
 There is no Python page API. Screens come from models and their `Meta` options. Browser
-behaviour a model cannot declare goes in a [model script](../guides/model-scripts.md), and a
+behaviour a model cannot declare goes in a [page of your own](../guides/custom-pages.md), and a
 separate browser entry point is an app [frontend](routing.md#frontends).
 
 ## Metadata contract

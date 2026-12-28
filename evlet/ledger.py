@@ -25,7 +25,7 @@ REFUSED_OPTIONS = {
     'visible_when': 'screen rules',
     'visible_if': 'screen rules', 'required_if': 'screen rules', 'read_only_if': 'screen rules',
     'help_text': 'screen text', 'tooltip': 'screen text', 'placeholder': 'screen text', 'suffix': 'screen text',
-    'derived': 'derive()', 'hooks': 'model script hooks', 'look': 'screen looks',
+    'derived': 'derive()', 'look': 'screen looks',
 }
 APPEND_ONLY = 'is append only'
 LOCK_PART_LENGTH = 200

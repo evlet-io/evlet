@@ -45,8 +45,6 @@ do not change the stored schema or need a migration.
 | `cards` | Zero to five derived fields or measures shown as cards. | [record layouts](../guides/record-layouts.md#compact-record-page) |
 | `duplicate` | Whether More > Duplicate is offered. | [ui record page](ui-record-page.md#duplicate) |
 | `image` | The Image field shown as the record picture. | [attachments and images](../guides/attachments-and-images.md#image-fields) |
-| `script` | The model script file. | [model scripts](../guides/model-scripts.md) |
-| `on_open` | The model script method run when a record opens. | [model scripts](../guides/model-scripts.md#on_open) |
 | `abstract` | A base class that is not a model of its own. | [models](models.md#abstract-models) |
 | `importable` | Whether people may import CSV into the model. | [import csv](../guides/import-csv.md) |
 

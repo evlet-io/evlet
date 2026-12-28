@@ -55,7 +55,7 @@ The documentation lives in `docs/`; [docs/llms.txt](docs/llms.txt) is the same l
 - [Attachments and images](docs/guides/attachments-and-images.md): Private files, images in rich text and Image fields.
 - [Search and Link options](docs/guides/search-and-link-options.md): Search fields, Link filters and what an option shows.
 - [Import CSV and remembered values](docs/guides/import-csv.md): CSV import into a model and values a form remembers.
-- [Model scripts](docs/guides/model-scripts.md): Browser behaviour in one JavaScript file per model.
+- [Extend a model from another app](docs/guides/extend-a-model.md): Checks one app adds to another app's model.
 - [Background jobs](docs/guides/jobs.md): Queue jobs, schedules, progress and the worker.
 - [Custom pages](docs/guides/custom-pages.md): Write a page yourself, in any framework or none, over the browser client.
 - [Live updates](docs/guides/live-updates.md): Record events over SSE and polling.

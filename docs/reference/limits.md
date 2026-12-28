@@ -18,6 +18,6 @@ What Evlet does not do today, in one place. Each feature page lists its own limi
   Text search uses SQLite ASCII case folding. Browser integer actions require safe integers.
 - Forms, lists, and details are generated from renderer-neutral Python metadata.
   The production bundle contains only Evlet's own UI framework and screens; it has
-  no runtime dependencies. Extend the browser with [model scripts](../guides/model-scripts.md)
+  no runtime dependencies. Extend the browser with [pages of your own](../guides/custom-pages.md)
   and app [frontends](../concepts/routing.md#frontends). No performance or scalability
   guarantees are claimed ([performance and limits](../operations/performance.md)).

@@ -104,8 +104,8 @@ class Page:
 
 
 def compile_pages(registry, definitions, roots):
-    """{"<app>.<name>": {"title", "icon", "url", "roles"}} for the apps' pages; each script folder is served beside the
-    model scripts (/assets/scripts/<hash>/<path>). roots maps an app name to its package folder. Raises ValueError
+    """{"<app>.<name>": {"title", "icon", "url", "roles"}} for the apps' pages; each script folder is served
+    from /assets/scripts/<hash>/<path>. roots maps an app name to its package folder. Raises ValueError
     naming the page when its file is missing or leaves the app."""
     from pathlib import Path, PurePosixPath
     pages = {}

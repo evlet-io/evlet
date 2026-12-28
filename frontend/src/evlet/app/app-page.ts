@@ -1,5 +1,5 @@
 // App pages: a page an app draws itself inside the desk's main area (evlet.Page, docs/reference/ui-shell.md#app-pages). The sidebar,
-// top bar and breadcrumb stay around it. The page's script is an ES module served beside the model scripts; its
+// top bar and breadcrumb stay around it. The page's script is an ES module served from the app; its
 // default export draws into the element it gets and may return a cleanup function:
 //
 //   export default function overview(el, page) {
@@ -16,10 +16,13 @@ import { onCleanup } from '../reactive';
 import { EmptyState } from '../ui/base';
 import { toast } from '../ui/layers';
 import { confirmText } from './prompts';
-import { importAppModule } from '../model/script';
 import type { AppContext, Crumb } from './context';
 
 export interface PageInfo { key: string; title: string; icon: string | null; url: string }
+
+let importer = (url: string): Promise<{ default?: unknown }> => import(/* @vite-ignore */ url);
+/** Replace how page scripts are fetched (tests). */
+export function setPageImporter(load: typeof importer) { importer = load; }
 
 export const pagesOf = (ctx: AppContext): PageInfo[] => ctx.schema.schema.pages ?? [];
 
@@ -81,7 +84,7 @@ export function AppPage(ctx: AppContext, key: string, item: string | null): HTML
     alive = false;
     if (typeof cleanup === 'function') { try { (cleanup as () => void)(); } catch (failure) { console.error(failure); } }
   });
-  importAppModule(info.url).then(module => {
+  importer(info.url).then(module => {
     if (!alive) return;
     if (typeof module.default !== 'function') throw new Error(`${info.url} has no default export to draw the page`);
     cleanup = module.default(body, pageApi(ctx, info, item, () => alive));

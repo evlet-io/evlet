@@ -1603,7 +1603,7 @@ def validate_tree(context, all_drafts, internal, prior, errors, targets=None, *,
         if hooks and not errors:
             from .statemanager import check_item
             # The model's own @validate checks, then those apps added with evlet.Extend, in install order.
-            extra = [check for extension, _ in context._business.registry.extensions.get(item._definition, ()) for check in extension.checks()]
+            extra = [check for extension in context._business.registry.extensions.get(item._definition, ()) for check in extension.checks()]
             errors.update({prefix + key: value for key, value in check_item(item, extra).items()})
     if errors: raise ValidationError(errors)
 

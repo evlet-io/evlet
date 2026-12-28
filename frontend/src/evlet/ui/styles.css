@@ -1542,4 +1542,3 @@ mark.hit{background:color-mix(in srgb,var(--accent) 15%,transparent);color:inher
 [data-look=warning] :is(input,.fval,.g-cv-v),td[data-look=warning]{color:var(--t-amber)}
 [data-look=danger] :is(input,.fval,.g-cv-v),td[data-look=danger]{color:var(--t-rose)}
 .tip{white-space:pre}
-.ev-script{display:block;min-width:0}

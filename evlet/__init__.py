@@ -25,7 +25,7 @@ _model_keyed.LOAD = _load_model_keyed
 from .app import Application
 from .database import ConflictError, Database, NotFoundError
 from .fields import (AnyLink, Boolean, Currency, CurrentUser, Date, DateTime, Decimal, Duration, Email, Integer,
-                     Image, Js, Link, LongText, MultiSelect, Percent, Phone, RichText, Select, Tags, Text, Time, URL)
+                     Image, Link, LongText, MultiSelect, Percent, Phone, RichText, Select, Tags, Text, Time, URL)
 from .migrations import (AddField, AddIndex, AddTable, AlterField, CreateModel, DeleteModel, DropField, Migration, MigrationPlan, Recompute,
                          RenameField, RetireField, RunData, SchemaError)
 from .models import Model, Registry, ValidationError, Child
@@ -35,7 +35,7 @@ from .statemanager import State, release, state, validate
 
 __all__ = [
     "AddField", "AnyLink", "AddIndex", "AddTable", "AlterField", "Application", "Boolean", "ConflictError", "CreateModel", "DeleteModel", "DropField",
-    "Currency", "CurrentUser", "Database", "Date", "DateTime", "Decimal", "Email", "Image", "Integer", "Js", "Link",
+    "Currency", "CurrentUser", "Database", "Date", "DateTime", "Decimal", "Email", "Image", "Integer", "Link",
     "LongText", "Migration", "MigrationPlan", "Model", "MultiSelect", "NotFoundError", "Registry", "RenameField",
     "SchemaError", "Select", "Text", "URL", "ValidationError",
     "Duration", "Naming", "Percent", "Phone", "Recompute", "RetireField", "RichText", "RunData", "Sequence", "Series", "State", "Tags", "Time",
