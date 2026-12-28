@@ -19,6 +19,12 @@ first ([API stability](docs/reference/api-stability.md)). The notes below say wh
   another port, a Unix socket or a service on the same server stops working there. An instance of a shared project that has no
   `secret.key` yet needs one before it can save its first secret; new instances get it when they are made.
 
+### Fixed
+
+- **Archives under a server agent.** An instance archived through its project's endpoint went to `~/evlet-archives`, where the
+  agent's `archives_list` did not see it. It now goes to the agent's `<root>/evlet-archives`, as documented. Instances archived
+  before this stay where they are: move their folders from `~/evlet-archives` to `<root>/evlet-archives` to see them again.
+
 ## 0.6.0 (28-12-2026)
 
 0.6 adds a third level above projects: the server agent ([Agent, project and instance](docs/concepts/levels.md)),

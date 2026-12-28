@@ -519,6 +519,9 @@ class Supervisor(ProcessSupervisor):
         environment.pop('EVLET_DELEGATED_PROJECT', None)
         if read_settings(self.root)['hosting'] == 'shared':
             environment['EVLET_SHARED_HOSTING'] = '1'  # the endpoint's instances inherit it
+        # One archive root per server: a project's instance_archive goes where the agent's archives_list looks.
+        from . import archives
+        environment[archives.ENVIRONMENT] = str(archives.root(self.root))
         return environment
 
     def missing(self, name):
