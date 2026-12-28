@@ -255,13 +255,18 @@ def apply_hosting(root):
         os.environ[SHARED_HOSTING] = '1'
 
 
+def shared_project(root):
+    """Whether the instances of the project at root belong to different customers (shared hosting)."""
+    from .connectors import shared_hosting
+    return shared_hosting() or (read_project(root) or {}).get('hosting') == 'shared'
+
+
 def customers_isolated(root):
     """Whether app code in one instance of the project at root is kept from the instances of other customers.
 
-    The one switch for custom apps in shared hosting. False there: every instance, and the project endpoint that builds,
-    installs and migrates custom apps, runs as the same Unix user."""
-    from .connectors import shared_hosting
-    return not (shared_hosting() or (read_project(root) or {}).get('hosting') == 'shared')
+    The one switch for custom apps in shared hosting. False there: a served instance is kept to itself (evlet/sandbox.py),
+    but the project endpoint still builds, installs and migrates custom apps as itself."""
+    return not shared_project(root)
 
 
 def custom_apps_refusal(root, config=None):

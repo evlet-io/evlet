@@ -126,18 +126,19 @@ def set_project_hosting(root, hosting):
 def set_project_mode(root, mode):
     """Rewrite the mode key of project.json (evlet project mode); the shell only, never an HTTP route.
 
-    With an endpoint, production refuses until the endpoint has a public host and the owner's two-step sign-in is set up."""
+    With an endpoint, production refuses until the endpoint has a public host and the owner's two-step sign-in is set up.
+    A project that Evlet Cloud operates needs no two-step sign-in while its owner has no password: nobody can sign in."""
     from ..instances import PROJECT_FILE, PROJECT_MODES, read_project
     if mode not in PROJECT_MODES:
         raise ValueError('Use evlet project mode development or evlet project mode production')
     root = Path(root)
     ensure_project(root)
     if mode == 'production':
-        from .endpoint import exists, read_settings, two_step_ready
+        from .endpoint import exists, only_signed_requests, read_settings, two_step_ready
         if exists(root) and not read_settings(root)['host']:
             raise ValueError('The endpoint has no public host yet. Add one with evlet setup --endpoint --endpoint-host HOSTNAME, '
                              'then switch to production')
-        if exists(root) and not two_step_ready(root):
+        if exists(root) and not two_step_ready(root) and not only_signed_requests(root):
             raise ValueError('Production needs the owner\'s two-step sign-in. Sign in to the endpoint as admin and set it up '
                              'in Settings, then run evlet project mode production again')
     with file_lock(root / '.evlet' / 'project.lock'):

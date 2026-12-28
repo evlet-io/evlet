@@ -55,7 +55,8 @@ the owner holds; signed out, the portal shows nothing but the way to sign in, an
 
 Two-step sign-in is optional in development and required in production. `evlet project mode production` refuses
 while the project has an endpoint without a public host, or while the owner has not set up two-step sign-in: sign
-in, open Settings, turn it on, then switch.
+in, open Settings, turn it on, then switch. A project under a server agent whose owner has no password needs neither:
+nobody can sign in to it, and only requests signed with the agent's trusted keys reach its tools.
 
 ## The operation log
 
@@ -138,9 +139,24 @@ read anything there. In production no code changes, so it holds.
 | `export_create` | The project, or one `instance`, as one zip of your own apps and the data ([Export and import a project](export.md)); refused, naming them, when an app is proprietary. Always asks. Its output ends with a download link valid for one hour |
 | `host_add`, `host_remove`, `host_check` | Hosts from data ([Hosts from data](../guides/hosts-and-realms.md#hosts-from-data)): through the running instance's management channel, or straight to its database when it is stopped. No restart |
 | `instance_archive`, `instance_unarchive` | Stop an instance, write a final backup and move its folder (database, files, `secret.key`) to the server's [archives](archives.md); or bring one archived from this project back by its archive id, under its old name or a new one. Nothing is deleted. Both always ask |
+| `instance_provision` | A customer's new instance in one step ([below](#a-customers-instance)). It always asks |
+| `instance_signin_link` | A one-time link for the owner of a new instance to choose their first password |
 
 `sources` is a list of URL prefixes in `project.json`, such as `["https://github.com/acme/"]`. Edit it on the server;
 no tool changes it.
+
+#### A customer's instance
+
+`instance_provision` is how Evlet Cloud fills an order on a production project. It takes the instance's `name`, its public
+`host`, `apps`, the owner's `email`, and optionally a first website: `files` (a JSON object of path and
+text, or `{"base64": "..."}` for a font or a picture; the request is at most 4 MB) and the `site_host` that serves it. It creates the instance, installs the apps, starts it and publishes the website as the
+site `website`. A step that fails takes the new instance away again.
+
+- `apps` are names of apps already in the project's `apps/`, where the server's owner put them. It fetches no code.
+- `instance_signin_link` then answers with `https://HOST/_/signin?token=...`. It works once, for 30 minutes, on the
+  instance's own host, and signs the built-in Administrator in. The operation log never holds it.
+- Both the link and the management channel's `provision` route work only while the Administrator has no password. Once
+  the owner has chosen one, nobody above the instance can sign in as them this way.
 
 #### Develop (development only)
 
@@ -195,6 +211,7 @@ its database or its `/api`:
 | `GET hosts`, `POST hosts/add`, `hosts/remove`, `hosts/check` | Hosts from data, in both modes |
 | `GET hosts/served` | The hosts it serves now, for the endpoint's [Caddy routes](#caddy) |
 | `GET sites`, `sites/files`, `sites/releases`; `POST sites/files`, `sites/publish`, `sites/rollback` | Site files and releases; writes in development only |
+| `POST provision`, `POST signin-link` | A new instance's owner address, first website and first sign-in link, until its owner has a password ([A customer's instance](#a-customers-instance)) |
 
 ### evlet restart and evlet upgrade
 

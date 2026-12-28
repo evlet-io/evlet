@@ -13,6 +13,8 @@ from pathlib import Path
 import re
 from urllib.parse import parse_qs
 
+from .auth import ADMINISTRATOR
+
 PREFIX = '/_/manage/'  # evlet.app.MANAGE
 ACTOR = 'project'
 # Every route, as (method, path). The route-walk test checks that nothing else accepts the token.
@@ -21,7 +23,7 @@ ROUTES = (
     ('GET', 'overrides'), ('POST', 'overrides'), ('GET', 'settings'), ('POST', 'settings'),
     ('GET', 'hosts'), ('GET', 'hosts/served'), ('POST', 'hosts/add'), ('POST', 'hosts/remove'), ('POST', 'hosts/check'),
     ('GET', 'sites'), ('GET', 'sites/files'), ('GET', 'sites/releases'), ('POST', 'sites/files'),
-    ('POST', 'sites/publish'), ('POST', 'sites/rollback'),
+    ('POST', 'sites/publish'), ('POST', 'sites/rollback'), ('POST', 'provision'), ('POST', 'signin-link'),
 )
 DEVELOPMENT_ONLY = {'overrides', 'settings', 'sites/files', 'sites/publish', 'sites/rollback'}
 TOKEN = re.compile(r'[A-Za-z0-9_-]{32,128}')
@@ -66,7 +68,7 @@ class Manage:
             raise AccessError(403, 'Not available in production')
         query = {key: values[0] for key, values in parse_qs(scope.get('query_string', b'').decode('ascii', 'replace')).items()}
         try:
-            return 200, getattr(self, 'do_' + route[0].lower() + '_' + route[1].replace('/', '_'))(application.business, body or {}, query), []
+            return 200, getattr(self, 'do_' + route[0].lower() + '_' + route[1].replace('/', '_').replace('-', '_'))(application.business, body or {}, query), []
         except (ValueError, LookupError) as exc:
             from .models import ValidationError
             if isinstance(exc, ValidationError):
@@ -182,6 +184,46 @@ class Manage:
     def do_post_sites_rollback(self, business, body, query):
         from .sites import rollback
         return rollback(business, text(body, 'site'), body.get('release') or None, actor=ACTOR)
+
+
+    # ---------- a new instance, until its owner has chosen a password (docs/operations/project-endpoint.md) ----------
+
+    def do_post_provision(self, business, body, query):
+        """The owner's email address, and a first website published on its own host. Refused once the owner has signed in."""
+        from .controls import set_email_from_shell
+        from .sites import create_site, publish
+        require_new_owner(business)
+        if body.get('email'):
+            set_email_from_shell(Path(business.database.path), ADMINISTRATOR, text(body, 'email'))
+        host = None
+        if body.get('host'):
+            site = text(body, 'site')
+            create_site(business, site, actor=ACTOR, routing='pages')
+            self.do_post_sites_files(business, {'site': site, 'files': body.get('files')}, query)
+            publish(business, site, actor=ACTOR, note='First website')
+            host = self.do_post_hosts_add(business, {'host': body['host'], 'target': site}, query)['host']
+        return {'host': host}
+
+    def do_post_signin_link(self, business, body, query):
+        """A one-time link that signs the owner in to choose their first password."""
+        from .app import SIGN_IN
+        from .devlink import SIGN_IN_MINUTES, issue
+        require_new_owner(business)
+        routes = business.routes
+        origin = f'https://{routes.primary}' if routes.primary else f'http://127.0.0.1:{routes.port}'
+        token, _ = issue(business.database, ADMINISTRATOR, minutes=SIGN_IN_MINUTES)
+        with business.database.transaction() as tx:
+            business.controls.audit(tx.connection, ACTOR, 'Users', ADMINISTRATOR, 'Made a first sign-in link', None, {'minutes': SIGN_IN_MINUTES})
+        return {'link': f'{origin}{SIGN_IN}?token={token}', 'minutes': SIGN_IN_MINUTES}
+
+
+def require_new_owner(business):
+    """Refuse once the built-in Administrator has a password: from then on the instance belongs to its owner."""
+    from . import qb
+    with business.database._connection() as connection:
+        row = connection.run(qb.select('evlet_users', 'password').where(username=ADMINISTRATOR, role='admin', active=1)).one()
+    if row is None or row['password'] != '':
+        raise ValueError('The owner of this instance has already chosen a password')
 
 
 def project_user():

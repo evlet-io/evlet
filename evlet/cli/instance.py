@@ -50,6 +50,8 @@ def set_domain(root, name, domain, extra=None):
 
 
 def create_instance(root, name):
+    from ..instances import shared_project
+    from ..secrets import SecretKey
     Instance(name)
     target = child(root, 'instances', name)
     if target.exists():
@@ -59,6 +61,8 @@ def create_instance(root, name):
         stage.mkdir(mode=0o700)
         (stage / 'config.py').write_text(config_text(name), encoding='utf-8')
         atomic_json(stage / 'apps.lock', {'apps': {}})
+        if shared_project(root):
+            SecretKey(stage / 'secret.key').keys(create=True)  # in its sandbox the instance cannot make it (evlet/sandbox.py)
         os.rename(stage, target)
     return target
 

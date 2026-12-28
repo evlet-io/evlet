@@ -226,7 +226,16 @@ class Supervisor(ProcessSupervisor):
         base = [self.python, '-P', '-m', 'evlet', '--project', str(self.root)]
         if self.development:
             return [*base, 'dev', child.name, '--no-link', '--port', str(child.port)]
-        return [*base, 'serve', child.name, '--jobs', '--port', str(child.port)]
+        command = [*base, 'serve', child.name, '--jobs', '--port', str(child.port)]
+        if not self.apart():
+            return command
+        return [self.python, '-P', '-m', 'evlet.sandbox', str(self.root), child.name, str(child.port), '--', *command]
+
+    def apart(self):
+        """Whether each instance runs in a sandbox: in shared hosting, where the server can (evlet/sandbox.py)."""
+        from ..instances import shared_project
+        from ..sandbox import problem
+        return not self.development and shared_project(self.root) and problem() is None
 
     def shown(self, command):
         return command[3:]
@@ -234,6 +243,10 @@ class Supervisor(ProcessSupervisor):
     def prepare(self, child):
         from .channel import token
         token(self.root, child.name)  # the instance's management token (evlet/cli/channel.py), before it starts
+        from ..instances import shared_project
+        from ..sandbox import problem
+        if not self.development and shared_project(self.root) and (reason := problem()):
+            child.lines.append(f'[{self.label}] {child.name} runs without a sandbox. {reason}')
 
     def environment(self, child):
         environment = super().environment(child)
