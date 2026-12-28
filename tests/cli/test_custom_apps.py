@@ -123,10 +123,10 @@ def test_a_custom_app_can_use_the_projects_apps_and_installs_no_python_packages(
     custom.create(flat, 'acme', 'visits')
     file = folder(flat) / '.drafts/visits/pyproject.toml'
     original = file.read_text()
-    file.write_text(original.replace('"evlet>=0.5.0,<0.6"', '"evlet>=0.5.0,<0.6", "notes>=0.1"'))
+    file.write_text(original.replace('"evlet>=0.6.0,<0.7"', '"evlet>=0.6.0,<0.7", "notes>=0.1"'))
     assert custom.apply(flat, 'acme', 'visits').ok
     path = custom.draft(flat, 'acme', 'visits') / 'pyproject.toml'
-    path.write_text(original.replace('"evlet>=0.5.0,<0.6"', '"evlet>=0.5.0,<0.6", "surely-not-installed>=1"'))
+    path.write_text(original.replace('"evlet>=0.6.0,<0.7"', '"evlet>=0.6.0,<0.7", "surely-not-installed>=1"'))
     with pytest.raises(ValueError, match='surely-not-installed'):
         custom.apply(flat, 'acme', 'visits')
 
