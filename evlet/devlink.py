@@ -18,6 +18,7 @@ from .auth import is_loopback
 
 PATH = '/_dev/signin'
 MINUTES = 10
+SIGN_IN_MINUTES = 30  # a new instance's first sign-in, at evlet.app.SIGN_IN
 UNAVAILABLE = 'This sign-in link has expired or was already used. Run evlet dev-link for a new one.'
 
 LINKS = TableDefinition('evlet_dev_links', (
@@ -92,10 +93,11 @@ def link(origin, token):
     return f'{origin}{PATH}?token={token}'
 
 
-def sign_in(business, scope, *, local_only=True):
+def sign_in(business, scope, *, local_only=True, first_only=False):
     """GET /_dev/signin?token=...: use the token once and start a normal session. Returns (status, body, headers).
 
-    local_only=False also takes a request through the trusted proxy: the server agent's links from the server shell."""
+    local_only=False also takes a request through the trusted proxy: the server agent's links from the server shell.
+    first_only=True signs in only an account that has no password yet."""
     from .auth import AccessError
     from .controls import audit
     auth = business.auth
@@ -124,12 +126,26 @@ def sign_in(business, scope, *, local_only=True):
         account = connection.run(qb.select(qb.table('evlet_users', 'u'), qb.all_columns('u'), qb.named('r.realm', 'role_realm'))
                                  .join(qb.table('evlet_roles', 'r'), qb.eq('r.id', qb.col('u.role')), left=True)
                                  .where(qb.eq('u.id', row['user_id']))).one()
-        if account is None or not account['active'] or account['role_realm'] != realm:
+        if account is None or not account['active'] or account['role_realm'] != realm or first_only and account['password'] != '':
             return 403, UNAVAILABLE.encode(), []
         # The link comes from someone with this development instance's files, as strong as a finished second step.
         _, headers = auth.start_session(tx, scope, account, realm, verified=True)
-        audit(connection, account['username'], 'Users', account['username'], 'Signed in with a development link')
+        audit(connection, account['username'], 'Users', account['username'], 'Signed in with a first sign-in link' if first_only else 'Signed in with a development link')
     return 302, b'', [*headers, (b'location', b'/')]
+
+
+def first_sign_in(business, scope):
+    """GET /_/signin?token=...: the owner's first sign-in to a new instance, on its primary host only."""
+    from .business import Download
+    host = dict(scope.get('headers') or ()).get(b'host', b'')
+    if business.routes.root(host) is not None:
+        status, body, headers = 404, b'Not found', []
+    else:
+        status, body, headers = sign_in(business, scope, local_only=False, first_only=True)
+        if status == 403:
+            body = b'This link has expired or was already used. Ask for a new one where you got it, or sign in with your password.'
+    return status, Download(body), [(b'content-type', b'text/plain; charset=utf-8'), (b'cache-control', b'no-store'),
+                                    (b'referrer-policy', b'no-referrer'), *headers]
 
 
 def announce(application, user=None):

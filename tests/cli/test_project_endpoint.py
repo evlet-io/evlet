@@ -159,11 +159,11 @@ def test_each_tool_has_a_tier_and_there_is_no_shell_or_mode_tool():
     endpoints(SimpleNamespace(root=Path('.')))
     assert {name for name, tier in TIERS.items() if tier == 'develop'} == DEVELOP
     assert {'host_add', 'host_remove', 'host_check', 'instance_restart', 'app_update', 'app_install', 'instance_archive',
-            'instance_unarchive'} <= \
+            'instance_unarchive', 'instance_provision', 'instance_signin_link'} <= \
         {name for name, tier in TIERS.items() if tier == 'operate'}
     assert not [name for name in TIERS if re.search(r'mode|shell|exec|command|run_|records?$', name)]
     assert ALWAYS_ASK == {'app_install', 'app_update_plan', 'app_update', 'evlet_upgrade_plan', 'evlet_upgrade',
-                          'backup_restore', 'instance_archive', 'instance_unarchive', 'export_create'}
+                          'backup_restore', 'instance_archive', 'instance_unarchive', 'export_create', 'instance_provision'}
     assert 'instance_delete' not in TIERS  # nothing at any level deletes an instance
 
 

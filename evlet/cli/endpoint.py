@@ -136,6 +136,11 @@ def two_step_ready(root):
     return exists(root) and operating.two_step_ready(database_path(root))
 
 
+def only_signed_requests(root):
+    """Whether nobody can sign in to the endpoint: its owner has no password, and it trusts the server agent's keys."""
+    return bool(read_settings(root).get('trusted_keys')) and not owner_has_password(root)
+
+
 # ---------- the Application ----------
 
 def mode(root):

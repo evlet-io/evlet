@@ -16,7 +16,7 @@ from .oplog import Project, operations, project_log
 TIERS = {}
 # Tools that always ask for the owner's approval in production; backup_restore, the archive tools and export_create in both modes.
 ALWAYS_ASK = frozenset(('app_install', 'app_update_plan', 'app_update', 'evlet_upgrade_plan', 'evlet_upgrade', 'backup_restore',
-                        'instance_archive', 'instance_unarchive', 'export_create'))
+                        'instance_archive', 'instance_unarchive', 'export_create', 'instance_provision'))
 ASK_IN_DEVELOPMENT = frozenset(('backup_restore', 'instance_archive', 'instance_unarchive', 'export_create'))
 PRODUCTION_REFUSAL = 'Not available in production'
 ARCHIVE_WARNING = ('Archiving {instance} stops it, writes a final backup and moves its folder, with its database, files and '
@@ -533,6 +533,31 @@ def endpoints(runtime):
             return outcome
         return runtime.launch(context, 'instance_create', name, {'name': name}, work)
 
+    # ---------- operate: a customer's instance ----------
+
+    @tool('operate')
+    def instance_provision(context, name: str, apps: str, host: str = '', email: str = '', site_host: str = '', files: str = '{}'):
+        """Make a new instance for a customer in one step, also in production: create it with its public host, install
+        apps (comma-separated names of apps already in this project's apps/), start it, set its owner's email address and
+        publish a first website from files (a JSON object of path and UTF-8 text) on site_host. A step that fails takes
+        the new instance away again. Then call instance_signin_link for the owner. Returns an operation to follow."""
+        from . import provision
+        names = [item.strip() for item in apps.split(',') if item.strip()]
+        pages = json_argument('files', files, (dict,))
+        provision.check(runtime.root, name, names, host=host, site_host=site_host, files=pages)
+        arguments = {'name': name, 'apps': names, 'host': host, 'site_host': site_host, 'files': sorted(pages)}
+        return runtime.launch(context, 'instance_provision', name, arguments,
+                              lambda out: provision.provision(runtime, name, names, host=host, email=email, site_host=site_host,
+                                                              files=pages, out=out))
+
+    @tool('operate')
+    def instance_signin_link(context, instance: str):
+        """A one-time link, valid for 30 minutes, that signs the owner of a new instance in to choose their first password.
+        Refused once they have one. The link is in the answer only, never in the operation log."""
+        runtime.instance(instance)
+        return runtime.record(context, 'instance_signin_link', instance, {'instance': instance},
+                              lambda out: runtime.manage(instance, 'POST', 'signin-link', {}))
+
     # ---------- operate: archives ----------
 
     @tool('operate')
@@ -636,7 +661,7 @@ def endpoints(runtime):
                  instance_start, backup_create, backup_list, backup_restore, app_update_plan, app_update, app_install,
                  evlet_upgrade_plan, evlet_upgrade, export_create, host_add, host_remove, host_check,
                  files_list, file_read, file_write, file_delete, app_create, app_fetch, makemigration, migrate, build,
-                 tests_run, instance_create, instance_archive, instance_unarchive, controls_override_set, settings_set, site_files_write,
+                 tests_run, instance_create, instance_provision, instance_signin_link, instance_archive, instance_unarchive, controls_override_set, settings_set, site_files_write,
                  site_publish, site_rollback)
     return tuple(Endpoint(function.__name__, function, function.__api__['method'], function.__api__['permission'], tool=True,
                           available=(lambda: develop_refusal(runtime.root)) if function.__tier__ == 'develop' else None,

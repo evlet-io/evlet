@@ -115,6 +115,10 @@ except that removing an instance now archives it.
 
 - Moving a side table into its own file (`0010_split_files`) placed the file name inside a quoted table name, as
   `ALTER TABLE ... RENAME` stores it, and failed.
+- **A customer's instance in one operation.** On a production project, `instance_provision` creates an instance with its
+  public host, installs apps the server's owner put in `apps/`, starts it and publishes a first website;
+  `instance_signin_link` signs its owner in once to choose a password. A project that only signed requests can reach may
+  switch to production without two-step sign-in. See [A customer's instance](docs/operations/project-endpoint.md#a-customers-instance).
 
 - **Custom pages** ([Custom pages](docs/guides/custom-pages.md)), the first step to headless Evlet. `/assets/evlet-client.js`
   is a public browser client for pages an app writes itself, in any framework or none: one file (about 4 KB compressed) at a

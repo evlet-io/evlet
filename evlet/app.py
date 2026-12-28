@@ -31,7 +31,9 @@ IMPORT_BODY = 4 * 1024 * 1024
 MCP_PATHS = ('/_/mcp', '/_/oauth/authorize', '/_/oauth/token', '/_/oauth/register', '/_/oauth/revoke')
 MAIL_PATHS = ('/_/mail/callback', '/_/mail/continue.js')
 OIDC_PATHS = ('/_/oidc/start', '/_/oidc/callback', '/_/oidc/finish')
-PUBLIC_PATHS = MCP_PATHS + MAIL_PATHS + OIDC_PATHS
+# The owner's first sign-in to a new instance (evlet/devlink.py), refused once they have a password.
+SIGN_IN = '/_/signin'
+PUBLIC_PATHS = MCP_PATHS + MAIL_PATHS + OIDC_PATHS + (SIGN_IN,)
 # The Caddy on-demand TLS check answers loopback callers only; the proxy refuses it from outside.
 TLS_CHECK = '/_/tls-allowed'
 # The project endpoint's management channel (evlet/manage.py): loopback with the instance's token, 404 otherwise.
@@ -669,6 +671,9 @@ class Application:
             return flow.dispatch(scope, raw)
         if scope['path'] in MAIL_PATHS:
             return self.business.mailboxes.callback(scope, raw)
+        if scope['path'] == SIGN_IN:
+            from .devlink import first_sign_in
+            return first_sign_in(self.business, scope)
         return self.business.assistants.dispatch(scope, raw)
 
     def _dispatch(self, scope, body):

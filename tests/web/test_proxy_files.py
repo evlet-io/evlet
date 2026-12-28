@@ -6,7 +6,7 @@ from pathlib import Path
 
 import evlet
 from evlet import AppDefinition, Frontend, Host
-from evlet.app import MAIL_PATHS, MCP_PATHS, OIDC_PATHS, PUBLIC_PATHS, TLS_CHECK
+from evlet.app import MAIL_PATHS, MCP_PATHS, OIDC_PATHS, SIGN_IN, PUBLIC_PATHS, TLS_CHECK
 from evlet.cli import proxy, serve, site
 from evlet.routing import resolve_routes
 from support import client
@@ -82,7 +82,7 @@ def test_every_framework_route_under_underscore_is_public_or_the_tls_check():
     assert agent <= {'/_/agent/signin', '/_/agent/control/', '/_/agent/control/status', '/_/agent/control/operation',
                      '/_/agent/project/caddy', '/_/agent/identity'}
     assert served_paths() == set(PUBLIC_PATHS) | {TLS_CHECK, MANAGE} | shell | agent
-    assert PUBLIC_PATHS == MCP_PATHS + MAIL_PATHS + OIDC_PATHS and TLS_CHECK not in PUBLIC_PATHS
+    assert PUBLIC_PATHS == (*MCP_PATHS, *MAIL_PATHS, *OIDC_PATHS, SIGN_IN) and TLS_CHECK not in PUBLIC_PATHS
 
 
 def test_generated_caddy_and_nginx_pass_exactly_the_public_routes():
