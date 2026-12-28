@@ -1,12 +1,14 @@
 """instance_provision and instance_signin_link: Evlet Cloud makes a customer's instance on a production project with
 signed requests, publishes its first website and signs the owner in once. The instance is a real `evlet serve`."""
 
+import base64
 from http.client import HTTPConnection
 import json
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 import pytest
 
+from evlet import qb
 from evlet.cli import endpoint, oplog, signing
 from evlet.cli.channel import ChannelError
 from evlet.cli.project import set_project_hosting, set_project_mode
@@ -17,8 +19,10 @@ from support_cli import free_port
 
 pytestmark = pytest.mark.slow
 HOST = 'project.example.com'
+PHOTO = bytes(range(256)) * 3000  # a picture larger than an ordinary request may be
 CALL = {'name': 'blue_shop', 'apps': 'notes', 'host': 'blue-shop.example.com', 'email': 'owner@example.com',
-        'site_host': 'blue-shop.example.org', 'files': json.dumps({'index.html': '<h1>Blue Shop</h1>', 'style.css': 'h1{color:blue}'})}
+        'site_host': 'blue-shop.example.org', 'files': json.dumps({'index.html': '<h1>Blue Shop</h1>', 'style.css': 'h1{color:blue}',
+                                                                     'photo.jpg': {'base64': base64.b64encode(PHOTO).decode()}})}
 
 
 @pytest.fixture
@@ -89,6 +93,10 @@ def test_a_customers_instance_is_made_served_and_handed_over_once(cloud):
     # The website is published and waits for its DNS; the owner's address is kept.
     folder = cloud.root / 'instances/blue_shop'
     assert [path.read_text() for path in folder.glob('sites/website/releases/*/files/index.html')] == ['<h1>Blue Shop</h1>']
+    assert [path.read_bytes() for path in folder.glob('sites/website/releases/*/files/photo.jpg')] == [PHOTO]
+    with cloud.runtime.app.database._connection() as connection:  # the approval was for the whole call and keeps no copy of it
+        kept = connection.run(qb.select('evlet_tool_approvals').order_by('id').limit(1)).one()
+    assert len(kept['arguments']) < 1000 and 'characters)' in kept['arguments'] and len(kept['summary']) < 1000
     assert cloud.runtime.manage('blue_shop', 'GET', 'hosts')['hosts'][0]['host'] == 'blue-shop.example.org'
     # Once the owner has a password, Cloud can sign nobody in and change no website.
     set_password_from_shell(folder / 'data/database.sqlite3', 'admin', PASSWORD)
@@ -100,7 +108,8 @@ def test_a_customers_instance_is_made_served_and_handed_over_once(cloud):
 
 def test_wrong_requests_are_refused_and_an_unfinished_instance_is_taken_away(cloud, monkeypatch):
     for change, field in (({'name': 'acme'}, 'name'), ({'name': '../x'}, 'name'), ({'apps': 'nothing'}, 'apps'), ({'apps': ''}, 'apps'),
-                          ({'host': ''}, 'host'), ({'files': '{}'}, 'files')):
+                          ({'host': ''}, 'host'), ({'files': '{}'}, 'files'),
+                          ({'files': '{"index.html": {"base64": "?"}}'}, 'files'), ({'files': '{"index.html": 5}'}, 'files')):
         status, answer = cloud('POST', 'instance_provision', {**CALL, **change})
         assert status == 422 and field in json.dumps(answer), (change, answer)
     monkeypatch.setattr(cloud.runtime, 'healthy', lambda name: False)

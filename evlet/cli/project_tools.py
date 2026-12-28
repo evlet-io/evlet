@@ -7,6 +7,7 @@ from project.json on every call and only the server shell changes it. Their docs
 import os
 from pathlib import Path
 
+from ..app import PROVISION_BODY
 from ..models import ValidationError
 from ..services import Endpoint, api
 from .channel import ChannelError
@@ -539,16 +540,18 @@ def endpoints(runtime):
     def instance_provision(context, name: str, apps: str, host: str = '', email: str = '', site_host: str = '', files: str = '{}'):
         """Make a new instance for a customer in one step, also in production: create it with its public host, install
         apps (comma-separated names of apps already in this project's apps/), start it, set its owner's email address and
-        publish a first website from files (a JSON object of path and UTF-8 text) on site_host. A step that fails takes
-        the new instance away again. Then call instance_signin_link for the owner. Returns an operation to follow."""
+        publish a first website from files on site_host: a JSON object of path and text, or {"base64": ...} for a font
+        or a picture; 4 MB in all. A step that fails takes the new instance away again. Then call instance_signin_link for the owner. Returns an operation to follow."""
         from . import provision
         names = [item.strip() for item in apps.split(',') if item.strip()]
-        pages = json_argument('files', files, (dict,))
+        pages = provision.contents(json_argument('files', files, (dict,)))
         provision.check(runtime.root, name, names, host=host, site_host=site_host, files=pages)
         arguments = {'name': name, 'apps': names, 'host': host, 'site_host': site_host, 'files': sorted(pages)}
         return runtime.launch(context, 'instance_provision', name, arguments,
                               lambda out: provision.provision(runtime, name, names, host=host, email=email, site_host=site_host,
                                                               files=pages, out=out))
+
+    instance_provision.__text_limit__ = PROVISION_BODY  # files; the request itself is bounded (evlet/app.py)
 
     @tool('operate')
     def instance_signin_link(context, instance: str):
