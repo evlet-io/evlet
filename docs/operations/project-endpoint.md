@@ -148,8 +148,8 @@ no tool changes it.
 #### A customer's instance
 
 `instance_provision` is how Evlet Cloud fills an order on a production project. It takes the instance's `name`, its public
-`host`, `apps`, the owner's `email`, and optionally a first website: `files` (a JSON object of path and text) and the
-`site_host` that serves it. It creates the instance, installs the apps, starts it and publishes the website as the
+`host`, `apps`, the owner's `email`, and optionally a first website: `files` (a JSON object of path and
+text, or `{"base64": "..."}` for a font or a picture; the request is at most 4 MB) and the `site_host` that serves it. It creates the instance, installs the apps, starts it and publishes the website as the
 site `website`. A step that fails takes the new instance away again.
 
 - `apps` are names of apps already in the project's `apps/`, where the server's owner put them. It fetches no code.

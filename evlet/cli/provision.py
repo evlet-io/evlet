@@ -11,6 +11,17 @@ from ..models import ValidationError
 SITE = 'website'
 
 
+def contents(files):
+    """{path: bytes} of a website's files as the tool takes them: text, or {"base64": ...} for a font or a picture."""
+    found = {}
+    for path, value in files.items():
+        try:
+            found[path] = value.encode() if isinstance(value, str) else base64.b64decode(value['base64'], validate=True)
+        except (KeyError, TypeError, ValueError):
+            raise ValidationError({'files': f'{path} is neither text nor {{"base64": "..."}}'}) from None
+    return found
+
+
 def check(root, name, apps, *, host, site_host, files):
     """Refuse a wrong request before anything is made. Raises ValidationError by argument."""
     from ..instances import Instance
@@ -39,8 +50,6 @@ def check(root, name, apps, *, host, site_host, files):
         errors['site_host'] = 'A website host needs the instance\'s own host too'
     if site_host and 'index.html' not in files:
         errors['files'] = 'A website needs an index.html'
-    if not all(isinstance(text, str) for text in files.values()):
-        errors['files'] = 'Each file is text'
     if errors:
         raise ValidationError(errors)
 
@@ -62,7 +71,7 @@ def provision(runtime, name, apps, *, host, email, site_host, files, out):
             raise ValueError(f'{name} did not answer /health within 60 seconds: ' + ' | '.join(runtime.supervisor.logs(name, 5)))
         body = {'email': email}
         if site_host:
-            body.update(host=site_host, site=SITE, files={path: base64.b64encode(text.encode()).decode() for path, text in files.items()})
+            body.update(host=site_host, site=SITE, files={path: base64.b64encode(content).decode() for path, content in files.items()})
         found = runtime.manage(name, 'POST', 'provision', body)
     except BaseException:
         # Nobody has used it yet: the owner's first sign-in link is made only after this operation.

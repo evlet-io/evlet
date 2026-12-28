@@ -38,13 +38,18 @@ PUBLIC_PATHS = MCP_PATHS + MAIL_PATHS + OIDC_PATHS + (SIGN_IN,)
 TLS_CHECK = '/_/tls-allowed'
 # The project endpoint's management channel (evlet/manage.py): loopback with the instance's token, 404 otherwise.
 MANAGE = '/_/manage/'
+# A new instance's first website, with its fonts and pictures base64 encoded (evlet/cli/provision.py).
+PROVISION = '/api/_services/instance_provision'
+PROVISION_BODY = 4 * 1024 * 1024
 MANAGE_BODY_BYTES = 16 * 1024 * 1024  # Site files arrive base64 encoded: a 10 MiB file and its envelope.
 
 
 def request_body_limit(path, image_bytes=None):
     """JSON envelope ceilings shared with reverse-proxy generation; image_bytes includes current policy."""
-    if path == MANAGE + 'sites/files':
+    if path in (MANAGE + 'sites/files', MANAGE + 'provision'):
         return MANAGE_BODY_BYTES
+    if path == PROVISION:
+        return PROVISION_BODY
     if image_bytes is None:
         return MAX_BODY_BYTES
     if path.endswith(('/attachments', '/_images')):

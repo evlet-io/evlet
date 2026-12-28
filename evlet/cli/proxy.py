@@ -78,7 +78,7 @@ def _nginx_proxy(port, body):
 
 
 def nginx(routes, port=8000, instance='<name>', trusted=()):
-    from ..app import PUBLIC_PATHS, request_body_limit
+    from ..app import PROVISION, PUBLIC_PATHS, request_body_limit
     from ..controls import IMAGE_LIMITS
     hosts = _hosts(routes)
     blocks = [f'''server {{
@@ -102,6 +102,7 @@ def nginx(routes, port=8000, instance='<name>', trusted=()):
         ('~ ^/api/_controls/prints', '/api/_controls/prints'),
         ('~ ^/api/_unsaved/', '/api/_unsaved/item'),
         ('~ ^/api/[^/]+/import(/check)?$', '/api/model/import'),
+        ('= ' + PROVISION, PROVISION),
     )
     uploads = ''.join(f'    location {match} {{\n        {_nginx_proxy(port, request_body_limit(path, image_bytes))}\n    }}\n'
                       for match, path in upload_routes)
