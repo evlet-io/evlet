@@ -9,11 +9,11 @@ import zipfile
 import pytest
 
 from evlet import AppDefinition
-from evlet.cli import endpoint, export, oplog
+from evlet.cli import custom, endpoint, export, oplog
 from evlet.cli.main import main
 from evlet.instances import instance_identity, read_lock, read_project
 from support import PASSWORD, client, http
-from support_cli import approve, connect, copy_project, pending, runtime, template, tool, tool_result
+from support_cli import approve, connect, copy_project, forget, pending, runtime, template, tool, tool_result
 
 
 def add_records(root, *titles):
@@ -191,6 +191,37 @@ def test_export_refuses_proprietary_apps_and_names_them(installed, tmp_path):
     endpoint.save_settings(installed, {**endpoint.read_settings(installed), 'protected_sources': 'https://'})
     with pytest.raises(ValueError, match='protected_sources must be a list'):
         export.check(installed)
+
+
+@pytest.mark.parametrize('instance', (None, 'acme'))
+def test_an_instances_own_apps_go_along_without_drafts_and_can_be_proprietary(flat, tmp_path, instance):
+    custom.create(flat, 'acme', 'visits')
+    assert custom.apply(flat, 'acme', 'visits').ok
+    custom.draft(flat, 'acme', 'visits')
+    try:
+        lines = []
+        zipped = export.export(flat, tmp_path / 'acme.zip', instance=instance, log=lines.append)
+        assert 'Apps: notes, visits (custom, acme); instances: acme' in lines
+        with zipfile.ZipFile(zipped) as archive:
+            names, manifest = archive.namelist(), json.loads(archive.read('manifest.json'))
+        assert manifest['apps'] == ['notes'] and manifest['custom_apps'] == {'acme': ['visits']}
+        assert 'instances/acme/custom_apps/visits/pyproject.toml' in names
+        assert not [name for name in names if '.drafts' in name or '.previous' in name]
+
+        copy = export.import_export(zipped, tmp_path / 'elsewhere/copy', trust=True, log=lambda line: None)
+        assert read_lock(copy / 'instances/acme') == read_lock(flat / 'instances/acme')
+        app = runtime(copy)
+        try:
+            assert app.database.create(app.registry.models['visitsitem'], title='Site visit').title == 'Site visit'
+        finally:
+            app.database.close()
+    finally:
+        forget('visits')
+
+    pyproject = flat / 'instances/acme/custom_apps/visits/pyproject.toml'
+    pyproject.write_text(pyproject.read_text().replace('[tool.evlet]', '[tool.evlet]\nproprietary = true'))
+    with pytest.raises(export.Proprietary, match='may not leave this server: visits'):
+        export.export(flat, tmp_path / 'b.zip', instance=instance)
 
 
 def test_app_definition_declares_proprietary():

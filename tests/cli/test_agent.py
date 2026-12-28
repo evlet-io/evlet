@@ -78,7 +78,10 @@ def test_setup_makes_the_root_once_and_refuses_a_project_or_no_sign_in(tmp_path,
         agent.setup(root, out=lambda line: None)
 
 
-def test_setup_on_a_server_writes_the_one_unit_and_shows_the_steps(tmp_path):
+def test_setup_on_a_server_writes_the_one_unit_and_shows_the_steps(tmp_path, monkeypatch):
+    caddyfile = tmp_path / 'Caddyfile'  # not the one of the machine that runs the tests, if it has one
+    caddyfile.write_text('')
+    monkeypatch.setattr('evlet.cli.site.CADDYFILE', str(caddyfile))
     lines = []
     root = tmp_path / 'agent'
     agent.setup(root, host='agent.example.com', password=PASSWORD, account='evlet', out=lines.append)

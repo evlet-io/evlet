@@ -25,6 +25,7 @@ Run `evlet export` in the project (or pass `--project PATH`). `evlet import` nee
 - each instance's four database files, taken with SQLite's online backup API from one snapshot while it
   keeps serving, exactly as `evlet backup` takes them ([Backups](backups.md));
 - each instance's `files/` (uploads) and `sites/`;
+- each instance's own apps in `custom_apps/` ([Custom apps](../guides/custom-apps.md)), with their `.git`;
 - `manifest.json`: the kind of export, the Evlet version, the project and instance ids, the apps, and the
   SHA-256 of every other member.
 
@@ -32,6 +33,7 @@ What never goes in:
 
 - `.venv`, `.evlet/builds`, `node_modules`, `__pycache__` and compiled files: the import rebuilds them;
 - `data/backups/` of each instance;
+- drafts of custom apps that are not applied yet;
 - `.evlet/` of the project: `project.db` (the endpoint's credentials and operation log), `.evlet/control/` and
   the management tokens, and `endpoint.json` (ports and hosts belong to the server);
 - symbolic links;
@@ -74,7 +76,7 @@ Export refuses when any app in scope is proprietary, and names the apps:
 Export refused: these apps are proprietary and may not leave this server: payroll.
 ```
 
-An app is proprietary when:
+The custom apps of the instances in scope are checked too. An app is proprietary when:
 
 - its `pyproject.toml` says so:
 

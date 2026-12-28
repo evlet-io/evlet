@@ -1,8 +1,8 @@
 """evlet export and evlet import: a project, or one instance, as one portable zip (docs/operations/export.md).
 
 The zip holds project.json, the owner's app sources in apps/, and each instance's config.py, routes.py, apps.lock,
-database set (one snapshot per instance, as evlet backup takes it), files/ and sites/. manifest.json lists the
-SHA-256 of every other member. Never in it: .venv, builds, node_modules, __pycache__, data/backups, project.db,
+database set (one snapshot per instance, as evlet backup takes it), files/, sites/ and its own apps in custom_apps/.
+manifest.json lists the SHA-256 of every other member. Never in it: .venv, builds, node_modules, __pycache__, data/backups, project.db,
 .evlet/ (control and management tokens) and, unless asked, secret.key. Evlet itself is reinstalled, not packed.
 
 Only the owner's own apps may leave: an app is proprietary when its pyproject.toml says [tool.evlet] proprietary =
@@ -20,6 +20,7 @@ import stat
 import tempfile
 import zipfile
 
+from ..packages import CUSTOM_APPS
 from .project import child, instance_guard, valid_name
 
 FORMAT = 1
@@ -59,7 +60,7 @@ def protected_sources(root):
 def scope(root, instance=None):
     """(app names, instance names) an export of the project, or of one instance, takes."""
     from ..instances import read_lock
-    from ..packages import resolve_packages
+    from ..packages import custom_sources, resolve_packages
     from .endpoint import instance_names
     root = Path(root)
     if instance is None:
@@ -70,10 +71,22 @@ def scope(root, instance=None):
     path = child(root, 'instances', instance)
     if not (path / 'config.py').is_file():
         raise ValueError(f'Instance does not exist: {instance}')
-    names = sorted(read_lock(path)['apps'])
+    locked = read_lock(path)
     # The local apps those depend on come along; Python packages from an index are reinstalled.
-    apps = sorted(package.name for package in resolve_packages(root, names, check_installed=False))
-    return apps, [instance]
+    packages = resolve_packages(root, sorted(locked['apps']), check_installed=False, custom=custom_sources(root, path, locked))
+    return sorted(package.name for package in packages if not package.custom), [instance]
+
+
+def custom_apps(root, instances):
+    """{instance: {app: folder}} of the apps in each instance's custom_apps, installed or not; drafts are not among them."""
+    from ..instances import read_lock
+    from ..packages import custom_sources
+    found = {}
+    for name in instances:
+        path = child(root, 'instances', name)
+        if apps := custom_sources(root, path, read_lock(path)):
+            found[name] = dict(sorted(apps.items()))
+    return found
 
 
 def declared_proprietary(path):
@@ -103,7 +116,8 @@ def declared_proprietary(path):
 
 
 def proprietary_apps(root, apps, instances=()):
-    """The apps among apps that may not be exported, sorted: declared proprietary, or from a protected source.
+    """The apps that may not be exported, sorted: declared proprietary, or from a protected source. They are among apps
+    and the custom apps of instances.
 
     The sources come from each instance's apps.lock and, for an app no instance has installed, from its checkout."""
     from ..instances import read_lock
@@ -117,17 +131,19 @@ def proprietary_apps(root, apps, instances=()):
         except ValueError:
             continue
         for app, entry in locked.items():
-            sources.setdefault(app, set()).add(entry['source'])
-    found = []
-    for app in apps:
-        path = child(root, 'apps', app)
-        package = read_package(path)
-        known = set(sources.get(app, ()))
+            # A custom app and an app of the project may share a name.
+            sources.setdefault((name if entry.get('custom') else None, app), set()).add(entry['source'])
+    paths = {(None, app): child(root, 'apps', app) for app in apps}
+    paths.update({(name, app): path for name, found in custom_apps(root, instances).items() for app, path in found.items()})
+    refused = set()
+    for (instance, app), path in paths.items():
+        package = read_package(path, custom=instance is not None)
+        known = set(sources.get((instance, app), ()))
         if prefixes:
             known.add(package.locked()['source'])
         if package.proprietary or declared_proprietary(path) or any(source.startswith(prefixes) for source in known if prefixes):
-            found.append(app)
-    return sorted(found)
+            refused.add(app)
+    return sorted(refused)
 
 
 def check(root, instance=None):
@@ -159,6 +175,11 @@ def _digest(path):
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
+def _app_names(apps, custom):
+    """The apps of an export for its messages; a custom app as APP (custom, INSTANCE)."""
+    return ', '.join([*apps, *(f'{app} (custom, {name})' for name, found in sorted(custom.items()) for app in found)]) or 'none'
+
+
 def default_name(root, instance=None):
     stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')
     return f'{Path(root).name}{"-" + instance if instance else ""}-{stamp}.zip'
@@ -173,6 +194,7 @@ def export(root, out=None, *, instance=None, with_secret_key=False, log=print):
     from ..writes import copy_set, files, require_space
     root = Path(root)
     apps, instances = check(root, instance)
+    own = custom_apps(root, instances)
     record = read_project(root)
     if record is None:
         raise ValueError('This project has no project.json yet; run evlet project first')
@@ -211,6 +233,8 @@ def export(root, out=None, *, instance=None, with_secret_key=False, log=print):
             for folder in INSTANCE_FOLDERS:
                 if (path / folder).is_dir() and not (path / folder).is_symlink():
                     entries.extend(_members(path / folder, f'instances/{name}/{folder}', skip=()))
+            for app, folder in own.get(name, {}).items():
+                entries.extend(_members(folder, f'instances/{name}/{CUSTOM_APPS}/{app}'))
             if with_secret_key and (path / SECRET_KEY).is_file() and not (path / SECRET_KEY).is_symlink():
                 entries.append((path / SECRET_KEY, f'instances/{name}/{SECRET_KEY}'))
         for app in apps:
@@ -218,6 +242,7 @@ def export(root, out=None, *, instance=None, with_secret_key=False, log=print):
         entries.insert(0, (root / 'project.json', 'project.json'))
         manifest = {'format': FORMAT, 'kind': 'instance' if instance else 'project', 'evlet': version(),
                     'project': {'id': record['id'], 'name': root.name}, 'instances': identities, 'apps': apps,
+                    'custom_apps': {name: sorted(found) for name, found in own.items()},
                     'with_secret_key': bool(with_secret_key),
                     'created': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
                     'files': {arcname: _digest(path) for path, arcname in entries}}
@@ -232,7 +257,7 @@ def export(root, out=None, *, instance=None, with_secret_key=False, log=print):
                     shutil.copyfileobj(source, sink, 2**20)
         os.replace(staged, target)
     log(f'Exported {"instance " + instance if instance else "project " + root.name} to {target}')
-    log(f'Apps: {", ".join(apps) or "none"}; instances: {", ".join(instances) or "none"}')
+    log(f'Apps: {_app_names(apps, own)}; instances: {", ".join(instances) or "none"}')
     log(WITH_SECRET_WARNING if with_secret_key else NO_SECRET_WARNING)
     return target
 
@@ -260,7 +285,7 @@ def read_manifest(archive):
         raise ValueError('manifest.json is not valid JSON') from None
     if not isinstance(manifest, dict) or manifest.get('format') != FORMAT or manifest.get('kind') not in ('project', 'instance') \
             or not isinstance(manifest.get('files'), dict) or not isinstance(manifest.get('instances'), dict) \
-            or not isinstance(manifest.get('project'), dict):
+            or not isinstance(manifest.get('project'), dict) or not isinstance(manifest.get('custom_apps', {}), dict):
         raise ValueError(f'manifest.json is not an Evlet export of format {FORMAT}')
     names = set()
     for info in infos:
@@ -369,7 +394,7 @@ def import_export(source, directory=None, *, new_ids=False, trust=False, confirm
             if clashes:
                 raise ValueError('These ids are already live on this server: ' + ', '.join(clashes)
                                  + '. Import with --new-ids to give the copy its own ids')
-        apps = ', '.join(manifest.get('apps') or ()) or 'none'
+        apps = _app_names(manifest.get('apps') or (), manifest.get('custom_apps', {}))
         if not (trust or (confirm is not None and confirm(f'Trust and build the apps in this export ({apps})?'))):
             raise ValueError('Import builds the apps in the export, which runs their code; review them, then use --trust')
         require_space(target.parent, 2 * sum(info.file_size for info in archive.infolist()) + 16 * 2**20, 'import this export')

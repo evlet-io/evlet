@@ -97,7 +97,8 @@ except that removing an instance now archives it.
 - **Portable export and import.** `evlet export [--instance NAME] [--out FILE.zip] [--with-secret-key]` writes a
   project, or one instance with the apps it needs, to one zip: `project.json`, the app sources, each instance's
   `config.py`, `routes.py`, `apps.lock`, its four database files from one online snapshot (as `evlet backup`
-  takes them), `files/` and `sites/`, and a `manifest.json` with the SHA-256 of every member. `.venv`, builds,
+  takes them), `files/`, `sites/` and its own apps in `custom_apps/` (without drafts), and a `manifest.json` with
+  the SHA-256 of every member. `.venv`, builds,
   `node_modules`, `__pycache__`, `data/backups/`, `project.db`, `.evlet/` and the management tokens never go in;
   `secret.key` only with `--with-secret-key`, and the command warns what does not open without it.
   `evlet import FILE.zip [DIRECTORY] [--new-ids] [--trust]` checks every member against the manifest, refuses ids

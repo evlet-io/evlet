@@ -109,3 +109,5 @@ requires a package the environment does not have is refused, with the package na
 
 The code of a custom app is on this server only until you push it. `evlet backup --with-files` puts `custom_apps/`
 into `<time>-files.tar.gz`, and archiving an instance keeps the whole folder.
+[`evlet export`](../operations/export.md) takes the custom apps along, but not their drafts. `evlet import` does not
+install Python packages for a custom app: add those to the new project's `.venv` before you serve the instance.
