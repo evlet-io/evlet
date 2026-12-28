@@ -178,8 +178,8 @@ place; the endpoint retries with backoff and shows the error in the portal and `
 ## Shared hosting
 
 A shared project holds many customers on one server, one instance each, all running as one Unix user
-with only the server owner's apps. That is safe only with all four of these rules; the server agent
-enforces them for a project marked shared (0.6), and the fourth exists in Evlet itself:
+with only the server owner's apps. That is safe only with all five of these rules; the server agent
+enforces the first three for a project marked shared, and the last two exist in Evlet itself:
 
 1. Apps come only from the owner's allow-list (`sources` in the agent's `agent.json`); customers give no Git URLs.
 2. No develop tier: no file tools, `app_create`, `app_fetch`, `build` or `tests_run`.
@@ -188,6 +188,8 @@ enforces them for a project marked shared (0.6), and the fourth exists in Evlet 
    Evlet refuses to create, install or load one in shared hosting until instances are isolated from each other.
 4. **Shared-hosting mode:** outbound connections an instance admin sets up refuse loopback and private
    addresses.
+5. **[Keeping customers apart](#keeping-customers-apart):** each instance runs in a sandbox of its own, on Linux
+   6.12 or later.
 
 Turn the mode on for a project with `evlet project hosting shared` (it writes `"hosting": "shared"` to
 `project.json`; `evlet project hosting standard` writes it back). Every instance process reads it when it
@@ -213,6 +215,30 @@ Not covered, and why: OpenID Connect sign-in is set in `config.py` only; the MCP
 Controls certificate check connect only to the instance's own public host. An app's own connector (an app
 `Connector` with a `test`) makes its own connections; apps for shared hosting check the addresses they
 are given themselves.
+
+### Keeping customers apart
+
+In a shared project in production, the project endpoint starts every instance inside a sandbox (`evlet/sandbox.py`),
+made with Linux's Landlock and seccomp. The limits are set before any app code is loaded, hold for every process the
+instance starts, and cannot be taken back. They need no root and no extra Unix users.
+
+| | The instance can | It cannot |
+| --- | --- | --- |
+| Files | change its own `data`, `files`, `sites` and `tmp`; read the rest of its folder, the project's `apps`, the builds and the installed software | see another instance, the endpoint's own files in `.evlet`, home folders or the server's settings in `/etc`; make links or pipes |
+| Network | listen on its own port; connect to ports 25, 53, 80, 110, 143, 443, 465, 587, 993, 995 and 2525 | connect to another instance, the endpoint, the agent or Caddy's admin address; use Unix sockets |
+| Processes | start and stop its own | see, signal, debug or limit any other |
+| Environment | see `EVLET_*`, `PYTHON*`, language, time zone and certificate variables | see the server's other variables, such as those of an environment file |
+
+What it needs:
+
+- **Linux 6.12 or later.** Ubuntu 26.04 has it. On an older kernel the instances of a shared project still start, without
+  a sandbox, and each says so in its log (`instance_logs`); keep to the owner's apps there.
+- **A `secret.key` for each instance.** One is made with each new instance of a shared project. A sandboxed instance refuses
+  `EVLET_SECRET_KEY`, because it would give every customer the same key.
+- **The project endpoint.** An instance that a systemd unit of its own starts with `evlet serve` is not sandboxed.
+
+What it does not do: it sets no limits on CPU, memory or disk use, so one instance can still slow the others down, and all
+customers share one Linux kernel, so install its security updates soon. UDP is not limited.
 
 ## Monitoring and capacity
 

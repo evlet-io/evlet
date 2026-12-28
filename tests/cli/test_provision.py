@@ -9,7 +9,7 @@ import pytest
 
 from evlet.cli import endpoint, oplog, signing
 from evlet.cli.channel import ChannelError
-from evlet.cli.project import set_project_mode
+from evlet.cli.project import set_project_hosting, set_project_mode
 from evlet.controls import set_password_from_shell
 from evlet.instances import read_project
 from support import PASSWORD, http
@@ -32,6 +32,7 @@ def cloud(flat):
     endpoint.save_settings(flat, {**endpoint.read_settings(flat), 'instances': {'acme': free_port()},
                                   'trusted_keys': [{'id': signing.key_id(key), 'key': key, 'label': 'Evlet Cloud'}]})
     assert set_project_mode(flat, 'production')
+    set_project_hosting(flat, 'shared')
     served, runtime = endpoint.application(flat)
     runtime.app.initialize()
 
