@@ -5417,7 +5417,7 @@
         ]
       },
       "script": {
-        "url": "/assets/scripts/7a193b920024df6d/playground/employee.js",
+        "url": "/assets/scripts/dfe2a4424402ca18/playground/employee.js",
         "on_open": "opened"
       },
       "fields": [
@@ -5748,6 +5748,247 @@
         "receipts.note",
         "receipts.evlet_owner",
         "receipts.evlet_position"
+      ],
+      "sources": {}
+    },
+    {
+      "name": "quote",
+      "layout": [
+        {
+          "label": "Details",
+          "fields": [
+            "title",
+            "customer",
+            "valid_until",
+            "discount_percent",
+            "net_total",
+            "discount",
+            "grand_total",
+            "docstate"
+          ],
+          "collapsible": false,
+          "collapsed": false,
+          "flow": "rows",
+          "main": true
+        }
+      ],
+      "label": "Quote",
+      "plural": "Quotes",
+      "description": "",
+      "title_field": "title",
+      "list_fields": [
+        "id",
+        "title",
+        "customer",
+        "valid_until",
+        "discount_percent"
+      ],
+      "search_fields": [
+        "title",
+        "docstate",
+        "name"
+      ],
+      "open_in": "page",
+      "autosave": true,
+      "list_tabs": {
+        "field": "docstate",
+        "kind": "state",
+        "default": "all"
+      },
+      "record_layout": {
+        "blocks": [
+          {
+            "kind": "section",
+            "name": "Details",
+            "label": "Details",
+            "main": true
+          },
+          {
+            "kind": "table",
+            "name": "lines",
+            "main": true
+          }
+        ]
+      },
+      "fields": [
+        {
+          "name": "title",
+          "type": "text",
+          "required": true,
+          "unique": false,
+          "index": false,
+          "max_length": 120,
+          "label": "Title",
+          "help_text": "",
+          "placeholder": "",
+          "hidden": false,
+          "read_only": false,
+          "default_kind": "none"
+        },
+        {
+          "name": "customer",
+          "type": "link",
+          "required": true,
+          "unique": false,
+          "index": false,
+          "minimum": 1,
+          "maximum": null,
+          "target": "customer",
+          "label": "Customer",
+          "help_text": "",
+          "placeholder": "",
+          "hidden": false,
+          "read_only": false,
+          "default_kind": "none"
+        },
+        {
+          "name": "valid_until",
+          "type": "date",
+          "required": false,
+          "unique": false,
+          "index": false,
+          "label": "Valid until",
+          "help_text": "",
+          "placeholder": "",
+          "hidden": false,
+          "read_only": false,
+          "versioned": false,
+          "default_kind": "none"
+        },
+        {
+          "name": "discount_percent",
+          "type": "percent",
+          "required": false,
+          "unique": false,
+          "index": false,
+          "scale": 2,
+          "minimum": "0",
+          "maximum": "100",
+          "label": "Discount percent",
+          "help_text": "",
+          "placeholder": "",
+          "hidden": false,
+          "read_only": false,
+          "default_kind": "static",
+          "default": "0.00"
+        },
+        {
+          "name": "net_total",
+          "type": "currency",
+          "required": false,
+          "unique": false,
+          "index": false,
+          "scale": 6,
+          "minimum": null,
+          "maximum": null,
+          "label": "Net total",
+          "help_text": "",
+          "placeholder": "",
+          "hidden": false,
+          "read_only": false,
+          "currency": "AED",
+          "default_kind": "none"
+        },
+        {
+          "name": "discount",
+          "type": "currency",
+          "required": false,
+          "unique": false,
+          "index": false,
+          "scale": 6,
+          "minimum": null,
+          "maximum": null,
+          "label": "Discount",
+          "help_text": "",
+          "placeholder": "",
+          "hidden": false,
+          "read_only": false,
+          "currency": "AED",
+          "default_kind": "none"
+        },
+        {
+          "name": "grand_total",
+          "type": "currency",
+          "required": false,
+          "unique": false,
+          "index": false,
+          "scale": 6,
+          "minimum": null,
+          "maximum": null,
+          "label": "Grand total",
+          "help_text": "",
+          "placeholder": "",
+          "hidden": false,
+          "read_only": false,
+          "currency": "AED",
+          "default_kind": "none"
+        },
+        {
+          "name": "docstate",
+          "type": "select",
+          "required": true,
+          "unique": false,
+          "index": false,
+          "max_length": 255,
+          "choices": [
+            "draft",
+            "sent",
+            "accepted",
+            "declined"
+          ],
+          "state": true,
+          "label": "Status",
+          "help_text": "",
+          "placeholder": "",
+          "hidden": false,
+          "read_only": true,
+          "default_kind": "static",
+          "default": "draft"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "required": false,
+          "unique": true,
+          "index": false,
+          "max_length": 140,
+          "label": "Name",
+          "help_text": "",
+          "placeholder": "",
+          "hidden": true,
+          "read_only": true,
+          "default_kind": "none"
+        }
+      ],
+      "document_version": 1,
+      "resource": "quote",
+      "behavior": {
+        "title": {},
+        "customer": {},
+        "valid_until": {},
+        "discount_percent": {},
+        "net_total": {},
+        "discount": {},
+        "grand_total": {},
+        "docstate": {},
+        "name": {}
+      },
+      "order": [
+        "title",
+        "customer",
+        "valid_until",
+        "discount_percent",
+        "net_total",
+        "discount",
+        "grand_total",
+        "docstate",
+        "name",
+        "lines.description",
+        "lines.qty",
+        "lines.rate",
+        "lines.amount",
+        "lines.evlet_owner",
+        "lines.evlet_position"
       ],
       "sources": {}
     },
@@ -6490,6 +6731,150 @@
       },
       "order": [],
       "sources": {}
+    },
+    {
+      "name": "quote_lines",
+      "layout": [
+        {
+          "label": "Details",
+          "fields": [
+            "description",
+            "qty",
+            "rate",
+            "amount"
+          ],
+          "collapsible": false,
+          "collapsed": false,
+          "flow": "rows",
+          "main": true
+        }
+      ],
+      "label": "Quote line",
+      "plural": "Quote lines",
+      "description": "",
+      "title_field": "description",
+      "list_fields": [
+        "id",
+        "description",
+        "qty",
+        "rate",
+        "amount"
+      ],
+      "search_fields": [
+        "description"
+      ],
+      "open_in": "page",
+      "autosave": true,
+      "record_layout": {
+        "blocks": [
+          {
+            "kind": "section",
+            "name": "Details",
+            "label": "Details",
+            "main": true
+          }
+        ]
+      },
+      "fields": [
+        {
+          "name": "description",
+          "type": "text",
+          "required": true,
+          "unique": false,
+          "index": false,
+          "max_length": 160,
+          "label": "Description",
+          "help_text": "",
+          "placeholder": "",
+          "hidden": false,
+          "read_only": false,
+          "default_kind": "none"
+        },
+        {
+          "name": "qty",
+          "type": "decimal",
+          "required": false,
+          "unique": false,
+          "index": false,
+          "scale": 2,
+          "minimum": "0.01",
+          "maximum": null,
+          "label": "Qty",
+          "help_text": "",
+          "placeholder": "",
+          "hidden": false,
+          "read_only": false,
+          "default_kind": "static",
+          "default": "1.00"
+        },
+        {
+          "name": "rate",
+          "type": "currency",
+          "required": false,
+          "unique": false,
+          "index": false,
+          "scale": 6,
+          "minimum": "0",
+          "maximum": null,
+          "label": "Rate",
+          "help_text": "",
+          "placeholder": "",
+          "hidden": false,
+          "read_only": false,
+          "currency": "AED",
+          "default_kind": "static",
+          "default": "0.00"
+        },
+        {
+          "name": "amount",
+          "type": "currency",
+          "required": false,
+          "unique": false,
+          "index": false,
+          "scale": 6,
+          "minimum": null,
+          "maximum": null,
+          "label": "Amount",
+          "help_text": "",
+          "placeholder": "",
+          "hidden": false,
+          "read_only": false,
+          "currency": "AED",
+          "default_kind": "none"
+        },
+        {
+          "name": "evlet_owner",
+          "type": "link",
+          "required": true,
+          "unique": false,
+          "index": true,
+          "minimum": 1,
+          "maximum": null,
+          "target": "quote",
+          "label": "Evlet owner",
+          "help_text": "",
+          "placeholder": "",
+          "hidden": true,
+          "read_only": true,
+          "default_kind": "none"
+        },
+        {
+          "name": "evlet_position",
+          "type": "integer",
+          "required": true,
+          "unique": false,
+          "index": false,
+          "minimum": null,
+          "maximum": null,
+          "label": "Evlet position",
+          "help_text": "",
+          "placeholder": "",
+          "hidden": true,
+          "read_only": true,
+          "default_kind": "static",
+          "default": 0
+        }
+      ]
     }
   ]
 }

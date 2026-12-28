@@ -57,6 +57,7 @@ One task per page.
 - [Import CSV and remembered values](guides/import-csv.md): CSV import into a model and values a form remembers.
 - [Model scripts](guides/model-scripts.md): Browser behaviour in one JavaScript file per model.
 - [Background jobs](guides/jobs.md): Queue jobs, schedules, progress and the worker.
+- [Custom pages](guides/custom-pages.md): Write a page yourself, in any framework or none, over the browser client.
 - [Live updates](guides/live-updates.md): Record events over SSE and polling.
 - [Instance sites](guides/sites.md): Public websites an instance publishes, with collections and templates.
 - [Hosts, realms and portals](guides/hosts-and-realms.md): Sub-hosts, portal users, public endpoints and `routes.py`.

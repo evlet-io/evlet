@@ -41,6 +41,7 @@ details.
 | Site collections, templates and site tools | [Instance sites](../guides/sites.md) |
 | Job progress, resumable tasks and a job's business context | [Background jobs](../guides/jobs.md) |
 | The model script API: `Js`, the field hooks, `Meta.script`, `Meta.on_open` and the browser `evlet` global | [Model scripts](../guides/model-scripts.md) |
+| The browser client of hand-written pages: `/assets/evlet-client.js`, its exports and the calls its guide lists | [Custom pages](../guides/custom-pages.md) |
 | The stored `RichText` HTML subset | [Rich text](../internal/rich-text.md) |
 | `evlet.testing`: `TestApp`, `Client`, `TestResponse` | [Testing an app](../guides/testing-an-app.md) |
 | The `evlet` command names and their subcommands | [CLI](cli.md) |

@@ -1,0 +1,50 @@
+/* This page's own look: nothing here comes from the Evlet UI. */
+:root { color-scheme: light; --ink: #26231e; --soft: #756f64; --line: #ddd7ca; --accent: #1f6f54; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0 auto; max-width: 68rem; padding: 2rem 1.5rem; background: #f7f4ed; color: var(--ink); font: 16px/1.5 Georgia, 'Times New Roman', serif; }
+header, .title { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+header { margin-bottom: 1.5rem; }
+h1 { margin: 0; font-size: 1.75rem; }
+h2 { margin: 0 0 1rem; font-size: 1.25rem; }
+main { display: grid; grid-template-columns: 16rem 1fr; gap: 2rem; align-items: start; }
+#list { list-style: none; margin: 0; padding: 0; }
+#list button { width: 100%; padding: .6rem 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; text-align: left; }
+#list button[aria-current=true] { color: var(--accent); font-weight: bold; }
+#list small { display: block; color: var(--soft); font-weight: normal; }
+#quote { padding: 2rem; border: 1px solid var(--line); background: #fff; }
+input, select { width: 100%; padding: .4rem .5rem; border: 1px solid var(--line); border-radius: 4px; background: #fff; color: inherit; font: inherit; }
+input:disabled, select:disabled { border-color: transparent; background: none; opacity: 1; padding-left: 0; }
+.title input { border-color: transparent; padding-left: 0; font-size: 1.5rem; }
+.title input:not(:disabled):hover, .title input:focus { border-color: var(--line); }
+table { width: 100%; margin-top: 1.5rem; border-collapse: collapse; }
+th { padding: .25rem .5rem .25rem 0; border-bottom: 1px solid var(--ink); font-size: .875rem; text-align: left; }
+td { padding: .35rem .5rem .35rem 0; vertical-align: top; }
+th:nth-child(n+2), td:nth-child(n+2), td:nth-child(n+2) input { text-align: right; }
+td:nth-child(2), td:nth-child(3) { width: 7rem; }
+td:nth-child(4) { width: 9rem; padding-top: .8rem; }
+td:nth-child(5) { width: 5.5rem; }
+dl { display: grid; grid-template-columns: 1fr 9rem; gap: .35rem 1rem; margin: 1.5rem 0 0 auto; max-width: 22rem; }
+dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+dd input { text-align: right; }
+[data-total=grand_total] { font-size: 1.25rem; font-weight: bold; }
+button { padding: .4rem .9rem; border: 1px solid var(--line); border-radius: 4px; background: #fff; color: inherit; font: inherit; cursor: pointer; }
+button.primary, #ask button[value=ok] { border-color: var(--accent); background: var(--accent); color: #fff; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+button:disabled { opacity: .5; cursor: default; }
+#add { margin-top: .5rem; }
+#actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 2rem; }
+.error { margin: .15rem 0 0; color: #a32a1c; font-size: .875rem; }
+.error:empty, #notice:empty { display: none; }
+#notice { padding: .6rem 1rem; border-left: 3px solid var(--accent); background: #fff; }
+.quiet { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+dialog { width: min(24rem, 90vw); padding: 1.5rem; border: 1px solid var(--line); border-radius: 6px; }
+dialog button { margin-top: 1rem; }
+@media (max-width: 48rem) {
+  main { grid-template-columns: 1fr; }
+  #quote { padding: 1rem; }
+  thead { display: none; }
+  #lines tr { display: grid; grid-template-columns: 4.5rem 1fr 1.2fr; border-bottom: 1px solid var(--line); }
+  #lines td { width: auto; }
+  #lines td:first-child, #lines td:last-child { grid-column: 1 / -1; }
+}
