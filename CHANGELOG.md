@@ -4,7 +4,16 @@ Evlet is pre-1.0 and not production ready. From 0.3, a public name or argument t
 removed or changed keeps working with a `DeprecationWarning` for at least one minor release
 first ([API stability](docs/reference/api-stability.md)). The notes below say what to change.
 
-## 0.6.0 (unreleased)
+## 0.6.1 (unreleased)
+
+### Added
+
+- **A customer's instance in one operation.** On a production project, `instance_provision` creates an instance with its
+  public host, installs apps the server's owner put in `apps/`, starts it and publishes a first website;
+  `instance_signin_link` signs its owner in once to choose a password. A project that only signed requests can reach may
+  switch to production without two-step sign-in. See [A customer's instance](docs/operations/project-endpoint.md#a-customers-instance).
+
+## 0.6.0 (28-12-2026)
 
 0.6 adds a third level above projects: the server agent ([Agent, project and instance](docs/concepts/levels.md)),
 and archives in place of every delete. It breaks the 0.5 API freeze on purpose, with the owner's approval
@@ -13,6 +22,8 @@ except that removing an instance now archives it.
 
 ### Upgrading to 0.6.0
 
+- **Raise the Evlet pin** from `evlet>=0.5.0,<0.6` to `evlet>=0.6.0,<0.7`. New apps from `evlet app` and the bundled
+  examples pin `evlet>=0.6.0,<0.7`.
 - **`instance_delete` is gone from the project endpoint.** Use `instance_archive` (stop, final backup, move to the
   archives) and `instance_unarchive` (bring it back by archive id). Both are operate tools now, so they are there in
   production too, and both always ask for the owner's approval. MCP clients and scripts that called `instance_delete`
@@ -110,16 +121,6 @@ except that removing an instance now archives it.
   `agent.json`). On a server with shell access the check is a courtesy only.
 - **`export_create`**, a project tool (operate tier) that always asks, runs the same export and check, and answers
   a download link (`/_/project/download/<token>`) valid for one hour.
-
-### Fixed
-
-- Moving a side table into its own file (`0010_split_files`) placed the file name inside a quoted table name, as
-  `ALTER TABLE ... RENAME` stores it, and failed.
-- **A customer's instance in one operation.** On a production project, `instance_provision` creates an instance with its
-  public host, installs apps the server's owner put in `apps/`, starts it and publishes a first website;
-  `instance_signin_link` signs its owner in once to choose a password. A project that only signed requests can reach may
-  switch to production without two-step sign-in. See [A customer's instance](docs/operations/project-endpoint.md#a-customers-instance).
-
 - **Custom pages** ([Custom pages](docs/guides/custom-pages.md)), the first step to headless Evlet. `/assets/evlet-client.js`
   is a public browser client for pages an app writes itself, in any framework or none: one file (about 4 KB compressed) at a
   stable address, with sign-in, records, moves, actions, prompts, typed errors, previews (`evlet.preview`) and live
@@ -137,6 +138,8 @@ except that removing an instance now archives it.
 
 ### Fixed
 
+- Moving a side table into its own file (`0010_split_files`) placed the file name inside a quoted table name, as
+  `ALTER TABLE ... RENAME` stores it, and failed.
 - A preview or save with a value its field refuses (`12x` half typed in a quantity) answered 500 when `derive()` calculated
   with it. `derive()` now reads such a value as `None`, and the answer names the field.
 - Signing in from `/login?next=...` returns to a page an app mounts (`Frontend(path="/quotes")`), not only to Controls.
