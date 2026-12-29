@@ -13,7 +13,7 @@ from evlet.cli import endpoint, oplog, signing
 from evlet.cli.channel import ChannelError
 from evlet.cli.project import set_project_hosting, set_project_mode
 from evlet.controls import set_password_from_shell
-from evlet.instances import read_project
+from evlet.instances import read_instance, read_project
 from support import PASSWORD, http
 from support_cli import free_port
 
@@ -72,13 +72,23 @@ def visit(port, path, host='blue-shop.example.com'):
 
 
 def test_a_customers_instance_is_made_served_and_handed_over_once(cloud):
+    # The app offers its contact form to websites; the first website may call it at once.
+    (cloud.root / 'apps/notes/services').mkdir(exist_ok=True)
+    (cloud.root / 'apps/notes/services/__init__.py').write_text('')
+    (cloud.root / 'apps/notes/services/contact.py').write_text(
+        "from evlet import api\nfrom ..models.item import NotesItem\n\n"
+        "@api(permission=(NotesItem, 'read'), name='contact', public=True)\ndef contact(context, message: str):\n    return {'sent': True}\n")
+    (cloud.root / 'apps/notes/frontends.py').write_text("from evlet import ApiScope\nsite = ApiScope('site', endpoints=('notes.contact',))\n")
+    item = cloud.root / 'apps/notes/models/item.py'
+    item.write_text(item.read_text().replace("permissions = {", "permissions = {'public': Rule(('read',)),", 1))
     status, started = cloud('POST', 'instance_provision', CALL)
     assert status == 200, started
     cloud.runtime.wait()
     found = oplog.operation(cloud.root, started['operation'])
     assert found['result'] == 'ok' and found['origin'] == 'cloud', found
     port = endpoint.instance_ports(cloud.root)['blue_shop']
-    assert 'blue-shop.example.com' in (cloud.root / 'instances/blue_shop/config.py').read_text()
+    config = read_instance(cloud.root / 'instances/blue_shop')
+    assert config.domain == 'blue-shop.example.com' and [str(item) for item in config.trusted_proxies] == ['127.0.0.1/32', '::1/128']
 
     status, answer = cloud('POST', 'instance_signin_link', {'instance': 'blue_shop'})
     assert status == 200 and answer['link'].startswith('https://blue-shop.example.com/_/signin?token='), answer
@@ -98,6 +108,7 @@ def test_a_customers_instance_is_made_served_and_handed_over_once(cloud):
         kept = connection.run(qb.select('evlet_tool_approvals').order_by('id').limit(1)).one()
     assert len(kept['arguments']) < 1000 and 'characters)' in kept['arguments'] and len(kept['summary']) < 1000
     assert cloud.runtime.manage('blue_shop', 'GET', 'hosts')['hosts'][0]['host'] == 'blue-shop.example.org'
+    assert cloud.runtime.manage('blue_shop', 'GET', 'sites')['sites'][0]['api'] == ['notes.site']
     # Once the owner has a password, Cloud can sign nobody in and change no website.
     set_password_from_shell(folder / 'data/database.sqlite3', 'admin', PASSWORD)
     _, refused = cloud('POST', 'instance_signin_link', {'instance': 'blue_shop'})

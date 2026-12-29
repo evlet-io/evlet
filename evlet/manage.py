@@ -198,7 +198,8 @@ class Manage:
         host = None
         if body.get('host'):
             site = text(body, 'site')
-            create_site(business, site, actor=ACTOR, routing='pages')
+            # Its forms may call the public endpoints that the installed apps offer to websites (ApiScope).
+            create_site(business, site, actor=ACTOR, routing='pages', api=business.routes.api_scopes())
             self.do_post_sites_files(business, {'site': site, 'files': body.get('files')}, query)
             publish(business, site, actor=ACTOR, note='First website')
             host = self.do_post_hosts_add(business, {'host': body['host'], 'target': site}, query)['host']

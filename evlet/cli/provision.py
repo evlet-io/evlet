@@ -62,7 +62,8 @@ def provision(runtime, name, apps, *, host, email, site_host, files, out):
     outcome = core.instance_create(root, name, out=out)
     try:
         if host:
-            set_domain(root, name, host)
+            # Caddy on this machine is in front of it, so each visitor counts by their own address.
+            set_domain(root, name, host, 'trusted_proxies=("127.0.0.1", "::1")')
         for app in apps:
             outcome = core.install_app(root, name, app, trust=True, hosts='skip', out=out)
         runtime.supervisor.add(name, instance_ports(root)[name])

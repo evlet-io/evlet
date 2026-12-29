@@ -178,6 +178,16 @@ def test_the_control_tokens_open_only_their_own_routes(served, _flat_installed):
         project.app.database.close()
 
 
+def test_a_project_archives_where_the_agent_lists_archives(tmp_path, _flat_installed, monkeypatch):
+    from evlet.cli import archives
+    monkeypatch.delenv(archives.ENVIRONMENT, raising=False)
+    root = tmp_path / 'agent'
+    agent.setup(root, out=lambda line: None)
+    add_project(root, _flat_installed, 'shop')
+    supervisor = agent.Supervisor(root, agent.assign_ports(root))
+    assert supervisor.environment(supervisor.children['shop'])[archives.ENVIRONMENT] == str(archives.root(root)) == str(root / 'evlet-archives')
+
+
 def test_the_agent_runs_each_project_endpoint_and_restarts_a_crashed_one(tmp_path, _flat_installed):
     import subprocess
     import sys
