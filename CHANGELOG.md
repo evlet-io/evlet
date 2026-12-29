@@ -9,7 +9,8 @@ first ([API stability](docs/reference/api-stability.md)). The notes below say wh
 ### Added
 
 - **A customer's instance in one operation.** On a production project, `instance_provision` creates an instance with its
-  public host, installs apps the server's owner put in `apps/`, starts it and publishes a first website;
+  public host, installs apps the server's owner put in `apps/`, starts it and publishes a first website, which
+  may call the public endpoints those apps offer in an `ApiScope`;
   `instance_signin_link` signs its owner in once to choose a password. A project that only signed requests can reach may
   switch to production without two-step sign-in. See [A customer's instance](docs/operations/project-endpoint.md#a-customers-instance).
 - **Customers kept apart in shared hosting.** On Linux 6.12 or later, the project endpoint runs each instance of a shared
@@ -17,6 +18,12 @@ first ([API stability](docs/reference/api-stability.md)). The notes below say wh
   and DNS ports. See [Keeping customers apart](docs/operations/production.md#keeping-customers-apart). An app that connects to
   another port, a Unix socket or a service on the same server stops working there. An instance of a shared project that has no
   `secret.key` yet needs one before it can save its first secret; new instances get it when they are made.
+
+### Fixed
+
+- **Archives under a server agent.** An instance archived through its project's endpoint went to `~/evlet-archives`, where the
+  agent's `archives_list` did not see it. It now goes to the agent's `<root>/evlet-archives`, as documented. Instances archived
+  before this stay where they are: move their folders from `~/evlet-archives` to `<root>/evlet-archives` to see them again.
 
 ## 0.6.0 (28-12-2026)
 
