@@ -20,8 +20,8 @@ from .auth import AccessError, KeyAccess, User, client_network
 from .connector import ConnectorError, strict_json
 from .controls import ADMIN_ONLY, NOT_FOUND, audit
 from .database import ConflictError, NotFoundError
-from .mcp import SUPPORTED, MCPServer
-from .tools import Dispatch
+from .mcp import SUPPORTED, MCPServer, RPCError
+from .tools import Dispatch, Tool
 from .models import ValidationError
 
 ACCESS_SECONDS, REFRESH_SECONDS, CODE_SECONDS, KEEP = 3600, 30 * 86400, 300, 30 * 86400
@@ -95,6 +95,39 @@ class RemoteServer(MCPServer):
         return self.invoke(name, values)
 
 
+class PortalServer(RemoteServer):
+    """An assistant of a portal's person. Its tools are the services in the portal's API scopes that are offered to MCP clients,
+    each under its own name; no record or site tool. The person's choice on the consent page allows changes: portals have no
+    page to approve single calls, so the client asks."""
+    no_writes = "This connection can't make changes. Connect it again and allow changes."
+
+    def __init__(self, client, row, business, scope, user):
+        super().__init__(client, row)
+        self.business, self.scope, self.user = business, scope, user
+        names = {name for item in business.routes.scopes(dict(scope['headers'])[b'host']) for name in item.endpoints}
+        self.services = {}
+        for endpoint in business.tools.services(user, 'mcp'):
+            if endpoint.name in names:
+                short = endpoint.name.rpartition('.')[2]
+                self.services[endpoint.name.replace('.', '_') if short in self.services else short] = endpoint
+
+    def tool(self, name):
+        endpoint = self.services[name]
+        described = self.business.tools.describe_service(endpoint)
+        return Tool(name, described['description'], described['arguments']['properties'], tuple(described['arguments']['required']),
+                    kind='read' if endpoint.method == 'GET' else 'write', origins=('mcp',))
+
+    def available(self):
+        writes = self.business.tools.policy('mcp')[1] and self.user.access.write
+        return [{**tool.mcp(), 'title': tool.name.replace('_', ' ').capitalize()} for tool in map(self.tool, self.services)
+                if writes or not tool.writes]
+
+    def call(self, name, values):
+        if name not in self.services:
+            raise RPCError(-32602, 'Unknown tool')
+        return self.business.tools.execute(self.user, name, values, self.scope, service=(self.tool(name), self.services[name]))
+
+
 class Assistants:
     def __init__(self, business):
         self.business, self.database, self.auth = business, business.database, business.auth
@@ -121,10 +154,12 @@ class Assistants:
             connected = qb.select(qb.table('evlet_mcp_clients', 'c'), qb.value(1)).where(qb.eq('c.oauth_client', qb.col('evlet_oauth_clients.id')))
             connection.run(qb.delete('evlet_oauth_clients').where(qb.lt('created_at', now - 86400), qb.not_exists(connected)))
 
-    def allowed(self, user_id):
-        """Allow MCP on the person (Controls, Users)."""
+    def allowed(self, user):
+        """Allow MCP on the person (Controls, Users). A portal's people need none: the portal connects assistants or it doesn't."""
+        if (self.business.controls.roles.get(user.role) or {}).get('realm') == 'portal':
+            return True
         with self.database._connection() as connection:
-            row = connection.run(qb.select('evlet_users', 'allow_mcp').where(qb.eq('id', qb.value(user_id)))).one()
+            row = connection.run(qb.select('evlet_users', 'allow_mcp').where(qb.eq('id', qb.value(user.id)))).one()
         return row is not None and bool(row[0])
 
     def narrow(self, user, row=None):
@@ -132,7 +167,7 @@ class Assistants:
         settings = self.settings()
         if not settings['mcp.enabled']:
             raise AccessError(403, OFF)
-        if not self.allowed(user.id):
+        if not self.allowed(user):
             raise AccessError(403, NOT_ALLOWED)
         hidden = set(settings['mcp.hidden_models'])
         apps = None if row is None or row['apps'] is None else set(json.loads(row['apps']))
@@ -144,11 +179,21 @@ class Assistants:
         return User(user.id, user.username, user.role, user.links, user.two_step, access=KeyAccess(write, models, None, 0 if row is None else row['id']))
 
     def origin(self, scope):
-        """The origin of the primary host this request came to, or None (sub-hosts and unknown hosts)."""
-        if not self.business.controls.host_allowed(scope):
+        """The origin this request came to: the primary host, or a portal host that connects assistants. None on any other."""
+        if not self.business.controls.host_allowed(scope) and self.portal(scope) is None:
             return None
         host = dict(scope.get('headers', [])).get(b'host', b'').decode('latin1')
         return next((origin for origin in sorted(self.auth.origins) if urlsplit(origin).netloc == host), None)
+
+    def portal(self, scope):
+        """The frontend of a portal host that connects assistants (Frontend.assistants), or None."""
+        routes = self.business.routes
+        return None if routes is None else routes.assistants(dict(scope.get('headers', [])).get(b'host', b''))
+
+    def in_realm(self, scope, person):
+        """The join condition that the role of person (a column) belongs to this host's realm. A role change to the other
+        realm, or a token taken to the other host, is refused like a signed-out one."""
+        return qb.and_(qb.eq('r.id', qb.col(person)), qb.eq('r.realm', 'desk' if self.portal(scope) is None else 'portal'))
 
     # ---------- /.well-known and /_/ ----------
 
@@ -182,6 +227,10 @@ class Assistants:
                          'revocation_endpoint_auth_methods_supported': methods, 'scopes_supported': ['mcp'],
                          'authorization_response_iss_parameter_supported': True}, []
         self.prune()
+        portal = self.portal(scope)
+        if path == '/_/oauth/authorize' and portal is not None:
+            query = scope.get('query_string', b'')
+            return 302, Download(b''), [(b'location', portal.assistants.encode() + (b'?' + query if query else b''))]
         if path == '/_/oauth/authorize':
             from .ui.routes import page_theme
             from .ui.serving import static_response
@@ -331,7 +380,7 @@ class Assistants:
                     if form.get('redirect_uri') != code['redirect_uri'] or not VERIFIER.fullmatch(verifier) or not hmac.compare_digest(expected, code['challenge']):
                         raise invalid
                     desk = (qb.select(qb.table('evlet_users', 'u'), qb.value(1))
-                            .join('evlet_roles', qb.and_(qb.eq('r.id', qb.col('u.role')), qb.eq('r.realm', 'desk')), alias='r')
+                            .join('evlet_roles', self.in_realm(scope, 'u.role'), alias='r')
                             .where(qb.eq('u.id', code['user_id']), qb.eq('u.active', 1)))
                     if not connection.run(desk).one():
                         raise invalid
@@ -351,7 +400,7 @@ class Assistants:
                 refresh = (qb.select(qb.table('evlet_mcp_tokens', 't'), 't.hash', 't.client_id', 't.used', 'm.oauth_client', 'u.active')
                            .join('evlet_mcp_clients', qb.eq('m.id', qb.col('t.client_id')), alias='m')
                            .join('evlet_users', qb.eq('u.id', qb.col('m.user_id')), alias='u')
-                           .join('evlet_roles', qb.and_(qb.eq('r.id', qb.col('u.role')), qb.eq('r.realm', 'desk')), alias='r')
+                           .join('evlet_roles', self.in_realm(scope, 'u.role'), alias='r')
                            .where(qb.eq('t.hash', digest(form.get('refresh_token', ''))), qb.eq('t.kind', 'refresh'), qb.is_null('m.revoked_at')))
                 row = connection.run(refresh).one()
                 if row is None or row['oauth_client'] != client['id'] or not row['active']:
@@ -388,14 +437,13 @@ class Assistants:
     def mcp(self, scope, raw, origin):
         from .app import HTTPError
         token = self.auth.bearer(scope)
-        row = None
+        row, portal = None, self.portal(scope) is not None
         if token and ACCESS.fullmatch(token):
             with self.database._connection() as connection:
-                # Assistants are for the desk: a person whose role is now a portal role is refused like a signed-out one.
                 row = connection.run(qb.select(qb.table('evlet_mcp_tokens', 't'), qb.all_columns('m'), 'u.username', 'u.role')
                                      .join('evlet_mcp_clients', qb.eq('m.id', qb.col('t.client_id')), alias='m')
                                      .join('evlet_users', qb.eq('u.id', qb.col('m.user_id')), alias='u')
-                                     .join('evlet_roles', qb.and_(qb.eq('r.id', qb.col('u.role')), qb.eq('r.realm', 'desk')), alias='r')
+                                     .join('evlet_roles', self.in_realm(scope, 'u.role'), alias='r')
                                      .where(qb.eq('t.hash', digest(token)), qb.eq('t.kind', 'access'), qb.gt('t.expires', int(time.time())),
                                             qb.is_null('m.revoked_at'), qb.eq('u.active', 1))).one()
                 links = () if row is None else tuple((item['model'], item['record_id']) for item in connection.run(
@@ -419,7 +467,8 @@ class Assistants:
             return 400, MCPServer.error(None, -32600, 'Unsupported MCP protocol version')
         if isinstance(message, dict) and 'method' not in message and ('result' in message or 'error' in message):
             return 202, None  # A client's reply; this server sends no requests, so there is nothing to match it with.
-        server = RemoteServer(LocalClient(self.business, scope, user), row)
+        local = LocalClient(self.business, scope, user)
+        server = PortalServer(local, row, self.business, scope, user) if portal else RemoteServer(local, row)
         if isinstance(message, dict) and message.get('method') == 'initialize':
             server.state = 'new'
         output = server.message(message)
@@ -458,13 +507,13 @@ class Assistants:
                 or type(body.get('approve')) is not bool or type(body.get('allow_changes', False)) is not bool:
             raise ValidationError({'_form': 'Send query, approve and allow_changes'})
         client, params = self.request(body['query'].encode('ascii', 'replace'), origin)
-        if body['approve'] and not self.allowed(user.id):
+        if body['approve'] and not self.allowed(user):
             raise AccessError(403, NOT_ALLOWED)
         if not body['approve']:
             # Registration is open, so an unproven redirect URI is never followed on cancel (RFC 9700, 4.11).
             with self.database._connection() as connection:
                 known = connection.run(qb.select('evlet_mcp_clients', 'id').where(oauth_client=client['id']).limit(1)).one() is not None
-            if not known or not self.allowed(user.id):
+            if not known or not self.allowed(user):
                 return {'redirect': '/'}
             return {'redirect': self.back(params, origin, error='access_denied')}
         with self.database._connection() as connection:
@@ -500,7 +549,7 @@ class Assistants:
                 .order_by('-id').limit(50))]
         for item in clients:
             item['allow_changes'], item['apps'] = bool(item['allow_changes']), None if item['apps'] is None else json.loads(item['apps'])
-        return {'enabled': settings['mcp.enabled'], 'allowed': self.allowed(user.id), 'writes': settings['mcp.allow_writes'], 'address': origin + '/_/mcp',
+        return {'enabled': settings['mcp.enabled'], 'allowed': self.allowed(user), 'writes': settings['mcp.allow_writes'], 'address': origin + '/_/mcp',
                 'clients': clients, 'requests': requests, 'apps': self.visible_apps(user), 'chosen': clients[0]['apps'] if clients else None}
 
     def mine_row(self, connection, user, client_id):
@@ -631,8 +680,9 @@ class Assistants:
         """/api/_oauth/authorize (the consent page) and /api/_settings/me/ai (a person's own assistants). Signed-in sessions only."""
         path, method = scope['path'], scope['method']
         origin = self.origin(scope)
-        # Desk only: the primary host (origin), and never a portal session.
-        if origin is None or self.business.settings.portal(scope, user):
+        # The primary host for desk sessions, and a portal host that connects assistants for its own.
+        portal = self.portal(scope) is not None
+        if origin is None or self.business.settings.portal(scope, user) != portal:
             raise AccessError(404, NOT_FOUND)
         self.prune()
         if path == '/api/_oauth/authorize':
@@ -640,7 +690,7 @@ class Assistants:
                 raise AccessError(403, OFF)
             if method == 'GET':
                 client, params = self.request(scope.get('query_string', b''), origin)
-                if not self.allowed(user.id):
+                if not self.allowed(user):
                     raise AccessError(403, NOT_ALLOWED)
                 return 200, {'client': client['name'], 'returns_to': urlsplit(params['redirect_uri']).netloc or urlsplit(params['redirect_uri']).scheme,
                              'user': user.username, 'writes': self.settings()['mcp.allow_writes']}, []

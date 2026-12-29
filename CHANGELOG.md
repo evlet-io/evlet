@@ -36,6 +36,9 @@ noted for shared hosting below. Raise the pin to `evlet>=0.6.1,<0.7` only if you
   and DNS ports. See [Keeping customers apart](docs/operations/production.md#keeping-customers-apart). An app that connects to
   another port, a Unix socket or a service on the same server stops working there. An instance of a shared project that has no
   `secret.key` yet needs one before it can save its first secret; new instances get it when they are made.
+- **Assistants on a portal.** `Frontend(assistants="/connect")` lets a portal's people connect an AI assistant on the portal's
+  own host, with the services of its API scopes as named tools. See
+  [Assistants on a portal](docs/guides/mcp-clients.md#assistants-on-a-portal).
 
 ### Fixed
 

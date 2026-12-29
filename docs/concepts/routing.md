@@ -36,6 +36,7 @@ app = AppDefinition(..., frontends=(crm, customer_portal))
 | `csp` | Static frontends only: `{"connect-src": ("https://...",)}`. |
 | `routing` | Static frontends: `"app"` (default) or `"pages"` ([multi-page sites](../guides/hosts-and-realms.md#multi-page-sites)). |
 | `suggested_host` | Static and server frontends: one label such as `"www"`, which `evlet install` offers as `www.<instance domain>`. |
+| `assistants` | Static portal frontends with an API scope: the page that asks a person to connect an AI assistant, such as `"/connect"` ([Assistants on a portal](../guides/mcp-clients.md#assistants-on-a-portal)). |
 
 The framework has its own frontends: `evlet.desk` at `/app` (the generated screens),
 `evlet.docs` at `/docs`, `evlet.controls` at `/controls` and `evlet.settings` at
