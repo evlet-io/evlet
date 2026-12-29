@@ -107,6 +107,7 @@ export const SETTING_LABELS: Record<string, string> = {
   'mcp.enabled': 'MCP server', 'mcp.allow_writes': 'Allow writes', 'mcp.rate': 'Tool calls per minute',
   'mcp.disabled_tools': 'Disabled tools', 'mcp.hidden_models': 'Hidden models',
   'mail.personal': 'People connect their own mailbox',
+  'sites.hosting': 'The hosting service changes the sites for you',
   'unsaved.server_days': 'Unsaved changes kept on the server for', 'unsaved.server_entries': 'Unsaved changes per person',
   'unsaved.browser_days': 'Unsaved new records kept in the browser for', 'unsaved.browser_entries': 'Unsaved new records per person in one browser',
   'unsaved.entry_kb': 'Largest unsaved changes entry',

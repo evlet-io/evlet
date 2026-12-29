@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 
 from ..app import PROVISION_BODY
+from ..auth import AccessError
 from ..models import ValidationError
 from ..services import Endpoint, api
 from .channel import ChannelError
@@ -660,11 +661,54 @@ def endpoints(runtime):
         return runtime.record(context, 'site_rollback', instance, {'instance': instance, 'site': site, 'release': release},
                               lambda out: runtime.manage(instance, 'POST', 'sites/rollback', {'site': site, 'release': release}))
 
+    # ---------- operate: a customer's sites, for the hosting service acting for the customer ----------
+
+    @tool('operate', 'GET')
+    def hosted_site_read(context, instance: str, site: str, path: str = '', release: str = ''):
+        """One of the running instance's sites: the files of its draft and its releases, or with path the text of one file
+        (of the draft, or of a release). Only while the instance allows its hosting service to (sites.hosting)."""
+        runtime.instance(instance)
+        try:
+            if path:
+                return runtime.manage(instance, 'GET', 'sites/file', query={'site': site, 'path': path, 'release': release})
+            return {**runtime.manage(instance, 'GET', 'sites/files', query={'site': site}),
+                    **runtime.manage(instance, 'GET', 'sites/releases', query={'site': site})}
+        except ChannelError as exc:
+            raise AccessError(exc.status if exc.status in (403, 409, 422) else 502, exc.message) from None
+
+    @tool('operate')
+    def hosted_site_write(context, instance: str, site: str, by: str, files: str = '{}', delete: str = '[]'):
+        """Write files to the draft of one of the running instance's sites, for its customer by: files is a JSON object of
+        path and text, or {"base64": ...} for a picture; delete a JSON list of paths. Served once published."""
+        import base64
+        from . import provision
+        runtime.instance(instance)
+        written, removed = json_argument('files', files, (dict,)), json_argument('delete', delete, (list,))
+        body = {'site': site, 'by': by, 'delete': removed,
+                'files': {path: base64.b64encode(content).decode() for path, content in provision.contents(written).items()}}
+        return runtime.record(context, 'hosted_site_write', instance, {'instance': instance, 'site': site, 'by': by, 'files': sorted(written), 'delete': removed},
+                              lambda out: runtime.manage(instance, 'POST', 'sites/files', body))
+
+    @tool('operate')
+    def hosted_site_publish(context, instance: str, site: str, by: str, note: str = ''):
+        """Publish the draft of a site of the running instance as a new release, for its customer by."""
+        runtime.instance(instance)
+        return runtime.record(context, 'hosted_site_publish', instance, {'instance': instance, 'site': site, 'by': by, 'note': note},
+                              lambda out: runtime.manage(instance, 'POST', 'sites/publish', {'site': site, 'by': by, 'note': note}))
+
+    @tool('operate')
+    def hosted_site_rollback(context, instance: str, site: str, by: str, release: str = ''):
+        """Serve an earlier release of a site of the running instance again, for its customer by: release, or the one before the current one."""
+        runtime.instance(instance)
+        return runtime.record(context, 'hosted_site_rollback', instance, {'instance': instance, 'site': site, 'by': by, 'release': release},
+                              lambda out: runtime.manage(instance, 'POST', 'sites/rollback', {'site': site, 'by': by, 'release': release}))
+
     functions = (project_status, operation_log, operation_status, instance_logs, instance_restart, instance_stop,
                  instance_start, backup_create, backup_list, backup_restore, app_update_plan, app_update, app_install,
                  evlet_upgrade_plan, evlet_upgrade, export_create, host_add, host_remove, host_check,
                  files_list, file_read, file_write, file_delete, app_create, app_fetch, makemigration, migrate, build,
-                 tests_run, instance_create, instance_provision, instance_signin_link, instance_archive, instance_unarchive, controls_override_set, settings_set, site_files_write,
+                 tests_run, instance_create, instance_provision, instance_signin_link, instance_archive, instance_unarchive,
+                 hosted_site_read, hosted_site_write, hosted_site_publish, hosted_site_rollback, controls_override_set, settings_set, site_files_write,
                  site_publish, site_rollback)
     return tuple(Endpoint(function.__name__, function, function.__api__['method'], function.__api__['permission'], tool=True,
                           available=(lambda: develop_refusal(runtime.root)) if function.__tier__ == 'develop' else None,
