@@ -7,8 +7,8 @@ import type { Field, Row, Table } from './record';
 
 type Body = Record<string, unknown>;
 
-// Fields the client may write: not calculated and not read only for this role.
-const writable = (row: Row) => [...row.fields.values()].filter(field => !field.calculated && !field.meta.read_only);
+// Fields the client may write: not calculated, not read only for this role, and not a value fetched through a Link.
+const writable = (row: Row) => [...row.fields.values()].filter(field => !field.calculated && !field.meta.read_only && !field.fetched);
 const present = (value: unknown) => value !== null && value !== undefined;
 
 function fullRow(row: Row, withKey: boolean): Body {

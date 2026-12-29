@@ -4,8 +4,7 @@ import re
 
 import pytest
 
-from evlet import Child, Currency, Decimal, Main, Model, Percent, Prompt, Registry, Section, Table, Text
-from evlet.calc import F
+from evlet import Child, Currency, Decimal, Main, Model, Percent, Prompt, Registry, Rule, Section, Table, Text
 from evlet.prompts import schema as prompt_schema
 from evlet.ui.metadata import view_for
 from support import client
@@ -15,16 +14,23 @@ from support_records import ALL, schema_entry
 class Line(Child):
     qty = Decimal(default='1')
     rate = Currency(currency='AED', default='0')
-    amount = Currency(currency='AED', compute=F('qty') * F('rate'))
+    amount = Currency(currency='AED', derived=True)
+
+
+def add_up(document):
+    for line in document.lines:
+        line.amount = line.qty * line.rate
+    document.net_total = sum(line.amount for line in document.lines)
+    document.grand_total = document.net_total * (100 - document.discount_percent) / 100
 
 
 def quotation(totals=('net_total', 'discount_percent', 'grand_total'), layout=None, **extra):
     """A fresh owning model with lines, a discount and a grand total; extra adds fields or tables."""
-    namespace = {'permissions': ALL, '__module__': __name__, 'customer': Text(), **extra}
-    namespace['lines'] = lines = Table(Line, totals=totals)
-    namespace['net_total'] = Currency(currency='AED', compute=lines.sum('amount'))
+    namespace = {'permissions': ALL, '__module__': __name__, 'customer': Text(), 'derive': add_up, **extra}
+    namespace['lines'] = Table(Line, totals=totals)
+    namespace['net_total'] = Currency(currency='AED', derived=True)
     namespace['discount_percent'] = Percent(default='0')
-    namespace['grand_total'] = Currency(currency='AED', compute=F('net_total') * (100 - F('discount_percent')) / 100)
+    namespace['grand_total'] = Currency(currency='AED', derived=True)
     if layout is not None:
         namespace['Meta'] = type('Meta', (), {'layout': layout})
     return type('Quotation', (Model,), namespace)
@@ -36,11 +42,15 @@ class Secret(Child):
 
 
 class Deal(Model):
-    permissions = ALL
+    # Nobody infers what derive() reads: a role that may not read the lines is not given their sum either.
+    permissions = {**ALL, 'viewer': Rule(('read',), read_fields=('customer', 'discount_percent'))}
     customer = Text()
     lines = Table(Secret, totals=('net_total', 'discount_percent'))
-    net_total = Currency(currency='AED', compute=lines.sum('amount'))
+    net_total = Currency(currency='AED', derived=True)
     discount_percent = Percent(default='0')
+
+    def derive(self):
+        self.net_total = sum(line.amount for line in self.lines)
 
     class Meta:
         layout = (Main(('customer',)), Section('Money', ('discount_percent',)))
@@ -49,7 +59,12 @@ class Deal(Model):
 class Order(Model):
     permissions = ALL
     lines = Table(Line)
-    total = Currency(currency='AED', compute=lines.sum('amount'))
+    total = Currency(currency='AED', derived=True)
+
+    def derive(self):
+        self.total = sum(line.qty * line.rate for line in self.lines)
+        for line in self.lines:
+            line.amount = line.qty * line.rate
 
 
 Quotation = quotation()
@@ -79,8 +94,7 @@ def test_the_schema_carries_totals_by_role(serve):
     assert [field['name'] for field in quote['fields'] if field['name'] != 'name'][:4] == [
         'customer', 'net_total', 'discount_percent', 'grand_total']
     assert schema_entry(admin, 'deal')['children'][0]['totals'] == ['net_total', 'discount_percent']
-    # The viewer cannot read the lines: no Table, so the discount shows in the block that names it, and the sum
-    # over rows it cannot read is cut.
+    # The viewer cannot read the lines: no Table, so the discount shows in the block that names it.
     viewer = schema_entry(client(app, 'viewer'), 'deal')
     assert viewer['children'] == []
     names = {field['name'] for field in viewer['fields']}
@@ -104,8 +118,13 @@ class Bill(Prompt):
     class Meta:
         title = 'Bill'
     lines = Table(Line, totals=('net_total', 'grand_total'))
-    net_total = Currency(currency='AED', compute=lines.sum('amount'))
-    grand_total = Currency(currency='AED', compute=F('net_total'))
+    net_total = Currency(currency='AED', derived=True)
+    grand_total = Currency(currency='AED', derived=True)
+
+    def derive(self):
+        for line in self.lines:
+            line.amount = line.qty * line.rate
+        self.net_total = self.grand_total = sum(line.amount for line in self.lines)
 
 
 def test_a_prompt_table_carries_its_totals_and_keeps_them_out_of_its_fields():

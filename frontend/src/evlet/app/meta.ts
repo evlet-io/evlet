@@ -175,7 +175,7 @@ export function headerFacts(model: ScreenModel, has: (name: string) => boolean =
 /** Summary strip stats: up to four calculated values the header doesn't show. */
 export function summaryFields(model: ScreenModel, shown: ReadonlySet<string> = new Set(headerFacts(model).map(meta => meta.name))): FieldSchema[] {
   if (model.summary === false) return [];
-  return model.fields.filter(field => field.compute && !field.hidden && !shown.has(field.name) && field.type !== 'longtext' && field.type !== 'richtext' && field.type !== 'image').slice(0, 4);
+  return model.fields.filter(field => field.calculated && !field.hidden && !shown.has(field.name) && field.type !== 'longtext' && field.type !== 'richtext' && field.type !== 'image').slice(0, 4);
 }
 
 // ---------- values ----------

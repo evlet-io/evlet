@@ -278,8 +278,8 @@ export class ApiClient {
     return data;
   }
 
-  /** Evaluate unsaved values on the server (calculations the browser cannot run locally). */
-  async draft(model: string, body: { id?: string | null; values: Record<string, unknown>; revision?: unknown; calculation?: unknown }): Promise<DraftResult> {
+  /** Evaluate unsaved values on the server as a save would, without saving them. */
+  async draft(model: string, body: { id?: string | null; values: Record<string, unknown>; revision?: unknown}): Promise<DraftResult> {
     modelPath(model);
     return (await this.request<DraftResult>('POST', `/api/_draft/${model}`, { body })).data;
   }

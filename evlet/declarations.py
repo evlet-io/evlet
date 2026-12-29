@@ -49,20 +49,22 @@ def ref_path(definition, parent, path):
     return RefPath(path)
 
 
-# Rows one owned table may hold. Tables under non-finite roots keep 100.
+# Rows one owned table may hold, and what it holds unless max_rows says otherwise.
 MAX_TABLE_ROWS = 1000
 DEFAULT_TABLE_ROWS = 100
 
 
 class Table:
     """Owned rows. `min_rows` is checked on save (`required=True` means at least one); `max_rows` (default 100,
-    at most 1,000) bounds the rows in both runtimes. `sections=True` allows section rows (evlet/sections.py).
+    at most 1,000) bounds the rows. `sections=True` allows section rows (evlet/sections.py).
 
-    `applies_when` and `visible_when` work as on a field (docs/guides/field-rules.md#field-rules). `totals`
-    names fields of the owning model shown under the table."""
+    `totals` names fields of the owning model shown under the table, and `sums` the row fields a section's
+    subtotal and the table's total line add up."""
     def __init__(self, child, *, required=False, min_rows=None, max_rows=DEFAULT_TABLE_ROWS, label=None,
                  storage_name=None, owner_field='evlet_owner', panel=True, copy=True, sections=False, derived=False,
-                 applies_when=None, visible_when=None, totals=(), append_when_released=False):
+                 totals=(), sums=(), append_when_released=False, **removed):
+        from .fields import refuse_formulas
+        refuse_formulas(removed, 'Table')
         for name, value in (('min_rows', min_rows), ('max_rows', max_rows)):
             if value is not None and (type(value) is not int or value < 0):
                 raise ValueError(f'Table {name} must be a nonnegative integer')
@@ -102,16 +104,9 @@ class Table:
         if not isinstance(totals, (tuple, list)) or not all(type(name) is str for name in totals):
             raise ValueError('Table totals must be a tuple of field names of the owning model')
         self.totals = tuple(totals)
-        from .fields import _finite_option
-        self.applies_when = _finite_option(applies_when, 'applies_when')
-        self.visible_when = _finite_option(visible_when, 'visible_when')
-        if applies_when is not None and self.required:
-            raise ValueError('A Table that may not apply cannot require rows; drop required/min_rows or applies_when')
-        if applies_when is not None and derived:
-            raise ValueError('derive() builds the rows of a derived Table; applies_when is for rows people enter')
-        if visible_when is not None and self.required:
-            raise ValueError('A Table that requires rows must stay visible, so it cannot have visible_when; '
-                             'drop required/min_rows, or use applies_when without them')
+        if not isinstance(sums, (tuple, list)) or not all(type(name) is str for name in sums):
+            raise ValueError('Table sums must be a tuple of number field names of its rows')
+        self.sums = tuple(sums)
         if sections and 'section' in {*getattr(child, '__declared_fields__', {}), *getattr(child, '__tables__', {})}:
             # {"section": label} marks a section row, so the rows cannot have a field of that name.
             raise ValueError('A Table with sections=True needs a row model without a field named section')
@@ -122,7 +117,7 @@ class Table:
     def __get__(self, instance, owner=None):
         return self if instance is None else getattr(instance, '_children', {}).get(self.name, ())
 
-    # Finite aggregates over this table's rows, e.g. lines.sum("amount").
+    # Conditions over this table's rows, e.g. when=lines.count() > 0.
     def where(self, predicate=None, **equals):
         from .calc import Selection
         return Selection(self).where(predicate, **equals)
@@ -145,7 +140,7 @@ class Table:
 
 
 class ReactiveQuery:
-    """One typed, permission-aware source shared by several derived fields."""
+    """One typed, permission-aware source shared by a model's hooks and query functions."""
     def __init__(self, target, *, filters=None, fields):
         from .fields import Field
         self.target, self.filters = target, dict(filters or {})
@@ -238,17 +233,16 @@ NAME = r'[A-Za-z][A-Za-z0-9_]*'
 # Options that make a field calculated or rule-bound; inputs of actions are plain values.
 # Context.action(model, record_id, name, **inputs) takes these names itself.
 RESERVED_INPUTS = ('self', 'model', 'record_id', 'name')
-INPUT_OPTIONS = ('compute', 'query', 'fetch', 'initial', 'applies_when', 'required_when', 'locked_when',
-                 'visible_when', 'visible_if', 'required_if', 'read_only_if')
+INPUT_OPTIONS = ('query', 'fetch')
 
 
 def guard_expression(value, name):
-    """`when=` and `available_when=` take a finite Boolean expression (or a Boolean field), never text or a callable."""
+    """`when=` and `available_when=` take a Boolean condition (or a Boolean field), never text or a callable."""
     from .calc import Expr
     from .fields import Field
     if value is None or isinstance(value, (Expr, Field)):
         return value
-    raise ValueError(f"{name} takes a finite expression such as F('total') > 0")
+    raise ValueError(f"{name} takes a condition such as F('total') > 0")
 
 
 def check_roles(roles):
@@ -282,7 +276,7 @@ def action(function=None, *, label=None, roles=('admin', 'editor'), inputs=None,
             if name in RESERVED_INPUTS:
                 raise ValueError(f'Action input {name!r} is reserved; Context.action() uses it. Choose another name')
             if not isinstance(field, Field) or any(getattr(field, option, None) is not None for option in INPUT_OPTIONS) \
-                    or field.filters or not field.stored or getattr(field, 'moves', None) is not None:
+                    or field.filters or not field.stored or field.derived or getattr(field, 'moves', None) is not None:
                 raise ValueError(f'Action input {name!r} must be a plain field without calculations, rules or fetches')
             # A copy, so a Field instance shared with a model or another action keeps its own name.
             field = copy.copy(field)
@@ -365,7 +359,7 @@ class Step:
 
 class Remark:
     """What a move asks people to write: Remark("required", label="Why?"), or "optional" with
-    `required_when`, a finite Boolean on the saved record that makes it required."""
+    `required_when`, a condition on the saved record that makes it required."""
     MODES = ('optional', 'required')
 
     def __init__(self, mode='optional', *, label=None, required_when=None):

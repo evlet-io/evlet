@@ -16,7 +16,7 @@ export async function sectionedOrder(options: Sectioned = {}) {
   const sectioned = structuredClone(schema) as AppSchema;
   const child = sectioned.models.find(model => model.name === 'order')!.children![0];
   child.sections = true;
-  if (options.sums !== null) child.section_sums = options.sums ?? ['amount'];
+  child.sums = options.sums === null ? undefined : options.sums ?? ['amount'];
   const detail = copy(responses.detail);
   let lines: Line[] = detail.body.children.lines;
   if (!options.page) {
@@ -31,7 +31,7 @@ export async function sectionedOrder(options: Sectioned = {}) {
   const asked: string[] = [];
   const { api } = backend([['GET', /\/api\/order\/0000000000001$/, detail],
     ['GET', /\/api\/order\/0000000000001\/lines\/lines\?/, (sent: { url: string }) => { asked.push(sent.url); return page; }]]);
-  const store = new RecordStore({ api, schema: sectioned, model: 'order', today: () => '2026-11-01' });
+  const store = new RecordStore({ api, schema: sectioned, model: 'order' });
   await store.open(id(1));
   return Object.assign(store, { asked });
 }

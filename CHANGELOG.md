@@ -7,7 +7,8 @@ first ([API stability](docs/reference/api-stability.md)). The notes below say wh
 ## 0.7.0 (unreleased)
 
 0.7 takes the browser out of the models: a model keeps its fields, validations, events, APIs, states and permissions,
-and the screens a business needs are pages of their own ([Custom pages](docs/guides/custom-pages.md)).
+and the screens a business needs are pages of their own ([Custom pages](docs/guides/custom-pages.md)). Values are worked
+out on the server, in plain Python ([Calculations](docs/concepts/calculations.md)).
 
 ### Upgrading to 0.7.0
 
@@ -17,6 +18,40 @@ and the screens a business needs are pages of their own ([Custom pages](docs/gui
   Move the behaviour to a page of your own. A fixed `look="warning"` and a text `tooltip=` stay.
 - **`Extend` adds only `@validate` checks** ([Extend a model](docs/guides/extend-a-model.md)); its `Meta` takes `model` alone.
 - App pages (`evlet.Page`) and their scripts are unchanged.
+- **Formulas are removed.** `compute=`, `initial=`, `Meta.calculation_language` and `Meta.numeric_profile` are refused at
+  start-up with a message that says what to use. No stored column changes, so this needs no app migration. Replace:
+
+  | Was | Is now |
+  | --- | --- |
+  | `compute=` | `derived=True`, set in the document's [`derive(self)`](docs/guides/derived-values.md) |
+  | `initial=F("link.field")` | `fetch="link.field"` |
+  | `initial=` from anything else | `default=`, or a derived value |
+  | A value read from other records | `query=` with `stored=False` |
+  | `compute=lines.sum("amount")` only to show a footer | `Table(Line, sums=("amount",))` |
+
+- **Field rules are removed.** `applies_when`, `required_when`, `locked_when`, `visible_when`, `visible_if`, `required_if` and
+  `read_only_if`, on fields and Tables, become a [`@validate`](docs/guides/validation.md) method. Showing or hiding a field
+  belongs to the page. `State.Remark(required_when=)` stays.
+- **Conditions stay**, as `F(...)` in `when=`, `available_when=`, a remark's `required_when=` and a measure's `where=`
+  ([Conditions](docs/reference/conditions.md)). `evlet.calc` no longer has `parent`, `round`, `when`, `choose`, `least`,
+  `greatest`, `absolute` and `safe_divide`.
+- **A move asks only for the fields its `ask=` names.** It used to add fields whose rules read the State.
+- **`derive()` rounds what it assigns** to the field's scale or its currency's places. Before, too many places was an error.
+- **Derived values are visible unless you hide them.** Evlet hid a formula from a role that could not read its inputs. It
+  cannot know what `derive()` read: leave such fields out of the role's `read_fields`.
+- **Finish `Recompute` migrations on 0.6.** `Recompute` stays importable and its checksum is unchanged, but it no longer
+  calculates: a database with rows that has not applied it yet is refused. `evlet migrate --recompute-posted` and
+  `migrate(recompute_posted=)` are gone. After changing `derive()`, see
+  [Recalculating stored values](docs/reference/migrations.md#recalculating-stored-values).
+- **HTTP.** `_calculation`, `calculation`, the plan in `/api/schema`, and the errors `COMPUTED_FIELD_WRITE` and
+  `SCHEMA_VERSION_MISMATCH` are gone. A derived value sent by a caller is refused with `DERIVED_FIELD_WRITE`. The
+  browser calculates nothing: the screens and your pages ask `POST /api/_draft/{model}` for a preview.
+- An `Application` without `auth` does not save models that declare `derive()` over HTTP.
+- Run `evlet migrate` on every instance: framework step `0025_no_calculation_versions` drops the table of formula versions.
+
+### Added
+
+- **`Table(sums=("amount",))`** names the columns whose sum shows at the foot of the table and on its section rows.
 
 ## 0.6.1 (29-12-2026)
 

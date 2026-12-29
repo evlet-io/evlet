@@ -55,7 +55,7 @@ class Quote(Model):
     customer = Link('customer', required=True)
     # versioned=False: a sent quote is locked, but how long it stands may still change.
     valid_until = Date(versioned=False)
-    lines = Table(QuoteLine)
+    lines = Table(QuoteLine, sums=('amount',))
     discount_percent = Percent(minimum='0', maximum='100', default='0')
     net_total = Currency(currency='AED', derived=True)
     discount = Currency(currency='AED', derived=True)

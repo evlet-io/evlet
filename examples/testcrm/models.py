@@ -7,18 +7,21 @@ Roles: admin manages everything. Sales people use the editor role: they see and 
 the deals they own and never see a deal's internal notes. Viewers read, without internal notes.
 """
 from datetime import datetime, timedelta
+from decimal import Decimal as Whole, ROUND_HALF_UP
 from zoneinfo import ZoneInfo
 
 from evlet import (Attachments, Boolean, Child, Count, Currency, CurrentUser, Date, Decimal, Duration, Email,
-                   Integer, Activity, Link, LongText, Mail, Model, Percent, Phone, AnyLink, Related, Rule,
-                   Select, Sequence, State, Sum, Table, Tags, Text, Time, URL, action, release, state)
-from evlet.calc import D, F, choose, coalesce, days, has_value, is_empty, month_start, parent, round, today, when
+                   Integer, Activity, Link, LongText, Mail, Main, Model, Percent, Phone, AnyLink, Related, Rule,
+                   Select, Sequence, State, Sum, Table, Tags, Text, Time, URL, ValidationError, action, depends, release, state, validate)
+from evlet.calc import F, has_value, is_empty, month_start
 
 EVERYTHING = Rule(('read', 'create', 'update', 'delete'))
 READ = Rule(('read',))
 
 INDUSTRIES = ('Trading', 'Manufacturing', 'Logistics', 'Fit-out', 'Healthcare', 'Construction', 'FMCG', 'Retail', 'Services')
 EMIRATES = ('Abu Dhabi', 'Dubai', 'Sharjah', 'Ajman', 'Umm Al Quwain', 'Ras Al Khaimah', 'Fujairah')
+# How likely a deal at each stage is to be won, in percent.
+PROBABILITY = {'won': 100, 'negotiation': 75, 'proposal': 50, 'qualified': 25, 'lead': 10}
 SOURCES = ('Referral', 'Website', 'LinkedIn', 'Event', 'Google Ads', 'Cold call', 'Partner')
 
 
@@ -62,7 +65,7 @@ class Contact(Model):
     email = Email()
     phone = Phone()
     # Read through the organization link, so the list shows where the person sits.
-    emirate = Text(compute=F('organization.emirate'))
+    emirate = Select(EMIRATES, fetch='organization.emirate', read_only=True)
 
     class Meta:
         title_field = 'full_name'
@@ -146,19 +149,18 @@ class Deal(Model):
             State.Move('qualified', 'proposal', 'Send proposal', key='proposal', when=F('total') > 0),
             State.Move('proposal', 'negotiation', 'Negotiate', key='negotiation'),
             State.Move(('proposal', 'negotiation'), 'won', 'Mark won', key='won', when=(F('total') > 0) & has_value(F('contact'))),
-            State.Move(('lead', 'qualified', 'proposal', 'negotiation'), 'lost', 'Mark lost', key='lost'),
+            State.Move(('lead', 'qualified', 'proposal', 'negotiation'), 'lost', 'Mark lost', key='lost', ask=('lost_reason',)),
             State.Move('lost', 'lead', 'Reopen', key='lead', by=('admin',)),
             State.Move('won', 'negotiation', 'Reopen', key='reopen', by=('admin',), remark='required'),
             State.Move('won', 'void', 'Void', key='void', by=('admin',), remark='required'),
         ), show='bar', label='Stage')  # docstate shows as "Status" unless it has a label
     # A won deal that has to change is reopened with a remark: its postings are reversed and it is won again later.
-    probability = Percent(compute=choose(F('docstate'), {'won': 100, 'negotiation': 75, 'proposal': 50, 'qualified': 25, 'lead': 10},
-                                         default=0))
-    payment_days = Integer(initial=F('organization.payment_days'), minimum=0, maximum=180)
+    probability = Percent(derived=True)
+    # Copied from the organization when it is picked; the user may change it.
+    payment_days = Integer(fetch='organization.payment_days', minimum=0, maximum=180)
     vat_rate = Percent(default=5)
-    # Shown once the deal is lost, required then and still editable after it is locked. Mark lost asks for it.
-    lost_reason = Text(applies_when=F('docstate') == 'lost', required_when=F('docstate') == 'lost', versioned=False,
-                       max_length=200)
+    # Required once the deal is lost and still editable after it is locked. Mark lost asks for it.
+    lost_reason = Text(versioned=False, max_length=200)
     next_step = Text(max_length=200, versioned=False)
     follow_up_on = Date()
     won_on = Date()
@@ -167,41 +169,65 @@ class Deal(Model):
 
     class Line(Child):
         product = Link(Product)
-        # Suggested from the product; the user may change all three.
-        description = Text(initial=F('product.title'), max_length=200)
-        rate = Currency(initial=F('product.price'), minimum=0)
-        taxable = Boolean(initial=F('product.taxable'))
+        # Copied from the product when it is picked; the user may change all three.
+        description = Text(fetch='product.title', max_length=200)
+        rate = Currency(fetch='product.price', minimum=0)
+        taxable = Boolean(fetch='product.taxable')
         qty = Decimal(scale=2, default=1, minimum=0)
         discount = Percent(default=0)
         recurring = Boolean(default=False)
-        # Rounded half up to fils by the Currency field; no round() needed.
-        amount = Currency(compute=qty * rate * (1 - discount / 100))
-        vat = Currency(compute=when(taxable == True, amount * parent.vat_rate / 100, D('0')))  # noqa: E712
+        amount = Currency(derived=True)
+        vat = Currency(derived=True)
 
     # Up to 1,000 lines. Clients send only what changed: {"create": [...], "update": [...], "delete": [...], "order": [...]}.
-    lines = Table(Line, max_rows=1000)
-    subtotal = Currency(compute=lines.sum('amount'))
-    vat_total = Currency(compute=lines.sum('vat'))
-    total = Currency(compute=subtotal + vat_total)
-    recurring_total = Currency(compute=lines.where(recurring=True).sum('amount'))
-    line_count = Integer(compute=lines.count())
+    # sums= adds the two columns up in the table's last line.
+    lines = Table(Line, max_rows=1000, sums=('amount', 'vat'))
+    subtotal = Currency(derived=True)
+    vat_total = Currency(derived=True)
+    total = Currency(derived=True)
+    recurring_total = Currency(derived=True)
+    line_count = Integer(derived=True)
     # The forecast in whole dirhams.
-    weighted = Currency(compute=round(total * probability / 100, 0), label='Weighted value')
+    weighted = Currency(derived=True, label='Weighted value')
     # When the customer should pay, once the deal is won.
-    payment_expected = Date(compute=when(is_empty(F('won_on')), None, F('won_on') + days(coalesce(F('payment_days'), 0))))
+    payment_expected = Date(derived=True)
+
+    @depends('expected_close')
+    def until_close(self):
+        return (self.expected_close - today_in_dubai()).days
     # Not stored: always counted from today.
-    days_to_close = Integer(stored=False, compute=when(is_empty(F('expected_close')), None,
-                                                       F('expected_close') - today()))
+    days_to_close = Integer(stored=False, query=until_close)
+
+    def derive(self):
+        """The totals, on every preview and save. Amounts round half up to fils as they are set."""
+        self.probability = PROBABILITY.get(self.docstate, 0)
+        for line in self.lines:
+            line.amount = (line.qty or 0) * (line.rate or 0) * (100 - (line.discount or 0)) / 100
+            line.vat = line.amount * (self.vat_rate or 0) / 100 if line.taxable else 0
+        self.subtotal = sum(line.amount for line in self.lines)
+        self.vat_total = sum(line.vat for line in self.lines)
+        self.total = self.subtotal + self.vat_total
+        self.recurring_total = sum(line.amount for line in self.lines if line.recurring)
+        self.line_count = len(self.lines)
+        self.weighted = (self.total * self.probability / 100).quantize(Whole('1'), ROUND_HALF_UP)
+        self.payment_expected = None if self.won_on is None else self.won_on + timedelta(days=self.payment_days or 0)
+
+    @validate
+    def say_why_it_was_lost(self):
+        if self.docstate == 'lost' and not self.lost_reason:
+            raise ValidationError({'lost_reason': 'This field is required'})
+
+    @state.exit('lost')
+    def forget_why_it_was_lost(self):
+        self.lost_reason = None
 
     class Meta:
-        calculation_language = 'finite-v1'
-        numeric_profile = 'finite40-hu18-v1'
         title_field = 'title'
         list_fields = ('number', 'title', 'organization', 'owner', 'docstate', 'total', 'expected_close')
         board = 'docstate'
         search_fields = ('title', 'number')
         key_fields = ('organization', 'contact', 'total', 'expected_close', 'owner')
-        layout = (('Deal', ('number', 'title', 'organization', 'contact', 'owner', 'lead_source', 'tags')),
+        layout = (Main(('number', 'title', 'organization', 'contact', 'owner', 'lead_source', 'tags'), title='Deal'), Main('lines'),
                   ('Forecast', ('docstate', 'probability', 'expected_close', 'days_to_close', 'weighted', 'lost_reason')),
                   ('Amounts', ('subtotal', 'vat_total', 'total', 'recurring_total', 'line_count')),
                   ('Terms', ('payment_days', 'vat_rate', 'next_step', 'follow_up_on', 'won_on', 'payment_expected')),
@@ -261,12 +287,15 @@ class Task(Model):
     assignee = Text(max_length=60)
     due_on = Date()
     at = Time(label='Time')
-    length = Duration(applies_when=F('kind') == 'meeting')
+    length = Duration()
     done = Boolean(default=False)
     deal = Link(Deal, index=True)
     contact = Link(Contact)
-    overdue = Boolean(stored=False, compute=when(F('done') == True, False,  # noqa: E712
-                                                 coalesce(F('due_on') < today(), False)))
+
+    @depends('done')
+    def past_due(self):
+        return not self.done and self.due_on is not None and self.due_on < today_in_dubai()
+    overdue = Boolean(stored=False, query=past_due)
 
     class Meta:
         title_field = 'title'
@@ -291,13 +320,17 @@ class Lead(Model):
         State.Step('lost', lock=True),
         rules=(
             State.Move('new', 'qualified', 'Qualify', key='qualified', when=F('score') >= 40),
-            State.Move(('new', 'qualified'), 'lost', 'Mark lost', key='lost'),
+            State.Move(('new', 'qualified'), 'lost', 'Mark lost', key='lost', ask=('lost_reason',)),
             State.Move('lost', 'new', 'Reopen', key='new'),
         ))
     # Mark lost asks for the reason: the move carries it and checks it in the same transaction.
-    lost_reason = Text(applies_when=F('docstate') == 'lost', required_when=F('docstate') == 'lost',
-                       versioned=False, max_length=200)
+    lost_reason = Text(versioned=False, max_length=200)
     deal = Link(Deal)
+
+    @validate
+    def say_why_it_was_lost(self):
+        if self.docstate == 'lost' and not self.lost_reason:
+            raise ValidationError({'lost_reason': 'This field is required'})
 
     class Meta:
         title_field = 'full_name'
@@ -323,4 +356,3 @@ class Lead(Model):
 
 def today_in_dubai():
     return datetime.now(ZoneInfo('Asia/Dubai')).date()
-

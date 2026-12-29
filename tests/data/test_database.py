@@ -6,48 +6,71 @@ import sqlite3
 
 import pytest
 
-from evlet import ConflictError, Database, Model, NotFoundError, Registry, Text, ValidationError
+from evlet import ConflictError, Currency, Database, Link, Model, NotFoundError, Registry, Text, ValidationError
 from evlet.identity import RecordId
 from evlet.models import storage_name as model_key
-from examples.playground.models import Customer, Invoice, Payment, registry
+from examples.playground.models import Customer, registry
 
 
-def test_records_survive_reopening_with_exact_amounts(database):
-    customer = database.create(Customer, customer_name='Acme', email='hello@example.com')
-    invoice = database.create(Invoice, customer=customer.id, reference='INV-1', total='100.10')
-    payment = database.create(Payment, invoice=invoice.id, reference='PAY-1', amount='100.10')
-    reopened = Database(database.path, registry)
+class Buyer(Model):
+    customer_name = Text(required=True)
+
+
+class Bill(Model):
+    buyer = Link(Buyer, required=True)
+    reference = Text(required=True, unique=True)
+    total = Currency(required=True)
+
+
+class Receipt(Model):
+    bill = Link(Bill, required=True)
+    amount = Currency(required=True)
+
+
+@pytest.fixture
+def ledger(tmp_path):
+    """Linked models of plain fields: a model with derive() saves through the application instead."""
+    database = Database(tmp_path / 'ledger.sqlite3', Registry(Buyer, Bill, Receipt))
+    database.initialize()
+    yield database
+    database.close()
+
+
+def test_records_survive_reopening_with_exact_amounts(ledger):
+    customer = ledger.create(Buyer, customer_name='Acme')
+    bill = ledger.create(Bill, buyer=customer.id, reference='INV-1', total='100.10')
+    payment = ledger.create(Receipt, bill=bill.id, amount='100.10')
+    reopened = Database(ledger.path, ledger.registry)
     reopened.initialize()  # initializing again keeps the data
-    assert reopened.get(Customer, customer.id).customer_name == 'Acme'
-    assert reopened.get(Invoice, invoice.id).total == Decimal('100.10')
-    assert reopened.get(Payment, payment.id).to_dict() == {
-        'id': payment.id, 'invoice': invoice.id, 'reference': 'PAY-1', 'currency': 'AED', 'amount': '100.10', 'received_at': None,
-        'name': None, 'title': str(payment.id)}
+    assert reopened.get(Buyer, customer.id).customer_name == 'Acme'
+    assert reopened.get(Bill, bill.id).total == Decimal('100.10')
+    assert reopened.get(Receipt, payment.id).to_dict() == {
+        'id': payment.id, 'bill': bill.id, 'amount': '100.10', 'name': None, 'title': str(payment.id)}
     reopened.close()
-    with sqlite3.connect(database.path) as connection:
+    with sqlite3.connect(ledger.path) as connection:
         # Currency amounts are stored as an exact count of millionths.
-        assert connection.execute('SELECT total, typeof(total) FROM invoice').fetchone() == (100100000, 'integer')
+        assert connection.execute('SELECT total, typeof(total) FROM bill').fetchone() == (100100000, 'integer')
         assert connection.execute('PRAGMA journal_mode').fetchone()[0] == 'wal'
 
 
-def test_a_transaction_commits_or_rolls_back_as_a_unit(database):
-    with database.transaction() as tx:
-        committed = tx.create(Customer, customer_name='Committed')
-        tx.create(Invoice, customer=committed.id, reference='COMMITTED', total='1.00')
+def test_a_transaction_commits_or_rolls_back_as_a_unit(ledger):
+    with ledger.transaction() as tx:
+        committed = tx.create(Buyer, customer_name='Committed')
+        tx.create(Bill, buyer=committed.id, reference='COMMITTED', total='1.00')
     with pytest.raises(RuntimeError):
-        with database.transaction() as tx:
-            customer = tx.create(Customer, customer_name='Rolled back')
-            tx.create(Invoice, customer=customer.id, reference='ROLLED-BACK', total='1.00')
+        with ledger.transaction() as tx:
+            customer = tx.create(Buyer, customer_name='Rolled back')
+            tx.create(Bill, buyer=customer.id, reference='ROLLED-BACK', total='1.00')
             raise RuntimeError('Simulated business failure')
     # A unique reference refused rolls back the records written before it.
     with pytest.raises(ConflictError):
-        with database.transaction() as tx:
-            tx.create(Customer, customer_name='Must roll back')
-            tx.create(Invoice, customer=committed.id, reference='COMMITTED', total='2.00')
+        with ledger.transaction() as tx:
+            tx.create(Buyer, customer_name='Must roll back')
+            tx.create(Bill, buyer=committed.id, reference='COMMITTED', total='2.00')
     with pytest.raises(ConflictError):
-        database.create(Invoice, customer=999, reference='ORPHAN', total='1.00')
-    assert [record.customer_name for record in database.list(Customer)] == ['Committed']
-    assert [record.reference for record in database.list(Invoice)] == ['COMMITTED']
+        ledger.create(Bill, buyer=999, reference='ORPHAN', total='1.00')
+    assert [record.customer_name for record in ledger.list(Buyer)] == ['Committed']
+    assert [record.reference for record in ledger.list(Bill)] == ['COMMITTED']
 
 
 def test_values_are_parameters_and_pages_are_bounded(database):

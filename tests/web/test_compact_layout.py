@@ -3,7 +3,7 @@
 import pytest
 
 from evlet import (Child, Count, Currency, Database, Integer, Link, LongText, Main, Model, Registry, Related, Rule, Section, Select,
-                   Sum, Table, TableSection, Text)
+                   Sum, Table, TableSection, Text, depends)
 from evlet.ui.metadata import ui_schema, view_for
 from support import client
 from support_web import entry, start, user_client
@@ -27,10 +27,13 @@ def job_model(**meta):
         budget = Currency(default='0.00', currency='AED')
         notes = LongText(default='')
         # Display only: calculated or fetched when read, never stored.
-        cost = Currency(compute='hours * 10', stored=False, currency='AED')
+        @depends('hours')
+        def hourly(self):
+            return self.hours * 10
+        cost = Currency(query=hourly, stored=False, currency='AED')
         client_rate = Currency(fetch='client.rate', stored=False, currency='AED')
         secret = Integer(default=0, hidden=True)
-        left = Currency(compute='budget - hours * 10', stored=False, currency='AED', hidden=True)
+        left = Currency(query=hourly, stored=False, currency='AED', hidden=True)
 
         class Line(Child):
             item = Text()
@@ -73,7 +76,7 @@ def test_cards_name_derived_fields_and_per_record_measures():
     ('cost', r'name up to 5 derived fields or per-record measures'),
     (('cost', 3), r'name up to 5 derived fields or per-record measures'),
     (('nothing',), r"Job has no field or measure 'nothing'"),
-    (('hours',), r'hours is not derived; a card shows a field with compute=, fetch= or query=, a field derive\(\) sets \(derived=True\), or a per-record measure'),
+    (('hours',), r'hours is not derived; a card shows a field with fetch= or query=, a field derive\(\) sets \(derived=True\), or a per-record measure'),
     (('lines',), r"Job has no field or measure 'lines'"),
     (('left',), r'left is hidden'),
     (('jobs',), r'jobs is a model-level measure; a card shows a per-record measure'),
@@ -89,18 +92,24 @@ def test_cards_are_for_root_models_and_a_name_cannot_be_both():
 
         class Line(Child):
             amount = Integer(default=0)
-            double = Integer(compute='amount * 2', stored=False)
+            double = Integer(derived=True)
 
             class Meta:
                 cards = ('double',)
 
         lines = Table(Line)
+
+        def derive(self):
+            pass
     with pytest.raises(ValueError, match=r'Line\.Meta\.cards: cards are for root models, not Table rows'):
         Registry(Order)
 
     class Box(Model):
         size = Integer(default=0)
-        size_twice = Integer(compute='size * 2', stored=False)
+        size_twice = Integer(derived=True)
+
+        def derive(self):
+            self.size_twice = self.size * 2
 
         class Meta:
             measures = {'size_twice': Count('crate', link='box')}

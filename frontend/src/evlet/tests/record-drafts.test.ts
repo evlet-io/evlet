@@ -278,7 +278,7 @@ describe('unsaved changes', () => {
         ['GET', /\/api\/customer\/0000000000001$/, { ...responses.customer, status: 200 }],
         ['GET', /\/api\/product\/0000000000001$/, { ...responses.product, status: 200 }],
       ]);
-      const store = new RecordStore({ api: createClient({ fetch: stub.fetch }), schema: appSchema, model: 'order', today: () => '2026-11-01' });
+      const store = new RecordStore({ api: createClient({ fetch: stub.fetch }), schema: appSchema, model: 'order' });
       stores.push(store);
       await store.open(id(1));
       await store.idle();
@@ -320,7 +320,7 @@ describe('unsaved changes', () => {
 
     it('a new record keeps the fields the person set and every row', async () => {
       const stub = server([]);
-      const store = new RecordStore({ api: createClient({ fetch: stub.fetch }), schema: appSchema, model: 'order', today: () => '2026-11-01' });
+      const store = new RecordStore({ api: createClient({ fetch: stub.fetch }), schema: appSchema, model: 'order' });
       stores.push(store);
       await store.create();
       store.field('title').set('Draft');
@@ -770,10 +770,12 @@ describe('restoring a record', () => {
     const lines = store.table('lines'), first = lines.rows.peek()[0];
     lines.remove(first);
     expect(buildChanges(store.root)).toEqual({ children: { lines: { delete: [id(1)] } } });
+    await store.idle();
     expect(store.field('total').value.peek()).toBe('297.50');
     lines.restore(first, 0);
     expect(lines.rows.peek()[0]).toBe(first);
     expect(first.table('parts').rows.peek()).toHaveLength(2);
+    await store.idle();
     expect(store.field('total').value.peek()).toBe('300.00');
     expect(buildChanges(store.root)).toEqual({});
     expect(store.dirty.peek()).toBe(false);
@@ -784,25 +786,31 @@ describe('restoring a record', () => {
     await store.open(id(1));
     const lines = store.table('lines');
     const row = lines.add({ qty: '2', rate: '10.00' });
+    await store.idle();
     expect(store.field('total').value.peek()).toBe('320.00');
     lines.remove(row);
+    await store.idle();
     expect(store.field('total').value.peek()).toBe('300.00');
     lines.restore(row, 120);
     expect(lines.rows.peek()[120]).toBe(row);
+    await store.idle();
     expect(store.field('total').value.peek()).toBe('320.00');
     row.field('qty').set('3');
+    await store.idle();
     expect(store.field('total').value.peek()).toBe('330.00');
     expect(() => lines.restore(lines.rows.peek()[0], 0)).toThrow('Only a row removed');
   });
 
-  it('adds a row with rows of rows as new rows that take part in calculations', async () => {
+  it('adds a row with rows of rows as new rows that take part in the totals', async () => {
     const { store } = backend();
     await store.open(id(1));
     const lines = store.table('lines');
     const row = lines.add({ qty: '1', rate: '5.00', children: { parts: [{ hours: '1.5' }, { hours: '2' }] } });
     expect(row.table('parts').rows.peek().map(part => [part.isNew, part.field('hours').value.peek()])).toEqual([[true, '1.5'], [true, '2']]);
+    await store.idle();
     expect(store.field('total').value.peek()).toBe('305.00');
     row.field('qty').set('2');
+    await store.idle();
     expect(store.field('total').value.peek()).toBe('310.00');
     const created = (buildChanges(store.root) as any).children.lines.create[0];
     expect(created.children.parts).toHaveLength(2);

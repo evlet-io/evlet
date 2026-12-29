@@ -174,7 +174,7 @@ It needs Node 22 or 24 with npm, the `.venv` from [Install for development](#ins
 (its dev lock has `build` and `twine`), and PyPI credentials in `~/.pypirc` or `TWINE_USERNAME` and
 `TWINE_PASSWORD`; it never stores or prints them. It refuses a checkout that is not ready, then runs
 `npm ci` and `npm run build`, builds the wheel and sdist into a fresh `dist/`, installs the wheel in a
-new virtual environment for `check_package.py`, `smoke_cli.py` and `smoke_finite.py`, runs
+new virtual environment for `check_package.py`, `smoke_cli.py` and `smoke_document.py`, runs
 `check_flat_package.py` and `twine check --strict`, and only then tags, pushes the tag and uploads. It
 prints one line per step and stops at the first failure with its output. `--dry-run` stops before the tag.
 

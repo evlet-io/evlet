@@ -22,7 +22,7 @@ The documentation lives in `docs/`; [docs/llms.txt](docs/llms.txt) is the same l
 - [Agent, project and instance](docs/concepts/levels.md): The three levels, what each runs and owns, and what they share.
 - [Models](docs/concepts/models.md): A model class defines the table, validation, API and screens.
 - [Documents and states](docs/concepts/documents-and-states.md): State fields, locks and the confirm, reopen and cancel pattern.
-- [Calculations](docs/concepts/calculations.md): Formulas compiled once and run in the browser and on the server.
+- [Calculations](docs/concepts/calculations.md): Defaults, copies, derived values and queries, and the order of a save.
 - [Accounts and sessions](docs/concepts/accounts-and-sessions.md): Local accounts, roles, sessions, cookies and request checks.
 - [Permissions](docs/concepts/permissions.md): Role rules on models, fields and rows, and team scopes.
 - [The generated UI](docs/concepts/generated-ui.md): What the browser interface renders from the schema.
@@ -40,8 +40,8 @@ The documentation lives in `docs/`; [docs/llms.txt](docs/llms.txt) is the same l
 - [Hooks and releases](docs/guides/hooks-and-releases.md): `@validate`, `@state`, `@release`, versions and restore.
 - [Model actions](docs/guides/actions.md): `@action` buttons, their inputs and the transaction session.
 - [Prompts and bound records](docs/guides/prompts.md): The form an action opens, and records as objects in Python.
-- [Derived values](docs/guides/derived-values.md): Values `derive()` fills on save, with read-only queries.
-- [Field rules and suggestions](docs/guides/field-rules.md): `initial=`, `applies_when`, `required_when` and table rules.
+- [Derived values](docs/guides/derived-values.md): Totals and other values a document works out in `derive()`.
+- [Validation](docs/guides/validation.md): Field options and `@validate` checks, and rules that depend on other values.
 - [Owned tables](docs/guides/owned-tables.md): Child rows in one transaction, row changes and large tables.
 - [Section rows](docs/guides/section-rows.md): Headings that group the rows of a Table.
 - [Document numbers](docs/guides/sequences.md): `Sequence` fields, counters and naming series.
@@ -83,7 +83,7 @@ The documentation lives in `docs/`; [docs/llms.txt](docs/llms.txt) is the same l
 - [Model Meta options](docs/reference/model-meta.md): Every `Meta` option, and list and search settings.
 - [Models and records](docs/reference/models.md): Abstract models, indexes, ids, names, titles and record times.
 - [Queries](docs/reference/queries.md): Typed filters, child table filters and long `in` lists.
-- [Formula language](docs/reference/formulas.md): Operators, helpers, dates, Link paths and rounding.
+- [Conditions](docs/reference/conditions.md): What `when=`, `available_when=` and `where=` can say.
 - [Migrations](docs/reference/migrations.md): Migration operations, planning, data steps and recalculation.
 - [HTTP API](docs/reference/http-api.md): Record routes, how much of a model callers reach, retries and limits.
 - [CLI](docs/reference/cli.md): Every `evlet` command, sign-in links, app packages and Git.

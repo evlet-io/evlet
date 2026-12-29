@@ -469,8 +469,8 @@ export function FilterPanel(builder: FilterBuilder, links: LinkSource, options: 
 
 /** A blank field of the same type for a value input: no rules, limits or calculation of the record's field. */
 function inputMeta(meta: FieldSchema, suffix: string): FieldSchema {
-  return { ...meta, name: `${meta.name}-${suffix}`, required: false, read_only: false, compute: null, initial: null, applies_when: null,
-    required_when: null, locked_when: null, minimum: null, maximum: null, help_text: undefined, tooltip: undefined, default: undefined, currency_source: undefined };
+  return { ...meta, name: `${meta.name}-${suffix}`, required: false, read_only: false, calculated: false, fetch: undefined,
+    minimum: null, maximum: null, help_text: undefined, tooltip: undefined, default: undefined, currency_source: undefined };
 }
 
 /** One value through the field's own control: the date picker, the currency input, the record picker. */

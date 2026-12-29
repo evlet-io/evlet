@@ -29,7 +29,7 @@ table of cases is one parametrized test.
 
 | Folder | What it covers |
 | --- | --- |
-| `core/` | Fields, models, declarations, ids and names, currencies, finite-v1 formulas, rich text sanitising, field rules |
+| `core/` | Fields, models, declarations, ids and names, currencies, conditions, rich text sanitising |
 | `data/` | Query builder and dialect conformance, SQLite storage files and write turns, migrations, ledger, indexes, sequences, periods, storage, persistence and recovery |
 | `states/` | Documents, the state manager, moves and locks, release hooks and postings, actions, derive() |
 | `records/` | Owned tables, nested documents, prompts, measures, activity and mentions, meaning, unsaved changes, images |

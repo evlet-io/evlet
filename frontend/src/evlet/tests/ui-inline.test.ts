@@ -84,7 +84,7 @@ describe("InlineValue", () => {
       const value = host.querySelector<HTMLElement>('.fval.ro')!;
       expect(host.querySelector('button.fval')).toBeNull();
       value.dispatchEvent(new FocusEvent('focus'));
-      expect(document.querySelector('.tip')!.textContent).toBe('Calculated from a rule');
+      expect(document.querySelector('.tip')!.textContent).toBe('Worked out from the other values');
       expect(host.querySelector('dt')!.id).toBe(value.getAttribute('aria-labelledby'));
     });
   });
@@ -570,8 +570,8 @@ describe("Fold", () => {
       expect(new Folds(saved(), false, false).start(true, 1, required)).toBe(false);
       expect(new Folds(saved(), true, false).start(true, 1, required)).toBe(true);
       expect(new Folds(saved(), true, false).start(true, 1, optional)).toBe(false);
-      // A required field that does not apply does not open it.
-      required[0].rules.set({ ...required[0].rules.peek(), applies: false });
+      // A field no longer required does not open it.
+      required[0].rules.set({ ...required[0].rules.peek(), required: false });
       expect(new Folds(saved(), true, false).start(true, 1, required)).toBe(false);
       const folds = new Folds(cell<Record<string, boolean>>({ Place: false }), true, false);
       expect(folds.open('Place', folds.start(true, 1, fields())).get()).toBe(false);
@@ -624,7 +624,7 @@ describe("field order", () => {
   describe('read-only values', () => {
     it('leave the Tab order but still take focus from a click', () => {
       const field = localField({ name: 'code', type: 'text', label: 'Code', read_only: true }, 'A-1');
-      const calculated = localField({ name: 'total', type: 'decimal', label: 'Total', compute: { $expr: 'x' } as any }, '5');
+      const calculated = localField({ name: 'total', type: 'decimal', label: 'Total', calculated: true }, '5');
       const host = render(() => FormSection({ title: 'Place', fields: [field, calculated] }));
       const values = [...host.querySelectorAll<HTMLElement>('.fval.ro')];
       expect(values).toHaveLength(2);

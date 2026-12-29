@@ -6,8 +6,8 @@ from urllib.parse import urlencode
 import pytest
 
 from evlet import Database, Integer, Model, Registry, Text, ValidationError, validate
-from examples.playground.models import Customer, Invoice
 from support import http
+from support_billing import Customer, Invoice, database  # noqa: F401
 
 EXTREMES = ['1e999999999', '-1e999999999']
 

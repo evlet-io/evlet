@@ -7,6 +7,7 @@ import type { AppSchema } from '../model/schema';
 import { closeDialogs, closePopover } from '../ui/layers';
 import { hideTip } from '../ui/tooltip';
 import { id, responses, server } from './server';
+import { previewOrder } from './preview';
 export { id };
 
 const disposers: Array<() => void> = [];
@@ -28,12 +29,13 @@ export function cleanup() {
   document.body.innerHTML = '';
 }
 
-/** Count DOM changes under a node, synchronously. */
+/** The DOM changes under a node until the returned function is called. */
 export function watch(target: Node) {
-  const observer = new MutationObserver(() => {});
+  const seen: MutationRecord[] = [];
+  const observer = new MutationObserver(records => { seen.push(...records); });
   observer.observe(target, { childList: true, subtree: true, characterData: true, attributes: true });
   return () => {
-    const records = observer.takeRecords();
+    const records = [...seen, ...observer.takeRecords()];
     observer.disconnect();
     return records;
   };
@@ -95,7 +97,7 @@ export function backend(overrides: Array<[string, RegExp, any]> = []) {
     ['PATCH', /\/api\/order\/0000000000001$/, () => { saved = true; return responses.update; }],
   ]);
   const api = createClient({ fetch: stub.fetch });
-  const store = new RecordStore({ api, schema, model: 'order', today: () => '2026-11-01' });
+  const store = new RecordStore({ api, schema, model: 'order', evaluate: previewOrder });
   stores.push(store);
   return { store, sent: stub.sent, api };
 }
@@ -105,5 +107,6 @@ export async function bigOrder(lines: number) {
   const { store, sent, api } = backend();
   const rows = Array.from({ length: lines }, (_, index) => ({ _key: `l${index}`, qty: String(1 + (index % 3)), rate: '2.50' }));
   await store.create({ title: 'Big order', children: { lines: rows } });
+  await store.refresh();
   return { store, sent, api };
 }

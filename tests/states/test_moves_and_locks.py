@@ -2,11 +2,10 @@
 
 import pytest
 
-from evlet import (Boolean, Child, Currency, Date, Decimal, Integer, Link, Model, Prompt, Registry, Rule, State, Table, Text,
+from evlet import (Boolean, Child, Currency, Date, Decimal, Integer, Link, Model, Prompt, Rule, State, Table, Text,
                    ValidationError, action, state, validate)
 from evlet.auth import AccessError, User
 from evlet.calc import F
-from finite_fixtures import FiniteMeta
 from support_states import ADMIN, ALL, Counting, counted, etag, move, patch, schema_model, signed, start, template
 
 Step, Move = State.Step, State.Move
@@ -29,13 +28,12 @@ class Part(Child):
 class InvoiceLine(Child):
     qty = Decimal(default=1)
     rate = Currency(default=0)
-    amount = Currency(compute=F('qty') * F('rate'))
+    amount = Currency(derived=True)
     note = Text(default='', versioned=False)
     parts = Table(Part)
 
 
 class Invoice(Model):
-    Meta = FiniteMeta
     permissions = HIDDEN
     customer = Link(Customer)
     title = Text(default='')
@@ -43,8 +41,8 @@ class Invoice(Model):
     approved = Boolean(default=False)
     secret = Currency(default=0)
     lines = Table(InvoiceLine)
-    total = Currency(compute=lines.sum('amount'))
-    reference = Text(default='', locked_when=F('docstate') != 'draft')
+    total = Currency(derived=True)
+    reference = Text(default='')
     docstate = State(
         Step('draft'), Step('issued', lock=True), Step('paid', lock=True, final=True), Step('void', lock=True, final=True),
         rules=(
@@ -52,6 +50,16 @@ class Invoice(Model):
             Move('issued', 'paid', 'Mark paid', key='paid', by=('admin',), when=F('approved')),
             Move(('draft', 'issued'), 'void', 'Void', key='void', by=('admin',)),
         ))
+
+    def derive(self):
+        for line in self.lines:
+            line.amount = (line.qty or 0) * (line.rate or 0)
+        self.total = sum(line.amount for line in self.lines)
+
+    @validate
+    def reference_stays(self):
+        if self.before is not None and self.before.docstate != 'draft' and self.reference != self.before.reference:
+            raise ValidationError({'reference': 'The reference is given once'})
 
     @state('issued')
     def on_issue(self):
@@ -62,7 +70,7 @@ class Invoice(Model):
 
     @state('paid')
     def on_paid(self):
-        # Runs on a locked record: it may change `title`, but `reference` keeps its locked_when.
+        # Runs on a locked record: it may change `title`, but @validate keeps `reference`.
         self.title = 'Paid'
         if self.remarks == 'rewrite':
             self.reference = 'CHANGED'
@@ -96,7 +104,7 @@ class Rename(Prompt):
 
 
 class Ticket(Model):
-    """A root without calculations or permissions."""
+    """A root without derive() or permissions."""
     title = Text(default='')
     docstate = State(Step('open'), Step('closed', lock=True), rules=(
         Move('open', 'closed', 'Close', key='closed'), Move('closed', 'open', 'Reopen', key='open', when=F('title') != '')))
@@ -118,15 +126,14 @@ class Product(Model):
 
 class PricedLine(Child):
     product = Link(Product)
-    price = Currency(compute=F('product.price'))
+    price = Currency(fetch='product.price')
     note = Text(default='', versioned=False)
 
 
 class Priced(Model):
-    Meta = FiniteMeta
     permissions = ALL
     product = Link(Product)
-    price = Currency(compute=F('product.price'))
+    price = Currency(fetch='product.price')
     remarks = Text(default='', versioned=False)
     lines = Table(PricedLine)
     docstate = State(Step('draft'), Step('issued', lock=True), Step('paid', lock=True),
@@ -159,11 +166,14 @@ class Blind(Model):
 
 
 class Sheet(Model):
-    """Guards on a root with legacy string calculations."""
+    """Guards on a value derive() sets."""
     title = Text(default='')
     qty = Integer(default=1)
-    double = Integer(compute='qty * 2')
+    double = Integer(derived=True)
     docstate = State(Step('open'), Step('closed', lock=True), rules=(Move('open', 'closed', 'Close', key='closed', when=F('double') > 2),))
+
+    def derive(self):
+        self.double = (self.qty or 0) * 2
 
     @action('Bump', available_when=F('docstate') == 'open')
     def bump(self):
@@ -192,23 +202,18 @@ class KeptLine(Child):
 
 
 class Kept(Model):
-    Meta = FiniteMeta
     permissions = ALL
     account = Link(Account)
-    limit = Currency(compute=F('account.limit'))
-    remarks = Text(default='', versioned=False, required_when=F('limit') > 50)
-    memo = Text(default='', versioned=False, applies_when=F('limit') <= 50)
+    limit = Currency(fetch='account.limit')
+    remarks = Text(default='', versioned=False)
+    memo = Text(default='', versioned=False)
     lines = Table(KeptLine)
     docstate = State(Step('draft'), Step('issued', lock=True), rules=(Move('draft', 'issued', 'Issue', key='issued'),))
 
-
-class KeptLegacy(Model):
-    permissions = ALL
-    account = Link(Account)
-    account_name = Text(fetch='account.title', read_only=True)
-    remarks = Text(default='', versioned=False, required_if='account_name == "Big"')
-    note = Text(default='', versioned=False)
-    docstate = State(Step('draft'), Step('issued', lock=True), rules=(Move('draft', 'issued', 'Issue', key='issued'),))
+    @validate
+    def remarks_over_fifty(self):
+        if self.limit is not None and self.limit > 50 and not self.remarks:
+            raise ValidationError({'remarks': 'Say why the limit is over 50'})
 
 
 class Request(Model):
@@ -224,7 +229,7 @@ class Request(Model):
         return {'enabled': enabled}
 
 
-MODELS = (Customer, Invoice, Ticket, Product, Priced, Plain, Folder, Blind, Sheet, Crashing, Account, Kept, KeptLegacy, Request)
+MODELS = (Customer, Invoice, Ticket, Product, Priced, Plain, Folder, Blind, Sheet, Crashing, Account, Kept, Request)
 
 
 def seed(app):
@@ -324,13 +329,13 @@ def test_moves_check_the_state_role_guard_and_revision(app):
                                 {'key': 'void', 'to': 'void', 'label': 'Void', 'allowed': False, 'reason': refused}]
     assert issued['_locked'] is True
     assert move(c, url, 'paid')[1]['error'] == 'Mark paid is not available: the condition for this move is not met'
-    # The enter hook of paid tries to rewrite the locked_when reference: the move is refused.
+    # The enter hook of paid tries to rewrite the reference: the move is refused.
     with app.business.context(ADMIN) as context:
         context.update(Invoice, record['id'], remarks='rewrite')
     with app.database.transaction() as tx, tx.maintenance():
         tx.update(Invoice, record['id'], approved=True)
     status, body, _ = move(c, url, 'paid')
-    assert status == 422 and body['fields'] == {'reference': 'This field is locked and cannot be changed now'}
+    assert status == 422 and body['fields'] == {'reference': 'The reference is given once'}
     assert c('GET', url)[1]['docstate'] == 'issued'
     with app.business.context(ADMIN) as context:
         context.update(Invoice, record['id'], remarks='approved')
@@ -435,11 +440,11 @@ def test_actions_validate_inputs_and_availability(app):
     assert status == 422 and set(body['fields']) == {'amount', 'paid_on'}
     assert run({**pay, 'amount': '0'})[0] == 422
     assert run({**pay, 'extra': 1})[1]['fields'] == {'extra': 'Unknown input'}
-    # An action changes a locked record; locked_when still applies to what it writes.
+    # An action changes a locked record; @validate still checks what it writes.
     status, paid, _ = run({**pay, 'memo': 'bank'})
     assert status == 200 and paid['title'] == 'paid 12.50 on 2026-11-01 (bank)' and paid['_outcome'] == {'amount': '12.50'}
     status, body, _ = run({'value': 'NEW'}, url + '/actions/change_reference')
-    assert status == 422 and body['fields'] == {'reference': 'This field is locked and cannot be changed now'}
+    assert status == 422 and body['fields'] == {'reference': 'The reference is given once'}
     with app.business.context(ADMIN) as context:
         assert context.action(Invoice, record['id'], 'record_payment', amount='3', paid_on='2026-11-02')['title'] == 'paid 3.00 on 2026-11-02'
         with pytest.raises(ValidationError):
@@ -531,8 +536,7 @@ def test_schema_describes_states_and_actions_per_role(app):
     assert viewer['actions'] == [] and viewer['state']['rules'][1]['when'] is None
 
 
-def test_states_and_actions_work_on_roots_without_calculations(app):
-    assert Ticket not in app.registry.plans and Ticket in app.registry.guard_plans
+def test_states_and_actions_work_on_roots_without_derive(app):
     c = signed(app)
     url = new(c, 'ticket', {'title': ''})
     assert move(c, url, 'closed')[1]['docstate'] == 'closed'
@@ -547,8 +551,7 @@ def test_states_and_actions_work_on_roots_without_calculations(app):
     assert schema['state']['rules'][1]['guarded'] is True
 
 
-def test_guards_work_on_roots_with_legacy_string_calculations(app):
-    assert Sheet not in app.registry.plans and Sheet in app.registry.guard_plans
+def test_guards_read_what_derive_set(app):
     c = signed(app)
     url = new(c, 'sheet')
     assert move(c, url, 'closed')[1]['error'] == 'Close is not available: the condition for this move is not met'
@@ -569,28 +572,21 @@ def test_locked_records_keep_saved_results_on_ordinary_writes(app):
     saved = patch(c, url, {'remarks': 'Called', 'children': {'lines': {'update': [{'id': line, 'note': 'ok'}]}}})[1]
     assert (saved['remarks'], saved['price'], saved['children']['lines'][0]['price']) == ('Called', '10.00', '10.00')
     assert saved['children']['lines'][0]['note'] == 'ok' and c('GET', url)[1]['price'] == '10.00'
-    plan = app.business.registry.plan_for(Priced)
-    status, body, _ = patch(c, url, {'remarks': 'Again', '_calculation': {'model_schema_hash': plan['model_schema_hash'], 'recalculate': True}})
-    assert status == 409 and 'cannot be recalculated' in body['error']
-    # A move settles normally, so it takes the current price.
+    # A move keeps them too: a copy follows its Link, not a later change of the linked record.
     paid = move(c, url, 'paid')[1]
-    assert (paid['docstate'], paid['price'], paid['children']['lines'][0]['price']) == ('paid', '99.00', '99.00')
+    assert (paid['docstate'], paid['price'], paid['children']['lines'][0]['price']) == ('paid', '10.00', '10.00')
 
 
-def test_rules_on_locked_records_read_the_saved_results(app):
+def test_validation_on_a_locked_record_reads_the_saved_results(app):
     c = signed(app)
     account = c('POST', '/api/account', {'title': 'Small', 'limit': '10'})[1]['id']
     record = c('POST', '/api/kept', {'account': account, 'memo': 'm', 'children': {'lines': [{'_key': 'a'}]}})[1]
     url, line = f"/api/kept/{record['id']}", record['children']['lines'][0]['id']
-    legacy = new(c, 'keptlegacy', {'account': account})
-    for path in (url, legacy):
-        assert move(c, path, 'issued')[0] == 200
+    assert move(c, url, 'issued')[0] == 200
     patch(c, f'/api/account/{account}', {'title': 'Big', 'limit': '99'})
-    # The record keeps limit 10.00, so remarks is not required and memo still applies and keeps its value.
+    # The record keeps limit 10.00, so @validate asks for no remarks.
     status, body, _ = patch(c, url, {'children': {'lines': {'update': [{'id': line, 'note': 'n'}]}}})
     assert status == 200 and (body['limit'], body['memo'], body['children']['lines'][0]['note']) == ('10.00', 'm', 'n'), body
-    status, body, _ = patch(c, legacy, {'note': 'n'})
-    assert status == 200 and (body['account_name'], body['note']) == ('Small', 'n'), body
 
 
 def test_attachments_on_document_models_and_locked_records(app):
@@ -644,23 +640,29 @@ def test_roles_that_cannot_read_the_state_get_one_answer_for_every_refused_move(
 class BigLine(Child):
     qty = Decimal(default=1)
     rate = Currency(default=0)
-    amount = Currency(compute=F('qty') * F('rate'))
+    amount = Currency(derived=True)
+
+
+def big_total(document):
+    for line in document.lines:
+        line.amount = line.qty * line.rate
+    document.total = sum(line.amount for line in document.lines)
 
 
 class BigPlain(Model):
-    Meta = FiniteMeta
     permissions = ALL
     title = Text(default='')
     lines = Table(BigLine, max_rows=1000)
-    total = Currency(compute=lines.sum('amount'))
+    total = Currency(derived=True)
+    derive = big_total
 
 
 class BigStated(Model):
-    Meta = FiniteMeta
     permissions = ALL
     title = Text(default='')
     lines = Table(BigLine, max_rows=1000)
-    total = Currency(compute=lines.sum('amount'))
+    total = Currency(derived=True)
+    derive = big_total
     docstate = State(Step('draft'), Step('issued', lock=True), rules=(Move('draft', 'issued', 'Issue', key='issued', when=F('total') > 0),))
 
     @action('Note', available_when=F('total') > 0)
@@ -669,15 +671,14 @@ class BigStated(Model):
 
 
 class BigRowGuard(Model):
-    Meta = FiniteMeta
     permissions = ALL
     title = Text(default='')
     lines = Table(BigLine, max_rows=1000)
-    total = Currency(compute=lines.sum('amount'))
-    shown = Currency(compute=lines.sum('amount'), stored=False)
-    docstate = State(Step('draft'), Step('issued', lock=True), rules=(Move('draft', 'issued', 'Issue', key='issued', when=F('shown') > 0),))
+    total = Currency(derived=True)
+    derive = big_total
+    docstate = State(Step('draft'), Step('issued', lock=True), rules=(Move('draft', 'issued', 'Issue', key='issued', when=lines.count() > 0),))
 
-    @action('Note', available_when=F('shown') > 0)
+    @action('Note', available_when=lines.count() > 0)
     def note(self):
         self.title = 'noted'
 
@@ -697,47 +698,4 @@ def test_reading_a_stated_document_costs_a_bounded_number_of_statements(tmp_path
     # One statement for the guards over saved values (reusing the rows the detail loaded), one for the
     # activity summary, which a model with a State keeps by default.
     assert counts['bigstated'] <= counts['bigplain'] + 2 and counts['bigrowguard'] <= counts['bigplain'] + 2, counts
-    app.database.close()
-
-
-# A formula changed by a deploy
-
-def versioned_model(factor):
-    class Versioned(Model):
-        Meta = FiniteMeta
-        permissions = ALL
-        qty = Decimal(default=1)
-        double = Decimal(compute=F('qty') * factor)
-        remarks = Text(default='', versioned=False)
-        docstate = State(Step('draft'), Step('issued', lock=True),
-                         rules=(Move('draft', 'issued', 'Issue', key='issued'), Move('issued', 'draft', 'Reopen', key='draft')))
-    return Versioned
-
-
-def test_locked_records_saved_under_an_older_formula_stay_editable(tmp_path):
-    from evlet import Database
-
-    from support_states import build
-    path = tmp_path / 'versions.sqlite3'
-    app = start(path, versioned_model(2))
-    c = signed(app)
-    url = new(c, 'versioned', {'qty': '2'})
-    assert move(c, url, 'issued')[0] == 200
-    app.database.close()
-    newer = versioned_model(3)
-    app = build(Database(path, Registry(newer)))
-    c = signed(app)
-    version = "SELECT plan_hash FROM evlet_calculation_versions WHERE resource='versioned'"
-    with app.database.transaction() as tx:
-        recorded = tx.connection.execute(version).fetchone()[0]
-    status, body, _ = patch(c, url, {'remarks': 'still editable'})
-    assert status == 200 and (body['remarks'], body['double']) == ('still editable', '4.0000'), body
-    with app.database.transaction() as tx:
-        assert tx.connection.execute(version).fetchone()[0] == recorded
-    # A move recalculates, so it needs the active formula version.
-    status, body, _ = move(c, url, 'draft')
-    assert status == 409 and 'SCHEMA_VERSION_MISMATCH' in body['error']
-    plan = app.business.registry.plan_for(newer)
-    status, body, _ = move(c, url, 'draft', {'_calculation': {'model_schema_hash': plan['model_schema_hash'], 'recalculate': True}})
-    assert status == 200 and (body['docstate'], body['double']) == ('draft', '6.0000'), body
     app.database.close()

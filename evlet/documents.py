@@ -3,6 +3,7 @@
 from types import MappingProxyType, MethodType
 from uuid import uuid4
 from contextlib import contextmanager
+from decimal import Decimal as DecimalValue, ROUND_HALF_EVEN, ROUND_HALF_UP, localcontext
 import inspect
 import json
 import re
@@ -17,8 +18,8 @@ from .naming import drop_echoes
 from .permissions import CALLER, CHUNK, Policy, Rule, trusted
 from .models import ASSIGNED_ID, ValidationError, refuse_id
 from .query import SqlQuery
-from .reactivity import evaluate, filter_groups, graph, round_field, plans
-from .calc import CalcError, Document, LIMITS, MAX_HOPS, is_finite, to_decimal
+from .reactivity import filter_groups, graph, plans
+from .calc import LIMITS
 from . import sections
 
 
@@ -237,16 +238,15 @@ class Draft:
         object.__setattr__(self, 'key', str(record_id) if record_id else uuid4().hex)
         object.__setattr__(self, '_readonly', False)
         object.__setattr__(self, '_submitted', frozenset())
-        # Fields code assigned on this draft (load(), starting values, a hook): caller values a suggestion keeps.
+        # Fields code assigned on this draft (load(), starting values, a hook): a fetch keeps them, like submitted ones.
         object.__setattr__(self, '_assigned', set())
         # Whether the caller placed this row (a full row list, or `order` in a change set).
         object.__setattr__(self, '_placed', False)
-        # Field rule states from the last settlement, and source values as the caller left them (lock checks).
-        object.__setattr__(self, '_rules', {})
-        object.__setattr__(self, '_caller', {})
         # While derive() runs: the names it may assign on this draft (None is no limit).
         object.__setattr__(self, '_derives', None)
-        # While derive() runs: (key prefix, {formula: derived value it reads}); it may not read those yet.
+        # While derive() runs, on every draft of the document: a number it assigns is rounded to what the field stores.
+        object.__setattr__(self, '_deriving', False)
+        # While derive() runs: (key prefix, {query or source: derived value it reads}); it may not read those yet.
         object.__setattr__(self, '_stale', None)
 
     def __getattr__(self, name):
@@ -279,14 +279,12 @@ class Draft:
             raise AttributeError(f'derive() sets only what is declared derived=True, and the rows of those Tables; '
                                  f'{self._definition.__name__}.{name} is not one of them')
         if name in self._definition.__declared_fields__:
-            if is_finite(self._definition.__declared_fields__[name]):
-                raise ValidationError({name: 'COMPUTED_FIELD_WRITE: this value is calculated'})
             if name == self._definition.__state__:
                 raise ValidationError({name: 'This changes only through its moves'})
             if self._definition.__declared_fields__[name].kind == 'sequence':
                 from .sequences import ASSIGNED_BY_ENGINE
                 raise ValidationError({name: ASSIGNED_BY_ENGINE})
-            self._values[name] = value
+            self._values[name] = self._rounded(name, value) if self._deriving else value
             self._assigned.add(name)
         elif name in self._definition.__tables__:
             limit = self._definition.__tables__[name].max_rows
@@ -327,7 +325,29 @@ class Draft:
         """A row code built from a dict: the values it names are assigned, like attributes set on it."""
         row = Draft(child, values, context=self.context, parent=self, source=self.source)
         row._assigned.update(name for name in values if name in child.__declared_fields__)
+        if self._deriving:
+            object.__setattr__(row, '_deriving', True)
+            for name in row._assigned:
+                row._values[name] = row._rounded(name, row._values[name])
         return row
+
+    def _rounded(self, name, value):
+        """A number derive() assigns, rounded to what the field stores, so what it reads next is the stored value."""
+        from .fields import Currency, Decimal, Integer
+        field = self._definition.__declared_fields__[name]
+        if isinstance(value, int) and not isinstance(value, bool) and isinstance(field, Decimal):
+            value = DecimalValue(value)  # sum() of no rows is the int 0; the field holds a Decimal
+        if not isinstance(value, DecimalValue) or not value.is_finite() or not isinstance(field, (Decimal, Integer)) or isinstance(field, Link):
+            return value
+        places = 0 if isinstance(field, Integer) else field.scale
+        if isinstance(field, Currency) and self.context is not None:
+            from .currencies import currency_decimals, field_code
+            code = field_code(self.context._tx, self._definition, field, self._values)
+            places = min(places, currency_decimals(code))
+        with localcontext() as exact:
+            exact.prec = 60
+            rounded = value.quantize(DecimalValue(1).scaleb(-places), rounding=ROUND_HALF_UP if field.rounding == 'half_up' else ROUND_HALF_EVEN)
+        return int(rounded) if isinstance(field, Integer) else rounded
 
     def _section_item(self, name, item):
         """A SectionRow from {"section": label} (a new one) or {"id": ..., "section": label} (one this Table holds)."""
@@ -400,7 +420,6 @@ class Context:
         self._business, self._tx, self.user = business, tx, user
         self.readonly = readonly
         self._active = [] if active is None else active
-        self._recalculate = None  # (model, record_id) explicitly allowed to recalculate under the active plan.
         self._person = None  # (model, record_id) of the write a person sent over HTTP; Controls rules apply to it.
         # Set only on a hook's or handler's private copy (handler_context), or 'read' for derive() (hook_context).
         self._session_open = False
@@ -538,8 +557,6 @@ class Context:
             delete_rows(business, tx, child.model, [row.id for row in rows])
         with tx.maintenance():
             tx.delete(model, record.id)
-        if business.registry.plan_for(model) is not None:
-            tx.connection.run(qb.delete('evlet_calculation_versions').where(resource=business.registry.name_for(model), record_id=record.id))
         tx.connection.run(qb.delete('evlet_attachments').where(model=business.registry.name_for(model), record_id=record_id))
         from .unsaved import Unsaved
         Unsaved.record_deleted(tx.connection, business.registry.name_for(model), record_id)
@@ -635,7 +652,6 @@ def load_draft(context, model, record_id, values, *, preview=False, complete=Fal
     readable = business.policy.fields(user, model)
     state_write(model, scalars, current, readable=readable)
     sequence_write(model, scalars, current, readable)
-    computed_write(business, model, scalars, '')
     derived_write(model, scalars, collections, '')
     drop_echoes(model, scalars, current._values if current else None, readable=readable)
     business.policy.check_values(tx, user, model, scalars)
@@ -644,13 +660,11 @@ def load_draft(context, model, record_id, values, *, preview=False, complete=Fal
     draft = Draft(model, {**(dict(current._values) if current else {}), **values}, context=context, record_id=record_id)
     object.__setattr__(draft, '_submitted', frozenset(scalars))
     old = Draft(model, dict(current._values), context=context, record_id=record_id) if current else None
-    # Finite-v1 roots bound the rows they load; legacy roots keep the per-collection limit only.
-    bounded = [0, 0] if business.registry.plan_for(model) is not None else None
     saved = SavedRows(context, model, record_id) if record_id else None
     targets = LinkTargets(context)
     targets.prefetch(submitted_links(business, model, collections))
-    load_rows(context, model, draft, old, record_id, collections, preview, '', set(), bounded, saved, targets, complete=complete)
-    if business.registry.plan_for(model) is not None and sum(1 for _ in walk(draft)) - 1 > LIMITS['document_rows']:
+    load_rows(context, model, draft, old, record_id, collections, preview, '', set(), [0, 0], saved, targets, complete=complete)
+    if sum(1 for _ in walk(draft)) - 1 > LIMITS['document_rows']:
         raise ValidationError({'children': 'This document exceeds the owned row limit'})
     return draft, old
 
@@ -660,15 +674,6 @@ def drop_empty_name(registry, model, values):
     rules = registry.naming.get(model)
     if rules is not None and rules.field in values and values[rules.field] is None:
         del values[rules.field]
-
-
-def computed_write(business, model, values, prefix):
-    """Finite-v1 calculated fields have one writer: clients submit sources only."""
-    if business.registry.plan_for(model) is None:
-        return
-    written = [name for name in values if name in model.__declared_fields__ and is_finite(model.__declared_fields__[name])]
-    if written:
-        raise ValidationError({prefix + name: 'COMPUTED_FIELD_WRITE: this value is calculated' for name in written})
 
 
 DERIVED = 'DERIVED_FIELD_WRITE: this value is set by the record'
@@ -685,14 +690,13 @@ def derived_write(model, scalars, collections, prefix):
 def row_bounds(business, child):
     """(min_rows, max_rows, cap) of an owned collection: declared bounds, and the most stored rows it may load.
 
-    Legacy tables keep 100 rows; finite-v1 ones load up to the engine limit, so a lowered max_rows can be edited down.
+    A Table loads up to the engine limit, so a lowered max_rows can be edited down.
     """
     from .declarations import Table
     table = child.parent.__tables__.get(child.name)
     if not isinstance(table, Table) or table.child not in child.model.__mro__:
         return 0, ROW_LIMIT, ROW_LIMIT
-    finite = business.registry.plan_for(child.model) is not None
-    return table.min_rows, table.max_rows, LIMITS['collection_rows'] if finite else ROW_LIMIT
+    return table.min_rows, table.max_rows, LIMITS['collection_rows']
 
 
 def owned_rows(tx, child, owner_ids, *, scope=None, limit=None):
@@ -730,7 +734,6 @@ class SavedRows:
     """A saved document's owned rows, and the ones this user cannot see, loaded one table level at a time."""
     def __init__(self, context, model, record_id):
         business, tx, user = context._business, context._tx, context.user
-        bounded = business.registry.plan_for(model) is not None
         self.rows, self.hidden, self.sections = {}, set(), {}
         level, loaded = {model: [record_id]}, 0
         while level:
@@ -750,7 +753,7 @@ class SavedRows:
                     for owner_id, items in sections.load(tx, child, ids).items():
                         self.sections[child, owner_id] = items
                     loaded += len(found_ids)
-                    if bounded and loaded > LIMITS['document_rows']:
+                    if loaded > LIMITS['document_rows']:
                         raise ValidationError({'children': 'This document exceeds the owned row limit'})
                     shown = business.policy.visible(tx, user, child.model, found_ids)
                     self.hidden.update((child.model, row_id) for row_id in found_ids if row_id not in shown)
@@ -903,7 +906,7 @@ def positions(rows, hidden):
     return attempt(True) or attempt(False) or list(range(len(rows)))
 
 
-def load_rows(context, model, draft, old, record_id, collections, preview, prefix, keys_seen, loaded=None, saved=None, targets=None, *, complete=False):
+def load_rows(context, model, draft, old, record_id, collections, preview, prefix, keys_seen, loaded, saved=None, targets=None, *, complete=False):
     """Merge submitted child collections at every depth, keeping hidden rows.
 
     A collection is either a full list of rows (rows left out are removed) or a change set
@@ -913,7 +916,6 @@ def load_rows(context, model, draft, old, record_id, collections, preview, prefi
     def count(rows, slot):
         # Stored rows (each once, draft side) and new submitted rows are bounded separately so
         # a full document can still swap rows; load_draft checks the merged total.
-        if loaded is None: return
         loaded[slot] += rows
         if loaded[slot] > LIMITS['document_rows']:
             raise ValidationError({'children': 'This document exceeds the owned row limit'})
@@ -936,7 +938,7 @@ def load_rows(context, model, draft, old, record_id, collections, preview, prefi
             load_rows(context, child.model, item, None, row.id, {}, True, prefix + child.name + '.' + item.key + '.', set(), counter, saved)
             return item
         if old is not None:
-            old._rows[child.name] = [stored(row, old, None if loaded is None else [0, 0]) for row in existing]
+            old._rows[child.name] = [stored(row, old, [0, 0]) for row in existing]
             if sectioned: old._sections[child.name] = [item.copy() for item in headings]
         if child.name not in collections:
             draft._rows[child.name] = [stored(row, draft, loaded) for row in existing]
@@ -989,7 +991,6 @@ def load_rows(context, model, draft, old, record_id, collections, preview, prefi
             keys.add(temporary) if temporary is not None else None
             keys_seen.add(temporary) if temporary is not None and fresh else None
             value, nested = business.split_body(value)
-            computed_write(business, child.model, value, prefix + child.name + '.')
             derived_write(child.model, value, nested, prefix + child.name + '.')
             original = originals.get(row_id) if row_id is not None else None
             drop_echoes(child.model, value, getattr(original, '_values', None), readable=business.policy.fields(user, child.model))
@@ -1012,7 +1013,7 @@ def load_rows(context, model, draft, old, record_id, collections, preview, prefi
         for row_id in originals.keys() - kept - hidden:
             if not preview:
                 # Removing a row removes its whole subtree: every descendant must be deletable too.
-                for _, item in walk(stored(originals[row_id], draft, None if loaded is None else [0, 0])):
+                for _, item in walk(stored(originals[row_id], draft, [0, 0])):
                     if not business.policy.allows(user, item._definition, 'delete') or (item._definition, item.id) in saved.hidden:
                         raise AccessError(403, 'You do not have permission for this operation')
         if known.keys() - kept_sections and not preview:
@@ -1246,9 +1247,9 @@ def path_label(item, path):
 
 
 def settle(context, draft, *, complete, previous=None, kept=False, checks=True, hooks=True):
-    """Bring a document tree to a consistent state: inputs, fetches, calculations, then checks.
+    """Bring a document tree to a consistent state: inputs, fetches, queries, derive(), then checks.
 
-    checks=False stops after the calculations (reads). hooks=False skips @validate and Extend checks.
+    checks=False stops before the checks (reads). hooks=False skips @validate and Extend checks.
     complete=True runs full validation and raises ValidationError. With kept, stored results keep saved values.
     """
     registry = context._business.registry
@@ -1264,82 +1265,62 @@ def settle(context, draft, *, complete, previous=None, kept=False, checks=True, 
     targets.prefetch(link_values([item for _, item in all_drafts], fetches_only=True))
     for prefix, item in all_drafts:
         apply_inputs(item, prefix, internal(item), errors)
-        object.__setattr__(item, '_caller', dict(item._values))
         apply_fetches(context, item, prefix, prior(item), errors, targets, virtual_only=kept)
-    # derive() runs before the full calculation; a locked or posted record keeps its values.
+    # derive() runs after the queries it may read and before the ones that read it; a locked or posted record keeps its values.
+    results = {}
     if getattr(draft._definition, '__derives__', ()) and draft.parent is None and not kept:
         before, after = registry.derive_split(draft._definition)
-        if isinstance(before, dict):
-            # On an update a suggestion re-fires here when one of its inputs changed, as in the full pass.
-            finite_settle(context, before, draft, {}, {}, False, previous)
-        else:
-            compute_legacy(context, draft, all_drafts, {}, {}, False, only=before)
+        run_queries(context, draft, all_drafts, {}, {}, False, results, only=before)
         all_drafts = derive(context, draft, internal, errors, targets, after)
-        if isinstance(before, dict):
-            unsuggest(draft, before)
-    plan = registry.plan_for(draft._definition)
-    if plan is not None:
-        if kept:
-            plan = registry.kept_plans[registry.root_of(draft._definition)]
-        finite_settle(context, plan, draft, errors, states, complete, previous, kept)
-        # Rows of a Table that does not apply were removed, so they are not checked either.
-        all_drafts = list(walk(draft))
-    else:
-        compute_legacy(context, draft, all_drafts, errors, states, complete, kept)
+        # Copies read through a Link that derive() sets follow the Link it chose.
+        for prefix, item in all_drafts:
+            table = '' if item is draft else prefix.split('.')[0] + '.' if item.parent is draft else None
+            copied = {} if table is None else {name for name, field in item._definition.__declared_fields__.items() if field.fetch and table + name in after}
+            for name in copied:
+                errors.pop(prefix + name, None)
+            if copied:
+                apply_fetches(context, item, prefix, prior(item), errors, targets, only=copied)
+    run_queries(context, draft, all_drafts, errors, states, complete, results, kept=kept)
     if not checks:
         return errors, states
     # Every Link target is read once, in batches, before the per-field checks.
     targets.prefetch(link_values([item for _, item in all_drafts]))
     if complete:
-        validate_tree(context, all_drafts, internal, prior, errors, targets, hooks=hooks)
+        validate_tree(context, all_drafts, internal, errors, targets, hooks=hooks)
     else:
         check_preview(context, all_drafts, internal, errors, states, targets)
     return errors, states
-
-
-def unsuggest(draft, plan):
-    """Put back the caller's values the pre-derive() pass filled by suggestion, so the full pass decides them as without derive()."""
-    names = {}
-    for field in plan['fields']:
-        if field.get('kind') == 'initial':
-            names.setdefault(tuple(field['path']), set()).add(field['field'])
-
-    def restore(item, path):
-        for name in names.get(path, ()):
-            if name in item._caller:
-                item._values[name] = item._caller[name]
-            else:
-                item._values.pop(name, None)
-        for table, rows in item._rows.items():
-            for row in rows:
-                if isinstance(row, Draft):
-                    restore(row, path + (table,))
-    restore(draft, ())
 
 
 def derive(context, draft, internal, errors, targets, after):
     """Run the document's derive() and treat what it set like caller input. Returns the drafts again.
 
     Rebuilt rows take the replaced rows' ids in order, so an unchanged Table is not rewritten. Reading a
-    formula in `after` is an error: it is not calculated yet."""
+    query or source in `after` is an error: it is not worked out yet."""
     model = draft._definition
     names = model.__derives__
     tables = {name for name in names if name in model.__tables__}
     fields = {name for name in names if name in model.__declared_fields__}
-    # "table.field": fields derive() sets on the rows of a Table callers edit; it keeps those rows.
+    # "table.field", at any depth: fields derive() sets on the rows of a Table callers edit; it keeps those rows.
     row_fields = {}
     for name in names:
         if '.' in name:
-            table, field = name.split('.')
+            table, field = name.rsplit('.', 1)
             row_fields.setdefault(table, set()).add(field)
+
+    def table_of(prefix):
+        """"lines.KEY.parts.KEY." names the rows of lines.parts."""
+        return '.'.join(prefix.split('.')[:-1:2])
     saved = {name: [row for row in draft._rows.get(name, []) if row.id] for name in tables}
-    edited = {name: list(rows) for name, rows in draft._rows.items() if name not in tables}
     before = list(walk(draft))
+    edited = [(item, name, list(rows)) for prefix, item in before if prefix.split('.')[0] not in tables
+              for name, rows in item._rows.items() if item is not draft or name not in tables]
     for prefix, item in before:
         top = prefix.split('.')[0]
         allowed = frozenset(names) if item is draft else None if top in tables else \
-            frozenset(row_fields.get(top, ())) if item.parent is draft else frozenset()
+            frozenset(row_fields.get(table_of(prefix), ()))
         object.__setattr__(item, '_derives', allowed)
+        object.__setattr__(item, '_deriving', True)
         object.__setattr__(item, '_stale', ('' if item is draft else top + '.', after) if item is draft or item.parent is draft else None)
     # A value its field refused ("12x" while somebody types) reads as empty in derive(), like one not filled in yet.
     refused = [(item, name, value) for prefix, item in before for name, value in item._values.items()
@@ -1347,36 +1328,41 @@ def derive(context, draft, internal, errors, targets, after):
     for item, name, _ in refused:
         item._values[name] = None
     try:
-        with trusted(), hook_context(context, draft):
+        with trusted(), hook_context(context, draft), localcontext() as exact:
+            exact.prec = 60  # Products and quotients stay exact far past the places a field stores; the field rounds once.
             draft.derive()
     except ValidationError as exc:
         errors.update(exc.errors)
+    except (TypeError, ArithmeticError):
+        # Arithmetic on a value that is refused or required and still missing: the save names that field, so
+        # derive() need not guard against it. With every value in place this is a mistake in derive().
+        if not errors and not any(field.required and item._values.get(name) in EMPTY for _, item in before
+                                  for name, field in item._definition.__declared_fields__.items()):
+            raise
     finally:
         for item, name, value in refused:
             item._values[name] = value
         for _, item in [*before, *walk(draft)]:
             object.__setattr__(item, '_derives', None)
+            object.__setattr__(item, '_deriving', False)
             object.__setattr__(item, '_stale', None)
-    for name, rows in edited.items():
-        if [id(row) for row in draft._rows.get(name, [])] != [id(row) for row in rows]:
-            raise AttributeError(f'derive() cannot add, remove or reorder the rows of {model.__name__}.{name}, which '
+    for item, name, rows in edited:
+        if [id(row) for row in item._rows.get(name, [])] != [id(row) for row in rows]:
+            raise AttributeError(f'derive() cannot add, remove or reorder the rows of {item._definition.__name__}.{name}, which '
                                  'callers edit; declare the Table derived=True to build its rows')
     all_drafts = list(walk(draft))
     targets.prefetch(link_values([item for _, item in all_drafts if item.id is None], fetches_only=True))
     for prefix, item in all_drafts:
         if item is draft:
             apply_inputs(item, prefix, internal(item) | (set(model.__declared_fields__) - fields), errors, clear=True)
-            item._caller.update({name: item._values.get(name) for name in fields})
-        elif item.parent is draft and prefix.split('.')[0] in row_fields:
-            names_here = row_fields[prefix.split('.')[0]]
+        elif table_of(prefix) in row_fields:
+            names_here = row_fields[table_of(prefix)]
             apply_inputs(item, prefix, internal(item) | (set(item._definition.__declared_fields__) - names_here), errors, clear=True)
-            item._caller.update({name: item._values.get(name) for name in names_here})
         elif prefix.split('.')[0] in tables:
             unknown = set(item._values) - set(item._definition.__declared_fields__)
             if unknown:
                 raise ValueError(f'derive() built a {item._definition.__name__} row with unknown fields: {", ".join(sorted(map(str, unknown)))}')
             apply_inputs(item, prefix, internal(item), errors, clear=True)
-            object.__setattr__(item, '_caller', dict(item._values))
             apply_fetches(context, item, prefix, None, errors, targets)
     for name in tables:
         rows = draft._rows.get(name, [])
@@ -1432,7 +1418,7 @@ def apply_inputs(item, prefix, internal, errors, *, clear=False):
             if isinstance(field.default, Ref): value = item.read(field.default.path)
             elif field.default is CurrentUser: value = current_user(item, field)
             elif field.default is not MISSING: value = field.default() if callable(field.default) else field.default
-        if field.compute is not None or field.query is not None: continue
+        if field.query is not None: continue
         try:
             item._values[name] = None if value is MISSING or value is None else field.validate(value)
             if field.kind == 'integer' and item._values[name] is not None and abs(item._values[name]) > 2**53-1:
@@ -1443,18 +1429,18 @@ def apply_inputs(item, prefix, internal, errors, *, clear=False):
                 item._values[name] = None
 
 
-def apply_fetches(context, item, prefix, old, errors, targets=None, *, virtual_only=False):
+def apply_fetches(context, item, prefix, old, errors, targets=None, *, virtual_only=False, only=None):
     """Copy `fetch='link.field'` values from the linked record when the link changed; virtual fetches always.
 
     virtual_only reads only those, for a record that keeps its saved copies.
     """
     for name, field in item._definition.__declared_fields__.items():
-        if not field.fetch or virtual_only and field.stored: continue
+        if not field.fetch or virtual_only and field.stored or only is not None and name not in only: continue
         link_name, target_name = field.fetch.split('.')
         link = item._definition.__declared_fields__.get(link_name)
         if not isinstance(link, Link) or target_name not in link.target.__declared_fields__:
             raise ValueError('Fetch must reference a declared Link target field')
-        if not field.read_only and name in item._submitted and item._values.get(name) is not None:
+        if not field.read_only and (name in item._submitted or name in item._assigned) and item._values.get(name) is not None:
             if old is None or old._values.get(name) != item._values.get(name) or old._values.get(link_name) == item._values.get(link_name): continue
         if field.stored and not field.read_only and old is not None and old._values.get(link_name) == item._values.get(link_name): continue
         try:
@@ -1471,47 +1457,45 @@ def apply_fetches(context, item, prefix, old, errors, targets=None, *, virtual_o
             item._values[name] = None  # A virtual copy of a record this user cannot read stays empty.
 
 
-def compute_legacy(context, draft, all_drafts, errors, states, complete, kept=False, only=None):
-    """String-formula computes, Query sources and query fields, in dependency order.
+def run_queries(context, draft, all_drafts, errors, states, complete, results, *, kept=False, only=None):
+    """Query sources and query fields, in dependency order; `results` caches them by their inputs.
 
-    With `kept`, stored results keep their saved values and only virtual results are calculated.
-    `only` lists the keys to calculate (those that run before derive()).
+    With `kept`, stored results keep their saved values and only virtual results are read.
+    `only` lists the keys to read (those derive() may use).
     """
     nodes, order = graph(context._business.registry, draft._definition)
-    source_cache = {}
     for key in only if only is not None else order:
         parts = key.split('.')
-        items = [(draft, '')] if len(parts) == 1 else [(row, parts[0] + '.' + row.key + '.') for row in draft._rows.get(parts[0], [])]
         name = parts[-1]
+        if not nodes[key].get('source') and not nodes[key].get('query'):
+            continue
+        items = [(draft, '')] if len(parts) == 1 else [(row, parts[0] + '.' + row.key + '.') for row in draft._rows.get(parts[0], [])]
         for item, prefix in items:
             if name in item._definition.__sources__:
-                load_source(context, item, prefix, name, all_drafts, source_cache, errors, states)
+                load_source(context, item, prefix, name, all_drafts, results, errors, states)
                 continue
             field = item._definition.__declared_fields__[name]
             if kept and field.stored:
                 continue
             try:
-                if field.compute is not None:
-                    value = round_field(field, evaluate(nodes[key]['compute'], item.read), item.read)
-                    item._values[name] = field.validate(value) if value is not None else None
-                    if value is None: states[prefix + name] = 'missing-input'
-                if field.query is not None:
-                    dependencies = getattr(field.query, '__depends__')
-                    if any(item.read(path.replace('.*.', '.')) is None for path in dependencies):
-                        item._values[name] = None
-                        states[prefix + name] = 'missing-input'
-                        continue
-                    cache_key = (id(field.query), json.dumps([item.read(path.replace('.*.', '.')) for path in dependencies], default=str))
-                    if cache_key not in source_cache:
-                        with readonly_drafts(context, all_drafts): result = field.query(item)
-                        source_cache[cache_key] = field.clean(result)
-                    item._values[name] = source_cache[cache_key]
-                    states[prefix + name] = 'ready' if item._values[name] is not None else 'empty'
+                dependencies = getattr(field.query, '__depends__')
+                values = [item.read(path.replace('.*.', '.')) for path in dependencies]
+                if any(value is None for value in values):
+                    item._values[name] = None
+                    states[prefix + name] = 'missing-input'
+                    continue
+                cache_key = (id(field.query), json.dumps(values, default=str))
+                if cache_key not in results:
+                    with readonly_drafts(context, all_drafts), localcontext() as exact:
+                        exact.prec = 60
+                        result = field.query(item)
+                    results[cache_key] = field.clean(result)
+                item._values[name] = results[cache_key]
+                states[prefix + name] = 'ready' if item._values[name] is not None else 'empty'
             except (ValueError, ArithmeticError, TypeError) as exc:
                 item._values[name] = None
-                missing = str(exc) == 'A required calculation input is missing'
-                if not missing or complete and field.stored: errors[prefix + name] = str(exc)
-                states[prefix + name] = 'missing-input' if missing else 'error'
+                errors[prefix + name] = str(exc)
+                states[prefix + name] = 'error'
 
 
 def load_source(context, item, prefix, name, all_drafts, source_cache, errors, states):
@@ -1556,39 +1540,20 @@ def check_preview(context, all_drafts, internal, errors, states, targets=None):
         for name, field in item._definition.__declared_fields__.items():
             if name in internal(item): continue
             try:
-                required = field.required or field.required_if is not None and evaluate(plans(item._definition)[name]['required_if'], item.read)
-                required = required or item._rules.get(name, {}).get('required', False)
-                if required and item._values.get(name) in EMPTY: states[prefix + name] = 'required-input'
+                if field.required and item._values.get(name) in EMPTY: states[prefix + name] = 'required-input'
                 if isinstance(field, Link) and item._values.get(name) is not None and field.filters:
                     message = link_mismatch(context, item, name, field, item._values[name], targets)
                     if message: errors[prefix + name] = message
             except (ValueError, TypeError, ArithmeticError) as exc: errors[prefix + name] = str(exc)
 
 
-def validate_tree(context, all_drafts, internal, prior, errors, targets=None, *, hooks=True):
+def validate_tree(context, all_drafts, internal, errors, targets=None, *, hooks=True):
     """Full save validation, children before parents; raises ValidationError on any error. `hooks=False`
     skips @validate and the Extend checks (check_item) and keeps every field check."""
     for prefix, item in reversed(all_drafts):
-        old = prior(item)
         for name, field in item._definition.__declared_fields__.items():
             if name in internal(item): continue
             try:
-                rules = item._rules.get(name)
-                if rules and rules['locked'] and locked_change(item, old, name):
-                    raise ValueError(rules.get('message') or LOCKED)
-                if name in item._submitted and field.read_only_if is not None and evaluate(plans(item._definition)[name]['read_only_if'], item.read):
-                    if old is None or old._values.get(name) != item._values.get(name):
-                        raise ValueError('This field is read only in the current state')
-                if rules and not rules['applies'] and rules['locked'] and old is not None and old._values.get(name) not in EMPTY:
-                    raise ValueError(LOCKED_CLEAR)
-                if rules and not rules['applies']:
-                    # A field that does not apply is not required, skips its validator and is stored empty.
-                    item._values[name] = None
-                    continue
-                if rules and rules['required'] and item._values.get(name) in EMPTY:
-                    raise ValueError('This field is required')
-                if field.required_if is not None and evaluate(plans(item._definition)[name]['required_if'], item.read) and item._values.get(name) in (None, ''):
-                    raise ValueError('This field is required')
                 item._values[name] = field.clean(item._values.get(name))
                 # A ledger row has no public surface and callers never write a Link to one, so only trusted code
                 # sets it: there is no caller access to check, and nothing to compare without filters.
@@ -1609,30 +1574,14 @@ def validate_tree(context, all_drafts, internal, prior, errors, targets=None, *,
 
 
 EMPTY = (None, '', ())
-LOCKED = 'This field is locked and cannot be changed now'
-LOCKED_CLEAR = 'This field is locked, so a change that would clear it is not allowed'
-LOCKED_PENDING = 'This field is locked until the values its lock rule reads are filled in'
-
-
-def locked_change(item, old, name):
-    """Whether the caller changed a locked field. Engine-written values and new records or rows don't count."""
-    if old is None:
-        return False
-    return item._caller.get(name, item._values.get(name)) != old._values.get(name)
 
 
 def from_wire(field, value):
-    """A value the finite engine wrote (initial or cleared), as the field's Python value."""
+    """A value as the API carries it, as the field's Python value."""
     from .fields import Integer
     if isinstance(field, Integer) and not isinstance(field, Link) and isinstance(value, str) and re.fullmatch(r'-?[0-9]+', value):
         value = int(value)
     return None if value is None else field.validate(value)
-
-
-MESSAGES = {'COMPUTE_INPUT_MISSING': 'A required calculation input is missing',
-            'COMPUTE_DIVISION_BY_ZERO': 'Division by zero', 'COMPUTE_RANGE_ERROR': 'Calculation exceeds the supported range',
-            'COMPUTE_SCALE_ERROR': 'The result needs an explicit round() to fit this field',
-            'COMPUTE_TYPE_ERROR': 'An input has the wrong type', 'PARENT_CONTEXT_REQUIRED': 'The owning document is unavailable'}
 
 
 def host_today(business):
@@ -1641,164 +1590,6 @@ def host_today(business):
     from zoneinfo import ZoneInfo
     zone = getattr(business, 'timezone', None) or 'UTC'
     return datetime.now(timezone.utc if zone == 'UTC' else ZoneInfo(zone)).date().isoformat()
-
-
-def resolve_lookups(context, document):
-    """Supply Link path values: one query per model per hop, at most MAX_HOPS rounds.
-
-    Reads with full access so stored results don't depend on who saves; output is filtered by derivation_allowed.
-    """
-    fill_lookups(context._business.registry, context._tx, document)
-
-
-def fill_lookups(registry, tx, document):
-    """Supply a document's Link path values from this transaction (see resolve_lookups)."""
-    from .database import ROW_LIMIT
-    asked = set()  # Each record is queried at most once per settle, found or not.
-    for _ in range(MAX_HOPS):
-        wanted = {}
-        for model, record_id, fields in document.lookup_requests():
-            if (model, record_id) not in asked:
-                asked.add((model, record_id))
-                wanted.setdefault(model, (fields, []))[1].append(record_id)
-        if not wanted:
-            return
-        found = []
-        for name, (fields, ids) in wanted.items():
-            model = registry.models[name]
-            for start in range(0, len(ids), ROW_LIMIT):
-                for record in tx.list(model, filters={'id__in': ids[start:start + ROW_LIMIT]}, limit=ROW_LIMIT):
-                    found.append((name, record.id, {field: model.__declared_fields__[field].serialize(getattr(record, field)) for field in fields}))
-        if not found:
-            return
-        document.batch(lambda session: [session.set_lookups(*item) for item in found])
-
-
-def finite_settle(context, plan, draft, errors, states, complete, previous=None, kept=False):
-    """Authoritative finite-v1 evaluation over the whole draft tree in this transaction.
-
-    An update replays its changes onto the saved document, as a browser would, so an initial fires only when
-    its inputs change and never over a caller's value.
-    """
-    initials = {(tuple(field['path']), field['field']) for field in plan['fields'] if field.get('kind') == 'initial'}
-    # Locks are decided on the saved document, so an update starts from it whenever the plan has locks.
-    from_saved = any(field.get('kind') in ('initial', 'locked_when') for field in plan['fields'])
-
-    def data(item, path=()):
-        # A new row leaves out initial fields the caller did not supply or code did not set, so their suggestions apply.
-        # Instance fields (x_) are plain values no formula can read, so the plan never sees them.
-        values = {name: item._values.get(name) for name, field in item._definition.__declared_fields__.items()
-                  if (not is_finite(field) or kept and field.stored) and name not in getattr(item._definition, '__internal_fields__', ())
-                  and not name.startswith('x_')
-                  and not (item.id is None and (path, name) in initials and name not in item._submitted and name not in item._assigned)}
-        # Engine keys are internal: saved rows by ID and new rows by draft, so a client _key never meets a saved ID.
-        values['_key'], values['id'] = ('s' + str(item.id)) if item.id else 'n' + str(id(item)), item.id
-        if item._rows:
-            values['children'] = {name: [data(row, path + (name,)) for row in rows] for name, rows in item._rows.items()}
-        return values
-
-    def sync(session, row, item, old, path):
-        """This write's changes to one saved row, then its collections, as session commands."""
-        for name, field in item._definition.__declared_fields__.items():
-            if is_finite(field) or name in getattr(item._definition, '__internal_fields__', ()) or name.startswith('x_'):
-                continue
-            value, before = item._values.get(name), old._values.get(name)
-            if name in item._submitted or value != before or type(value) is not type(before):
-                session.set(row.handle, name, value)
-        for table, rows in item._rows.items():
-            saved = old._rows.get(table, [])
-            if [child.id for child in rows] != [child.id for child in saved]:
-                session.replace_rows(row.handle, table, [{'id': child.id} if child.id else data(child, path + (table,)) for child in rows])
-            current, olds = {child.id: child for child in row.children[table] if child.id}, {child.id: child for child in saved}
-            for child in rows:
-                if child.id:
-                    sync(session, current[child.id], child, olds[child.id], path + (table,))
-
-    def host_inputs(document):
-        if any(read[0] == 'today' for field in plan['fields'] for read in field['reads']):
-            document.set_today(host_today(context._business))
-        resolve_lookups(context, document)
-    try:
-        if from_saved and previous is not None:
-            document = Document(plan, data(previous), checked=True)
-            host_inputs(document)
-            document.batch(lambda session: sync(session, document.root, draft, previous, ()))
-            resolve_lookups(context, document)
-        else:
-            document = Document(plan, data(draft), checked=True)
-            host_inputs(document)
-    except CalcError as exc:
-        raise ValidationError({'_form': f'{exc.code}: {exc.message}'}) from None
-    fields = {}
-    for field in plan['fields']:
-        fields.setdefault(tuple(field['path']), []).append(field)
-    policy, user = context._business.policy, context.user
-
-    def apply(item, row, prefix):
-        rules = document.rule_states(row.handle)
-        saved = document.locks.get(row.handle, {})
-        for name, state in rules.items():
-            if not state['locked']:
-                continue
-            decided = saved[name] if name in saved else document.decided(row, name, 'locked_when', None)
-            if decided is None and policy.expression_allowed(user, item._definition, name, 'locked_when'):
-                state['message'] = LOCKED_PENDING
-        object.__setattr__(item, '_rules', rules)
-        if not kept:
-            # A Table that does not apply keeps no rows: the calculations above already read it as empty.
-            for name, state in document.table_states(row.handle).items():
-                if not state['applies'] and (item._rows.get(name) or getattr(item, '_sections', {}).get(name)):
-                    for found in (errors, states):
-                        for key in [key for key in found if key.startswith(prefix + name + '.')]:
-                            del found[key]
-                    if sections.enabled(item._definition, name):
-                        item._sections[name] = []
-                        item._rows[name] = sections.TableRows([], [])
-                    else:
-                        item._rows[name] = []
-        for field in fields.get(row.path, ()):
-            name = field['field']
-            if field.get('table'):
-                continue
-            if field.get('kind') in ('initial', 'applies_when'):
-                # Engine-written values: an initial suggestion or a field cleared because it does not apply.
-                value, current = row.values.get(name), item._values.get(name)
-                if value != current or type(value) is not type(current):
-                    try:
-                        item._values[name] = from_wire(item._definition.__declared_fields__[name], value)
-                    except ValueError as exc:
-                        errors[prefix + name] = str(exc)
-                continue
-            if field.get('kind'):
-                continue
-            result = document.results[row.handle, name]
-            definition = item._definition.__declared_fields__[name]
-            value = None
-            if result.state == 'ready' and result.value is not None:
-                if field['result_type'] == 'decimal':
-                    from .fields import Integer
-                    value = int(to_decimal(result.value)) if isinstance(definition, Integer) else to_decimal(result.value)
-                else:
-                    value = result.value
-                try:
-                    value = definition.validate(value)
-                except ValueError as exc:
-                    # Declared bounds on a result are a calculation error, reported like any other.
-                    item._values[name] = None
-                    states[prefix + name] = 'error'
-                    errors[prefix + name] = f'COMPUTE_RANGE_ERROR: {exc}'
-                    continue
-            item._values[name] = value
-            if result.state == 'ready':
-                continue
-            states[prefix + name] = 'missing-input' if result.state == 'pending' else 'error'
-            # Pending optional virtual results may stay pending; stored results and errors block saves.
-            if result.state == 'error' or complete and field['stored']:
-                errors[prefix + name] = f"{result.code}: {MESSAGES.get(result.code, 'The calculation failed')}"
-        for name, rows in item._rows.items():
-            for child, child_row in zip(rows, row.children.get(name, [])):
-                apply(child, child_row, prefix + name + '.' + child.key + '.')
-    apply(draft, document.root, '')
 
 
 @contextmanager
@@ -1854,19 +1645,16 @@ def freeze_draft(draft):
     object.__setattr__(draft, '_readonly', True)
 
 
-def source_values(draft, allowed=None, behaviors=('compute',)):
+def source_values(draft, allowed=None):
     from .reactivity import references
     sources = draft._definition.__sources__
     used = {name: set(source.fields) for name, source in sources.items()}
     if allowed is not None:
-        # Return only the outputs that readable fields use; others may feed hidden fields.
+        # Return only the outputs that the Link filters of readable fields use; others may feed hidden fields.
         used = {}
         for name in allowed:
             entry = plans(draft._definition)[name]
-            # Record schemas expose only computes over sources; dialogs also use conditions and filters.
-            expressions = [entry.get(key) for key in behaviors if key != 'filters']
-            expressions += [value for group in filter_groups(entry.get('filters')) for value in group.values()] if 'filters' in behaviors else []
-            for path in set().union(*(references(expression) for expression in expressions)):
+            for path in set().union(*(references(value) for group in filter_groups(entry.get('filters')) for value in group.values())):
                 parts = path.split('.')
                 if len(parts) == 2 and parts[0] in sources and parts[1] in sources[parts[0]].fields:
                     used.setdefault(parts[0], set()).add(parts[1])
@@ -1908,7 +1696,7 @@ def write_snapshot(tx, draft, before=None, *, reload=True):
 def operate(context, model, record_id, values, *, action=None, arguments=None, move=None, remark=None, restored=None):
     """Create, update, run an action or make a move through the document pipeline, in one transaction.
 
-    Ordinary writes respect a locked State; actions and moves may change it but obey locked_when. A released
+    Ordinary writes respect a locked State; actions and moves may change it. A released
     record keeps its stored results and versioned content. See docs/guides/hooks-and-releases.md for the order.
     """
     from . import guards, statemanager
@@ -1947,13 +1735,6 @@ def operate(context, model, record_id, values, *, action=None, arguments=None, m
     kept = bool(kept_by)
     # An ordinary write on a locked record changes only versioned=False fields and keeps saved results.
     locked_write = ordinary and 'locked' in kept_by
-    if context._recalculate == (model, record_id) and before is not None:
-        if inside:
-            raise AccessError(409, 'This record is released, so it keeps its saved results. To change its totals, move it out of the released set.')
-        if locked_write:
-            statemanager.check_recalculate(context, model, before)
-    plan = business.registry.plan_for(model)
-    version = business.registry.formula_hashes.get(business.registry.root_of(model))
     outcome = None
     if rule is not None:
         previous = before._values.get(model.__state__)
@@ -1991,20 +1772,11 @@ def operate(context, model, record_id, values, *, action=None, arguments=None, m
     # versioned=False fields (posted entries keep matching the document).
     if inside and (within or action is not None):
         statemanager.check_released(context, model, before, draft)
-    # A write that keeps saved results does not recalculate, so it neither checks nor updates the recorded formula version.
-    if kept:
-        plan = None
-    if plan is not None and record_id:
-        row = tx.connection.run(qb.select('evlet_calculation_versions', 'plan_hash')
-                                .where(resource=business.registry.name_for(model), record_id=record_id)).one()
-        # No recorded version (saved outside the pipeline or before tracking) adopts the active plan.
-        if row is not None and row[0] != version and context._recalculate != (model, record_id):
-            raise AccessError(409, 'SCHEMA_VERSION_MISMATCH: this record was calculated with another plan; '
-                                   'resubmit with "_calculation": {"model_schema_hash": <active>, "recalculate": true} to recalculate it')
+    elif inside and rule is not None and statemanager.changed_versioned(model, before, draft, context._business.registry) is not None:
+        # A move out of the released set that changes the content works the results out again: nothing is posted any more.
+        kept = False
     # Settling runs @validate on the document and each row (validate_tree), after every value is final.
     settle(context, draft, complete=True, previous=before, kept=kept)
-    if inside and not locked_write:
-        guards.check_posted(context, draft, before)
     if locked_write:
         statemanager.keep_saved(draft, before)
     if person:
@@ -2020,7 +1792,7 @@ def operate(context, model, record_id, values, *, action=None, arguments=None, m
     if sequences.name_due(rules, draft._values, created=before is None, move=rule):
         draft._values[rules.field] = sequences.issue(tx.connection, business.registry, model, rules, draft._values, host_today(business),
                                                      user.username, record=draft, context=context, record_id=draft.id)
-    # Every move into the released set runs @release, then calculations and field checks again; @validate ran
+    # Every move into the released set runs @release, then derive() and field checks again; @validate ran
     # once above, before @release. It records a new version only when the versioned content changed since the last one.
     released = None
     if entering:
@@ -2033,8 +1805,6 @@ def operate(context, model, record_id, values, *, action=None, arguments=None, m
     prior = before.stored_values() if before else None
     after = draft.stored_values()
     if prior == after and rule is None and (before is None or sections.signature(before) == sections.signature(draft)):
-        if plan is not None:
-            record_plan(tx, business.registry.name_for(model), record_id, version)
         # Every readable row: the HTTP route derives its ETag from this and embeds the first page.
         result = business.detail(tx, user, tx.get(model, record_id), row_limit=None)
         add_outcome(result, outcome, business.registry)
@@ -2044,8 +1814,6 @@ def operate(context, model, record_id, values, *, action=None, arguments=None, m
     if not within:  # A closed period protects content, not process.
         periods.check(tx, model, before=before._values if before is not None else None, after=draft._values)
     record = write_snapshot(tx, draft, before)
-    if plan is not None:
-        record_plan(tx, business.registry.name_for(model), record.id, version)
     context._active[-1] = (model, record.id)
     context.__dict__.pop('_stays', None)  # A write may end a stay's approvals (statemanager.stay).
     business.policy.record(tx, user, model, record.id, 'update' if before else 'create')
@@ -2070,7 +1838,7 @@ def operate(context, model, record_id, values, *, action=None, arguments=None, m
 
 
 def keeps_saved_results(context, model, before, *, ordinary=True):
-    """Why a write to a saved document keeps its stored results: {'released'}, {'locked'} or empty to recalculate.
+    """Why a write to a saved document keeps its stored results: {'released'}, {'locked'} or empty to work them out again.
 
     The one rule for saves, previews, details and trusted settles. 'locked' applies to ordinary writes only.
     """
@@ -2155,7 +1923,7 @@ class EngineBusiness:
 
 
 def settle_saved(tx, model, record_id, children=None):
-    """Settle a saved document with derive() after a trusted Session write: derive, clean, calculate, validate, store.
+    """Settle a saved document with derive() after a trusted Session write: derive, clean, validate, store.
 
     Runs as the engine without roles or row scopes. derive() reads read only, so it can't start another settlement."""
     context = Context(EngineBusiness(tx._business), tx, ENGINE)
@@ -2170,17 +1938,12 @@ def settle_saved(tx, model, record_id, children=None):
     derived_write(model, {}, children or {}, '')
     draft = Draft(model, dict(current._values), context=context, record_id=current.id)
     before = Draft(model, dict(current._values), context=context, record_id=current.id)
-    load_rows(context, model, draft, before, current.id, children or {}, False, '', set(), None,
+    load_rows(context, model, draft, before, current.id, children or {}, False, '', set(), [0, 0],
               SavedRows(context, model, current.id), LinkTargets(context))
     settle(context, draft, complete=True, previous=before)
     if before.stored_values() != draft.stored_values():
         write_snapshot(tx, draft, before, reload=False)
     persist_rows(context, model, draft, before, current.id, {})
-
-
-def record_plan(tx, resource, record_id, version):
-    tx.connection.run(qb.insert('evlet_calculation_versions', resource=resource, record_id=record_id, plan_hash=version)
-                      .on_conflict('resource', 'record_id').do_update(plan_hash=qb.col('excluded.plan_hash')))
 
 
 def persist_rows(context, model, draft, before, owner_id, keys):

@@ -1,7 +1,7 @@
 // The generated record page: header, summary, layout from the schema, zones, sections, tabs and permissions.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { adminRoutes, byText, click, lastToast, press, recorded, requests, screen, start, stopAll, text, typeInto, until, type Route } from './screens-helpers';
-import { copy, id, withTableRules, type Recorded, type Sent, responses, server } from './server';
+import { copy, id, type Recorded, type Sent, responses, server } from './server';
 import { blockFilters, viewAllHref } from '../app/record-blocks';
 import { createClient } from '../api';
 import { buildChanges } from '../model/changes';
@@ -59,8 +59,6 @@ describe('the record page', () => {
       // The summary strip's values (due, total, line count) show there, not again in the form.
       expect([...host.querySelectorAll('.ev-cmp-main .ff')].map(item => item.getAttribute('data-field'))).toEqual(['customer', 'stage', 'issued', 'reason', 'remark']);
       expect(host.querySelector('.ev-more-row')).toBeNull();
-      // reason applies only when the stage is lost.
-      expect(field(host, 'reason')!.hidden).toBe(true);
       expect(field(host, 'total')).toBeNull();
       expect(text(host.querySelector('.ev-cmp-main .ev-cmp-th h3'))).toBe('Lines');
       expect(text(host.querySelector('.ev-cmp-main .ev-cmp-count'))).toBe('120');
@@ -81,18 +79,6 @@ describe('the record page', () => {
       const recent = document.querySelector('.rec-pop .rec-item');
       expect(text(recent)).toContain('Big order');
       expect(text(recent)).toContain('just now');
-    });
-
-    it.each([['open', true], ['lost', false]])('shows the field with visible_when and the Table block with applies_when as the stage says (%s)', async (stage, shown) => {
-      const detail = copy(recorded.detail);
-      detail.body.stage = stage;
-      const routes: Route[] = [['GET', /\/api\/schema$/, { ...screen.schema, body: withTableRules(screen.schema.body) }],
-        ['GET', /\/api\/order\/0000000000001$/, detail], ...orderRoutes()];
-      const { host } = start(routes, '/app/order/0000000000001');
-      await until(() => expect(host.querySelector('[data-table-block="lines"]')).not.toBeNull());
-      await until(() => expect(field(host, 'remark')!.hidden).toBe(!shown));
-      expect(host.querySelector<HTMLElement>('[data-table-block="lines"]')!.hidden).toBe(!shown);
-      expect(field(host, 'stage')!.hidden).toBe(false);
     });
 
     it('saves one field in place with the record revision and offers Undo', async () => {
@@ -502,7 +488,7 @@ describe('the record page', () => {
 
     it('E1, E6: no summary strip when nothing is left to show, or when Meta.summary is False', async () => {
       const { host } = start(withOrder({ key_fields: ['customer', 'due', 'total'], fields: copy(screen.schema).body.models.find((model: { name: string }) => model.name === 'order').fields
-        .map((field: { name: string }) => field.name === 'line_count' ? { ...field, compute: null } : field) }), '/app/order/0000000000001');
+        .map((field: { name: string }) => field.name === 'line_count' ? { ...field, calculated: undefined } : field) }), '/app/order/0000000000001');
       await until(() => expect(host.querySelector('.ev-rec-foot [data-part="created"]')).not.toBeNull());
       expect(host.querySelector('.sum')).toBeNull();
       stopAll();
@@ -589,9 +575,8 @@ describe('the record page', () => {
       const remark = order.fields.find((item: any) => item.name === 'remark');
       const types = { tags: 'tags', kinds: 'multiselect', about: 'reference' } as const;
       for (const [name, type] of Object.entries(types)) {
-        order.fields.push({ ...remark, name, label: name, type, locked_when: null, max_length: null, ...(type === 'multiselect' ? { choices: ['site_visit', 'remote'] } : {}) });
+        order.fields.push({ ...remark, name, label: name, type, max_length: null, ...(type === 'multiselect' ? { choices: ['site_visit', 'remote'] } : {}) });
         order.layout[0].fields.push(name);
-        order.calculation.plan.tables.$root.fields[name] = { computed: false, default: null, kind: type, maximum: null, minimum: null, required: false, scale: null, stored: true, type };
       }
       const detail = copy(recorded.detail);
       Object.assign(detail.body, values);
@@ -850,7 +835,7 @@ describe('record sections', () => {
   function sectioned() {
     const schema = copy(responses.schema.body) as AppSchema;
     const order = schema.models.find(model => model.name === 'order')!;
-    order.children = order.children!.map(child => child.name === 'lines' ? { ...child, sections: true, section_sums: ['qty'] } : child);
+    order.children = order.children!.map(child => child.name === 'lines' ? { ...child, sections: true, sums: ['qty'] } : child);
     const detail = copy(responses.detail);
     const lines = (detail.body as any).children.lines as Array<Record<string, unknown>>;
     lines.splice(0, 0, SECTION(1, 'Goods'));
@@ -864,7 +849,7 @@ describe('record sections', () => {
       ['GET', /\/api\/product\/0000000000001$/, { ...responses.product, status: 200 }],
       ['POST', /\/api\/_draft\/order$/, 'draft'],
     ]);
-    const store = new RecordStore({ api: createClient({ fetch: stub.fetch }), schema, model: 'order', today: () => '2026-11-01' });
+    const store = new RecordStore({ api: createClient({ fetch: stub.fetch }), schema, model: 'order' });
     stores.push(store);
     return { store, sent: stub.sent };
   }

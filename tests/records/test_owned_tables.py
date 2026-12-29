@@ -5,8 +5,6 @@ import pytest
 from evlet import (AddIndex, Child, Currency, Database, Decimal, Integer, Link, Migration, Model, Recompute, Registry, Rule,
                    Table, Text, ValidationError, validate)
 from evlet.business import ChildTable
-from evlet.calc import CalcError, D, Document, F, check_plan, fingerprint, round
-from finite_fixtures import FiniteMeta
 from support import client
 from support_records import FULL, build, child_model, patch
 
@@ -26,9 +24,9 @@ class Line(Child):
     product = Link(Product)
     qty = Decimal(default=1, minimum='0')
     rate = Currency(default=0)
-    amount = Currency(compute=round(qty * rate, 2))
+    amount = Currency(derived=True)
     parts = Table(Part, max_rows=9)
-    hours = Decimal(compute=parts.sum('hours'))
+    hours = Decimal(derived=True)
 
     @validate
     def no_thirteen(self):
@@ -37,16 +35,21 @@ class Line(Child):
 
 
 class Order(Model):
-    Meta = FiniteMeta
     permissions = ALL
     title = Text(default='order')
     lines = Table(Line, min_rows=1, max_rows=1000)
-    total = Currency(compute=lines.sum('amount'))
-    line_count = Integer(compute=lines.count())
+    total = Currency(derived=True)
+    line_count = Integer(derived=True)
+
+    def derive(self):
+        for line in self.lines:
+            line.amount = line.qty * line.rate
+            line.hours = sum(part.hours for part in line.parts)
+        self.total = sum(line.amount for line in self.lines)
+        self.line_count = len(self.lines)
 
 
 class Pair(Model):
-    Meta = FiniteMeta
     permissions = ALL
     rows = Table(Part, min_rows=2)
 
@@ -77,39 +80,10 @@ def test_table_refuses_conflicting_row_limits(options):
         Table(Part, **options)
 
 
-def test_table_row_limits_reach_the_plan():
+def test_table_row_limits_and_their_defaults():
     assert (Table(Part).min_rows, Table(Part).max_rows, Table(Part).required) == (0, 100, False)
     assert (Table(Part, required=True).min_rows, Table(Part, required=True, min_rows=3).min_rows) == (1, 3)
     assert Table(Part, min_rows=2, max_rows=1000).required
-
-    class Plain(Model):
-        permissions = ALL
-        rows = Table(Part, max_rows=101)
-    with pytest.raises(ValueError, match='finite-v1 root'):
-        Registry(Plain)
-
-    class Small(Model):
-        permissions = ALL
-        rows = Table(Part, max_rows=40, min_rows=2)
-    Registry(Small)  # A root without finite-v1 may lower the limit.
-
-    plan = Registry(Order, Product).plans[Order]
-    assert (plan['limits']['collection_rows'], plan['limits']['document_rows']) == (1000, 5000)
-    assert {key: (entry.get('min_rows'), entry.get('max_rows')) for key, entry in plan['tables'].items()} == \
-        {'$root': (None, None), 'lines[*]': (1, 1000), 'lines[*].parts[*]': (0, 9)}
-    with pytest.raises(CalcError) as error:
-        Document(plan, {'children': {'lines': [{'children': {'parts': [{} for _ in range(10)]}}]}})
-    assert error.value.code == 'CALCULATION_LIMIT_EXCEEDED'
-
-
-@pytest.mark.parametrize('limits', [{'max_rows': 1001}, {'max_rows': -1}, {'max_rows': 2.0}, {'max_rows': None},
-                                    {'min_rows': 5, 'max_rows': 4}])
-def test_plan_check_refuses_bad_row_limits(limits):
-    plan = Registry(Order, Product).plans[Order]
-    broken = {**plan, 'tables': {**plan['tables'], 'lines[*]': {**plan['tables']['lines[*]'], **limits}}}
-    broken['model_schema_hash'] = fingerprint(broken)
-    with pytest.raises(CalcError, match='row limits'):
-        check_plan(broken)
 
 
 def test_min_and_max_rows_are_enforced_on_save(serve):
@@ -248,7 +222,6 @@ def test_row_scope_and_field_rules_apply_to_change_sets_and_pages(serve):
         notes = Table(Note)
 
     class Territory(Model):
-        Meta = FiniteMeta
         permissions = {'admin': FULL, 'editor': FULL}
         title = Text(default='t')
         areas = Table(Area, max_rows=300)
@@ -303,7 +276,6 @@ def test_hidden_rows_keep_their_stored_positions(serve):
         region = Text(default='east')
 
     class Map(Model):
-        Meta = FiniteMeta
         permissions = {'admin': FULL, 'editor': FULL}
         zones = Table(Zone)
 
@@ -388,33 +360,3 @@ def test_client_keys_never_collide_with_saved_row_ids(serve):
     assert saved['_row_ids'] == {str(first): saved['children']['lines'][1]['id']} and saved['line_count'] == 2
     status, saved, _ = patch(call, url, {'children': {'lines': {'create': [{'_key': str(first)}, {'_key': '999'}]}}})
     assert status == 200 and saved['line_count'] == 4, saved
-
-
-def test_recompute_reads_every_row_of_a_large_table(tmp_path, serve):
-    def models(factor):
-        class BigLine(Child):
-            qty = Decimal(default=1)
-            amount = Currency(compute=F('qty') * D(factor))
-
-        class Big(Model):
-            Meta = FiniteMeta
-            storage_name = 'big'
-            permissions = ALL
-            title = Text(default='', index=True)
-            lines = Table(BigLine, max_rows=300)
-            total = Currency(compute=lines.sum('amount'))
-        return Big
-
-    base = Migration('0000_base', AddIndex('big', 'title'))
-    app = serve(models('1'), migrations=[base], folder=tmp_path)
-    status, big, _ = client(app)('POST', '/api/big', {'children': {'lines': [{'qty': '1'} for _ in range(150)]}})
-    assert status == 201 and big['total'] == '150.00'
-    steps = [base, Migration('0001_recompute', Recompute('big_lines', ('amount',)), Recompute('big', ('total',)))]
-    database = Database(tmp_path / 'records.sqlite3', Registry(models('2')), migrations=steps)
-    assert database.migrate(steps) == ['0001_recompute']
-    upgraded = build(database)
-    call = client(upgraded)
-    url = f"/api/big/{big['id']}"
-    assert call('GET', url)[1]['total'] == '300.00'
-    assert {row['amount'] for row in page(call, url, offset=100)[1]['items']} == {'2.00'}
-    upgraded.database.close()

@@ -34,20 +34,20 @@ class Line(Child):
 class Quote(Model):
     permissions = FULL
 
-    class Meta:
-        calculation_language = 'finite-v1'
 
     title_text = Text(max_length=40, default='quote')
     docstate = State(State.Step('draft'), State.Step('sent', lock=True),
                      rules=(State.Move('draft', 'sent', 'Send', key='sent'),), default='draft')
-    lines = Table(Line, sections=True)
+    lines = Table(Line, sections=True, sums=('qty', 'amount'))
     line_count = Integer(derived=True)
-    total_qty = Decimal(scale=2, compute=lines.sum('qty'))
-    total_amount = Decimal(scale=2, compute=lines.sum('amount'))
+    total_qty = Decimal(scale=2, derived=True)
+    total_amount = Decimal(scale=2, derived=True)
 
     def derive(self):
         SEEN.append(([line.item for line in self.lines], [(label, [line.item for line in rows]) for label, rows in self.lines.sections()]))
         self.line_count = len(self.lines)
+        self.total_qty = sum(line.qty for line in self.lines)
+        self.total_amount = sum(line.amount for line in self.lines)
 
     @action('Regroup')
     def regroup(self):
@@ -61,7 +61,7 @@ class Quote(Model):
 
 
 class Order(Model):
-    """A document without calculations, so trusted session writes settle it (derive() runs)."""
+    """A document trusted session writes settle (derive() runs)."""
     permissions = FULL
 
     class Row(Child):
@@ -129,7 +129,7 @@ def stored_sections(app):
 def test_the_schema_marks_the_table_and_names_the_summed_fields(app):
     call = client(app)
     lines = schema_entry(call, 'quote')['children'][0]
-    assert lines['sections'] is True and lines['section_sums'] == ['qty', 'amount']
+    assert lines['sections'] is True and lines['sums'] == ['qty', 'amount']
     assert 'sections' not in schema_entry(call, 'plain')['children'][0]
     # A row model declares its own form layout with Section blocks for the row editor.
     layout = schema_entry(call, 'quote_lines')['layout']

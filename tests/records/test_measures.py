@@ -12,7 +12,7 @@ from evlet import (Child, Count, CountDistinct, Currency, Date, DateTime, Day, D
                    Model, Month, NotFoundError, Registry, Rule, Select, Sequence, State, Sum, Boolean, Tags, Text, Table,
                    ValidationError, Year)
 from evlet.auth import AccessError
-from evlet.calc import D, F, days, month_start, today, when
+from evlet.calc import D, F, days, month_start, today
 from support import client, http
 from support_records import ADMIN, EDITOR, VIEWER, etag, schema_entry
 
@@ -340,7 +340,6 @@ def test_where_compares_dates_with_today_days_and_the_month_start(app, monkeypat
     (F('total') < today(), 'ordered comparisons'),
     (F('qty') == F('total'), 'same scale'),
     (D(1) == 1, 'compare a field'),
-    (when(F('approved'), True, False), 'when is not supported'),
     (F('status') > 'a', 'ordered comparisons'),
     (F('labels') == 'x', 'tags field'),
     (F('total') == D('99999999999999999999'), 'outside the range'),
@@ -353,11 +352,11 @@ def test_unsupported_where_expressions_are_refused(empty, condition, message):
     assert message in error.value.errors['n']
 
 
-@pytest.mark.parametrize('options', [{'compute': month_start()}, {'applies_when': F('day') >= month_start()}])
-def test_month_start_belongs_only_in_a_measure_where(options):
-    Bad = type('Bad', (Model,), {'day': Date(), 'shown': Date(**options) if 'compute' in options else Text(**options)})
+def test_month_start_belongs_only_in_a_measure_where():
+    state = State(State.Step('open'), State.Step('closed'),
+                  rules=(State.Move('open', 'closed', 'Close', key='close', when=F('day') >= month_start()),))
     with pytest.raises(Exception, match=r'month_start\(\) belongs only in a measure where='):
-        Registry(Bad)
+        Registry(type('Bad', (Model,), {'day': Date(), 'docstate': state}))
 
 
 def declared(measures, *extra):
@@ -608,8 +607,6 @@ class NumberedLine(Child):
 
 class NumberedQuote(Model):
     class Meta:
-        calculation_language = 'finite-v1'
-        numeric_profile = 'finite40-hu18-v1'
         measures = {
             # Declared conditions decide whether void records count.
             'live_total': Sum('total', where=(F('docstate') == 'draft') | (F('docstate') == 'issued')),

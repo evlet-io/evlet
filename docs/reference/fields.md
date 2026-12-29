@@ -40,18 +40,15 @@ class Contact(Model):
   so `required=True` works. The field uses two columns, `<name>` (HTML) and `<name>_text` (the
   plain-text extract that search, filters and list cells use); it cannot be unique or indexed.
 - `Image()` holds one image, such as an item photo or a company logo. See [Image fields](../guides/attachments-and-images.md#image-fields).
-- Field rules decide when a field applies, is required, is locked or shows: `applies_when=`,
-  `required_when=`, `locked_when=` and `visible_when=`, finite Booleans such as `F("stage") == "lost"`.
-  A `Table` takes `applies_when=` and `visible_when=` too. `visible_when` is display only; see
-  [Field rules](../guides/field-rules.md#field-rules).
+- Rules that depend on other values, such as a field that is required only sometimes, are `@validate` methods
+  ([Validation](../guides/validation.md)).
 - Omitted values use defaults; explicit `None` stays null unless required.
   Callable defaults run when a new record is constructed. A partial update keeps
   omitted values, including their original defaults.
 - A field validator receives the cleaned non-null value and raises `ValueError`
   on rejection. Decorate a method with `@validate` for cross-field rules and raise
   `ValidationError({"field": "message"})`. Both creation and updates run validation.
-  `@validate` is for checks only, and the record is read only while it runs: it runs last, after calculations, so a value it assigns
-  skips cleaning, calculations and the save response. Values a document builds for itself go
+  `@validate` is for checks only, and the record is read only while it runs: it runs last, after `derive()`. Values a document works out for itself go
   in `derive()` ([Derived values](../guides/derived-values.md)).
   Records remain immutable snapshots; change them through the database API.
 
@@ -144,7 +141,7 @@ class Line(Child):
 class Order(Model):
     customer = Link(Customer)
     lines = Table(Line)
-    total = Currency(currency='AED', compute=lines.sum('rate'), help_text='Invoiced to {customer}')
+    total = Currency(currency='AED', derived=True, help_text='Invoiced to {customer}')
 ```
 
 **Subtext in Table rows.** A help text that names fields shows in a child table as a small grey line
@@ -160,7 +157,7 @@ lists the names in `help_fields` (`["uom", "parent.currency"]`); a plain help te
 
 There is no Python-computed help text: everything a description needs is a value already in the
 browser, and a request per keystroke would make the line lag behind what people type. A text that
-needs server data belongs in a `fetch=` or calculated field, which the template can then name.
+needs server data belongs in a `fetch=`, query or derived field, which the template can then name.
 
 Every field takes `suffix=` (at most 20 characters), a unit the forms show in a box after the
 input and after the value at rest, such as `"%"` or `"days"`. It is display metadata only, like
@@ -205,8 +202,8 @@ ignore it. The typical use is a currency source, whose code already shows beside
 
 ```python
 class Line(Child):
-    currency_code = Text(compute=parent.currency_code, max_length=3, column=False)
-    net = Currency(currency="currency_code", compute=F("qty") * F("price"))
+    currency_code = Text(max_length=3, derived=True, column=False)
+    net = Currency(currency="currency_code", derived=True)
 ```
 
 Any editable field may declare `versioned=False` so that ordinary writes can still change it

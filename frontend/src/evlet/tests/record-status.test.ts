@@ -13,7 +13,7 @@ describe('the record status', () => {
   const PAYMENT_STATUS = {
     name: 'payment_status', type: 'select', label: 'Payment status', choices: ['unpaid', 'partly_paid', 'paid'],
     colors: { unpaid: 'rose', partly_paid: 'amber', paid: 'green' }, read_only: true, required: false, hidden: false, stored: false,
-    compute: null, default: null, help_text: '', placeholder: '', operators: [], applies_when: null, required_when: null, locked_when: null,
+    calculated: true, default: null, help_text: '', placeholder: '', operators: [],
   };
 
   /** The recorded schema with the invoice changed: State show, Meta.status and a calculated payment status. */

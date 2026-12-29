@@ -156,7 +156,7 @@ describe('records', () => {
     const { fetch, sent } = server([['POST', /_draft\/order$/, 'draft'], ['POST', /actions\/close$/, 'action']]);
     const api = createClient({ fetch });
     const draft = await api.draft('order', { id: id(1), values: { stage: 'lost' }, revision: 3 });
-    expect(draft.states).toEqual({ reason: 'required-input' });
+    expect(draft.errors).toEqual({});
     expect(draft.revision).toBe(3);
     const done = await api.action('order', id(1), 'close', { note: 'done' }, responses.update.etag);
     expect((done.data as any).stage).toBe('won');

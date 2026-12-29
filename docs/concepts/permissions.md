@@ -53,9 +53,10 @@ the team forms below. It is
 combined with client filters using AND in SQL, before pagination and counting.
 The same scope checks record reads, writes, actions, attachments, and referenced
 Link values. A Link or Reference to a record outside the scope shows as empty on every
-read: lists, details, draft previews and calculated values. A calculated field that reads
+read: lists, details, draft previews and calculated values. A query field that reads
 a child table, a Link lookup or a `Query` source with a scope for this role is not shown
-to the role at all, because it was built from rows the role cannot see. Creates and updates that leave the allowed scope roll back. Write
+to the role at all, because it was built from rows the role cannot see. Evlet cannot tell what `derive()` read, so
+leave such derived fields out of the role's `read_fields` yourself ([Permissions of derived values](calculations.md#permissions)). Creates and updates that leave the allowed scope roll back. Write
 permissions require read access. Omitted field sets mean all fields; empty tuples
 mean no fields. `read_only` fields also reject HTTP writes.
 

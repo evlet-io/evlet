@@ -4,8 +4,8 @@ from datetime import date
 
 from evlet import (Boolean, Chart, Child, Count, Currency, Date, DateTime, Decimal, Hierarchy, Html, Integer, Link, LongText, Main, Model, Naming,
                    Activity, Option, Ref, Registry, Related, RichText, Rule, Section, Select, Series, State, Sum, Table, TableSection, Text,
-                   ValidationError, action, state)
-from evlet.calc import F, parent
+                   ValidationError, action, state, validate)
+from evlet.calc import F
 
 # Currencies the Playground records may use. A Currency field only shows the code; it never converts.
 # KWD has 3 decimal places (ISO 4217); XCR is a client's own credit unit the demo gives 5 in Controls, Currencies.
@@ -101,11 +101,15 @@ class Invoice(Model):
     tax_rate = Decimal(scale=4, display_scale=2, minimum="0", maximum="100", default="0.0000", label="Tax rate", suffix="%",
                        help_text="Recorded separately; this does not calculate the total.", panel=False)
     amount_paid = Currency(minimum="0", default="0.00", currency='customer.currency', label='Amount paid')
-    # Calculated from the amount paid against the total, never set by hand. colors picks each badge colour:
+    # Set by derive() from the amount paid against the total, never set by hand. colors picks each badge colour:
     # unpaid is neutral, since every new draft starts unpaid and is not overdue yet.
     payment_status = Select(['unpaid', 'partly_paid', 'paid'], label='Payment status',
                             colors={'unpaid': 'slate', 'partly_paid': 'amber', 'paid': 'green'},
-                            compute="'paid' if amount_paid >= total else ('partly_paid' if amount_paid > 0 else 'unpaid')")
+                            derived=True)
+
+    def derive(self):
+        paid, total = self.amount_paid or 0, self.total or 0
+        self.payment_status = 'paid' if paid >= total else 'partly_paid' if paid > 0 else 'unpaid'
 
     @action('Post to ledger')
     def post(self):
@@ -169,7 +173,7 @@ class Project(Model):
                   Section('Notes', ('brief', 'notes'), collapsed='empty', description='Goals, scope and anything else worth keeping.'))
         # Cards at the top of the record page, up to five: derived values only. Here they are per-record
         # measures (below): what the project's invoices total and have been paid, and its tasks. A field
-        # with compute=, fetch= or query= can be a card too.
+        # with fetch= or query= can be a card too.
         cards = ('invoiced', 'paid', 'tasks', 'open_tasks')
         # The full page's side column: related tasks first, then the record's times, then key fields.
         side_blocks = ('related', 'info', 'key_fields')
@@ -390,14 +394,13 @@ class ExpenseSplit(Child):
 
 class ExpenseReceipt(Child):
     reference = Text(required=True, max_length=40)
-    # A rule over the claim, not the row: below 500 every receipt hides it, so the grid drops the Note column.
-    note = Text(max_length=120, visible_when=parent.amount > 500)
+    note = Text(max_length=120)
 
 
 class Expense(Model):
-    """An expense claim whose form follows its payment: field and Table rules (docs/guides/field-rules.md#field-rules)."""
+    """An expense claim with checks that depend on its payment (docs/guides/validation.md)."""
     class Meta:
-        description = 'Expense claims: the form shows what the payment needs.'
+        description = 'Expense claims, checked against how they were paid.'
         list_fields = ('title', 'payment', 'amount')
         layout = (Main(('title', 'amount', 'payment', 'card_last4', 'split_total')), Main('splits'), Main('receipts'))
         # Import (CSV) with rows: a key column groups lines into one claim, and children.splits.person fills its splits.
@@ -408,14 +411,18 @@ class Expense(Model):
     title = Text(required=True, max_length=120)
     amount = Currency(minimum='0', default='0.00', currency='AED')
     payment = Select(['cash', 'card', 'split'], required=True, default='cash')
-    # Shown only for a card payment. Display only: switching to cash hides it and keeps what was typed.
-    card_last4 = Text(max_length=4, label='Card (last 4)', visible_when=F('payment') == 'card')
-    # Only a split payment has people to split it between. Switching away hides the Table, the total reads it
-    # as empty, and saving removes its rows.
-    splits = Table(ExpenseSplit, label='Split between', applies_when=F('payment') == 'split')
-    split_total = Currency(currency='AED', compute=splits.sum('amount'), label='Split total')
-    # Receipts are asked for over 100; below that the Table is hidden and any receipts are kept.
-    receipts = Table(ExpenseReceipt, label='Receipts', visible_when=F('amount') > 100)
+    card_last4 = Text(max_length=4, label='Card (last 4)')
+    splits = Table(ExpenseSplit, label='Split between', sums=('amount',))
+    split_total = Currency(currency='AED', derived=True, label='Split total')
+    receipts = Table(ExpenseReceipt, label='Receipts')
+
+    def derive(self):
+        self.split_total = sum(row.amount or 0 for row in self.splits)
+
+    @validate
+    def splits_belong_to_a_split_payment(self):
+        if self.splits and self.payment != 'split':
+            raise ValidationError({'splits': 'Only an expense paid as split has people to split it between'})
 
 
 # Items have about 200 fields and two child tables: the list filters at scale. Imported here so the

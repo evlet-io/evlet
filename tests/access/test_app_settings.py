@@ -122,7 +122,7 @@ def test_settings_declarations_are_checked():
     with pytest.raises(ValueError, match='editors'):
         type('Broken', (AppSettings,), {'editors': 'admin'})
     with pytest.raises(ValueError, match='settings take'):
-        type('Broken', (UserPreferences,), {'total': Integer(compute=None, stored=False)})
+        type('Broken', (UserPreferences,), {'total': Integer(stored=False)})
     with pytest.raises(ValueError, match='preferences takes'):
         AppDefinition(preferences=AppSettings)
     assert AppDefinition(settings=type('Fine', (AppSettings,), {'x': Integer(default=1)})).settings.__sections__ == {'General': ('x',)}

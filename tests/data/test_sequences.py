@@ -9,7 +9,6 @@ import pytest
 from evlet import (AddField, ConflictError, Database, Date, Link, Migration, Model, Registry, RenameField, Rule,
                    SchemaError, Sequence, State, Text, ValidationError, action, state, validate)
 from evlet.auth import User
-from evlet.calc import F
 from evlet.identity import RecordId
 from evlet.sequences import backfill, parse_format
 from support import client
@@ -171,8 +170,7 @@ def test_formats_are_validated_strictly():
         with pytest.raises(ValueError):
             parse_format(text)
     for options in ({'scope': 'company'}, {'scope': ('a', 'a')}, {'scope': ('bad name',)}, {'assign_on': ''},
-                    {'date': 'posting_date'}, {'date': 1}, {'required': True}, {'default': 'x'}, {'unique': True},
-                    {'compute': F('x')}):
+                    {'date': 'posting_date'}, {'date': 1}, {'required': True}, {'default': 'x'}, {'unique': True}):
         with pytest.raises(ValueError):
             Sequence('N{n}', **options)
     assert Sequence('N{year}{n}', date='day').period == 'year' and Sequence('{yy}{month}{n}').period == 'month'
@@ -187,7 +185,7 @@ def test_declarations_are_checked_against_the_model():
     with pytest.raises(ValueError, match='required'):
         register(company=Link(Company), code=Sequence('N{n}', scope=('company',)))
     with pytest.raises(ValueError, match='scope field'):
-        register(other=Text(default=''), note=Text(compute=F('other')), code=Sequence('N{n}', scope=('note',)))
+        register(link=Link(Company), note=Text(fetch='link.title'), code=Sequence('N{n}', scope=('note',)))
     with pytest.raises(ValueError, match='Date field'):
         register(day=Text(required=True), code=Sequence('N{year}{n}', date='day'))
     with pytest.raises(ValueError, match='assign_on'):
@@ -196,10 +194,6 @@ def test_declarations_are_checked_against_the_model():
         register(docstate=State(State.Step('draft'), State.Step('sent')), code=Sequence('N{n}', assign_on='issued'))
     with pytest.raises(ValueError, match='not its State'):
         register(docstate=State(State.Step('draft'), State.Step('sent')), code=Sequence('N{n}', scope=('docstate',)))
-    with pytest.raises(ValueError, match='cannot read a Sequence'):
-        register(code=Sequence('N{n}'), copy=Text(compute=F('code')))
-    # Calculations that read other fields are fine.
-    assert register(code=Sequence('N{n}'), other=Text(default=''), copy=Text(compute=F('other'))).sequences
     from evlet import Child, Table
     with pytest.raises(ValueError, match='root document'):
         register(rows=Table(type('Row', (Child,), {'code': Sequence('N{n}')})))

@@ -12,7 +12,6 @@ from evlet.auth import User
 from evlet.calc import F
 from evlet.identity import RecordId
 from evlet.permissions import Policy
-from finite_fixtures import FiniteMeta
 from support import PASSWORD, client, http
 from support_records import ADMIN, ALL, EDITOR, VIEWER, build, patch, post
 
@@ -31,18 +30,16 @@ class Item(Child):
                    'viewer': Rule(('read',), read_fields=('qty', 'rate', 'shared'), scope=lambda user: {'shared': True})}
     qty = Decimal(default=1)
     rate = Currency(default=0)
-    amount = Currency(compute=F('qty') * F('rate'))
+    amount = Currency(derived=True)
     secret = Text(default='')
     shared = Boolean(default=True)
     remarks = Table(Remark)
 
 
-class InvoiceMeta(FiniteMeta):
-    activity = Activity(tamper_evident=True)
-
-
 class Invoice(Model):
-    Meta = InvoiceMeta
+    class Meta:
+        activity = Activity(tamper_evident=True)
+
     permissions = {'admin': Rule(('read', 'create', 'update', 'delete')),
                    'editor': Rule(('read', 'create', 'update'), scope=lambda user: {'owner': user.id}),
                    'viewer': Rule(('read',), read_fields=('title', 'owner', 'account'))}
@@ -52,7 +49,12 @@ class Invoice(Model):
     account = Link(Account)
     number = Sequence('INV-{n:03}', assign_on='issued')
     lines = Table(Item)
-    total = Currency(compute=lines.sum('amount'))
+    total = Currency(derived=True)
+    def derive(self):
+        for line in self.lines:
+            line.amount = line.qty * line.rate
+        self.total = sum(line.amount for line in self.lines)
+
     docstate = State(
         State.Step('draft'),
         State.Step('issued', lock=True),
@@ -171,7 +173,7 @@ def test_activity_declarations_and_who_may_add_to_it():
         Registry(type('Wrong', (Model,), {'Meta': type('Meta', (), {'activity': True}), 'title': Text()}))
     row = type('Row', (Child,), {'Meta': type('Meta', (), {'activity': Activity()}), 'text': Text()})
     with pytest.raises(ValueError, match='Table rows'):
-        Registry(type('Holder', (Model,), {'Meta': FiniteMeta, 'rows': Table(row)}))
+        Registry(type('Holder', (Model,), {'rows': Table(row)}))
     with pytest.raises(ValueError, match='no activity'):
         Policy(Registry(Plain), rules={('editor', Plain): Rule(('read', 'activity'))})
     policy = Policy(registry)

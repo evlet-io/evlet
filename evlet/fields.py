@@ -63,12 +63,28 @@ class _CurrentUser:
 CurrentUser = _CurrentUser()
 MAX_INTEGER = 2**63 - 1
 ROUNDING = ("half_up", "half_even")
-# Finite-v1 expression options a field may declare, besides compute=.
-RULES = ("applies_when", "required_when", "locked_when")
+# Options 0.7 removed: a model calculates in derive() and checks in @validate.
+FORMULAS = ("compute", "initial")
+RULES = ("applies_when", "required_when", "locked_when", "visible_when", "visible_if", "required_if", "read_only_if")
+
+
+def refuse_formulas(options, what):
+    """Raise for an option that took a formula, saying what to use now; TypeError for any other unknown one."""
+    for name in options:
+        if name == "compute":
+            raise ValueError(f"{what}: compute= was removed. Declare the field derived=True and set it in the document's "
+                             "derive(self) (docs/guides/derived-values.md); in a migration, leave compute= out")
+        if name == "initial":
+            raise ValueError(f"{what}: initial= was removed. Use default=, fetch='link.field' for a value a Link suggests, "
+                             "or derive(self) (docs/guides/derived-values.md)")
+        if name in RULES:
+            raise ValueError(f"{what}: {name}= was removed. Check the value in a @validate method "
+                             "(docs/guides/validation.md); showing or hiding a field belongs to the page")
+        raise TypeError(f"{what} got an unexpected option {name!r}")
 
 
 def rounding_mode(value, default):
-    """How a finite calculation quantizes a result to this field's scale."""
+    """How a value derive() sets is rounded to this field's places."""
     if value is None:
         return default
     if value not in ROUNDING:
@@ -131,27 +147,6 @@ def check_help_references(model, field, fields, parent=None):
 LOOKS = ('strong', 'muted', 'success', 'warning', 'danger')
 
 
-def _finite_option(value, name):
-    """initial= and rule options take a finite expression or a field, never text or a callable."""
-    from .calc import Expr
-    if value is None or isinstance(value, (Expr, Field)):
-        return value
-    raise ValueError(f"{name} takes a finite expression such as F('stage') == 'lost'")
-
-
-def check_visible_when(visible_when, *, required=False, required_when=None, hidden=False, visible_if=None):
-    """Refuse visible_when with options that ask for the value while it is hidden. Use applies_when instead."""
-    if visible_when is None:
-        return
-    if required or required_when is not None:
-        raise ValueError("A required field must stay visible, so it cannot have visible_when; use applies_when "
-                         "with required_when to hide it and ask for it only while it shows")
-    if hidden:
-        raise ValueError("A hidden field is never shown; drop visible_when or hidden=True")
-    if visible_if is not None:
-        raise ValueError("Use visible_when or visible_if, not both")
-
-
 class Field:
     kind = "field"
     sql_type = "TEXT"
@@ -164,11 +159,10 @@ class Field:
 
     def __init__(self, *, required=False, default=MISSING, unique=False, index=False, validator=None,
                  label=None, help_text="", tooltip="", placeholder="", suffix="", hidden=False, read_only=False,
-                 compute=None, stored=True, query=None, fetch=None, filters=None,
-                 visible_if=None, required_if=None, read_only_if=None,
-                 initial=None, applies_when=None, required_when=None, locked_when=None, visible_when=None, versioned=True, tracking="value",
+                 stored=True, query=None, fetch=None, filters=None, versioned=True, tracking="value",
                  panel=True, copy=True, column=True, derived=False, look=None, remember=False,
-                 standard_filter=False):
+                 standard_filter=False, **removed):
+        refuse_formulas(removed, type(self).__name__)
         if tracking not in ("value", "mask", "exclude"):
             raise ValueError("tracking is value, mask or exclude")
         self.tracking = tracking
@@ -209,7 +203,7 @@ class Field:
         if type(derived) is not bool:
             raise ValueError("derived must be True or False")
         self.derived = derived
-        self.compute, self.stored, self.query, self.fetch = compute, stored, query, fetch
+        self.stored, self.query, self.fetch = stored, query, fetch
         # A dict is one group of conditions that must all hold; a list of dicts holds when any group does.
         # filter_groups is always the tuple of groups (empty without filters).
         if isinstance(filters, (list, tuple)):
@@ -220,40 +214,24 @@ class Field:
         else:
             self.filters = dict(filters or {})
             self.filter_groups = (self.filters,) if self.filters else ()
-        self.visible_if, self.required_if, self.read_only_if = visible_if, required_if, read_only_if
         if type(stored) is not bool or (not stored and (index or unique)):
             raise ValueError('Virtual fields cannot have database indexes')
-        if compute is not None and query is not None:
-            raise ValueError('Choose compute or query for a field')
-        if fetch is not None and (not isinstance(fetch, str) or len(fetch.split('.')) != 2 or compute is not None or query is not None):
-            raise ValueError('Fetch uses link_field.target_field and cannot also compute/query')
+        if fetch is not None and (not isinstance(fetch, str) or len(fetch.split('.')) != 2 or query is not None):
+            raise ValueError('Fetch uses link_field.target_field and cannot also query')
         if query is not None and (not callable(query) or not hasattr(query, '__depends__') or stored):
             raise ValueError('Queries require @depends and stored=False')
-        self.initial, self.applies_when = _finite_option(initial, "initial"), _finite_option(applies_when, "applies_when")
-        self.required_when = _finite_option(required_when, "required_when")
-        self.locked_when = _finite_option(locked_when, "locked_when")
-        self.visible_when = _finite_option(visible_when, "visible_when")
-        check_visible_when(visible_when, required=required, required_when=required_when, hidden=hidden, visible_if=visible_if)
-        if initial is not None and (compute is not None or query is not None or fetch is not None or default is not MISSING):
-            raise ValueError("initial= suggests a value; it cannot be combined with compute, default, fetch or query")
-        if (compute is not None or query is not None) and any(getattr(self, key) is not None for key in RULES):
-            raise ValueError("Calculated fields are read only; applies_when, required_when and locked_when apply to editable fields")
-        if applies_when is not None and required:
-            raise ValueError("A field that may not apply cannot be required; use required_when instead")
-        if required_when is not None and required_if is not None or locked_when is not None and read_only_if is not None:
-            raise ValueError("Use required_when or required_if, and locked_when or read_only_if, not both")
         if type(versioned) is not bool:
             raise ValueError("versioned must be a boolean")
-        if not versioned and (compute is not None or query is not None):
+        if not versioned and query is not None:
             raise ValueError("Calculated fields are read only; versioned=False applies to editable fields")
         # versioned=False: process state, not content. Editable when locked, outside releases, kept by a restore.
         self.versioned = versioned
-        if compute is not None or query is not None:
+        if query is not None:
             self.read_only = True
         # remember=True: a new record's form suggests the value this person last saved.
         if type(remember) is not bool:
             raise ValueError("remember must be True or False")
-        if remember and (compute is not None or query is not None or fetch is not None or not stored or read_only
+        if remember and (query is not None or fetch is not None or not stored or read_only
                          or self.kind in ('sequence', 'state', 'image', 'reference')):
             raise ValueError("remember=True suggests a value people enter: a stored, editable field that is not calculated, "
                              "fetched, a Sequence, a State, an Image or an AnyLink")
@@ -283,7 +261,7 @@ class Field:
     __hash__ = object.__hash__
 
     def __eq__(self, other):
-        # Comparing with any other value, None included, builds an expression so formulas never miscompile.
+        # Comparing with any other value, None included, builds an expression so conditions never miscompile.
         # Plain code should use `field is None`.
         if not isinstance(other, Field) and other is not MISSING and not _operand_like(other): return NotImplemented
         return self is other if isinstance(other, Field) or other is MISSING else _expr('eq', self, other)
@@ -312,7 +290,7 @@ class Field:
     def __invert__(self): return _expr('not', self)
 
     def isin(self, *choices):
-        """A finite expression: true when this field equals one of the choices."""
+        """A condition: true when this field equals one of the choices."""
         from .calc import isin
         return isin(self, *choices)
 
@@ -438,14 +416,11 @@ class Decimal(Field):
     def __init__(self, *, scale=4, minimum=None, maximum=None, rounding=None, display_scale=None, **kwargs):
         super().__init__(**kwargs)
         self.rounding = rounding_mode(rounding, self.default_rounding)
-        from .calc import Expr
-        if scale is None and (self.stored or not isinstance(self.compute, Expr)):
-            raise ValueError("scale=None is only for virtual finite calculations: stored=False with compute=")
-        if scale is not None and (type(scale) is not int or not 0 <= scale <= 9):
+        if type(scale) is not int or not 0 <= scale <= 9:
             raise ValueError("scale must be an integer between 0 and 9")
         self.scale = scale
         # Display only: at most this many places, trailing zeros dropped. Stored at `scale`. Not on Currency.
-        if display_scale is not None and (type(display_scale) is not int or not 0 <= display_scale <= (9 if scale is None else scale)
+        if display_scale is not None and (type(display_scale) is not int or not 0 <= display_scale <= scale
                                           or self.kind == 'currency'):
             raise ValueError("display_scale is a whole number from 0 to the field's scale, on a Decimal or Percent")
         self.display_scale = display_scale
@@ -1066,8 +1041,8 @@ class Image(Field):
             raise ValueError("Image fields are not copied by Duplicate; an image belongs to one record")
         if kwargs.get("unique") or kwargs.get("index"):
             raise ValueError("Image fields cannot be unique or indexed")
-        if kwargs.get("default", MISSING) is not MISSING or kwargs.get("compute") is not None or kwargs.get("query") is not None or kwargs.get("fetch") is not None:
-            raise ValueError("An Image field holds an uploaded image; it has no default, compute, query or fetch")
+        if kwargs.get("default", MISSING) is not MISSING or kwargs.get("query") is not None or kwargs.get("fetch") is not None:
+            raise ValueError("An Image field holds an uploaded image; it has no default, query or fetch")
         super().__init__(**{**kwargs, "copy": False})
 
     def validate(self, value):

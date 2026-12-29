@@ -9,8 +9,8 @@ import pytest
 
 from evlet import ConflictError, identity
 from evlet.identity import RecordId, decode, encode, new_id, path_id
-from examples.playground.models import Customer, Invoice
 from support import client
+from support_billing import Customer, Invoice, database  # noqa: F401
 
 
 def test_text_form_is_13_lowercase_crockford_characters():

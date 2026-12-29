@@ -30,7 +30,7 @@ class Invoice(Model):
     customer = Link(Customer, required=True)
     due_on = Date()
     lines = Table(InvoiceLine)
-    total = Currency(compute=lines.sum("amount"))
+    total = Currency(derived=True)
     docstate = State(
         State.Step("draft", "Draft"),
         State.Step("issued", "Issued", color="blue", lock=True),
@@ -39,18 +39,25 @@ class Invoice(Model):
                State.Move("issued", "paid", "Mark paid", key="pay")),
     )
 
+    def derive(self):
+        self.total = sum(line.amount or 0 for line in self.lines)
+
     class Meta:
         list_fields = ("customer", "due_on", "docstate", "total")
         layout = [{"label": "Invoice", "fields": ["customer", "due_on", "docstate"]},
                   {"label": "Amounts", "fields": ["total"]}]`;
 
-const rulesCode = `from evlet import Currency, Select, Text, action
+const rulesCode = `from evlet import Currency, Select, Text, ValidationError, action, validate
 from evlet.calc import F
 
 class Deal(Model):
     stage = Select(("open", "won", "lost"), default="open")
-    reason = Text(applies_when=F("stage") == "lost", required_when=F("stage") == "lost")
-    remark = Text(locked_when=F("stage") == "won")
+    reason = Text()
+
+    @validate
+    def lost_deals_say_why(self):
+        if self.stage == "lost" and not self.reason:
+            raise ValidationError({"reason": "Say why the deal was lost"})
 
     @action("Record payment", inputs={"amount": Currency(required=True)},
             available_when=F("stage") == "won")
@@ -68,7 +75,10 @@ class PlanProject(Prompt):
         title = Text(required=True)
         hours = Decimal(minimum="0")
     tasks = Table(Task, required=True)
-    hours = Decimal(compute=tasks.sum("hours"))   # calculated as people type
+    hours = Decimal(derived=True)
+
+    def derive(self):                             # after every edit, and on submit
+        self.hours = sum(task.hours or 0 for task in self.tasks)
 
     def submit(self):                             # one transaction
         project = self.source                     # the record the action ran on
@@ -163,7 +173,7 @@ type SampleStep = [key: string, label: string, color: string | null, flags?: { l
 type SampleRule = { key: string; from: string[]; to: string; label: string; primary?: boolean; remark?: { mode: string; label: string | null }; asks?: string[] };
 
 const sampleField = (name: string, type: string, label: string, extra: Partial<FieldSchema> = {}) => ({ name, type, label, required: false, read_only: false,
-  hidden: false, default: null, help_text: '', placeholder: '', operators: [], applies_when: null, required_when: null, locked_when: null, ...extra }) as unknown as FieldSchema;
+  hidden: false, default: null, help_text: '', placeholder: '', operators: [], ...extra }) as unknown as FieldSchema;
 
 /** A model as /api/schema sends it, cut down to what the State pieces read. The State field is always docstate. */
 function sampleModel(name: string, label: string, steps: SampleStep[], rules: SampleRule[], fields: FieldSchema[] = [], show: 'badge' | 'bar' | 'none' = 'badge'): ScreenModel {
@@ -353,10 +363,10 @@ const TOPICS: Topic[] = [
       p('Reports run at /reports/name, with the filters they ran with, the sort and the page in the address.'))}
   </article>` },
   { id: 'state', title: 'Rules and actions', render: () => html`<article class="ev-doc-article">
-    ${section('The model decides; the screen explains', p('Calculated values show their rule. Rules hide and clear fields, make them required, or lock them, and say why in place. The browser evaluates the same finite rules as the server, and the server checks every write again.'), code(rulesCode))}
+    ${section('The model decides; the screen explains', p('A model works out its values in derive() and checks them in @validate methods, both on the server. After each edit the screen asks for a preview, so totals and messages show before anything is saved.'), code(rulesCode))}
     ${section('Moves and actions', p('A State changes only through its moves. A move that is not allowed stays visible, dims and says why. Actions with inputs open their form, a prompt, which checks its values before it runs. Server actions keep their normal role, record and field checks.'))}
     ${section('Saving', p('Values save one at a time when you leave them, with Undo. Lines are saved together with Save. If the record changed since you opened it, your draft stays and you can reload. Leaving a record before Save never saves it: your unsaved changes are kept for you to restore or discard when you come back, and a new record waits in this browser.'))}
-    ${section('Prompts', p('An action is the button; a Prompt is the form it opens; its submit() is the callback. A prompt has the fields, Tables, formulas and rules of a model and saves nothing by itself. It calculates in the browser as people type, and submit() runs on the server in one transaction, through a single-use ticket. See docs/guides/prompts.md.'), code(promptCode))}
+    ${section('Prompts', p('An action is the button; a Prompt is the form it opens; its submit() is the callback. A prompt has the fields, Tables, derive() and checks of a model and saves nothing by itself. Its values follow each edit, and submit() runs on the server in one transaction, through a single-use ticket. See docs/guides/prompts.md.'), code(promptCode))}
   </article>` },
   { id: 'states', title: 'State display', render: StateDisplay },
   { id: 'extensions', title: 'Customization', render: ctx => html`<article class="ev-doc-article">

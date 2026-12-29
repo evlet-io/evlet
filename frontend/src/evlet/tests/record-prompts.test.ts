@@ -33,18 +33,17 @@ describe('prompts', () => {
     expect(text(sheet()!.querySelector('.modal-h h2'))).toBe('Plan a visit · Corniche Foods');
     expect(byText(sheet()!, '.modal-f button', 'Plan visit')).not.toBeNull();
     expect(text(sheet()!.querySelector('.modal-f'))).toContain('Nothing is saved until you submit this.');
-    // The source fills the account and keeps it read only; the rate applies only to installs.
+    // The source fills the account and keeps it read only.
     expect(field('account')!.querySelector('input:not([disabled]),button.in-link:not([disabled])')).toBeNull();
-    expect(field('rate')!.hidden).toBe(true);
     expect(sheet()!.querySelector('.prompt-table')).not.toBeNull();
     expect(requests(sent, 'POST', /_prompts\//)).toHaveLength(0);
   });
 
-  it('runs the rules in the browser, with no server check', async () => {
+  it('asks the server for its worked out values after a change, through its ticket', async () => {
     const { sent } = await openVisit();
     choose(field('kind')!.querySelector<HTMLElement>('button[aria-haspopup="listbox"]')!, 'install');
-    await until(() => expect(field('rate')!.hidden).toBe(false));
-    expect(requests(sent, 'POST', /_prompts\/.*\/check$/)).toHaveLength(0);
+    await until(() => expect(requests(sent, 'POST', /_prompts\/.*\/check$/)).toHaveLength(1));
+    expect(requests(sent, 'POST', /_prompts\/.*\/check$/)[0].body.values).toMatchObject({ kind: 'install' });
   });
 
   it('shows server errors where they belong, then submits through its ticket and follows the outcome', async () => {

@@ -4,12 +4,10 @@ from datetime import date
 
 import pytest
 
-from evlet import (AnyLink, Boolean, Child, Currency, Database, Date, Decimal, Link, Model, Registry, Rule, State, Table, Text,
+from evlet import (AnyLink, Boolean, Child, Currency, Date, Decimal, Link, Model, Rule, State, Table, Text,
                    ValidationError, action, release, state, validate)
-from evlet.calc import F
 from evlet.identity import RecordId
-from finite_fixtures import FiniteMeta
-from support_states import ADMIN, ALL, FILE, build, etag, move, patch, record_id, signed, template
+from support_states import ADMIN, ALL, etag, move, patch, record_id, signed, template
 
 Step, Move = State.Step, State.Move
 CALLS = []
@@ -50,16 +48,15 @@ class InvoiceLine(Child):
     item = Text(default='')
     qty = Decimal(default=1)
     rate = Currency(default=0)
-    amount = Currency(compute=F('qty') * F('rate'))
+    amount = Currency(derived=True)
 
 
 class Invoice(Model):
-    Meta = FiniteMeta
     permissions = ALL
     title = Text(default='')
     account = Link(Account)
     lines = Table(InvoiceLine)
-    total = Currency(compute=lines.sum('amount'))
+    total = Currency(derived=True)
     note = Text(default='', versioned=False)
     docstate = State(
         Step('draft'), Step('issued', release=True), Step('overdue', release=True), Step('paid', final=True), Step('void', final=True),
@@ -70,6 +67,11 @@ class Invoice(Model):
             Move(('issued', 'overdue'), 'draft', 'Reopen', key='reopen', by=('admin',), remark='required'),
             Move(('issued', 'overdue'), 'void', 'Void', key='void', by=('admin', 'editor'), remark='required'),
         ))
+
+    def derive(self):
+        for line in self.lines:
+            line.amount = line.qty * line.rate
+        self.total = sum(line.amount for line in self.lines)
 
     def ledger_rows(self):
         rows = [{'account': self.account, 'debit': line.amount, 'memo': line.item} for line in self.lines]
@@ -95,14 +97,12 @@ class Invoice(Model):
 class Receivable(Model):
     """Process steps inside the released set: unpaid, overdue, paid."""
     class Meta:
-        calculation_language = 'finite-v1'
-        numeric_profile = 'finite40-hu18-v1'
         period = 'billed_on'
 
     permissions = ALL
     billed_on = Date(default=date(2026, 1, 15))
     qty = Decimal(default=1)
-    double = Decimal(compute=F('qty') * 2)
+    double = Decimal(derived=True)
     paid_note = Text(default='', versioned=False)
     docstate = State(
         Step('draft'), Step('unpaid', release=True, lock=True, color='amber'), Step('overdue', release=True, lock=True, color='rose'),
@@ -115,6 +115,9 @@ class Receivable(Model):
             Move(('unpaid', 'overdue', 'paid'), 'draft', 'Reopen', key='reopen'),
             Move(('draft', 'unpaid', 'overdue'), 'cancelled', 'Cancel', key='cancel'),
         ))
+
+    def derive(self):
+        self.double = self.qty * 2
 
     @state('unpaid', 'overdue', 'paid', 'draft', 'cancelled')
     def entered(self):
@@ -164,7 +167,7 @@ class Payment(Model):
             self.reference = None
 
 
-def posting_models(factor):
+def posting_models():
     """A customer whose fee feeds a bill's total, and a bill that posts its total when issued."""
     class Customer(Model):
         permissions = ALL
@@ -179,27 +182,32 @@ def posting_models(factor):
     class BillLine(Child):
         qty = Decimal(default=1, label='Quantity')
         rate = Currency(default=0)
-        amount = Currency(compute=F('qty') * F('rate') * factor)
+        amount = Currency(derived=True)
         note = Text(default='', versioned=False)
 
     class Bill(Model):
-        Meta = FiniteMeta
         permissions = {'admin': Rule(('read', 'create', 'update'))}
         customer = Link(Customer)
         lines = Table(BillLine)
-        fee = Currency(compute=F('customer.fee'))
-        total = Currency(compute=lines.sum('amount') + F('fee'))
+        fee = Currency(fetch='customer.fee')
+        total = Currency(derived=True)
         memo = Text(default='', versioned=False, index=True)
-        charge = Currency(applies_when=F('docstate') == 'paid')
-        charged = Currency(compute=F('charge'))
+        charge = Currency()
+        charged = Currency(derived=True)
         docstate = State(
             Step('draft'), Step('approved', lock=True), Step('issued', release=True), Step('paid', final=True), Step('void', final=True),
             rules=(
                 Move('draft', 'approved', 'Approve', key='approved'),
                 Move(('draft', 'approved'), 'issued', 'Issue', key='issued'),
-                Move('issued', 'paid', 'Pay', key='paid'),
+                Move('issued', 'paid', 'Pay', key='paid', ask=('charge',)),
                 Move('issued', 'void', 'Void', key='void', by=('admin',), remark='required'),
             ))
+
+        def derive(self):
+            for line in self.lines:
+                line.amount = line.qty * line.rate
+            self.total = sum(line.amount for line in self.lines) + (self.fee or 0)
+            self.charged = self.charge
 
         @release
         def post(self):
@@ -233,7 +241,7 @@ def seed(app):
 
 @pytest.fixture(scope='module')
 def built(tmp_path_factory):
-    return template(tmp_path_factory, *MODELS, *posting_models(1), seed=seed)
+    return template(tmp_path_factory, *MODELS, *posting_models(), seed=seed)
 
 
 @pytest.fixture
@@ -311,7 +319,7 @@ def posted(app):
     return [row['amount'] // 10000 for row in table(app, 'posting')]
 
 
-def test_released_records_keep_their_totals_on_moves_and_actions(app, tmp_path):
+def test_released_records_keep_their_totals_on_moves_and_actions(app):
     c = signed(app)
     customer = c('POST', '/api/customer', {'fee': '1'})[1]['id']
     url = new_bill(c, customer)
@@ -319,25 +327,14 @@ def test_released_records_keep_their_totals_on_moves_and_actions(app, tmp_path):
     assert patch(c, f'/api/customer/{customer}', {'fee': '10'})[0] == 200
     status, body, _ = c('POST', url + '/actions/note', {'memo': 'called'}, headers=etag(c, url))
     assert status == 200 and (body['memo'], body['total'], body['fee']) == ('called', '4.00', '1.00'), body
-    # A deploy that changes a formula: actions still work and keep the saved values; recalculating is refused.
-    app.database.close()
-    app = build(Database(tmp_path / FILE, Registry(*MODELS, *posting_models(2))))
-    c = signed(app)
-    plan = app.business.registry.plan_for(app.business.registry.models['bill'])
-    recalculate = {'_calculation': {'model_schema_hash': plan['model_schema_hash'], 'recalculate': True}}
-    for status, body, _ in (c('POST', url + '/actions/note', {'memo': 'again', **recalculate}, headers=etag(c, url)),
-                            patch(c, url, {'memo': 'again', **recalculate})):
-        assert status == 409 and body['error'].startswith('This record is released, so it keeps its saved results'), body
     # Actions inside the released set change only versioned=False fields.
     assert c('POST', url + '/actions/bump', {}, headers=etag(c, url))[1] == {'error': 'lines is part of the issued document; reopen it to change it'}
     status, body, _ = c('POST', url + '/actions/label_line', {}, headers=etag(c, url))
     assert status == 200 and body['children']['lines'][0]['note'] == 'checked', body
-    # Leaving the set keeps the totals too: the exit may not change what they read, and reverses the same amount.
+    # The exit reverses the amount that was posted; content the move changed is then worked out again.
     status, body, _ = move(c, url, 'paid', {'charge': '5'})
-    assert (status, body['error']) == (409, 'Charge feeds released totals. To change it, move the record out of the released set first.')
-    status, body, _ = move(c, url, 'paid')
-    assert status == 200 and (body['docstate'], body['total']) == ('paid', '4.00') and posted(app) == [400, -400], body
-    app.database.close()
+    assert status == 200 and (body['docstate'], body['total'], body['charged']) == ('paid', '4.00', '5.00'), body
+    assert posted(app) == [400, -400]
 
 
 def test_a_preview_of_a_locked_or_released_record_shows_the_kept_results(app):
@@ -351,7 +348,7 @@ def test_a_preview_of_a_locked_or_released_record_shows_the_kept_results(app):
         status, body, _ = c('POST', '/api/_draft/bill', {'id': record_id(url), 'values': {'memo': 'x'}})
         assert status == 200, body
         previews[url] = (body['values']['fee'], body['values']['total'])
-    assert previews == {approved: ('1.00', '4.00'), issued: ('1.00', '4.00'), draft: ('10.00', '13.00')}
+    assert previews == {approved: ('1.00', '4.00'), issued: ('1.00', '4.00'), draft: ('1.00', '4.00')}
 
 
 # Moves within the released set
@@ -404,22 +401,6 @@ def test_moves_within_the_release_pass_a_closed_period_but_edits_there_are_refus
     assert status == 422 and 'closed period' in body['fields']['billed_on']
 
 
-def test_moves_within_the_release_survive_a_formula_change_without_recalculating(app, posted_receivable):
-    c, url = posted_receivable
-    version = "SELECT plan_hash FROM evlet_calculation_versions WHERE resource = 'receivable'"
-    with app.database.transaction() as tx:
-        tx.connection.execute("UPDATE evlet_calculation_versions SET plan_hash = 'older' WHERE resource = 'receivable'")
-    store_double(app, url, 990000)
-    status, detail, _ = move(c, url, 'overdue')
-    assert status == 200 and detail['double'] == '99.0000', detail
-    with app.database.transaction() as tx:
-        assert tx.connection.execute(version).fetchone()[0] == 'older'
-    # Asking it to recalculate is refused: it keeps its saved results.
-    plan = app.business.registry.plan_for(Receivable)
-    status, body, _ = move(c, url, 'pay', {'paid_note': 'x', '_calculation': {'model_schema_hash': plan['model_schema_hash'], 'recalculate': True}})
-    assert status == 409 and 'keeps its saved results' in body['error']
-
-
 def test_a_move_within_the_release_may_not_change_versioned_content(app, posted_receivable):
     c, url = posted_receivable
     assert move(c, url, 'overdue')[0] == 200
@@ -446,25 +427,6 @@ def test_leaving_the_release_snapshots_once_and_runs_release_exit(app, posted_re
         status, detail, _ = move(c, url, 'post')
         assert status == 200 and detail['_version']['number'] == 1 and detail['double'] == '8.0000'
         assert releases(app, url) == [(0, 0), (0, 1), (1, 0)]
-
-
-def test_recompute_keeps_released_records_without_any_effect(tmp_path):
-    from evlet import AddIndex, Migration, Recompute
-    path, base = tmp_path / 'r.sqlite3', Migration('0000_base', AddIndex('receivable', 'paid_note'))
-    app = build(Database(path, Registry(Receivable), migrations=[base]))
-    with app.business.context(ADMIN) as context:
-        released, draft = (context.create(Receivable, qty='2').id for _ in range(2))
-        context.move(Receivable, released, 'post')
-    for target in (released, draft):
-        store_double(app, f'/api/receivable/{target}', 990000)
-    app.database.close()
-    db = Database(path, Registry(Receivable), migrations=[base, Migration('0001_recompute', Recompute('receivable', ('double',)))])
-    applied = db.migrate(db.migrations)
-    # The released record keeps its saved result, without any effect; the draft one is recalculated.
-    assert applied == ['0001_recompute'] and applied.skipped == 1
-    with db._connection() as connection:
-        assert [row[0] for row in connection.execute('SELECT double FROM receivable ORDER BY id')] == [990000, 40000]
-    db.close()
 
 
 # @validate runs once per save, before @release

@@ -174,7 +174,7 @@ class Customization:
 
     def editable(self, model, name, field):
         rules = self.file_naming.get(model)
-        return field.stored and field.compute is None and field.query is None and field.fetch is None \
+        return field.stored and field.query is None and field.fetch is None \
             and not isinstance(field, State) and field.kind != 'sequence' and not (rules and rules.field == name)
 
     def file_value(self, kind, model, name=None):
@@ -552,8 +552,7 @@ class Customization:
         from .ui.metadata import field_schema, help_schema
         for name, field in model.__declared_fields__.items():
             if getattr(field, 'instance', None) and name in readable:
-                entry['fields'].append({**field_schema(field), 'read_only': name not in writable, 'stored': True, 'compute': None,
-                                        'initial': None, 'applies_when': None, 'required_when': None, 'locked_when': None, 'visible_when': None})
+                entry['fields'].append({**field_schema(field), 'read_only': name not in writable, 'stored': True})
         props = self.effective.get(model, {})
         for field in entry['fields']:
             changed = props.get(field['name'])

@@ -706,10 +706,8 @@ class AddTable:
 
 @dataclass(frozen=True)
 class Recompute:
-    """Recalculate stored calculated fields of existing rows with the current formulas.
-
-    Runs after the batch's structural changes; any failure rolls back the batch.
-    """
+    """Kept so migration files written for 0.6 and before still load with the same checksum. Formulas are gone, so
+    it does nothing to an empty table and refuses to run over records (docs/guides/migrations.md)."""
     table: str
     fields: tuple
 
@@ -726,7 +724,10 @@ class Recompute:
         return {'operation': 'recompute', 'table': self.table, 'fields': list(self.fields)}
 
     def apply(self, connection):
-        """No structural change; migrate() recalculates after the batch's other operations."""
+        if connection.table_exists(self.table) and connection.run(qb.select(self.table, qb.count())).value():
+            raise SchemaError(f'Recompute {self.table}: formulas were removed in 0.7, so stored values cannot be recalculated by a '
+                              'migration. Apply this migration with Evlet 0.6 first, or replace it with a RunData step that '
+                              'updates the records, which runs derive() on each')
 
 
 def retired_columns(connection):
@@ -1014,210 +1015,9 @@ class RunData:
 
 
 class Applied(list):
-    """The names of the migrations a migrate() call applied; `skipped` counts the records Recompute kept, and
-    `posted` the posted records it changed when the run included them (`recompute_posted=True`). `files` holds
-    (storage kind, key) of the attachment files whose rows DeleteModel deleted."""
-    skipped = 0
-    posted = 0
+    """The names of the migrations a migrate() call applied. `files` holds (storage kind, key) of the attachment
+    files whose rows DeleteModel deleted."""
     files = ()
-
-
-def _recompute(connection, registry, operations, versions, *, include_posted=False):
-    """Run Recompute operations in order. Returns (records skipped, posted records changed).
-
-    Released records are skipped unless `include_posted`. Changed records get a `recomputed` Activity entry."""
-    from .database import Session
-    from .calc import CalcError
-    from .activity import recomputed
-    session = Session(connection, registry)
-    covered, skipped, changes = {}, set(), {}
-    posted = set() if include_posted else None
-    for operation in operations:
-        model = registry.models.get(operation.table)
-        if model is None:
-            raise SchemaError(f'Unknown migration table: {operation.table}')
-        for name in operation.fields:
-            field = model.__declared_fields__.get(name)
-            if field is None or field.compute is None or not field.stored:
-                raise SchemaError(f'{operation.table}.{name}: Recompute needs a stored calculated field')
-        plan = registry.plan_for(model)
-        try:
-            if plan is None:
-                _recompute_legacy(session, model, operation, skipped, changes, posted)
-            else:
-                path = _recompute_finite(session, registry, plan, model, operation, skipped, changes, posted)
-                covered.setdefault(registry.root_of(model), set()).update((path, name) for name in operation.fields)
-        except (CalcError, ArithmeticError) as exc:
-            raise SchemaError(f'Recompute {operation.table} failed: {exc}') from exc
-    for root, done in covered.items():
-        plan = registry.plans[root]
-        stored = {(tuple(field['path']), field['field']) for field in plan['fields'] if field.get('kind') is None and field['stored']}
-        if stored <= done and versions(connection):
-            # Every stored result was recalculated, so the documents now match the active formulas; kept ones do not.
-            kept = {record_id for model, record_id in skipped if model is root}
-            ids = [record_id for (record_id,) in connection.run(qb.select(registry.name_for(root), 'id').order_by('id'))
-                   if record_id not in kept]
-            for start in range(0, len(ids), 500):
-                part = ids[start:start + 500]
-                connection.run(qb.update('evlet_calculation_versions', plan_hash=registry.formula_hashes[root])
-                               .where(qb.in_('record_id', part), resource=registry.name_for(root)))
-    changed_posted = sorted((key for key in changes if key in (posted or ())), key=lambda key: (registry.name_for(key[0]), key[1]))
-    for key in changed_posted:
-        changes[key]['posted'] = True
-    recomputed(connection, registry, changes)
-    if skipped:
-        logger.info('Recompute kept the saved results of %d posted records', len(skipped))
-    if changed_posted:
-        from .controls import audit, ensure_schema
-        ensure_schema(connection)
-        names = ', '.join(sorted({registry.name_for(model) for model, _ in changed_posted}))
-        count = len(changed_posted)
-        audit(connection, 'cli', 'Records', names, f'Recompute changed {count} posted record{"s" if count != 1 else ""}, as asked')
-        logger.warning('Recompute changed the saved results of %d posted records', count)
-    return len(skipped), len(changed_posted)
-
-
-def _skip(session, model, record, skipped, posted):
-    """Whether Recompute leaves this root record alone. With `posted` (a set, when the run includes posted
-    records), posted records are recalculated and collected there instead."""
-    key = (model, record.id)
-    if key in skipped:
-        return True
-    if posted is not None and key in posted:
-        return False
-    if _kept(session, model, record):
-        if posted is None:
-            skipped.add(key)
-            return True
-        posted.add(key)
-    return False
-
-
-def _kept(session, model, record):
-    """Whether Recompute leaves a root record alone: it is released, so what @release posted keeps matching it."""
-    return model.__state__ is not None and record._values.get(model.__state__) in model.__declared_fields__[model.__state__].releases
-
-
-def _changed(changes, item, record, values):
-    """Record old and new values in a `changed`-shaped entry; `item` is the root key, then (table, id) steps."""
-    key, steps = item
-    entry = changes.setdefault(key, {})
-    for table, row_id in steps:
-        updated = entry.setdefault('rows', {}).setdefault(table, {}).setdefault('updated', [])
-        entry = next((row for row in updated if row['id'] == row_id), None) or updated.append({'id': row_id}) or updated[-1]
-    fields = type(record).__declared_fields__
-    entry.setdefault('fields', {}).update({name: {'old': fields[name].serialize(record._values.get(name)), 'new': fields[name].serialize(value)}
-                                           for name, value in values.items()})
-
-
-def _rows(session, model, record_id, child):
-    # Every row in position order; owned tables may hold more rows than one list page.
-    from .documents import owned_rows
-    return owned_rows(session, child, [record_id]).get(record_id, ([], 0))[0]
-
-
-def _recompute_finite(session, registry, plan, model, operation, skipped, changes, posted=None):
-    from datetime import datetime, timezone
-    from .calc import Document, Num, is_finite, to_decimal
-    from .documents import fill_lookups, MESSAGES
-    from .fields import Integer
-    root = registry.root_of(model)
-    owned = {child.model: child for child in registry.children}
-    path, item = [], model
-    while item in owned:
-        path.insert(0, owned[item].name)
-        item = owned[item].parent
-    path = tuple(path)
-
-    def data(record):
-        definition = type(record)
-        saved[definition, record.id] = record
-        values = {name: record._values.get(name) for name, field in definition.__declared_fields__.items()
-                  if field.stored and not is_finite(field) and name not in getattr(definition, '__internal_fields__', ())}
-        values['id'], values['_key'] = record.id, str(record.id)
-        children = {child.name: [data(row) for row in _rows(session, definition, record.id, child)]
-                    for child in registry.children if child.parent is definition}
-        if children:
-            values['children'] = children
-        return values
-    today = datetime.now(timezone.utc).date().isoformat()
-    for (record_id,) in session.connection.run(qb.select(registry.name_for(root), 'id').order_by('id')).all():
-        record, saved = session.get(root, record_id), {}
-        if _skip(session, root, record, skipped, posted):
-            continue
-        document = Document(plan, data(record), checked=True)
-        if any(read[0] == 'today' for field in plan['fields'] for read in field['reads']):
-            document.set_today(today)
-        fill_lookups(registry, session, document)
-        for row in list(document.rows.values()):
-            if row.path != path:
-                continue
-            values = {}
-            for name in operation.fields:
-                result, field = document.results[row.handle, name], model.__declared_fields__[name]
-                if result.state != 'ready':
-                    raise SchemaError(f'{operation.table} #{row.id}.{name}: {result.code}: {MESSAGES.get(result.code, "The calculation failed")}')
-                value = result.value
-                if isinstance(value, Num):
-                    value = int(to_decimal(value)) if isinstance(field, Integer) else to_decimal(value)
-                try:
-                    values[name] = None if value is None else field.validate(value)
-                except ValueError as exc:
-                    raise SchemaError(f'{operation.table} #{row.id}.{name}: {exc}') from exc
-            # The results above read null for fields that do not apply; store them that way too.
-            values.update({name: None for name, state in document.rule_states(row.handle).items() if not state['applies']})
-            old = saved[model, row.id]
-            values = {name: value for name, value in values.items() if old._values.get(name) != value}
-            if values:
-                _keep_release(session, root, record_id)
-                _write(session, model, row.id, values)
-                steps, parent = [], row
-                while parent.parent is not None:
-                    steps.insert(0, (parent.path[-1], parent.id))
-                    parent = parent.parent
-                _changed(changes, ((root, record_id), steps), old, values)
-    return path
-
-
-def _recompute_legacy(session, model, operation, skipped, changes, posted=None):
-    from .documents import Draft
-    from .reactivity import evaluate, graph, round_field
-    if model.__tables__ or model.__sources__ or any(field.query is not None for field in model.__declared_fields__.values()) \
-            or any(child.model is model for child in session.registry.children):
-        raise SchemaError(f'{operation.table}: Recompute supports string formulas only on models without tables or queries')
-    nodes, order = graph(session.registry, model)
-    for (record_id,) in session.connection.run(qb.select(session.registry.name_for(model), 'id').order_by('id')).all():
-        record = session.get(model, record_id)
-        if _skip(session, model, record, skipped, posted):
-            continue
-        draft = Draft(model, dict(record._values), record_id=record_id)
-        for key in order:
-            field = model.__declared_fields__.get(key)
-            if field is not None and field.compute is not None:
-                try:
-                    value = round_field(field, evaluate(nodes[key]['compute'], draft.read), draft.read)
-                    draft._values[key] = None if value is None else field.validate(value)
-                except (ValueError, ArithmeticError, TypeError) as exc:
-                    raise SchemaError(f'{operation.table} #{record_id}.{key}: {exc}') from exc
-        values = {name: draft._values[name] for name in operation.fields if draft._values[name] != record._values.get(name)}
-        if values:
-            _keep_release(session, model, record_id)
-            _write(session, model, record_id, values)
-            _changed(changes, ((model, record_id), []), record, values)
-
-
-def _keep_release(session, model, record_id):
-    """Before Recompute changes a released document, keep its release's content (evlet/statemanager.py)."""
-    from .framework import _saved
-    from .statemanager import keep, releasing, tree
-    if releasing(model):
-        keep(session.connection, session.registry, model, record_id, tree(_saved(session, session.registry, model, record_id)), 'engine')
-
-
-def _write(session, model, record_id, values):
-    from .database import storage_columns
-    names, stored = storage_columns(model, values, values)
-    session.connection.run(qb.update(session.registry.name_for(model), **dict(zip(names, stored))).where(id=record_id))
 
 
 OPERATIONS = (AddField, RenameField, AddIndex, DropIndex, CreateModel, AddTable, RetireField, DropField, AlterField, RunData, Recompute,
@@ -1510,10 +1310,6 @@ def mismatch(planned, current):
                        + '\nRun `evlet migrate <instance> --plan` (or database.plan(migrations)) for the operations to add')
 
 
-def recomputes(migrations):
-    return [operation for migration in migrations for operation in migration.operations if isinstance(operation, Recompute)]
-
-
 def _normalized(schema):
     schema = copy.deepcopy(schema)
     schema['models'].sort(key=lambda model: model['name'])
@@ -1594,11 +1390,11 @@ def run_data(connection, registry, migration, *, seed_only=False):
             logger.warning('Data step %s of %s ran with maintenance access', operation.label(), migration.name)
 
 
-def migrate(database, migrations, *, recompute_posted=False, allow_destructive=False, allow_maintenance=False, new_apps=(),
+def migrate(database, migrations, *, allow_destructive=False, allow_maintenance=False, new_apps=(),
             storage=None):
     """Apply pending migrations in one transaction.
 
-    recompute_posted, allow_destructive and allow_maintenance match the evlet migrate flags. `storage` (a
+    allow_destructive and allow_maintenance match the evlet migrate flags. `storage` (a
     LocalFileStorage) deletes the files of attachments DeleteModel removed, after the commit; without it they are
     left in `Applied.files` as (storage kind, key) for the caller. `new_apps` holds
     (tables, migration names) per newly installed app: its tables come from the models and its migrations
@@ -1674,10 +1470,6 @@ def migrate(database, migrations, *, recompute_posted=False, allow_destructive=F
                 connection.run(qb.insert('evlet_migrations', position=position, name=migration.name, checksum=checksums[position - 1]))
             applied = Applied(item.name for item in pending)
             applied.files = tuple(files)
-            if not fresh and not baseline:
-                applied.skipped, applied.posted = _recompute(connection, database.registry,
-                    recomputes([item for item in pending if item.name not in adopted]), lambda db: db.table_exists('evlet_calculation_versions'),
-                    include_posted=recompute_posted)
             # End with the standard name and title columns (step 0003 does this when no app migration runs).
             from .naming import add_columns, fill_titles
             for table, model in database.registry.models.items():

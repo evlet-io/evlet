@@ -1,10 +1,9 @@
-"""Values a move carries for the fields its target state needs, and remarks on application-only moves."""
+"""Values a move carries for the fields it asks for, and remarks on application-only moves."""
 
 import pytest
 
-from evlet import Decimal, Model, Rule, State, Text, ValidationError
+from evlet import Model, Rule, State, Text, ValidationError, state, validate
 from evlet.activity import entries
-from evlet.calc import F
 from support_states import ADMIN, ALL, move, schema_model, signed, template
 
 Step, Move = State.Step, State.Move
@@ -14,27 +13,29 @@ NOT_TAKEN = 'This move does not take this value'
 class Ticket(Model):
     permissions = {**ALL, 'editor': Rule(('read', 'create', 'update'), write_fields=('title', 'note'))}
     title = Text(default='')
-    reason = Text(applies_when=F('docstate') == 'closed', required_when=F('docstate') == 'closed', versioned=False)
-    note = Text(applies_when=F('docstate') == 'closed')
+    reason = Text(versioned=False)
+    note = Text()
     docstate = State(Step('open'), Step('closed', lock=True),
-                     rules=(Move('open', 'closed', 'Close', key='closed'), Move('closed', 'open', 'Reopen', key='open')))
+                     rules=(Move('open', 'closed', 'Close', key='closed', ask=('reason', 'note')), Move('closed', 'open', 'Reopen', key='open')))
+
+    @validate
+    def closed_with_a_reason(self):
+        if self.docstate == 'closed' and not self.reason:
+            raise ValidationError({'reason': 'This field is required'})
+
+    @state.exit('closed')
+    def forget_the_reason(self):
+        self.reason = None
 
 
 class Case(Model):
     permissions = {**ALL, 'viewer': Rule(('read', 'update'), read_fields=('title', 'note'), write_fields=('title', 'note')),
                    'editor': Rule(('read', 'update'), read_fields=('title', 'docstate', 'note'), write_fields=('title', 'note'))}
     title = Text(default='')
-    note = Text(applies_when=F('docstate') == 'closed')
-    secret = Text(applies_when=F('docstate') == 'closed')
+    note = Text()
+    secret = Text()
     docstate = State(Step('open'), Step('closed'), Step('gone'),
-                     rules=(Move('open', 'closed', 'Close', key='closed', by=('admin', 'editor', 'viewer')),))
-
-
-class Fee(Model):
-    permissions = ALL
-    amount = Decimal(default=1)
-    double = Decimal(applies_when=F('docstate') == 'done', locked_when=F('amount') == 1)
-    docstate = State(Step('new'), Step('done'), rules=(Move('new', 'done', 'Done', key='done'),))
+                     rules=(Move('open', 'closed', 'Close', key='closed', by=('admin', 'editor', 'viewer'), ask=('note', 'secret')),))
 
 
 class Delivery(Model):
@@ -48,7 +49,7 @@ class Delivery(Model):
 
 @pytest.fixture(scope='module')
 def built(tmp_path_factory):
-    return template(tmp_path_factory, Ticket, Case, Fee, Delivery, users=('editor', 'viewer'))
+    return template(tmp_path_factory, Ticket, Case, Delivery, users=('editor', 'viewer'))
 
 
 @pytest.fixture
@@ -61,7 +62,7 @@ def new(c, name, body=None):
     return f"/api/{name}/{c('POST', f'/api/{name}', body or {})[1]['id']}"
 
 
-def test_a_move_asks_for_the_fields_its_target_state_needs(app):
+def test_a_move_takes_the_fields_it_asks_for(app):
     c = signed(app)
     url = new(c, 'ticket', {'title': 'Printer'})
     # Only moves that ask for something list `asks`.
@@ -76,7 +77,7 @@ def test_a_move_asks_for_the_fields_its_target_state_needs(app):
     assert status == 422 and body['fields'] == {'title': NOT_TAKEN}
     status, closed, _ = move(c, url, 'closed', {'reason': 'Fixed', 'note': 'New toner'})
     assert status == 200 and (closed['docstate'], closed['reason'], closed['note'], closed['title']) == ('closed', 'Fixed', 'New toner', 'Printer')
-    # Reopening asks for nothing, so a value is refused; the reason stops applying and is cleared.
+    # Reopening asks for nothing, so a value is refused; an exit hook clears the reason.
     assert move(c, url, 'open', {'reason': 'x'})[1]['fields'] == {'reason': NOT_TAKEN}
     reopened = move(c, url, 'open')[1]
     assert (reopened['docstate'], reopened['reason'], reopened['_moves'][0]['asks']) == ('open', None, ['reason', 'note'])
@@ -114,16 +115,6 @@ def test_move_checks_come_before_the_values_so_values_reveal_no_moves(app):
     assert c('GET', url)[1]['docstate'] == 'open'
     status, body, _ = move(viewer, url, 'closed', {'note': 'Done'})
     assert status == 200 and body['note'] == 'Done'
-
-
-def test_a_move_does_not_ask_for_a_field_locked_on_the_record(app):
-    c = signed(app)
-    locked, open_ = new(c, 'fee'), new(c, 'fee', {'amount': 2})
-    assert c('GET', locked)[1]['_moves'] == [{'key': 'done', 'to': 'done', 'label': 'Done', 'allowed': True}]
-    assert c('GET', open_)[1]['_moves'][0]['asks'] == ['double']
-    assert move(c, locked, 'done')[0] == 200
-    status, body, _ = move(c, open_, 'done', {'double': 4})
-    assert status == 200 and float(body['double']) == 4
 
 
 def test_code_gives_an_application_move_a_remark_and_the_activity_keeps_it(app):

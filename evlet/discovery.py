@@ -46,7 +46,6 @@ READ_ANNOTATIONS = {
     '_locked': _BOOL,
     '_activity': object_schema({'count': _COUNT, 'open_follow_ups': _COUNT}, ('count', 'open_follow_ups')),
     '_row_ids': {'type': 'object', 'additionalProperties': dict(ID)},
-    '_calculation': object_schema({'language': _TEXT, 'model_schema_hash': _TEXT}, ('language', 'model_schema_hash')),
     '_job': object_schema({'id': {'type': 'integer', 'minimum': 1}, 'state': _TEXT}, ('id', 'state')),
     '_outcome': {'description': 'Application-defined JSON value returned by an action.'},
     '_deletable': _BOOL,

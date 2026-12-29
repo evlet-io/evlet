@@ -46,7 +46,7 @@ let context: AppContext | null = null;
 export function usePrompts(ctx: AppContext) { context = ctx; }
 
 // Values an outcome hands to the new-record screen of its model, taken once.
-const prefills = new Map<string, { values: Record<string, unknown>; from: string }>();
+const prefills = new Map<string, { values: Record<string, unknown>; from: string; ready: boolean }>();
 
 /** The values an outcome left for a new record of `model`, if any (taken once). */
 export function takePrefill(model: string) {
@@ -60,7 +60,7 @@ export async function follow(ctx: AppContext, outcome: Outcome | null | undefine
   if (!outcome) return false;
   if (outcome.message) toast(outcome.message, { icon: 'check' });
   if (outcome.new) {
-    prefills.set(outcome.new.model, { values: outcome.new.calculated ?? outcome.new.values ?? {}, from });
+    prefills.set(outcome.new.model, { values: outcome.new.calculated ?? outcome.new.values ?? {}, from, ready: Boolean(outcome.new.calculated) });
     await ctx.router.go('create', { model: outcome.new.model });
   } else if (outcome.open) await ctx.router.go('record', { model: outcome.open.model, id: String(outcome.open.id) });
   if (outcome.prompt) await openPrompt(ctx, outcome.prompt);
@@ -77,7 +77,7 @@ export async function openService(name: string) {
 /** The values a submit sends: what people can fill in, and each row under its key. */
 function payload(row: Row): Record<string, unknown> {
   const values: Record<string, unknown> = {};
-  for (const [name, field] of row.fields) if (!field.calculated && !field.meta.read_only) values[name] = field.value.peek();
+  for (const [name, field] of row.fields) if (!field.calculated && !field.meta.read_only && !field.fetched) values[name] = field.value.peek();
   if (row.tables.size) values.children = Object.fromEntries([...row.tables].map(([name, table]) =>
     [name, table.rows.peek().map(line => ({ _key: line.key, ...payload(line) }))]));
   return values;
@@ -116,7 +116,7 @@ export function openForm(ctx: AppContext, options: { title: string; primary?: st
 interface SheetOptions {
   models: ModelSchema[]; name: string; title: string; primary: string; values: Record<string, any>; errors?: FieldErrors;
   narrow?: boolean; changed?: string | null;
-  /** Asks the server what it decides, for string computes the browser cannot run. */
+  /** Asks the server what it works out: derive(), query= and fetch= values. */
   check?: (values: Record<string, unknown>) => Promise<{ values: Record<string, any> }>;
   /** Sends the values; rejects with an ApiError (a ValidationError for field errors) when refused. */
   send: (values: Record<string, unknown>) => Promise<void>;
@@ -136,23 +136,12 @@ export function confirmText(text: string): Promise<boolean> {
 /** The modal on the record engine. Resolves true once sent, false when closed. */
 async function sheet(ctx: AppContext, options: SheetOptions): Promise<boolean> {
   const index = new SchemaIndex({ ...ctx.schema.schema, models: [...ctx.schema.schema.models, ...options.models] });
-  const store = new RecordStore({ api: ctx.api, schema: index, model: options.name, user: ctx.user });
+  const store = new RecordStore({ api: ctx.api, schema: index, model: options.name, user: ctx.user,
+    evaluate: record => options.check ? options.check(payload(record.root)) : Promise.resolve({ values: {} }) });
   await store.create(options.values);
   const model = index.model(options.name) as ScreenModel;
   const groups = sections(model);
   if (options.errors && Object.keys(options.errors).length) store.showErrors(options.errors);
-
-  // Without a finite plan (string computes), the server calculates: ask it after each change, newest answer wins.
-  let asked = 0;
-  const check = options.check;
-  if (check && !model.calculation?.plan && model.fields.some(meta => meta.compute)) effect(() => {
-    if (!store.editVersion.get()) return;
-    const mine = ++asked;
-    void check(payload(store.root)).then(result => {
-      if (mine !== asked) return;
-      for (const [name, field] of store.root.fields) if (field.calculated) field.value.set(result.values[name] ?? null);
-    }, () => {});
-  });
 
   const group = (found: (typeof groups)[number], titled: boolean): Child => {
     const grid = flowGrid(found.fields.map(meta => ({ node: fieldFor({ field: store.field(meta.name), links: ctx.links }),
@@ -161,8 +150,7 @@ async function sheet(ctx: AppContext, options: SheetOptions): Promise<boolean> {
   };
   const table = (name: string): Child => {
     const child = (model.children ?? []).find(item => item.name === name);
-    // Hidden while the Table's applies_when or visible_when is false, as on a record.
-    return child ? html`<div class="prompt-table" hidden=${() => !store.table(name).rules.get().visible}>${ChildTable({ table: store.table(name), title: child.label, icon: 'rows-3', links: ctx.links })}</div>` : null;
+    return child ? html`<div class="prompt-table">${ChildTable({ table: store.table(name), title: child.label, icon: 'rows-3', links: ctx.links })}</div>` : null;
   };
   const blocks = model.record_layout?.blocks;
   const body = () => blocks ? blocks.map(block => block.kind === 'table' ? table(block.name)

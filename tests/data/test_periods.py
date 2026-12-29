@@ -8,7 +8,6 @@ from evlet import (Boolean, Currency, Database, Date, DateTime, Link, Model, Any
                    Registry, Rule, State, Text, ValidationError, release)
 from evlet.auth import AccessError, User
 from evlet.periods import save_lock
-from finite_fixtures import FiniteMeta
 from support import PASSWORD, client
 from support_data import ALL, copied, etag, start
 
@@ -51,7 +50,7 @@ class Posting(Model):
 
 
 def voucher_meta(**extra):
-    return type('Meta', (FiniteMeta,), extra)
+    return type('Meta', (), extra)
 
 
 class Posts:

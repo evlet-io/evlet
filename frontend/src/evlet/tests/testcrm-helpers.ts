@@ -27,6 +27,10 @@ export function keyOf(method: string, url: string): string {
   return `${method} ${parsed.pathname}${query ? `?${query}` : ''}`;
 }
 
+/** A preview of a draft (POST /api/_draft/<model>) is recorded per draft: its key ends with the body, keys sorted. */
+const draftKey = (sent: Sent) => `${keyOf('POST', sent.url)} ${JSON.stringify(sent.body, (_, value) =>
+  value && typeof value === 'object' && !Array.isArray(value) ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a < b ? -1 : 1)) : value)}`;
+
 const notRecorded = (key: string): Recorded => ({ status: 404, body: { error: `Not recorded: ${key}` }, etag: null });
 
 /** A scenario; `signedIn` starts after its sign-in (the scenarios that record the login screen). */
@@ -82,6 +86,13 @@ export function scenario(name: string, { signedIn = true } = {}) {
       if (listed) return listed;
       misses.push(key);
       return notRecorded(key);
+    }
+    // Previews write nothing: they stay in the phase and are not counted among the writes.
+    if (sent.url.includes('/api/_draft/')) {
+      const draft = draftKey(sent);
+      for (let at = phase; at >= 0; at--) if (phases[at][draft]) return answer(phases[at][draft]);
+      misses.push(draft);
+      return notRecorded(draft);
     }
     writes.push(sent);
     for (let at = phase; at < phases.length; at++) {

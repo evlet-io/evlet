@@ -134,7 +134,7 @@ class Order(Model):
     class Item(Child):
         qty = Decimal(required=True, default='1', minimum='0')
         rate = Currency(required=True, default='0')
-        amount = Currency(compute='qty * rate')
+        amount = Currency(derived=True)
 
         @depends('qty')
         def available(self):
@@ -146,7 +146,12 @@ class Order(Model):
             if self.qty <= 0:
                 raise ValidationError({'qty': 'Enter a positive quantity'})
     items = Table(Item, required=True)
-    total = Currency(compute='sum(items.amount)')
+    total = Currency(derived=True)
+
+    def derive(self):
+        for item in self.items:
+            item.amount = (item.qty or 0) * (item.rate or 0)
+        self.total = sum(item.amount for item in self.items)
 
     @validate
     def validate(self):

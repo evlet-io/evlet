@@ -159,7 +159,7 @@ class Compiled:
     target: type          # the model whose rows are aggregated (owner, or the related model)
     field: str | None
     link: str | None      # Link on target back to owner, for per-record measures
-    where: dict | None    # finite-v1 IR
+    where: dict | None    # compiled condition (evlet/calc.py)
     reads: frozenset      # target fields the where expression reads
     trend: tuple | None = None   # (Date field, grain, points) of a model-level measure
     color: str | None = None     # one of fields.COLORS
@@ -258,13 +258,13 @@ def compile_trend(owner, measure):
 
 
 def compile_where(registry, model, where):
-    """(finite IR, fields read). The IR is checked here; Compiled.counted builds its condition."""
+    """(IR, fields read). The IR is checked here; Compiled.counted builds its condition."""
     if where is None:
         return None, frozenset()
     from .calc import CalcError, Expr, _Context, compile_expression, lift
     try:
         expression = where if isinstance(where, Expr) else lift(where)
-        ir, result, _ = compile_expression(expression, _Context(model, (), None, {}, registry=registry, measure=True), 'where')
+        ir, result, _ = compile_expression(expression, _Context(model, {}, registry=registry, measure=True), 'where')
     except CalcError as exc:
         raise ValueError(exc.message) from None
     if result != 'boolean':
@@ -275,7 +275,7 @@ def compile_where(registry, model, where):
 
 
 def predicate(model, node, reads, zone='UTC'):
-    """An expression for a finite Boolean: 1 true, 0 false, NULL when undecided. Only true rows count."""
+    """An expression for a Boolean condition: 1 true, 0 false, NULL when undecided. Only true rows count."""
     op = node['$expr']
     if op == 'literal' and node['type'] == 'boolean':
         return qb.value(1 if node['value'] else 0)
@@ -284,7 +284,7 @@ def predicate(model, node, reads, zone='UTC'):
         return qb.when((qb.is_null(column), None), (qb.eq(column, 0), 0), otherwise=1)
     if op in ('and', 'or', 'not'):
         parts = [predicate(model, arg, reads, zone) for arg in node['args']]
-        # Arithmetic keeps NULL (undecided) whenever an operand is undecided, as finite-v1 does.
+        # Arithmetic keeps NULL (undecided) whenever an operand is undecided, as evlet.calc does.
         if op == 'not':
             return qb.value(1) - parts[0]
         return parts[0] * parts[1] if op == 'and' else (parts[0] + parts[1] + 1) / 2

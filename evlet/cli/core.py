@@ -75,21 +75,21 @@ def install_app(root, instance, app, *, trust=False, confirm=None, hosts='offer'
 
 
 @logged('migrate')
-def migrate(root, instance, *, trust=False, confirm=None, recompute_posted=False, allow_destructive=False,
+def migrate(root, instance, *, trust=False, confirm=None, allow_destructive=False,
             allow_maintenance=False, out=None):
     """evlet migrate INSTANCE: back up, migrate the installed apps and the framework, or recover an interrupted install."""
-    return _install(root, instance, None, trust=trust, confirm=confirm, recompute_posted=recompute_posted,
+    return _install(root, instance, None, trust=trust, confirm=confirm,
                     allow_destructive=allow_destructive, allow_maintenance=allow_maintenance, out=out)
 
 
-def _install(root, instance, app, *, trust, confirm, recompute_posted=False, allow_destructive=False,
+def _install(root, instance, app, *, trust, confirm, allow_destructive=False,
              allow_maintenance=False, hosts='skip', ask=None, out):
     from .install import install, migration_label
     log, root = _Log(out), Path(root)
     before = lock_state(root, instance)
     known = set(before['apps']) if before else set()
     migrating = app is None
-    result = install(root, instance, app_name=app, trust=trust, confirm=confirm, recompute_posted=recompute_posted,
+    result = install(root, instance, app_name=app, trust=trust, confirm=confirm,
                      allow_destructive=allow_destructive, allow_maintenance=allow_maintenance)
     if result['backup']:
         log.step('backup')
@@ -108,8 +108,6 @@ def _install(root, instance, app, *, trust, confirm, recompute_posted=False, all
         log('Framework migrations: ' + ', '.join(result['framework']))
     elif result.get('framework'):
         log(f'Framework tables: created ({len(result["framework"])} framework migrations recorded)')
-    if recompute_posted:
-        log(f'Posted records recalculated: {result.get("posted", 0)}')
     if result['backup']:
         log('Backup: ' + result['backup'])
     served = []

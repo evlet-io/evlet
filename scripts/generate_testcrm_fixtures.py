@@ -102,6 +102,13 @@ class Scenario:
         self.phases.append({})
         return reply
 
+    def draft(self, model, record_id, values):
+        """A preview of an unsaved draft: what the form asks for after a change. The key holds the whole draft."""
+        body = {'id': record_id, 'values': values}
+        reply = self.call('POST', f'/api/_draft/{model}', body)
+        assert reply['status'] == 200 and not reply['body']['errors'], reply
+        self.phases[-1][key('POST', f'/api/_draft/{model}') + ' ' + json.dumps(body, sort_keys=True, separators=(',', ':'), ensure_ascii=False)] = reply
+
     def record_page(self, model, record_id, *, links=True):
         """What the record view reads: the detail, its line pages, linked titles, measures, related counts and files."""
         detail = self.get(f'/api/{model}/{record_id}')
@@ -217,12 +224,22 @@ def record(app, out):
     products = {item['code']: item['id'] for item in sara.call('GET', '/api/product?limit=50&offset=0')['body']['items']}
     sara.get(f"/api/product/{products['TRAIN-DAY']}")
     lines = detail['children']['lines']
+    # Every change of the draft asks for a preview: the quantity, the new line, its product, then two moves up.
+    update = [{'id': lines[1]['id'], 'qty': '15.00'}]
+    blank, picked = {'_key': 'n1', 'qty': '1.00', 'discount': '0.00', 'recurring': False}, products['TRAIN-DAY']
+    first, second = lines[0]['id'], lines[1]['id']
+    for change in ({'update': update}, {'update': update, 'create': [blank]}, {'update': update, 'create': [{**blank, 'product': picked}]},
+                   {'update': update, 'create': [{**blank, 'product': picked}], 'order': [first, 'n1', second]},
+                   {'update': update, 'create': [{**blank, 'product': picked}], 'order': ['n1', first, second]}):
+        sara.draft('deal', deal, {'children': {'lines': change}})
     saved = sara.write('PATCH', url, {'children': {'lines': {
         'create': [{'_key': 'n1', 'product': products['TRAIN-DAY'], 'description': 'Training day', 'rate': '2400.00', 'taxable': True}],
         'update': [{'id': lines[1]['id'], 'qty': '15.00'}],
         'order': ['n1', lines[0]['id'], lines[1]['id']]}}})
     assert saved['status'] == 200, saved
-    sara.record_page('deal', deal)
+    # One more preview: the new line taken away again.
+    created = sara.record_page('deal', deal)['children']['lines'][0]['id']
+    sara.draft('deal', deal, {'children': {'lines': {'delete': [created]}}})
     assert sara.write('POST', f'{url}/moves/negotiation', {}, read=url)['status'] == 200
     sara.record_page('deal', deal)
     won = sara.write('POST', f'{url}/moves/won', {}, read=url)
@@ -286,7 +303,9 @@ def record(app, out):
     deal = ids(sara, 'deal', title='Group rollout, 150 sites')
     detail = sara.record_page('deal', deal)
     last = sara.get(f'/api/deal/{deal}/lines/lines?limit=100&offset=100')['items'][-1]
-    assert sara.write('PATCH', f'/api/deal/{deal}', {'children': {'lines': {'update': [{'id': last['id'], 'qty': '10.00'}]}}})['status'] == 200
+    change = {'children': {'lines': {'update': [{'id': last['id'], 'qty': '10.00'}]}}}
+    sara.draft('deal', deal, change)
+    assert sara.write('PATCH', f'/api/deal/{deal}', change)['status'] == 200
     sara.record_page('deal', deal)
     out['sara_big'] = sara.dump()
 
@@ -295,13 +314,15 @@ def record(app, out):
     deal = ids(sara, 'deal', title='ERP rollout, 3 entities')
     url = f'/api/deal/{deal}'
     sara.record_page('deal', deal)
-    stale = sara.call('GET', url)['etag']
+    stale, renamed = sara.call('GET', url)['etag'], {'title': 'ERP rollout, 3 entities and Oman'}
+    sara.draft('deal', deal, renamed)
     assert other.write('PATCH', url, {'next_step': 'Changed elsewhere'})['status'] == 200
-    sara.phases[-1][key('PATCH', url)] = sara.call('PATCH', url, {'title': 'ERP rollout, 3 entities and Oman'}, headers={b'if-match': stale.encode()})
+    sara.phases[-1][key('PATCH', url)] = sara.call('PATCH', url, renamed, headers={b'if-match': stale.encode()})
     assert sara.phases[-1][key('PATCH', url)]['status'] == 409
     sara.phases.append({})
     sara.record_page('deal', deal)
-    assert sara.write('PATCH', url, {'title': 'ERP rollout, 3 entities and Oman'})['status'] == 200
+    sara.draft('deal', deal, renamed)
+    assert sara.write('PATCH', url, renamed)['status'] == 200
     sara.record_page('deal', deal)
     out['sara_conflict'] = sara.dump()
 

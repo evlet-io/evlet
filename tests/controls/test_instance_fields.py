@@ -5,11 +5,9 @@ import threading
 
 import pytest
 
-from evlet import (AddIndex, AnyLink, Application, Child, Currency, Decimal, Link, Migration, Model, Policy, Recompute,
+from evlet import (AnyLink, Application, Child, Currency, Decimal, Link, Model, Policy,
                    Registry, Database, Rule, State, Table, Text)
 from evlet.auth import User
-from evlet.calc import F, round
-from finite_fixtures import FiniteMeta
 from support import client, http
 from support_controls import add_user, build, field_of, local_auth, models, overrides, save, schema_of
 
@@ -230,13 +228,13 @@ def test_jobs_and_event_pages_wait_for_a_schema_change(custom):
 class Quote(Model):
     qty = Decimal(default=1)
     rate = Currency(default=0)
-    amount = Currency(compute=round(qty * rate, 2))
+    amount = Currency(derived=True)
 
-    class Meta:
-        calculation_language = 'finite-v1'
+    def derive(self):
+        self.amount = self.qty * self.rate
 
 
-def test_an_instance_field_on_a_finite_document_moves_its_revision(tmp_path):
+def test_an_instance_field_on_a_derived_document_moves_its_revision(tmp_path):
     app = build(tmp_path, Quote)
     admin = client(app)
     first = admin('POST', '/api/quote', {'qty': '2', 'rate': '3'})
@@ -261,23 +259,27 @@ def bill_models(factor):
         __resource__ = 'bill_lines'
         qty = Decimal(default=1)
         rate = Currency(default=0)
-        amount = Currency(compute=F('qty') * F('rate') * factor)
+        amount = Currency(derived=True)
 
     class Bill(Model):
-        Meta = FiniteMeta
         permissions = {'admin': Rule(('read', 'create', 'update'))}
         customer = Link(Customer)
         lines = Table(BillLine)
-        total = Currency(compute=lines.sum('amount'))
-        memo = Text(default='', versioned=False, index=True)
+        total = Currency(derived=True)
+
+        def derive(self):
+            for line in self.lines:
+                line.amount = line.qty * line.rate * factor
+            self.total = sum(line.amount for line in self.lines)
+
         docstate = State(State.Step('draft'), State.Step('issued', release=True),
                          rules=(State.Move('draft', 'issued', 'Issue', key='issued'),))
     return Customer, Bill
 
 
-def test_recompute_keeps_instance_fields_and_skips_released_records(tmp_path):
-    path, base = tmp_path / 'db.sqlite3', Migration('0000_base', AddIndex('bill', 'memo'))
-    database = Database(path, Registry(*bill_models(1)), migrations=[base])
+def test_new_code_reaches_a_draft_with_its_next_change_and_never_a_released_record(tmp_path):
+    path = tmp_path / 'db.sqlite3'
+    database = Database(path, Registry(*bill_models(1)))
     app = Application(database, auth=local_auth(database))
     app.initialize()
     add_user(app, 'admin', 'admin')
@@ -293,15 +295,16 @@ def test_recompute_keeps_instance_fields_and_skips_released_records(tmp_path):
     draft, issued = urls
     assert admin('POST', f'{issued}/moves/issued', {}, headers=etag(issued))[0] == 200
     database.close()
-    # Instance columns are not part of the app schema, so the migration check passes and Recompute leaves them.
-    steps = [base, Migration('0001_recompute', Recompute('bill_lines', ('amount',)), Recompute('bill', ('total',)))]
-    database = Database(path, Registry(*bill_models(2)), migrations=steps)
-    applied = database.migrate(database.migrations)
-    assert applied == ['0001_recompute'] and applied.skipped == 1
+    # The app now doubles its amounts. Opening it changes no saved record.
+    database = Database(path, Registry(*bill_models(2)))
     app = Application(database, auth=local_auth(database))
     app.initialize()
     admin = client(app)
-    assert [(admin('GET', url)[1]['total'], admin('GET', url)[1]['x_region']) for url in urls] == [('6.00', 'north'), ('3.00', 'north')]
+    assert [(admin('GET', url)[1]['total'], admin('GET', url)[1]['x_region']) for url in urls] == [('3.00', 'north')] * 2
+    status, record, _ = admin('PATCH', draft, {'x_region': 'south'}, headers=etag(draft))
+    assert status == 200 and (record['total'], record['x_region']) == ('6.00', 'south')
+    assert admin('PATCH', issued, {'x_region': 'south'}, headers=etag(issued))[0] in (403, 409, 422)
+    assert admin('GET', issued)[1]['total'] == '3.00'
     # A released record refuses an ordinary write to an instance field like any other field.
     status, body, _ = admin('PATCH', issued, {'x_region': 'south'}, headers={b'if-match': admin('GET', issued)[2][b'etag']})
     assert status in (409, 422) and admin('GET', issued)[1]['x_region'] == 'north', body

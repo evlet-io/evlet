@@ -4,7 +4,8 @@
 import { each, html, when, type Child } from '../dom';
 import { batch, cell, derive, effect, onCleanup, untrack, type Cell, type Readable } from '../reactive';
 import type { Field, Row, Table, TableSection } from '../model/record';
-import type { FieldSchema } from '../model/schema';
+import { parse, sum, text, type Num } from '../model/number';
+import { isCalculated, type FieldSchema } from '../model/schema';
 import { Button, Checkbox, Icon, IconButton, IconTile, Key } from './base';
 import { read, textOf, uid, type Prop, type Tint } from './core';
 import { BaseField, currencyFor, currencyPlaces, displayValue, FieldControl, fieldFor, helpTextOf, LinkGo, moneyMeta, writeValue, type Control, type FieldLike, type LinkSource } from './fields';
@@ -84,7 +85,7 @@ export interface ChildTableProps {
   lockedText?: Prop<string>;
   /** Rows nobody edits here (a derived table): no selection, drag handles or Edit. */
   derived?: boolean;
-  /** Footer values by column; defaults to the parent's sums over this table. */
+  /** Footer values by column; defaults to the lines' sums of the columns Table(sums=...) names. */
   totals?: Record<string, FieldLike | Prop<Child>>;
   /** Totals under the table (net, VAT, grand total); defaults to the footer sums. */
   summary?: TotalItem[];
@@ -142,34 +143,6 @@ const NUMERIC = new Set(['integer', 'decimal', 'currency', 'percent']);
 type Spot = { key: string; col: string } | null;
 const sameSpot = (a: Spot, b: Spot) => a === b || (!!a && !!b && a.key === b.key && a.col === b.col);
 
-/** The parent's unfiltered sums over a table's rows: { amount: order.total }. */
-function parentSums(table: Table): Record<string, Field> {
-  const sums: Record<string, Field> = {};
-  for (const field of table.owner.fields.values()) {
-    const compute = field.meta.compute as any;
-    if (compute?.$expr === 'aggregate' && compute.table === table.name && compute.kind === 'sum' && compute.field && !compute.where
-      && !(compute.field in sums)) sums[compute.field] = field;
-  }
-  return sums;
-}
-
-/** Fields of the parent calculated only from those sums (total = net + vat): the grand totals under the table. */
-function parentGrandTotals(table: Table, sums: Record<string, Field>): Field[] {
-  const names = new Set(Object.values(sums).map(field => field.meta.name));
-  const refs = (expr: any, found: string[]): string[] => {
-    if (!expr || typeof expr !== 'object') return found;
-    if (expr.$expr === 'ref') found.push(expr.scope === 'self' ? expr.field : '');
-    else if (expr.$expr !== 'literal') Object.values(expr).forEach(value => Array.isArray(value) ? value.forEach(item => refs(item, found)) : refs(value, found));
-    return found;
-  };
-  return [...table.owner.fields.values()].filter(field => {
-    const compute = field.meta.compute as any;
-    if (!compute || compute.$expr === 'aggregate' || names.has(field.meta.name)) return false;
-    const read = refs(compute, []);
-    return read.length > 0 && read.every(name => names.has(name));
-  });
-}
-
 // A total's value: money with the site's currency symbol, anything else as text.
 const valueText = (value: FieldLike | Prop<Child>): Child => {
   if (value && typeof value === 'object' && 'meta' in value) {
@@ -204,19 +177,10 @@ export function ChildTable(props: ChildTableProps): HTMLElement {
   const allColumns: ChildColumn[] = (props.columns ?? model.fields.filter(meta => !meta.hidden).map(meta => meta.name)).map(name => {
     const meta = metas.get(name);
     if (!meta) throw new Error(`${model.name} has no field ${name}`);
-    const calculated = meta.compute !== null && meta.compute !== undefined;
+    const calculated = isCalculated(meta);
     return { key: name, label: meta.label, width: WIDTHS[meta.type] ?? 160, meta, calculated, align: kindOf(meta.type).align === 'right' ? 'right' : 'left' };
   });
-  // A field hidden by its rules on every row has no column; one row showing it brings it back.
-  const ruledOut = derive(() => {
-    const list = table.rows.get();
-    return list.length === 0 ? '' : allColumns.filter(column => list.every(row => row.fields.get(column.key)?.rules.get().visible === false))
-      .map(column => column.key).join(' ');
-  }, { name: `${table.name} (columns hidden by rules)` });
-  const arranged = derive(() => {
-    const out = new Set(ruledOut.get().split(' '));
-    return arrange(allColumns, prefs.get()).filter(column => !out.has(column.key));
-  }, { name: `${table.name} (arranged columns)` });
+  const arranged = derive(() => arrange(allColumns, prefs.get()), { name: `${table.name} (arranged columns)` });
   const narrow = cell(narrowNow(), { name: `${table.name} (narrow)` });
   // The control column: checkbox, drag handle and the row's number with Edit (a phone keeps a narrow handle, without the number).
   const derived = Boolean(props.derived);
@@ -226,7 +190,8 @@ export function ChildTable(props: ChildTableProps): HTMLElement {
   const allKeys = allColumns.map(column => column.key);
   // The table's visible width; columns fit it before the table scrolls sideways (fitColumns). 0 until measured.
   const room = cell(0, { name: `${table.name} (room)` });
-  const sums = props.totals ?? parentSums(table), sumKeys = new Set(Object.keys(sums));
+  const sums: Record<string, FieldLike | Prop<Child>> = props.totals ?? Object.fromEntries((table.meta.sums ?? []).map(name => allColumns.find(column => column.key === name))
+    .filter(column => column !== undefined).map(column => [column.key, () => sumOf(rows.get(), column)])), sumKeys = new Set(Object.keys(sums));
   const fit = derive(() => {
     const pinned = pinnedKeys(prefs.get(), allKeys, 1);
     return fitColumns(arranged.get(), room.get() - ctl(), { width: baseWidth, sized: column => prefs.get().widths[column.key] !== undefined,
@@ -243,10 +208,9 @@ export function ChildTable(props: ChildTableProps): HTMLElement {
   const { pin } = pinTracker(() => columns.get(), () => pinnedKeys(prefs.get(), allKeys, 1), widthOf, ctl);
   const locked = derive(() => Boolean(read(props.locked ?? false)), { name: `${table.name} (locked)` });
   const readOnly = derive(() => locked.get() || !record.ready.get());
-  const grand = props.totals ? [] : parentGrandTotals(table, sums as Record<string, Field>);
-  const summary: Array<TotalItem & { column?: string }> = props.summary ?? [...Object.entries(sums), ...grand.map(field => [field.meta.name, field] as const)].map(([key, value], index, all) => ({
+  const summary: Array<TotalItem & { column?: string }> = props.summary ?? Object.entries(sums).map(([key, value], index, all) => ({
     label: value && typeof value === 'object' && 'meta' in value ? value.meta.label : allColumns.find(column => column.key === key)?.label ?? key,
-    value: () => valueText(value), grand: index === all.length - 1 && all.length > 1, column: index < Object.keys(sums).length ? key : undefined,
+    value: () => valueText(value), grand: index === all.length - 1 && all.length > 1, column: key,
   }));
   // A sum shows once: in the total line, or under the table while its column is hidden. Empty tables show none.
   const summaryShown = derive(() => rows.get().length === 0 ? [] : summary.filter(item => !item.column || !columns.get().some(column => column.key === item.column)));
@@ -347,23 +311,18 @@ export function ChildTable(props: ChildTableProps): HTMLElement {
     for (const [key, lines] of sectionLines.peek()) if (lines.includes(row)) return key;
     return null;
   };
-  /** The line fields a section row sums (the schema's section_sums); none without it. */
-  const sectionSums = new Set(table.meta.section_sums ?? []);
+  /** The line fields a section row sums: the total line's. */
+  const sectionSums = new Set(table.meta.sums ?? []);
   /** The sum of a column over some lines, exact (decimal text), formatted as the total line formats it. */
   const sumOf = (lines: Row[], column: ChildColumn): Child => {
-    let scale = 0;
-    const values = lines.map(row => String(row.field(column.key).value.get() ?? '').trim()).filter(value => /^-?\d+(\.\d+)?$/.test(value));
-    for (const value of values) scale = Math.max(scale, (value.split('.')[1] ?? '').length);
-    const total = values.reduce((sum, value) => { const [whole, part = ''] = value.replace('-', '').split('.'); const units = BigInt(whole + part.padEnd(scale, '0')); return sum + (value.startsWith('-') ? -units : units); }, 0n);
-    const negative = total < 0n, digits = (negative ? -total : total).toString().padStart(scale + 1, '0');
-    const text = `${negative ? '-' : ''}${scale ? `${digits.slice(0, -scale)}.${digits.slice(-scale)}` : digits}`;
-    const parent = sums[column.key];
+    const values = lines.flatMap((row): Num[] => { try { return [parse(row.field(column.key).value.get())]; } catch { return []; } });
+    const total = text(sum(values));
     if (column.meta.type === 'currency') {
-      const source = parent && typeof parent === 'object' && 'meta' in parent ? parent : lines[0] ? lines[0].field(column.key) : null;
+      const source = lines[0]?.field(column.key);
       // At the currency's decimals (KWD 3, JPY 0), as the total line and the cells show it.
-      if (source) return moneyChild(text, currencyFor(source)(), currencyPlaces(source)());
+      if (source) return moneyChild(total, currencyFor(source)(), currencyPlaces(source)());
     }
-    return kindOf(column.meta.type).format(text, column.meta);
+    return kindOf(column.meta.type).format(total, column.meta);
   };
   const addSection = () => {
     if (readOnly.peek()) return;
@@ -740,7 +699,7 @@ export function ChildTable(props: ChildTableProps): HTMLElement {
           ${IconButton({ icon: 'chevron-right', tip: 'Next row', size: 'small', disabled: () => index() >= rows.get().length - 1, onClick: () => stepEditor(1) })}
           ${IconButton({ icon: 'x', tip: 'Close (Esc)', size: 'small', onClick: () => closeEditor() })}</div>
         <div class="g-ed-body">${form}
-          ${[...row.tables.values()].map(nested => html`<div class="g-x-nested" hidden=${() => !nested.rules.get().visible}>${ChildTable({ table: nested, locked: props.locked, links: props.links, height: 228,
+          ${[...row.tables.values()].map(nested => html`<div class="g-x-nested">${ChildTable({ table: nested, locked: props.locked, links: props.links, height: 228,
             lockedText: props.lockedText, icon: 'rows-3', tint: props.tint })}</div>`)}</div>
         <div class="g-ed-f">${when(() => !readOnly.get(), () => [
           Button({ icon: 'trash-2', label: 'Delete line', variant: 'ghost', size: 'small', className: 'g-ed-del', onClick: () => deleteLine(row) }),

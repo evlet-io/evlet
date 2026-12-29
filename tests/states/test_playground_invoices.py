@@ -5,17 +5,21 @@ import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 
 from evlet import (Boolean, Child, Currency, Database, Date, DateTime, Decimal, Integer, Link, LongText, Model, Naming, Policy,
-                   Registry, Rule, Select, Series, Table, Text, framework, qb)
-from evlet.calc import parent, round
+                   Registry, Rule, Select, Series, Table, Text, depends, framework, qb)
 from examples.playground.items import core_fields, item_fields
 from examples.playground.models import Customer, Invoice, Project, ProjectTask, registry
-from finite_fixtures import FiniteMeta
 from support import client
 from support_states import ALL, signed, start
 
 KEY = {b'idempotency-key': b'create-test-001'}
 # The currencies of the Playground at 0006, before 0019 added KWD and XCR.
 CURRENCIES = ['AED', 'SAR', 'USD', 'EUR', 'INR']
+
+
+def settle_free(database, model, **values):
+    """Create in a database without its application, where derive() does not run."""
+    with database.transaction() as tx, tx.maintenance():
+        return tx.create(model, **values)
 
 
 def customer(api):
@@ -206,9 +210,9 @@ def test_an_upgraded_playground_keeps_invoice_numbers_as_names_and_continues_the
     project = current.list(Project)[0]
     assert (project.title, project.name, project.docstate) == ('Fit-out', None, 'planned')
     # The series continues in the same counter: no name is issued twice.
-    created = current.create(Invoice, customer=owner.id, reference='NEW-1', total='20.00', posting_date='2026-06-01')
+    created = settle_free(current, Invoice, customer=owner.id, reference='NEW-1', total='20.00', posting_date='2026-06-01')
     assert (created.name, created.title) == ('INV-2026-00003', 'INV-2026-00003')
-    assert current.create(Invoice, customer=owner.id, reference='NEW-2', total='20.00', posting_date='2027-01-05').name == 'INV-2027-00001'
+    assert settle_free(current, Invoice, customer=owner.id, reference='NEW-2', total='20.00', posting_date='2027-01-05').name == 'INV-2027-00001'
     current.close()
 
 
@@ -221,7 +225,7 @@ def test_a_database_initialized_from_milestone_models_upgrades(tmp_path):
     assert '0008_record_names' in current.migrate(migrations)
     framework.upgrade(current)
     assert current.get(Customer, owner.id).title == 'Preserved'
-    assert current.create(Invoice, customer=owner.id, reference='NEW-1', total='20.00', posting_date='2026-06-01').name == 'INV-2026-00001'
+    assert settle_free(current, Invoice, customer=owner.id, reference='NEW-1', total='20.00', posting_date='2026-06-01').name == 'INV-2026-00001'
     current.close()
 
 
@@ -306,22 +310,32 @@ def test_an_invalid_key_is_refused_and_a_deleted_record_is_not_recreated(secured
 
 class Task(Child):
     hours = Decimal(default=0, minimum='0')
-    amount = Currency(compute=round(hours * parent.hourly_rate, 2))
+    amount = Currency(derived=True)
 
 
 class Stage(Child):
     name = Text(default='')
-    hourly_rate = Currency(compute=parent.hourly_rate, stored=False)
+
+    @depends('name')
+    def spelled(self):
+        return len(self.name)
+    letters = Integer(query=spelled, stored=False)
     tasks = Table(Task)
-    total = Currency(compute=tasks.sum('amount'))
+    total = Currency(derived=True)
 
 
 class Plan(Model):
-    Meta = FiniteMeta
     permissions = ALL
     hourly_rate = Currency(default=100)
     stages = Table(Stage)
-    total = Currency(compute=stages.sum('total'))
+    total = Currency(derived=True)
+
+    def derive(self):
+        for stage in self.stages:
+            for task in stage.tasks:
+                task.amount = task.hours * self.hourly_rate
+            stage.total = sum(task.amount for task in stage.tasks)
+        self.total = sum(stage.total for stage in self.stages)
 
 
 def test_a_document_replay_answers_as_the_first_create_without_write_reports(tmp_path):
@@ -336,8 +350,8 @@ def test_a_document_replay_answers_as_the_first_create_without_write_reports(tmp
     assert set(first[1]['_row_ids']) == {'A', 'B', 'a1', 'a2', 'b1'} and '_row_ids' not in replay[1]
     assert {key: value for key, value in first[1].items() if key != '_row_ids'} == replay[1]
     assert first[2][b'etag'] == replay[2][b'etag'] and replay[2][b'idempotency-replayed'] == b'true'
-    assert replay[1]['_calculation']['model_schema_hash'] == app.registry.plans[Plan]['model_schema_hash']
+    assert replay[1]['total'] == '900.00'
     # Virtual (stored=False) results are part of both answers.
-    assert [stage['hourly_rate'] for stage in replay[1]['children']['stages']] == ['100.00', '100.00']
+    assert [stage['letters'] for stage in replay[1]['children']['stages']] == [6, 5]
     assert replay[2][b'location'] == f"/api/plan/{first[1]['id']}".encode()
     app.database.close()

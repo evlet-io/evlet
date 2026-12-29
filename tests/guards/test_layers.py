@@ -50,9 +50,6 @@ ALLOWED_UPWARD = {
     ('migrations', 'activity'),
     ('migrations', 'controls'),
     ('migrations', 'controls_export'),
-    ('migrations', 'documents'),
-    ('migrations', 'framework'),
-    ('migrations', 'statemanager'),
     ('sequences', 'activity'),
     ('sequences', 'documents'),
     # engine

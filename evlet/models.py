@@ -5,8 +5,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from types import MappingProxyType
 
-from .fields import ACTIVE, Field, Image, Link, MISSING, RULES, Reference, active_layer, check_help_references, help_references
-from .declarations import STATE_FIELD, Table, ReactiveQuery, DEFAULT_TABLE_ROWS, Ref
+from .fields import ACTIVE, Field, Image, Link, MISSING, Reference, active_layer, check_help_references, help_references
+from .declarations import STATE_FIELD, Table, ReactiveQuery, Ref
 from .identity import RecordId
 from .naming import standard
 from .audit import COLUMNS as AUDIT
@@ -21,12 +21,10 @@ class BuildSteps:
     activity_declared: Callable  # evlet/activity.py
     meaning: Callable  # evlet/meaning.py
     guards: Callable  # evlet/guards.py
-    kept_plan: Callable
     sequences: Callable  # evlet/sequences.py
     namings: Callable
     measures: Callable  # evlet/measures.py
     cards: Callable  # evlet/meaning.py
-    posted_reads: Callable  # evlet/guards.py
     activities: Callable  # evlet/activity.py
     api: Callable  # evlet/permissions.py
     ledger_schema: Callable  # evlet/ledger.py
@@ -75,21 +73,27 @@ def checked_body(body, allowed, message, *, exact=False, nonempty=False, field='
 
 
 def declared_hooks(cls, name, meta, fields, tables, row):
-    """Check derive() against derived=True; returns what it writes: "field", "table" or "table.field".
+    """Check derive() against derived=True; returns what it writes: "field", "table" or "table.field",
+    where a field of rows inside rows is "table.table.field".
 
     See docs/guides/derived-values.md."""
     import inspect
-    from .calc import is_finite
     from .declarations import State
 
     def source(owner, key, field):
-        if not field.stored or field.compute is not None or field.query is not None or is_finite(field) or \
+        if not field.stored or field.query is not None or \
                 isinstance(field, State) or field.kind == 'sequence' or standard(field):
-            raise ValueError(f'{owner}.{key}: derive() sets stored source fields; calculated, State, Sequence and '
+            raise ValueError(f'{owner}.{key}: derive() sets stored fields; query, State, Sequence and '
                              'standard fields have their own writers, so they cannot be derived=True')
 
-    def row_fields(child):
-        return [key for key, field in child.__app_fields__.items() if field.derived] if isinstance(child, type) else []
+    def row_fields(child, seen=()):
+        """[(path, row model, field)] of the derived fields of a Table's rows and of the rows they own."""
+        if not isinstance(child, type) or child in seen:
+            return []
+        found = [(key, child, field) for key, field in child.__app_fields__.items() if field.derived]
+        for key, table in child.__tables__.items():
+            found += [(f'{key}.{path}', owner, field) for path, owner, field in row_fields(table.child, (*seen, child))]
+        return found
     derives = []
     for key, field in fields.items():
         if field.derived:
@@ -97,20 +101,20 @@ def declared_hooks(cls, name, meta, fields, tables, row):
             derives.append(key)
     for key, table in tables.items():
         derived_rows = row_fields(table.child)
-        if row and (table.derived or derived_rows):
-            raise ValueError(f'{name}.{key}: derive() reaches one level of Table, so a row\'s own Table and its '
-                             'fields cannot be derived=True')
+        if row and table.derived:
+            raise ValueError(f'{name}.{key}: derive() builds only the Tables of the document itself, so a row\'s own Table '
+                             'cannot be derived=True; the fields of its rows can')
         if table.derived:
             if derived_rows:
                 raise ValueError(f'{name}.{key} is derived=True, so derive() builds its rows whole; '
-                                 f'{table.child.__name__}.{derived_rows[0]} cannot also be derived=True')
+                                 f'{derived_rows[0][1].__name__}.{derived_rows[0][0].split(".")[-1]} cannot also be derived=True')
             if table.sections:
                 raise ValueError(f'{name}: {key} has sections=True, so derive() cannot build it; '
                                  'section rows belong to Tables people edit')
             derives.append(key)
-        for field_name in derived_rows:
-            source(table.child.__name__, field_name, table.child.__app_fields__[field_name])
-            derives.append(key + '.' + field_name)
+        for path, owner, field in derived_rows:
+            source(owner.__name__, path.split('.')[-1], field)
+            derives.append(key + '.' + path)
     derive = getattr(cls, 'derive', None)
     if row:
         # A row's derived fields are filled by its document's derive().
@@ -168,6 +172,10 @@ def check_totals(name, fields, tables):
                 raise ValueError(f'{where} twice' if owners[field] == table_name
                                  else f'{where}, which is already in the totals of {owners[field]}')
             owners[field] = table_name
+        rows = getattr(table.child, '__declared_fields__', {})
+        for field in getattr(table, 'sums', ()):
+            if getattr(rows.get(field), 'kind', None) not in ('integer', 'decimal', 'currency', 'percent', 'duration') or rows[field].hidden:
+                raise ValueError(f'{name}.{table_name}: sums names {field!r}, which is not a shown number field of its rows')
 
 
 class ModelType(type):
@@ -278,15 +286,16 @@ class ModelType(type):
         else:
             from .indexes import normalize
             cls.__indexes__ = normalize(name, getattr(meta, 'indexes', ()) if meta is not None else (), fields)
-        cls.__derives__ = declared_hooks(cls, name, meta, fields, tables, is_row_table(namespace, bases, fields))
+        # A prompt or report form is a document of its own, so it may derive(); its rows may not.
+        row = is_row_table(namespace, bases, fields) and not getattr(cls, '__transient__', False)
+        cls.__derives__ = declared_hooks(cls, name, meta, fields, tables, row)
         if not own:
             STEPS.statemanager(cls)
         # Meta.activity = Activity(...) makes a document, so every write goes through the pipeline that records it.
         recorded = not own and hasattr(meta, 'activity') and STEPS.activity_declared(meta.activity)
         if ledger:
             pass  # Trusted code writes ledger rows through the session; nothing is declarative.
-        elif recorded or states or sources or tables or 'permissions' in namespace or cls.__derives__ or cls.__hooks__ or any(field.kind == 'sequence' for field in fields.values()) or any(hasattr(value, '__action__') for value in namespace.values()) or any(field.compute is not None or not field.stored or getattr(field, 'initial', None) is not None
-                or any(getattr(field, key, None) is not None for key in (*RULES, 'visible_when')) for field in fields.values()):
+        elif recorded or states or sources or tables or 'permissions' in namespace or cls.__derives__ or cls.__hooks__ or any(field.kind == 'sequence' for field in fields.values()) or any(hasattr(value, '__action__') for value in namespace.values()) or any(not field.stored for field in fields.values()):
             cls.__declaration_mode__ = True
         reserved = {'context', 'parent', 'source', 'key', 'read', 'values', 'stored_values', 'before', 'is_new', 'release'}
         if isinstance(fields.get('source'), Reference) and not tables:
@@ -421,7 +430,7 @@ class ChildTable:
 class Registry:
     def __init__(self, *models, extensions=()):
         from .fields import Integer
-        from .calc import CalcError, LIMITS, uses_finite, root_language
+        from .calc import CalcError, LIMITS
         self.children = []
         for model in models:
             if isinstance(model, type) and issubclass(model, Child):
@@ -430,29 +439,16 @@ class Registry:
                 raise ValueError(abstract_refusal(model, 'register the models built from it'))
         expanded = list(models)
 
-        def finite(model, seen=()):
-            # Finite-v1 roots own nested tables; legacy roots keep one level.
-            if model in seen:
-                raise CalcError('MODEL_CONTAINMENT_CYCLE', ' -> '.join(item.__name__ for item in seen + (model,)))
-            return any(uses_finite(field) for field in model.__declared_fields__.values()) or any(
-                isinstance(table.child, type) and issubclass(table.child, Child) and finite(table.child, seen + (model,))
-                for table in model.__tables__.values())
-
-        def expand(model, owners, nested):
+        def expand(model, owners):
             for name, table in model.__tables__.items():
                 if not isinstance(table.child, type) or not issubclass(table.child, Child):
                     raise ValueError('Tables require Child subclasses')
                 if table.child in owners:
                     raise CalcError('MODEL_CONTAINMENT_CYCLE', ' -> '.join(item.__name__ for item in owners + (table.child,)))
-                if table.child.__tables__ and not nested:
-                    raise ValueError('Nested tables require a finite-v1 root (Meta.calculation_language = "finite-v1")')
-                if table.max_rows > DEFAULT_TABLE_ROWS and not nested:
-                    raise ValueError(f'{model.__name__}.{name}: max_rows above {DEFAULT_TABLE_ROWS} requires a finite-v1 root '
-                                     '(Meta.calculation_language = "finite-v1")')
                 if len(owners) > LIMITS['table_depth']:
                     raise CalcError('CALCULATION_LIMIT_EXCEEDED', f'Owned tables nest deeper than {LIMITS["table_depth"]}')
                 child = generate(model, name, table)
-                expand(child, owners + (table.child,), nested)
+                expand(child, owners + (table.child,))
 
         def generate(model, name, table):
             storage = table.storage_name or storage_name(model) + '_' + name
@@ -468,13 +464,13 @@ class Registry:
                 '__internal_fields__': (table.owner_field, 'evlet_position'),
             })
             # Row fields the document's derive() sets (derived=True on an edited Table's rows) are refused to callers.
-            child.__derives__ = tuple(key.split('.')[1] for key in getattr(model, '__derives__', ()) if key.startswith(name + '.'))
+            child.__derives__ = tuple(key.split('.', 1)[1] for key in getattr(model, '__derives__', ()) if key.startswith(name + '.'))
             expanded.append(child)
             self.children.append(ChildTable(model, name, child, table.owner_field, table.label or name.replace('_', ' ').title()))
             return child
         for model in models:
             if isinstance(model, type) and issubclass(model, Model) and getattr(model, '__tables__', None):
-                expand(model, (model,), finite(model) or root_language(model) is not None)
+                expand(model, (model,))
         models = tuple(expanded)
         registered = {}
         resources = {}
@@ -527,23 +523,13 @@ class Registry:
         self.meaning = STEPS.meaning(self)
         from .reactivity import graph
         child_models = {child.model for child in self.children}
-        from .calc import compile_plan, formula_hash
-        plans = {}
         for model in models:
             if getattr(model, '__declaration_mode__', False) and model not in child_models:
                 graph(self, model)
-                plan = compile_plan(self, model)
-                if plan is not None:
-                    plans[model] = plan
-        self.plans = MappingProxyType(plans)
-        # What saved documents record: changes only when formulas or the fields they use change.
-        self.formula_hashes = MappingProxyType({root: formula_hash(plan) for root, plan in plans.items()})
         # Rule conditions and action availability, compiled once per root document.
-        self.guards, self.guard_plans, self.guard_root_plans = STEPS.guards(self, models, plans, child_models)
-        # Ordinary writes on a locked record evaluate rules over the results it keeps.
-        self.kept_plans = MappingProxyType({root: STEPS.kept_plan(plan) for root, plan in plans.items() if root.__state__ is not None})
+        self.guards = STEPS.guards(self, models, child_models)
         # Document numbers: {model: {field name: Sequence}}.
-        self.sequences = STEPS.sequences(self, models, plans, child_models)
+        self.sequences = STEPS.sequences(self, models, child_models)
         # Naming series ({model: NamingRules}); Controls replaces an entry when its series are overridden.
         self.naming = STEPS.namings(models, child_models)
         from .naming import configure
@@ -560,9 +546,6 @@ class Registry:
         # Checks apps add to another app's models (evlet.Extend), in app install order.
         from .declarations import compile_extensions
         self.extensions = MappingProxyType(compile_extensions(self, extensions))
-        # What a released record's stored results read, which a move out of the released set may not change.
-        self.posted_reads = MappingProxyType({model: STEPS.posted_reads(self, model, plans.get(model)) for model in models
-                                              if model.__state__ and model.__declared_fields__[model.__state__].releases})
         # Record histories: {model: Activity} (evlet/activity.py).
         self.activities = STEPS.activities(models, child_models)
         for model in models:
@@ -581,49 +564,29 @@ class Registry:
             model = owners[model]
         return model
 
-    def finite_reads(self, model, name, kind=None):
-        """(scope, model, field) inputs of a finite computed field (or its initial/rule), resolved to models."""
-        plan, path, owners = self.plan_for(model), [], {child.model: child for child in self.children}
-        item = model
-        while item in owners:
-            path.insert(0, owners[item].name)
-            item = owners[item].parent
-        field = next(entry for entry in plan['fields'] if entry['path'] == path and entry['field'] == name and entry.get('kind') == kind)
-        tables = {child.name: child.model for child in self.children if child.parent is model}
-        result = []
-        for scope, table, read in field['reads']:
-            if scope == 'self': result.append(('self', model, read))
-            elif scope == 'parent': result.append(('parent', owners[model].parent, read))
-            elif scope == 'lookup': result.append(('lookup', self.models[table], read))
-            elif scope != 'today': result.append((scope, tables[table], read))
-        return result
-
-    def plan_for(self, model):
-        """The finite plan of a model's document, or None for legacy calculation. Forms get theirs on first use."""
-        if getattr(model, '__transient__', False):
-            forms = self.__dict__.setdefault('_form_plans', {})
-            if model not in forms:
-                from .calc import compile_plan
-                from .reactivity import graph
-                resolve_sources(self, model)
-                graph(self, model)
-                forms[model] = compile_plan(self, model)
-            return forms[model]
-        return self.plans.get(self.root_of(model))
+    def check_form(self, form):
+        """Resolve a prompt's Links, filters and defaults once, on its first use."""
+        checked = self.__dict__.setdefault('_forms', set())
+        if form not in checked:
+            from .reactivity import graph
+            resolve_sources(self, form)
+            graph(self, form)
+            checked.add(form)
 
     def derive_split(self, model):
-        """(formulas that run before derive(), {value: derived name it reads}), cached per model."""
+        """(values worked out before derive(), {value: derived name it reads}), cached per model."""
         cache = self.__dict__.setdefault('_derive_splits', {})
         if model not in cache:
-            from .calc import derive_split, derived_after
-            plan = self.plan_for(model)
-            if plan is not None:
-                cache[model] = derive_split(plan, model.__derives__)
-            else:
-                from .reactivity import template
-                _, order, inputs, _ = template(self, model)
-                after = derived_after(model.__derives__, [(key, inputs[key]) for key in order])
-                cache[model] = [key for key in order if key not in after], after
+            from .reactivity import template
+            _, order, inputs, _ = template(self, model)
+            after = {}
+            for key in order:
+                found = next((read if read in model.__derives__ else read.split('.')[0] if read.split('.')[0] in model.__derives__
+                              else after.get(read) for read in sorted(inputs[key])
+                              if read in model.__derives__ or read.split('.')[0] in model.__derives__ or read in after), None)
+                if found is not None:
+                    after[key] = found
+            cache[model] = [key for key in order if key not in after], after
         return cache[model]
 
     def name_for(self, model):

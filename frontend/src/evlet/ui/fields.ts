@@ -6,12 +6,11 @@ import { html, when, type Child } from '../dom';
 import { CellCache } from '../cache';
 import { cell, derive, effect, onCleanup, untrack, type Cell, type Readable } from '../reactive';
 import type { ApiClient, RecordData } from '../api';
-import { Field, sameValue, type Outcome, type RecordStore, type Rules } from '../model/record';
+import { Field, sameValue, type RecordStore, type Rules } from '../model/record';
 import { linkContext, linkScope } from '../model/links';
-import { can, type FieldSchema, type SchemaIndex } from '../model/schema';
+import { can, isCalculated, type FieldSchema, type SchemaIndex } from '../model/schema';
 import { Chip, Icon, IconButton, RecordMark, StatusPill, Switch } from './base';
 import { highlighted, tintFor, TINTS, uid, type Prop, type Tint } from './core';
-import { formula, labeller, phrase, source } from './explain';
 import { checkTag, currencyOf, durationText, humanize, InputError, kindOf } from './kinds';
 import { copyText, openPopover } from './layers';
 import { DatePanel, DateTimePanel, Dropdown, DurationPanel, focusCalendar, TimePanel, type DateTimeValue } from './pickers';
@@ -34,7 +33,6 @@ export interface FieldLike {
   /** Why the form changed the value itself, such as "Cleared because Company changed" (record fields only). */
   readonly note?: Readable<string | null>;
   readonly rules: Readable<Rules>;
-  readonly result?: Readable<Outcome>;
   readonly calculated: boolean;
   readonly editable: Readable<boolean>;
   /** The whole record can't change now; the banner says so once, so the field shows no lock of its own. */
@@ -47,12 +45,11 @@ export function localField(meta: Partial<FieldSchema> & { name: string; type: st
   rules: Partial<Rules> = {}): FieldLike & { value: Cell<unknown>; rules: Cell<Rules> } {
   const full: FieldSchema = { required: false, read_only: false, ...meta };
   const valueCell = cell<unknown>(value, { name: `${meta.name}` });
-  const rulesCell = cell<Rules>({ applies: true, required: full.required, locked: false, visible: true, ...rules }, { name: `${meta.name} (rules)` });
-  const calculated = full.compute !== null && full.compute !== undefined;
+  const rulesCell = cell<Rules>({ required: full.required, locked: false, visible: true, ...rules }, { name: `${meta.name} (rules)` });
+  const calculated = isCalculated(full);
   return {
     meta: full, value: valueCell, rules: rulesCell, error: cell<string | null>(null), calculated,
-    result: cell<Outcome>({ state: 'ready' }),
-    editable: derive(() => !calculated && !full.read_only && rulesCell.get().applies && !rulesCell.get().locked),
+    editable: derive(() => !calculated && !full.read_only && !rulesCell.get().locked),
     set(next: unknown) { valueCell.set(next); },
   };
 }
@@ -73,11 +70,6 @@ export function recordOf(field: FieldLike): RecordStore | null {
 /** The fields of the model a field belongs to (just the field itself for a local field). */
 export function siblingsOf(field: FieldLike): FieldSchema[] {
   return field instanceof Field ? field.row.model.fields : [field.meta];
-}
-
-// Labels of the other fields of the field's model, for sentences such as "Locked when Stage is won".
-function labelsOf(field: FieldLike) {
-  return labeller(siblingsOf(field));
 }
 
 const isEmpty = (value: unknown) => value === null || value === undefined || value === '' || (Array.isArray(value) && !value.length);
@@ -403,22 +395,16 @@ function linkHref(meta: FieldSchema, value: () => unknown, links: LinkSource | n
 
 // ---------- hints ----------
 
-/** The hints beside a label: calculated (with its rule), initial source, locked (with why). */
+/** The hints beside a label: calculated, fetched through a Link, or locked. */
 export function FieldHints(field: FieldLike): Node[] {
-  const meta = field.meta, label = labelsOf(field);
-  const hints: Node[] = [];
+  const meta = field.meta, hints: Node[] = [];
   if (field.calculated) {
     const hint = html`<span class="ff-hint calc" tabindex="-1">ƒ calculated</span>` as HTMLElement;
-    const rule = `= ${formula(meta.compute)}`;
-    tooltip(hint, () => {
-      const result = field.result?.get();
-      return result && result.state !== 'ready' ? `${rule}. ${result.code === 'COMPUTE_INPUT_MISSING' ? 'Fills in when its inputs are set.' : 'Can’t be calculated yet.'}` : rule;
-    });
-    hints.push(hint);
-    return hints;
+    tooltip(hint, 'Worked out from the other values');
+    return [hint];
   }
-  if (meta.initial) {
-    const from = source(meta.initial, label)?.toLowerCase() ?? 'a rule';
+  if (meta.fetch) {
+    const link = meta.fetch.split('.')[0], from = (siblingsOf(field).find(item => item.name === link)?.label ?? link).toLowerCase();
     hints.push(when(() => !edited(field).get() && field.editable.get(), () => {
       const hint = html`<span class="ff-hint init">from ${from}</span>` as HTMLElement;
       tooltip(hint, `Filled from ${from} until you change it`);
@@ -427,7 +413,7 @@ export function FieldHints(field: FieldLike): Node[] {
   }
   hints.push(when(() => (field.rules.get().locked || meta.read_only) && !field.recordLocked?.get(), () => {
     const hint = html`<span class="ff-hint" tabindex="-1">${Icon('lock', { size: 'xs' })}${meta.read_only ? 'read only' : 'locked'}</span>` as HTMLElement;
-    tooltip(hint, meta.locked_when && !meta.read_only ? `Locked when ${phrase(meta.locked_when, label)}` : meta.read_only ? 'This value can’t be changed here' : 'Locked');
+    tooltip(hint, meta.read_only ? 'This value can’t be changed here' : 'Locked');
     return hint;
   }));
   return hints;
@@ -921,7 +907,7 @@ export interface FieldProps {
 }
 
 /**
- * The core every field type wraps. Hidden while applies_when or visible_when is false. The error is not a live
+ * The core every field type wraps. The error is not a live
  * region: the input names it (aria-describedby) and the form announces one summary on a failed save.
  */
 export function BaseField(props: FieldProps): HTMLElement {
@@ -932,7 +918,6 @@ export function BaseField(props: FieldProps): HTMLElement {
   const describedBy = [errorId, field.note ? noteId : '', meta.help_text ? helpId : ''].filter(Boolean).join(' ');
   const control = FieldControl(field, { id, describedBy, links: props.links, onCommit: props.onCommit });
   const star = html`<span class="req" aria-hidden="true">*</span>` as HTMLElement;
-  if (meta.required_when) tooltip(star, `Required when ${phrase(meta.required_when, labelsOf(field))}`);
   const labelled = ['switch', 'link', 'select'].includes(kindOf(meta.type).control ?? '') || control.element.tagName !== 'DIV' || control.element.classList.contains('in-affix') || control.element.classList.contains('in-tags');
   return html`<div class="fld" class:full=${Boolean(props.full) || meta.type === 'longtext' || meta.type === 'richtext'} class:invalid=${() => Boolean(field.error.get())}
     hidden=${() => !field.rules.get().visible} data-field=${meta.name} data-look=${meta.look ?? null}>

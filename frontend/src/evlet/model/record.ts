@@ -1,43 +1,32 @@
 // The record store: one open record in the browser, as cells.
 //
 //   const record = new RecordStore({ api, schema, model: 'order' });
-//   await record.open(42);                     // loads every row, attaches calculations
+//   await record.open(42);                     // loads every row
 //   record.field('title').set('Renamed');      // a draft change
-//   record.table('lines').add({ qty: '2' });   // totals recalculate at once
+//   record.table('lines').add({ qty: '2' });   // the server is asked for the new totals
+//   await record.idle();
 //   record.field('total').value.get();         // '304.50'
 //   await record.save();                       // the server's answer replaces the draft
 //
 // Each field has a value cell (the draft) over a server cell (the last saved value); dirty, revert and
 // changes-only saves compare the two. Rows have a stable key, so a list keyed by row.key keeps its DOM.
-// A calculation plan runs in a Session (session.ts).
+// The server works out derive(), query= and fetch= values: after each change the store asks it for a preview of
+// the draft (POST /api/_draft/{model}) and shows what it answers.
 
-import { compare, parse, type CurrencyInput, type FiniteDocument } from './finite';
+import { compare, parse } from './number';
 import { ApiError, ConflictError, ValidationError, type ApiClient, type DraftResult, type FieldErrors, type RecordData, type User } from '../api';
 import { batch, cell, derive, getOwner, runWithOwner, scope, untrack, type Cell, type Derive } from '../reactive';
 import { buildChanges, findField } from './changes';
 import { prepareCreate, type CreateAttempt } from './create-attempt';
 import { dependentsOf, fitsRecord, linkScope } from './links';
-import { currencyDecimalsTable, todayDate, todayIn } from './format';
-import { Session } from './session';
 import { isCalculated, isSectionRow, SchemaIndex, type AppSchema, type ChildSchema, type FieldSchema, type ModelSchema } from './schema';
 
-// visible: whether the field shows (it applies and its visible_when is not false). A hidden field keeps its value.
-export type Rules = { applies: boolean; required: boolean; locked: boolean; visible: boolean };
-export type TableRules = { applies: boolean; visible: boolean };
-export type Outcome = { state: 'ready' } | { state: 'pending' | 'error'; code: string };
-const READY: Outcome = { state: 'ready' };
+/** How a form shows a field now. The record page locks fields with the record's State. */
+export type Rules = { required: boolean; locked: boolean; visible: boolean };
 const KEY = /^[A-Za-z0-9_-]{1,64}$/;
 const NUMERIC = new Set(['decimal', 'currency', 'integer', 'percent', 'duration']);
-const sameRules = (a: Rules, b: Rules) => a.applies === b.applies && a.required === b.required && a.locked === b.locked && a.visible === b.visible;
-const sameOutcome = (a: Outcome, b: Outcome) => a.state === b.state && (a as any).code === (b as any).code;
+const sameRules = (a: Rules, b: Rules) => a.required === b.required && a.locked === b.locked && a.visible === b.visible;
 
-/** Whether derive() fills this field: "name" on the record, "table.name" on a Table's rows (derived=True). */
-export function derivedField(model: ModelSchema, path: string[], name: string): boolean {
-  const key = path.length ? `${path[path.length - 1]}.${name}` : name;
-  return path.length <= 1 && (model.derives ?? []).includes(key);
-}
-
-export const STALE_FORMULAS = 'This record was calculated with older formulas, so it cannot be saved yet. Ask an administrator to recalculate it.';
 /** A retry with corrected values found its first create committed: that record opened instead (saveNow). */
 export const REPLAYED_ORIGINAL = 'An earlier attempt already created this record with the values sent first, so it opened instead. Your later edits were not applied.';
 const REPLAY_KEPT = 'They are kept as a draft of a new record: choose New to restore them.';
@@ -67,28 +56,25 @@ export class Field {
   readonly error: Cell<string | null>;
   /** Why the form changed this value itself, such as "Cleared because Company changed". */
   readonly note: Cell<string | null>;
-  /** applies_when, required_when, locked_when and visible_when as they stand now. */
+  /** Whether the field is required, locked and shown. */
   readonly rules: Cell<Rules>;
-  /** For calculated fields: ready, or pending/error with a code such as COMPUTE_INPUT_MISSING. */
-  readonly result: Cell<Outcome>;
+  /** Worked out by the server (derived=True or query=): shown, never edited, and not an unsaved change. */
   readonly calculated: boolean;
-  /** Filled by the server's derive() (derived=True): shown, never edited, and not an unsaved change. */
-  readonly derived: boolean;
+  /** The value came from the linked record (fetch=) in a preview: not sent, so it keeps following the Link. */
+  fetched = false;
   /** Set by the user in this draft, so an empty value is sent rather than left out. */
   touched = false;
   private changed?: Derive<boolean>;
   private open?: Derive<boolean>;
 
-  constructor(readonly row: Row, readonly meta: FieldSchema, value: unknown, derived = false) {
+  constructor(readonly row: Row, readonly meta: FieldSchema, value: unknown) {
     const name = `${row.label}.${meta.name}`;
     this.value = cell(value, { name });
     this.server = cell(value, { name: `${name} (saved)` });
     this.error = cell<string | null>(null, { name: `${name} (error)` });
     this.note = cell<string | null>(null, { name: `${name} (note)` });
-    this.rules = cell<Rules>({ applies: true, required: meta.required, locked: false, visible: true }, { name: `${name} (rules)`, equals: sameRules });
-    this.result = cell<Outcome>(READY, { name: `${name} (result)`, equals: sameOutcome });
+    this.rules = cell<Rules>({ required: meta.required, locked: false, visible: true }, { name: `${name} (rules)`, equals: sameRules });
     this.calculated = isCalculated(meta);
-    this.derived = derived;
   }
 
   get name() { return this.meta.name; }
@@ -97,7 +83,7 @@ export class Field {
   /** True while the draft differs from the saved value. */
   get dirty(): Derive<boolean> {
     return this.changed ??= runWithOwner(this.row.owner, () => derive(
-      () => !this.calculated && !this.derived && (this.row.isNew || !sameValue(this.meta, this.value.get(), this.server.get())),
+      () => !this.calculated && (this.row.isNew || !sameValue(this.meta, this.value.get(), this.server.get())),
       { name: `${this.row.label}.${this.name} (dirty)` }));
   }
 
@@ -106,11 +92,11 @@ export class Field {
     return this.open ??= runWithOwner(this.row.owner, () => derive(() => {
       const rules = this.rules.get();
       const record = this.row.record;
-      return !this.calculated && !this.derived && !this.meta.read_only && rules.applies && !rules.locked && record.ready.get() && !record.saving.get();
+      return !this.calculated && !this.meta.read_only && !rules.locked && record.ready.get() && !record.saving.get();
     }, { name: `${this.row.label}.${this.name} (editable)` }));
   }
 
-  /** Change the draft. Calculations, rules and dirty state follow. */
+  /** Change the draft. Dirty state follows at once, server values after the next preview. */
   set(value: unknown) { this.row.record.write(this, value); }
 }
 
@@ -121,8 +107,6 @@ export class Row {
   readonly tables = new Map<string, Table>();
   readonly label: string;
   readonly path: string[];
-  /** The calculation session's handle for this row. */
-  handle: string | null = null;
   owner: unknown;
   readonly dispose: () => void;
   private changed?: Derive<boolean>;
@@ -138,7 +122,7 @@ export class Row {
       const value = Object.prototype.hasOwnProperty.call(data, meta.name) ? data[meta.name]
         : isNew && meta.default_kind === 'static' ? meta.default ?? null
         : isNew && meta.default_kind === 'user' && record.user ? (meta.type === 'integer' ? record.user.id : record.user.username) : null;
-      this.fields.set(meta.name, new Field(this, meta, value, derivedField(record.meta, parent ? this.path : [], meta.name)));
+      this.fields.set(meta.name, new Field(this, meta, value));
     }
     for (const child of model.children ?? []) {
       const table = new Table(this, child, record.index.model(child.model));
@@ -194,10 +178,9 @@ export class Row {
       // A field the response leaves out keeps its saved value; the draft returns to it.
       if (Object.prototype.hasOwnProperty.call(data, field.name)) field.server.set(data[field.name] ?? null);
       field.value.set(field.server.peek());
-      field.touched = false;
+      field.touched = field.fetched = false;
       field.error.set(null);
       field.note.set(null);
-      field.result.set(READY);
     }
     for (const [name, table] of this.tables) {
       if (data.children && Object.prototype.hasOwnProperty.call(data.children, name))
@@ -207,7 +190,7 @@ export class Row {
   }
 
   revert() {
-    for (const field of this.fields.values()) { field.value.set(field.server.peek()); field.touched = false; field.error.set(null); field.note.set(null); field.result.set(READY); }
+    for (const field of this.fields.values()) { field.value.set(field.server.peek()); field.touched = field.fetched = false; field.error.set(null); field.note.set(null); }
     for (const table of this.tables.values()) table.revert();
   }
 }
@@ -231,8 +214,6 @@ export class Table {
   readonly total = cell(0);
   readonly partial = cell(false);
   readonly error = cell<string | null>(null);
-  /** The Table's applies_when and visible_when as they stand now: hidden unless visible; rows that do not apply are removed on save. */
-  readonly rules = cell<TableRules>({ applies: true, visible: true }, { equals: (a, b) => a.applies === b.applies && a.visible === b.visible });
   /** Saved rows in server order. */
   saved: Row[] = [];
   // Rows a partial response left out, kept by id so the page that brings them back reuses them.
@@ -271,29 +252,21 @@ export class Table {
     return path;
   }
 
-  /** Add a new row. Initial values and calculations apply at once. A valid _key in values names the row. */
+  /** Add a new row. Defaults apply at once. A valid _key in values names the row. */
   add(values: Record<string, unknown> = {}): Row {
     const record = this.record;
     record.assertEditable();
     const { _key, ...fields } = values;
     const key = record.claimKey(_key);
-    const nested = typeof fields.children === 'object' && fields.children !== null;
-    const row = batch(() => {
-      const row = new Row(record, this.model, this.owner, this.name, key, null, true, fields);
-      if (!nested) record.session?.add(this, row, fields);
-      this.rows.set([...this.rows.peek(), row]);
-      return row;
-    });
+    const row = new Row(record, this.model, this.owner, this.name, key, null, true, fields);
+    this.rows.set([...this.rows.peek(), row]);
     record.noteChange();
-    // Rows of rows ({children: {parts: [...]}}) join the calculations with a fresh session.
-    if (nested) record.recalculate();
     return row;
   }
 
   remove(row: Row) {
     this.record.assertEditable();
     batch(() => {
-      this.record.session?.remove(row);
       const rows = this.rows.peek(), next = rows[rows.indexOf(row) + 1]?.key ?? null;
       // A section that started at this line now starts at the next one.
       if (this.sections.peek().some(section => section.before === row.key)) this.sections.set(this.sections.peek().map(section => section.before === row.key ? { ...section, before: next } : section));
@@ -315,7 +288,6 @@ export class Table {
       rows.splice(Math.max(0, Math.min(at, rows.length)), 0, row);
       this.rows.set(rows);
     });
-    this.record.recalculate();
     this.record.noteChange();
   }
 
@@ -330,10 +302,7 @@ export class Table {
     const rows = this.rows.peek().filter(item => item !== row);
     if (rows.length === this.rows.peek().length || to < 0 || to > rows.length) throw new Error('Use a row of this table and a valid position');
     rows.splice(to, 0, row);
-    batch(() => {
-      this.record.session?.reorder(this, rows);
-      this.rows.set(rows);
-    });
+    this.rows.set(rows);
     this.record.noteChange();
   }
 
@@ -459,12 +428,10 @@ export class Table {
   showDerived(items: Array<Record<string, any>>) {
     const record = this.record;
     batch(() => {
-      for (const row of this.rows.peek()) { record.session?.remove(row); row.dispose(); }
+      for (const row of this.rows.peek()) row.dispose();
       const rows = items.filter(item => !(this.meta.sections && isSectionRow(item))).map(item => {
         const id = typeof item.id === 'string' ? item.id : null;
-        const row = new Row(record, this.model, this.owner, this.name, record.claimKey(item._key ?? id ?? undefined), id, false, item);
-        record.session?.add(this, row, item);
-        return row;
+        return new Row(record, this.model, this.owner, this.name, record.claimKey(item._key ?? id ?? undefined), id, false, item);
       });
       this.saved = rows.slice();
       this.rows.set(rows);
@@ -487,38 +454,22 @@ export class Table {
 
 // ---------- the record ----------
 
-/** today() for calculations: the day in the server's zone, so a preview matches what the server saves; the
- * person's day when the server names no zone, or one this browser does not know. */
-export function calculationToday(zone: string | undefined): () => string {
-  if (!zone) return () => todayDate();
-  try { new Intl.DateTimeFormat('en-US', { timeZone: zone }); } catch { return () => todayDate(); }
-  return () => todayIn(zone);
-}
-
 export interface RecordOptions {
   api: ApiClient;
   schema: AppSchema | SchemaIndex;
   model: string;
-  /** Today's date for today() in calculations; defaults to today in the server's zone, else the person's. */
-  today?: () => string;
   /** The signed-in user: fills `default=CurrentUser` fields (default_kind "user") on a new record. */
   user?: User | null;
+  /** Works out a draft's server values; defaults to POST /api/_draft/{model}. A prompt asks its own route. */
+  evaluate?: (record: RecordStore) => Promise<{ values: Record<string, unknown> }>;
 }
 
 const PAGE = 100;
 
-/** The engine's currency input: places per code, and the code of each app setting a Currency field reads. */
-export function currencyInput(plan: any, index: SchemaIndex): CurrencyInput {
-  const settings: Record<string, string> = {};
-  const tables = Object.values<any>(plan?.tables ?? {});
-  for (const field of plan?.fields ?? []) {
-    const setting = field.currency?.setting;
-    if (typeof setting !== 'string') continue;
-    const table = tables.find(entry => JSON.stringify(entry.path) === JSON.stringify(field.path));
-    const code = table ? index.field(table.model, field.field)?.currency : undefined;
-    if (typeof code === 'string' && /^[A-Z]{3}$/.test(code)) settings[setting] = code;
-  }
-  return { decimals: currencyDecimalsTable(), settings };
+/** Whether the server works out values of this form while it is edited: derived=True, query= or fetch=, in rows too. */
+function needsPreview(index: SchemaIndex, model: ModelSchema): boolean {
+  return model.fields.some(field => isCalculated(field) || field.fetch)
+    || (model.children ?? []).some(child => child.read_only || needsPreview(index, index.model(child.model)));
 }
 
 export class RecordStore {
@@ -554,14 +505,15 @@ export class RecordStore {
   private saveRun: Promise<void> | null = null;
   /** Synchronous durability hook, called before the request and after a first-attempt 422. */
   onCreateAttempt?: (attempt: CreateAttempt | null, previous: CreateAttempt | null) => string | null;
-  /** Every row is loaded and calculations are attached: the record can be edited. */
+  /** Every row is loaded: the record can be edited. */
   readonly ready = cell(false, { name: 'record.ready' });
   /** Set when rows could not be paged in; call loadAll() again to retry. */
   readonly loadError = cell<ApiError | null>(null, { name: 'record.loadError' });
   /** The draft differs from the saved record. */
   readonly dirty: Derive<boolean>;
-  /** The calculation session, when the schema ships a plan. */
-  readonly session: Session | null;
+  /** The form shows values only the server works out, so changes ask it for a preview. */
+  readonly previews: boolean;
+  private readonly evaluate: NonNullable<RecordOptions['evaluate']>;
   owner: unknown;
   private current = cell<Row | null>(null, { name: 'record.root' });
   private keys = 0;
@@ -572,7 +524,7 @@ export class RecordStore {
   // Link filter checks in flight: the latest ticket per field, and their promises for idle().
   private checks = new WeakMap<Field, number>();
   private checking = new Set<Promise<void>>();
-  // The server preview of derived values: a request queued for the end of this turn, the one in flight, whether the
+  // The server preview of worked out values: a request queued for the end of this turn, the one in flight, whether the
   // draft changed while it was, and the latest request's ticket.
   private previewQueued = false;
   private previewRun: Promise<void> | null = null;
@@ -585,8 +537,8 @@ export class RecordStore {
     this.user = options.user ?? null;
     this.index = options.schema instanceof SchemaIndex ? options.schema : new SchemaIndex(options.schema);
     this.meta = this.index.model(options.model);
-    const plan = this.meta.calculation?.plan;
-    this.session = plan ? new Session(this.api, plan, options.today ?? calculationToday(this.index.schema.timezone), () => currencyInput(plan, this.index)) : null;
+    this.previews = needsPreview(this.index, this.meta);
+    this.evaluate = options.evaluate ?? (record => record.preview());
     let dirty!: Derive<boolean>;
     this.stop = scope(() => {
       this.owner = getOwner();
@@ -602,8 +554,6 @@ export class RecordStore {
     return root;
   }
   get id() { return this.current.peek()?.id ?? null; }
-  /** The live FiniteDocument, for debugging (explain(), trace). */
-  get engine(): FiniteDocument | null { return this.session?.engine ?? null; }
   field(name: string) { return this.root.field(name); }
   table(name: string) { return this.root.table(name); }
   /** Actions the user may run, and the state machine when the model has one. */
@@ -623,7 +573,7 @@ export class RecordStore {
     if (options.loadAll !== false) await this.loadAll();
   }
 
-  /** Start a new, unsaved record. Defaults, initial values and calculations apply. */
+  /** Start a new, unsaved record with the defaults. */
   async create(values: Record<string, unknown> = {}) {
     if (this.disposed) return;
     this.createAttempt = null;
@@ -641,7 +591,7 @@ export class RecordStore {
     this.attach();
   }
 
-  /** Page in rows the detail left out (Tables over 100 rows), then attach calculations. */
+  /** Page in rows the detail left out (Tables over 100 rows), then let the record be edited. */
   async loadAll() {
     if (this.disposed) return;
     const ticket = this.opening;
@@ -723,8 +673,6 @@ export class RecordStore {
     this.assertEditable();
     const root = this.root, body = buildChanges(root);
     if (!root.isNew && !Object.keys(body).length) return true;
-    const calculation = this.meta.calculation;
-    if (calculation?.plan) body._calculation = { language: calculation.language, model_schema_hash: calculation.model_schema_hash };
     const previous = this.createAttempt;
     let attempted: CreateAttempt | null = null, dispatched = false;
     this.createReplayed = null;
@@ -822,8 +770,6 @@ export class RecordStore {
 
   private refused(error: unknown): false {
     if (error instanceof ValidationError) this.showErrors(error.fields);
-    // Saved under other formulas: reloading does not help, so it is not shown as someone else's change.
-    else if (error instanceof ConflictError && error.code === 'SCHEMA_VERSION_MISMATCH') this.formError.set(STALE_FORMULAS);
     else if (error instanceof ConflictError) this.conflict.set(error);
     else if (error instanceof ApiError) this.formError.set(error.message);
     else throw error;
@@ -851,21 +797,17 @@ export class RecordStore {
 
   /** Read the record again from the server, discarding the draft. */
   async reload() {
-    this.session?.forget();
     await this.open(this.root.id!);
   }
 
-  /** Ask the server to evaluate the draft (for calculations the browser cannot run). */
+  /** Ask the server to work out the draft, as a save would, without saving it. */
   async preview(): Promise<DraftResult> {
-    const calculation = this.meta.calculation;
-    return this.api.draft(this.meta.name, { id: this.root.id, values: buildChanges(this.root),
-      ...(calculation ? { calculation: { language: calculation.language, model_schema_hash: calculation.model_schema_hash } } : {}) });
+    return this.api.draft(this.meta.name, { id: this.root.id, values: buildChanges(this.root) });
   }
 
-  /** Wait until lookups, Link filter checks and other background reads settle. */
+  /** Wait until previews and Link filter checks settle. */
   async idle() {
-    await this.session?.idle();
-    while (this.checking.size) await Promise.all([...this.checking]);
+    while (this.previewQueued || this.previewRun || this.checking.size) await Promise.all([Promise.resolve(), this.previewRun, ...this.checking]);
   }
 
   dispose() {
@@ -900,75 +842,71 @@ export class RecordStore {
     this.assertEditable();
     if (field.meta.read_only) throw new Error(`${field.label} is read only`);
     const rules = field.rules.peek();
-    if (!rules.applies) throw new Error(`${field.label} does not apply here`);
     if (rules.locked) throw new Error(`${field.label} is locked`);
     field.touched = true;
+    field.fetched = false;
     batch(() => {
       field.value.set(value);
       field.error.set(null);
       field.note.set(null);
-      this.session?.set(field.row, field.name, value);
     });
     this.checkDependents(field);
     this.noteChange();
   }
 
   /**
-   * The draft changed. A model with derived=True values asks the server for a preview at once (edits commit on
-   * change, not per keystroke); changes in one event-loop turn go as one request.
+   * The draft changed. A form with server values asks for a preview at once (edits commit on change, not per
+   * keystroke); changes in one event-loop turn go as one request.
    */
   noteChange() {
     this.editVersion.update(version => version + 1);
-    if (!this.meta.derives?.length) return;
+    if (!this.previews) return;
     // An answer still on its way was worked out from the draft before this change: drop it, the next one follows.
     this.previewTicket++;
     if (this.previewQueued) return;
     this.previewQueued = true;
-    queueMicrotask(() => { this.previewQueued = false; void this.refreshDerived(); });
+    queueMicrotask(() => { this.previewQueued = false; void this.refresh(); });
   }
 
-  /** Ask the server for the draft's derived values and show them, one request at a time. A failed or stale answer
-   * is dropped; the save works them out again. */
-  refreshDerived(): Promise<void> {
-    if (!this.ready.peek() || this.saving.peek() || !this.current.peek()) return Promise.resolve();
+  /** Ask the server for the draft's worked out values and show them, one request at a time. A failed or stale
+   * answer is dropped; the save works them out again. */
+  refresh(): Promise<void> {
+    if (!this.previews || !this.ready.peek() || this.saving.peek() || !this.current.peek()) return Promise.resolve();
     if (this.previewRun) { this.previewAgain = true; return this.previewRun; }
     const ticket = ++this.previewTicket;
-    const run = this.preview().then(result => {
-      if (ticket === this.previewTicket && this.ready.peek() && !this.saving.peek()) this.applyDerived(result.values as Record<string, any>);
+    const run = this.evaluate(this).then(result => {
+      if (ticket === this.previewTicket && this.ready.peek() && !this.saving.peek() && result.values) batch(() => this.show(this.root, result.values));
     }, () => {}).finally(() => {
       this.previewRun = null;
       if (!this.previewAgain) return;
       this.previewAgain = false;
-      return this.refreshDerived();
+      return this.refresh();
     });
     this.previewRun = run;
     return run;
   }
 
-  private applyDerived(values: Record<string, any>) {
-    const root = this.current.peek();
-    if (!root || !values) return;
-    batch(() => {
-      for (const name of this.meta.derives ?? []) {
-        const [first, rest] = name.split('.', 2);
-        const table = root.tables.get(first);
-        const items: Array<Record<string, any>> | undefined = values.children?.[first];
-        if (rest === undefined && table && table.meta.read_only && items) table.showDerived(items);
-        else if (rest === undefined && root.fields.has(first) && Object.prototype.hasOwnProperty.call(values, first)) this.setDerived(root.field(first), values[first]);
-        else if (rest !== undefined && table && items) {
-          for (const row of table.rows.peek()) {
-            const item = items.find(entry => (row.id !== null && entry.id === row.id) || entry._key === row.key);
-            if (item && row.fields.has(rest) && Object.prototype.hasOwnProperty.call(item, rest)) this.setDerived(row.field(rest), item[rest]);
-          }
-        }
+  // Show what the server worked out for a row and its rows; what the person can still edit keeps its draft value.
+  private show(row: Row, values: Record<string, any>) {
+    for (const field of row.fields.values()) {
+      if (!Object.prototype.hasOwnProperty.call(values, field.name)) continue;
+      // A fetched value follows the Link until the person sets one.
+      if (!field.calculated && (!field.meta.fetch || field.touched)) continue;
+      const value = values[field.name] ?? null;
+      if (sameValue(field.meta, field.value.peek(), value)) continue;
+      field.fetched = !field.calculated;
+      field.value.set(value);
+    }
+    for (const [name, table] of row.tables) {
+      const items: Array<Record<string, any>> | undefined = values.children?.[name];
+      if (!items) continue;
+      if (table.meta.read_only) { table.showDerived(items); continue; }
+      const byKey = new Map(items.flatMap(item => [item._key, item.id].filter(key => typeof key === 'string').map(key => [key as string, item] as const)));
+      for (const line of table.rows.peek()) {
+        const item = byKey.get(line.id ?? line.key);
+        if (item) this.show(line, item);
       }
-    });
-  }
-
-  private setDerived(field: Field, value: unknown) {
-    if (!field.derived || sameValue(field.meta, field.value.peek(), value)) return;
-    field.value.set(value ?? null);
-    this.session?.set(field.row, field.name, value ?? null);
+    }
   }
 
   /**
@@ -1002,36 +940,28 @@ export class RecordStore {
     // A later change asked again, or the person chose another value meanwhile.
     if (fits || this.checks.get(field) !== ticket || field.value.peek() !== id) return;
     const rules = field.rules.peek();
-    if (field.calculated || field.meta.read_only || !rules.applies || rules.locked || !this.ready.peek() || this.saving.peek()) return;
+    if (field.calculated || field.meta.read_only || rules.locked || !this.ready.peek() || this.saving.peek()) return;
     field.touched = true;
+    field.fetched = false;
     batch(() => {
       field.value.set(null);
       field.error.set(null);
       field.note.set(`Cleared because ${cause.label} changed`);
-      this.session?.set(field.row, field.name, null);
     });
     this.checkDependents(field);
-  }
-
-  /** Rebuild the calculation session from the current rows (after rows of rows join or return). */
-  recalculate() {
-    if (this.ready.peek()) this.attach();
+    this.noteChange();
   }
 
   private detach() {
     this.previewAgain = false;
     this.previewTicket++;
     this.ready.set(false);
-    this.session?.stop();
   }
 
-  // Bind the rows to a fresh calculation session; the record can then be edited.
+  // Every row is here; the record can be edited.
   private attach() {
     if (this.disposed) return;
     this.detach();
-    batch(() => {
-      this.session?.start(this.root);
-      this.ready.set(true);
-    });
+    this.ready.set(true);
   }
 }

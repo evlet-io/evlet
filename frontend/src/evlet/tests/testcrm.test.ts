@@ -11,7 +11,7 @@ describe('a deal', () => {
 
   const rows = (host: Element) => [...host.querySelectorAll<HTMLElement>('.doc-main tbody tr[data-key]')];
   const cellOf = (row: Element, col: string) => row.querySelector<HTMLElement>(`td[data-col="${col}"]`)!;
-  const sums = (host: Element) => text(host.querySelector('.g-sum'));
+  const total = (host: Element) => text(host.querySelector('.ff[data-field="total"] .fval'));
   // A header button, or a move behind the split button's chevron (the main move is the button itself).
   const button = (host: Element, label: string): HTMLButtonElement => {
     const shown = byText<HTMLButtonElement>(host, '.doc-head button', label);
@@ -43,13 +43,15 @@ describe('a deal', () => {
       const { host } = run.start(`/app/deal/${id}`);
       await until(() => expect(rows(host)).toHaveLength(2));
       expect(text(host.querySelector('.doc-head h1'))).toBe('Production planning module');
-      expect(sums(host)).toBe('TotalAED 87,570.00');
+      expect(total(host)).toBe('AED 87,570.00');
       // The footer totals each column by its plain sum, not the recurring (filtered) one.
       expect([...host.querySelectorAll('.doc-main tfoot td')].map(text).slice(-2)).toEqual(['AED 83,400.00', 'AED 4,170.00']);
 
       edit(cellOf(rows(host)[1], 'qty'), '15');
-      expect(cellOf(rows(host)[1], 'amount').textContent!.trim()).toBe('AED 48,000.00');
-      expect(sums(host)).toBe('TotalAED 97,650.00');
+      await until(() => expect(cellOf(rows(host)[1], 'amount').textContent!.trim()).toBe('AED 48,000.00'));
+      // The footer adds its lines up; the total is the deal's own.
+      expect([...host.querySelectorAll('.doc-main tfoot td')].map(text).slice(-2)).toEqual(['AED 93,000.00', 'AED 4,650.00']);
+      expect(total(host)).toBe('AED 97,650.00');
       press(document.activeElement!, 'Escape');
 
       // A new line from a product: description, rate and taxable come from the product.
@@ -63,7 +65,7 @@ describe('a deal', () => {
       click(byText(document.body, '.pop [role="option"]', /Training day/));
       await until(() => expect(cellOf(rows(host)[2], 'rate').textContent!.trim()).toBe('AED 2,400.00'));
       expect(cellOf(rows(host)[2], 'description').textContent!.trim()).toBe('Training day');
-      expect(sums(host)).toBe('TotalAED 100,170.00');
+      await until(() => expect(total(host)).toBe('AED 100,170.00'));
 
       // Alt and an arrow moves a line; it goes to the top.
       press(cellOf(rows(host)[2], 'qty'), 'ArrowUp', { altKey: true });
@@ -80,7 +82,7 @@ describe('a deal', () => {
       expect(lines.create).toEqual([expect.objectContaining({ product: expect.stringMatching(/^[0-9a-z]{13}$/) })]);
       expect(lines.order).toHaveLength(3);
       expect(saved.body.subtotal).toBeUndefined();
-      await until(() => expect(sums(host)).toBe('TotalAED 100,170.00'));
+      await until(() => expect(total(host)).toBe('AED 100,170.00'));
       expect(rows(host).map(row => text(cellOf(row, 'description')))).toEqual(['Training day', 'ERP core licence', 'Implementation day']);
 
       // Remove a line with its checkbox; Undo is offered.
@@ -89,7 +91,7 @@ describe('a deal', () => {
       document.querySelector<HTMLButtonElement>('.modal-wrap [data-primary]')!.click();
       expect(rows(host)).toHaveLength(2);
       expect(lastToast()).toContain('Deleted 1 row');
-      expect(sums(host)).toBe('TotalAED 97,650.00');
+      await until(() => expect(total(host)).toBe('AED 97,650.00'));
       expect(run.misses).toEqual([]);
     });
 
@@ -140,8 +142,6 @@ describe('a deal', () => {
       click(button(host, 'Send proposal'));
       expect(lastToast()).toBe('The condition for this move is not met');
       expect(run.writes).toHaveLength(0);
-      // The lost reason applies only once the deal is lost.
-      expect(field(host, 'lost_reason')!.hidden).toBe(true);
       run.skip(1);
       // Mark lost asks for the reason in a small dialog and sends it with the move.
       click(button(host, 'Mark lost'));
@@ -155,7 +155,6 @@ describe('a deal', () => {
       // Lost is not voidable, so the banner offers no correction.
       expect(text(host.querySelector('.inv-banner > div'))).toBe('Lost and locked. Only lost reason and next step can change.');
       expect(document.querySelector('.modal')).toBeNull();
-      expect(field(host, 'lost_reason')!.hidden).toBe(false);
       // Locked, but the reason stays editable in place.
       expect([...host.querySelectorAll('.ev-cmp-card .ff')].filter(item => item.querySelector('button.fval, .fval:not(.ro)')).map(item => item.getAttribute('data-field')))
         .toEqual(expect.arrayContaining(['lost_reason', 'next_step']));
@@ -182,20 +181,16 @@ describe('a deal', () => {
       await until(() => expect(document.querySelector('.modal.prompt')).not.toBeNull());
       const dialog = document.querySelector('.modal')!;
       const submit = () => click(byText(dialog, '.modal-f button', 'Mark lost'));
-      // Required in the target state: checked in the dialog before anything is sent.
-      submit();
-      expect(text(dialog)).toContain('Lost reason is required');
-      expect(run.writes).toHaveLength(0);
-      // The recording's first answer is the server's 422; its message lands on the field.
-      typeInto(dialog.querySelector('input')!, 'No budget this year');
+      // The lead's own check wants a reason: the server's 422 lands on the field.
       submit();
       await until(() => expect(text(dialog)).toContain('This field is required'));
       expect(host.querySelector('.stepper')).toBeNull();
       expect(badge(host)).toBe('New');
       expect(host.querySelector('.doc-head .ev-status')!.getAttribute('aria-label')).toBe('Status: New. Change status');
+      typeInto(dialog.querySelector('input')!, 'No budget this year');
       submit();
       await until(() => expect(badge(host)).toBe('Lost'));
-      expect(run.writes.map(sent => sent.body)).toEqual([{ lost_reason: 'No budget this year' }, { lost_reason: 'No budget this year' }]);
+      expect(run.writes.map(sent => sent.body)).toEqual([{}, { lost_reason: 'No budget this year' }]);
       await until(() => expect(text(field(host, 'lost_reason'))).toContain('No budget this year'));
       expect(run.misses).toEqual([]);
     });
@@ -235,7 +230,7 @@ describe('a deal', () => {
       await until(() => expect(text(host.querySelector('.g-t .n'))).toBe('150'));
       // Only the rows in view are in the DOM.
       expect(rows(host).length).toBeLessThan(60);
-      const before = sums(host);
+      const before = total(host);
       const scroller = host.querySelector<HTMLElement>('.doc-main .g-scroll') ?? host.querySelector<HTMLElement>('.doc-main table')!.parentElement!;
       await until(() => {
         scroller.scrollTop = 35 * 145;
@@ -244,14 +239,14 @@ describe('a deal', () => {
       });
       const last = rows(host).find(row => text(cellOf(row, 'description')) === 'Site 0150')!;
       edit(cellOf(last, 'qty'), '10');
-      expect(sums(host)).not.toBe(before);
-      const instant = sums(host);
+      await until(() => expect(total(host)).not.toBe(before));
+      const instant = total(host);
       click(byText(host, 'button', 'Save'));
       await until(() => expect(run.writes).toHaveLength(1));
       expect(run.writes[0].body).toMatchObject({ children: { lines: { update: [{ id: expect.stringMatching(/^[0-9a-z]{13}$/), qty: '10.00' }] } } });
       expect(Object.keys(run.writes[0].body.children.lines)).toEqual(['update']);
       await until(() => expect(host.querySelector('.save-bar, [aria-label="Unsaved changes"]')).toBeNull());
-      expect(sums(host)).toBe(instant);
+      expect(total(host)).toBe(instant);
       expect(run.misses).toEqual([]);
     });
 

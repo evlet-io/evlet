@@ -1,7 +1,10 @@
-"""A finite-v1 document: one formula definition for browser previews and server saves."""
+"""A quote with its totals in derive(): plain Python the server runs for previews and saves alike."""
+from datetime import timedelta
+from decimal import Decimal as D
+
 from evlet import (Model, Child, Table, Decimal, Currency, Boolean, Text, Rule, Link, Date, Integer, Percent, Tags,
-                   State, Sequence, AnyLink, action, release, Count, Sum, Activity)
-from evlet.calc import F, days, parent, round, when
+                   State, Sequence, AnyLink, action, release, state, Count, Sum, Activity)
+from evlet.calc import F
 from amendment.models.masters import Company
 
 
@@ -20,8 +23,6 @@ class SalesLedger(Model):
 
 class Quote(Model):
     class Meta:
-        calculation_language = 'finite-v1'
-        numeric_profile = 'finite40-hu18-v1'
         # Totals a quote list can show: GET /api/quote/measures, or /api/quote/aggregate to group them.
         measures = {
             'open_total': Sum('grand_total', where=F('docstate') == 'sent'),
@@ -59,16 +60,13 @@ class Quote(Model):
     inclusive = Boolean(default=False)
     company = Link(Company)
     issued_on = Date()
-    # Suggested from the company's payment terms whenever the company changes; the user may edit it.
-    payment_days = Integer(initial=F('company.payment_days'), minimum=0)
-    # when() leaves the date empty until both inputs are set, because date arithmetic with an empty
-    # value stays pending and would block the save.
-    valid_until = Date(compute=when((F('payment_days') == None) | (F('issued_on') == None), None,  # noqa: E711
-                                    F('issued_on') + days(F('payment_days'))))
-    # Percent is a two-place decimal from 0 to 100. A won quote keeps the discount it was won with.
-    discount_rate = Percent(default='0', locked_when=F('docstate') == 'won')
+    # Copied from the company's payment terms whenever the company changes; the user may edit it.
+    payment_days = Integer(fetch='company.payment_days', minimum=0)
+    valid_until = Date(derived=True)
+    # Percent is a two-place decimal from 0 to 100.
+    discount_rate = Percent(default='0')
     # Filled in after a quote is lost, so it stays editable while the quote is locked.
-    lost_reason = Text(applies_when=F('docstate') == 'lost', versioned=False)
+    lost_reason = Text(versioned=False)
     labels = Tags()
 
     class Line(Child):
@@ -77,20 +75,38 @@ class Quote(Model):
         rate = Currency(default='0', minimum='0')
         vat_rate = Decimal(scale=2, default='5', minimum='0')
         taxable = Boolean(default=True)
-        amount = Currency(compute=round(qty * rate, 2))
-        net_raw = Decimal(scale=None, stored=False, compute=amount / (1 + parent.inclusive * taxable * vat_rate / 100))
-        net = Currency(compute=round(net_raw, 2))
-        vat = Currency(compute=amount - net + (1 - parent.inclusive) * round(net * taxable * vat_rate / 100, 2))
+        amount = Currency(derived=True)
+        net = Currency(derived=True)
+        vat = Currency(derived=True)
 
     # Up to 500 lines. Clients may send only what changed: {"create": [...], "update": [...], "delete": [...], "order": [...]}.
-    lines = Table(Line, max_rows=500)
-    net_total = Currency(compute=lines.sum('net'))
-    vat_total = Currency(compute=lines.sum('vat'))
-    taxable_net = Currency(compute=lines.where(taxable=True).sum('net'))
-    grand_total = Currency(compute=net_total + vat_total)
-    # Quantized to 2 places with Currency's default half-up rounding; no round() needed.
-    discount = Currency(compute=net_total * discount_rate / 100)
-    payable = Currency(compute=grand_total - discount)
+    lines = Table(Line, max_rows=500, sums=('net', 'vat'))
+    net_total = Currency(derived=True)
+    vat_total = Currency(derived=True)
+    taxable_net = Currency(derived=True)
+    grand_total = Currency(derived=True)
+    discount = Currency(derived=True)
+    payable = Currency(derived=True)
+
+    def derive(self):
+        """Each amount is rounded half up to its currency's places as it is set, so the lines below read what is stored."""
+        for line in self.lines:
+            rate = (line.vat_rate or D(0)) / 100 if line.taxable else D(0)
+            line.amount = (line.qty or 0) * (line.rate or 0)
+            line.net = line.amount / (1 + rate) if self.inclusive else line.amount
+            line.vat = line.amount - line.net if self.inclusive else line.net * rate
+        self.net_total = sum(line.net for line in self.lines)
+        self.vat_total = sum(line.vat for line in self.lines)
+        self.taxable_net = sum(line.net for line in self.lines if line.taxable)
+        self.grand_total = self.net_total + self.vat_total
+        self.discount = self.net_total * (self.discount_rate or D(0)) / 100
+        self.payable = self.grand_total - self.discount
+        self.valid_until = None if self.issued_on is None or self.payment_days is None \
+            else self.issued_on + timedelta(days=self.payment_days)
+
+    @state.exit('lost')
+    def forget_why_it_was_lost(self):
+        self.lost_reason = None
 
     # An action may change a locked quote; the inputs are validated before it runs.
     @action('Extend validity', inputs={'extra_days': Integer(required=True, minimum=1, maximum=365)},

@@ -9,8 +9,8 @@ from . import activity, guards, ledger, meaning, measures, models, permissions, 
 models.STEPS = models.BuildSteps(
     ledger_declared=ledger.declared, ledger_class=ledger.class_options, statemanager=statemanager.configure,
     activity_declared=activity.declares_activity, meaning=meaning.meaning_for, guards=guards.compile_guards,
-    kept_plan=guards.kept_plan, sequences=sequences.compile_sequences, namings=sequences.compile_namings,
-    measures=measures.compile_declared, cards=meaning.cards_for, posted_reads=guards.posted_reads,
+    sequences=sequences.compile_sequences, namings=sequences.compile_namings,
+    measures=measures.compile_declared, cards=meaning.cards_for,
     activities=activity.compile_activities, api=permissions.compile_api, ledger_schema=ledger.schema)
 
 

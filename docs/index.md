@@ -20,7 +20,7 @@ How Evlet is put together. Read these before the guides.
 - [Agent, project and instance](concepts/levels.md): The three levels, what each runs and owns, and what they share.
 - [Models](concepts/models.md): A model class defines the table, validation, API and screens.
 - [Documents and states](concepts/documents-and-states.md): State fields, locks and the confirm, reopen and cancel pattern.
-- [Calculations](concepts/calculations.md): Formulas compiled once and run in the browser and on the server.
+- [Calculations](concepts/calculations.md): Defaults, copies, derived values and queries, and the order of a save.
 - [Accounts and sessions](concepts/accounts-and-sessions.md): Local accounts, roles, sessions, cookies and request checks.
 - [Permissions](concepts/permissions.md): Role rules on models, fields and rows, and team scopes.
 - [The generated UI](concepts/generated-ui.md): What the browser interface renders from the schema.
@@ -40,8 +40,8 @@ One task per page.
 - [Hooks and releases](guides/hooks-and-releases.md): `@validate`, `@state`, `@release`, versions and restore.
 - [Model actions](guides/actions.md): `@action` buttons, their inputs and the transaction session.
 - [Prompts and bound records](guides/prompts.md): The form an action opens, and records as objects in Python.
-- [Derived values](guides/derived-values.md): Values `derive()` fills on save, with read-only queries.
-- [Field rules and suggestions](guides/field-rules.md): `initial=`, `applies_when`, `required_when` and table rules.
+- [Derived values](guides/derived-values.md): Totals and other values a document works out in `derive()`.
+- [Validation](guides/validation.md): Field options and `@validate` checks, and rules that depend on other values.
 - [Owned tables](guides/owned-tables.md): Child rows in one transaction, row changes and large tables.
 - [Section rows](guides/section-rows.md): Headings that group the rows of a Table.
 - [Document numbers](guides/sequences.md): `Sequence` fields, counters and naming series.
@@ -85,7 +85,7 @@ Exact names, options, commands and routes.
 - [Model Meta options](reference/model-meta.md): Every `Meta` option, and list and search settings.
 - [Models and records](reference/models.md): Abstract models, indexes, ids, names, titles and record times.
 - [Queries](reference/queries.md): Typed filters, child table filters and long `in` lists.
-- [Formula language](reference/formulas.md): Operators, helpers, dates, Link paths and rounding.
+- [Conditions](reference/conditions.md): What `when=`, `available_when=` and `where=` can say.
 - [Migrations](reference/migrations.md): Migration operations, planning, data steps and recalculation.
 - [HTTP API](reference/http-api.md): Record routes, how much of a model callers reach, retries and limits.
 - [CLI](reference/cli.md): Every `evlet` command, sign-in links, app packages and Git.

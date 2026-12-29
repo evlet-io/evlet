@@ -5,13 +5,10 @@ lines = Table(InvoiceItem, min_rows=1, max_rows=500)
 ```
 
 * `max_rows` (default 100) bounds one collection, up to 1,000. Values above 1,000, below 1,
-  or below `min_rows` are rejected when the model is declared. Tables under a legacy (non
-  finite-v1) root keep at most 100 rows; a larger `max_rows` there is rejected at registration.
+  or below `min_rows` are rejected when the model is declared.
 * `min_rows` (default 0) is checked on every save: "Add at least one row" or "Add at least N
   rows". `required=True` still works and means `min_rows=1`; `required=True` with
   `min_rows=0` is rejected.
-* The plan records `min_rows` and `max_rows` on each table entry. The Python and browser
-  engines refuse a collection above its `max_rows` with `CALCULATION_LIMIT_EXCEEDED`.
 * Rows keep an explicit, stable order in the framework column `evlet_position`. New rows
   without a place append. Reordering is a row change (below).
 * `/api/schema` lists `min_rows` and `max_rows` with each child collection. A legacy
@@ -78,7 +75,7 @@ position order: `{"items": [...], "total": n, "limit": l, "offset": o}`. `limit`
 `/api/project/01hc1sd9vc1ye/lines/phases/01hc1sdb0j8m4/tasks`. Every row on the path must be readable and belong
 to the row before it. Items have the same shape as embedded rows (readable fields only,
 no `evlet_owner` or `evlet_position`), embed their own collections and carry their
-virtual (`stored=False`) results, calculated over the whole saved document. `total` counts the
+virtual (`stored=False`) values. `total` counts the
 rows this user can read. `Context.get` in Python returns every readable row.
 
 The ETag of a document covers every row the user can read, not only the embedded page, so a
@@ -99,51 +96,21 @@ All ordinary writes settle the document in the existing transaction:
 * Nested rows use the same `children` envelope at every depth, as full lists or change sets
   (see [Row changes](#row-changes)). `_key` values must be unique across the document;
   `_row_ids` maps them to new IDs.
-* Clients send source fields only. A submitted calculated value, even an equal one, is
-  `COMPUTED_FIELD_WRITE`. Actions cannot assign calculated fields either.
-* A document's `derive()` runs on every write and preview after the formulas that read nothing it
-  sets and before those that do, so it reads final line amounts and formulas read the values and
-  rows it builds; reading a formula that depends on them inside `derive()` is an error. Its
-  `derived=True` fields and Tables are refused to clients with `DERIVED_FIELD_WRITE`
-  ([Derived values](derived-values.md)).
+* Clients send source fields only. A submitted derived value, even an equal one, is refused with
+  `DERIVED_FIELD_WRITE`. Actions cannot assign derived fields either.
+* A document's `derive()` runs on every write and preview ([Derived values](derived-values.md)).
 * Removing a row removes its subtree and needs delete permission on every descendant.
-* A client may pin the plan it previewed with `"_calculation": {"model_schema_hash": ...}`
-  in POST/PATCH bodies (or `"calculation"` in `/api/_draft`). A different active plan is
-  a 409 `SCHEMA_VERSION_MISMATCH`. Responses include the active `_calculation`.
-* Legacy `Action` handlers cannot be registered on finite-v1 roots.
-* `Session.create/update/delete` refuse finite-v1 models unless wrapped in
-  `with tx.maintenance():` for an audited repair. The caller must restore calculated
-  values afterwards; maintenance does not recompute them.
+* `Session.create/update/delete` settle a document that declares `derive()` as well
+  ([Trusted session writes](derived-values.md#trusted-session-writes)).
 
-Reading a saved record never recalculates or rewrites it. Each saved finite-v1 document
-records the formula version it was calculated with (`evlet_calculation_versions`, created at
-startup for apps with finite plans; a document with no recorded version adopts the active one
-on its next write). The formula version covers only the formulas and the fields they read or
-write (type, scale, bounds). It also covers `applies_when`, which can clear a value
-calculations read, but not `initial`, `required_when` or `locked_when`, which never change
-a saved result. Adding an unrelated field or changing a default, label or text
-limit does not change it. Writing a document saved under other formulas is a 409
-`SCHEMA_VERSION_MISMATCH` until the client resubmits with
-`"_calculation": {"model_schema_hash": <active>, "recalculate": true}`. Actions, prompts
-and services that write such a document get the same 409; recalculate it through the
-route first. Formula changes never backfill stored totals on their own; use the `Recompute`
-migration operation ([Recalculating stored values](../reference/migrations.md#recalculating-stored-values)) to
-recalculate them explicitly.
+Reading a saved record never recalculates or rewrites it.
 
-Locked records and records in their released set (a `release=True` step) are the exception. A
-record in a locked step keeps its saved results on ordinary writes. The draft preview and the
-record's detail follow the same rule, so they show the values a save would keep. A trusted Session
-write to a `derive()` model is the one difference: only the released set keeps its results, because
-hooks and app code write to a locked document and its derived values must follow. A record in its
-released set keeps them on every write, moves and actions included, and needs no recalculation
-request; asking for one is refused with 409 (`This record is released, so it keeps its saved
-results. To change its totals, move it out of the released set.`). Inside the set only
-`versioned=False` fields change ([Releases and versions](hooks-and-releases.md#releases-and-versions)).
-`Recompute` skips records in their released set and reports how many it kept, so what their
-`@release` posted always matches their saved totals; every other record is recalculated. An admin
-may include released records for one migration run with `evlet migrate <instance>
---recompute-posted`; each changed one is recorded in Activity with `"posted": true`
-([Recalculating stored values](../reference/migrations.md#recalculating-stored-values)). A rule out of the released set
+A record in a locked step keeps its saved results on ordinary writes. The draft preview and the record's detail
+follow the same rule, so they show the values a save would keep. A trusted Session write to a `derive()` model is the one
+difference: only the released set keeps its results, because hooks and app code write to a locked document and its
+derived values must follow. A record in its released set keeps them on every write, moves and actions included. Inside the
+set only `versioned=False` fields change ([Releases and versions](hooks-and-releases.md#releases-and-versions)), so what
+`@release` posted always matches the saved totals. A rule out of the released set
 runs `@release.exit`, after which the record can be corrected and released again. Draft previews of
 a locked or released record show the values a save keeps.
 

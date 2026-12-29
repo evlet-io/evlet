@@ -78,7 +78,7 @@ commits, no entry is left behind.
 | `number` | a Sequence number is assigned | `field` and `number` |
 | `file` | an attachment is added or removed | `action` (`added` or `removed`), `id`, `name`, and `size` when added |
 | `deleted` | the record is deleted | `{}` |
-| `recomputed` | a `Recompute` migration changed stored results (actor: the engine) | `fields` and `rows` (`updated` only), and `posted: true` for a posted record an admin included |
+| `recomputed` | before 0.7, a `Recompute` migration changed stored results (actor: the engine) | `fields` and `rows` (`updated` only), and `posted: true` for a posted record an admin included |
 
 `fields` maps each changed stored field to its old and new values in their HTTP form:
 
@@ -110,10 +110,7 @@ creating a document with 1,000 lines stores an entry of about 400 KB, and a page
 entries can carry several such entries. Read the activity in pages (`limit` and `offset`)
 and keep the page small for documents with many rows.
 
-`Recompute` changes a released record only when an admin migrates with
-`--recompute-posted` (see [Calculations](../concepts/calculations.md)); its entry then
-has `"posted": true`, shown to readers of the State. Otherwise `recomputed` entries appear only
-on records outside their released set, locked or not.
+`recomputed` entries were written by `Recompute` migrations up to 0.6. They stay readable.
 
 The engine also knows the kinds `approved`, `rejected`, `released`, `restored` and `snapshot`.
 Entries of older kinds (`voided`, `revised`, `unposted`, `reposted`, `confirmed`, `reconfirmed`,

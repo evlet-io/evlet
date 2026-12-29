@@ -30,7 +30,6 @@ type GroupItem = { value: unknown; count: number; totals: Record<string, string 
 type SavedView = { name: string; query: Record<string, string> };
 const MAX_VIEWS = 20;
 type Local = ReturnType<typeof localField>;
-type Rule = { visible?: boolean; required?: boolean; read_only?: boolean };
 
 /** Reports by sidebar heading, in declaration order; reports without a group come first. */
 export function reportGroups(reports: ReportSchema[]): Array<[string, ReportSchema[]]> {
@@ -112,10 +111,9 @@ export function ReportPage(ctx: AppContext, name: string): HTMLElement {
 
   const fields = new Map<string, Local>();
   for (const meta of report.fields) {
-    const { calculated, ...rest } = meta;
     const given = start[meta.name];
     const value = given !== undefined ? fromAddress(meta, given) : initial(meta);
-    fields.set(meta.name, localField({ ...rest, ...(calculated ? { compute: { $expr: 'server' } } : {}) } as FieldSchema, value));
+    fields.set(meta.name, localField(meta, value));
   }
   const fromLink = report.fields.some(meta => start[meta.name] !== undefined) || start.run === '1';
   const touched = new Set<string>(report.fields.filter(meta => start[meta.name] !== undefined).map(meta => meta.name));
@@ -136,8 +134,6 @@ export function ReportPage(ctx: AppContext, name: string): HTMLElement {
         for (const [key, field] of fields) {
           const value = result.values[key];
           if (value !== undefined && (field.calculated || field.meta.read_only || !touched.has(key))) field.value.set(value);
-          const rule: Rule = result.rules?.[key] ?? {};
-          field.rules.set({ applies: rule.visible ?? true, required: rule.required ?? field.meta.required, locked: rule.read_only ?? false, visible: rule.visible ?? true });
           field.error.set(result.errors[key] ?? (touched.has(key) && result.states[key] === 'required-input' ? 'This field is required' : null));
         }
         const others = Object.entries(result.errors).filter(([key]) => !fields.has(key)).map(([key, message]) => key === '_form' ? message : `${humanize(key)}: ${message}`);

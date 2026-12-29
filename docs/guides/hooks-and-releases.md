@@ -21,7 +21,7 @@ replaces a base's hook by defining a method of the same name. Each is a method t
   saved, read only (`None` on create). `self.context` is the operation's context.
 * `@validate` checks; it does not change values. Raise `ValidationError({"field": "message"})`;
   a plain `ValueError` becomes a `_form` error. A row's errors are keyed under its row. It runs
-  last in the settle, after calculations, so it sees the final values. It runs once per save,
+  last in the settle, after `derive()`, so it sees the final values. It runs once per save,
   before `@release`, so a check that reads what `@release` posts (an invoice's outstanding before a
   payment settles it) sees the state before the posting. A record built outside
   the document pipeline (a `Session` write) runs its `@validate` checks too.
@@ -76,12 +76,12 @@ The order of a move:
 4. On a release exit, `@release.exit` hooks run.
 5. The state changes.
 6. `@state(new)` hooks run.
-7. The document settles: calculations, then `@validate`. A move within the release keeps its
+7. The document settles: fetches, `derive()`, then `@validate`. A move within the release keeps its
    saved results instead, and is refused if it changed versioned content
    ([Moves within the release](#moves-within-the-release)).
 8. Document numbers due in the new state are assigned.
-9. On entering the released set: `@release` runs, then calculations and field checks again
-    (required, locks, Links, `min_rows`; not `@validate`, which already passed). A
+9. On entering the released set: `@release` runs, then `derive()` and field checks again
+    (required, Links, `min_rows`; not `@validate`, which already passed). A
     new version is stored when the versioned content changed since the last one.
 10. A closed period is checked, unless the move stays within the release.
 11. The record is written, and the Activity gets its `moved`
@@ -124,8 +124,7 @@ changes no number of the document and is never edited or deleted.
 * **Lazy snapshots.** A version keeps its number, state, hash, actor, time, approvals and remark,
   not a copy of the document: while nothing changes, the record is the version. The copy (a
   snapshot) is saved once, in the same transaction, just before the record first diverges: when
-  a rule leaves the released set, and before a Recompute migration changes the stored values of a
-  released record. A record released and never reopened has no snapshot.
+  a rule leaves the released set. A record released and never reopened has no snapshot.
 * **Drift.** On taking a snapshot, its hash is compared with the version's. A mismatch means the
   row changed outside the engine; the snapshot is kept, marked `drifted`, logged, and its
   `snapshot` activity entry says so.
@@ -149,7 +148,7 @@ changes no number of the document and is never edited or deleted.
 
 `POST /api/{model}/{id}/restore` with `{"version": 1, "remark": "..."}` (If-Match;
 `context.restore(model, id, version=1, remark=...)`) writes version 1's content onto the
-document as a new change, then recalculates, so values read from linked records stay current. It
+document as a new change, then settles it, so values read from linked records stay current. It
 moves forward: nothing in the history or the releases changes, the activity gets a `restored`
 entry (`data.number`, the remark), and the next release takes the next number.
 
@@ -163,7 +162,7 @@ entry (`data.number`, the remark), and the next release takes the next number.
 * `versioned=False` fields keep their current values. A field the model no longer has is dropped,
   and one added since takes its default. A unique value another record took since keeps the
   current value. The detail's `_restore` lists them: `{"version", "dropped", "kept"}`.
-* Sequence numbers, the name and calculated values are not restored; calculations run again.
+* Sequence numbers, the name and derived values are not restored; `derive()` runs again.
 * Attachments are not versioned.
 
 ### Moves within the release
@@ -174,9 +173,8 @@ A move within the release changes the process, not the document:
   `@state` and `@state.exit` run as on every move.
 * Its values and hooks may change only `versioned=False` fields; a change to versioned content is
   refused with 409 naming the field. Reopen the document to change what it says.
-* It keeps the saved results: nothing recalculates and the formula version is not checked,
-  exactly as an ordinary write on a locked record. `"_calculation": {"recalculate": true}` sent
-  with it is refused with 409.
+* It keeps the saved results: `derive()` does not run, exactly as on an ordinary write on a
+  locked record.
 * A closed period does not refuse it: a closed period protects content, not process. Every other
   write to a record in a closed period is refused as before.
 
