@@ -22,10 +22,12 @@ ROUTES = (
     ('GET', 'health'), ('GET', 'version'), ('GET', 'lock'), ('GET', 'id'),
     ('GET', 'overrides'), ('POST', 'overrides'), ('GET', 'settings'), ('POST', 'settings'),
     ('GET', 'hosts'), ('GET', 'hosts/served'), ('POST', 'hosts/add'), ('POST', 'hosts/remove'), ('POST', 'hosts/check'),
-    ('GET', 'sites'), ('GET', 'sites/files'), ('GET', 'sites/releases'), ('POST', 'sites/files'),
+    ('GET', 'sites'), ('GET', 'sites/files'), ('GET', 'sites/file'), ('GET', 'sites/releases'), ('POST', 'sites/files'),
     ('POST', 'sites/publish'), ('POST', 'sites/rollback'), ('POST', 'provision'), ('POST', 'signin-link'),
 )
-DEVELOPMENT_ONLY = {'overrides', 'settings', 'sites/files', 'sites/publish', 'sites/rollback'}
+DEVELOPMENT_ONLY = {'overrides', 'settings'}
+# In production these need the instance's setting sites.hosting, which its admin can turn off.
+HOSTING = {('POST', 'sites/files'), ('POST', 'sites/publish'), ('POST', 'sites/rollback'), ('GET', 'sites/file')}
 TOKEN = re.compile(r'[A-Za-z0-9_-]{32,128}')
 
 
@@ -66,6 +68,10 @@ class Manage:
             raise HTTPError(404, 'Route not found')
         if route[0] == 'POST' and route[1] in DEVELOPMENT_ONLY and self.mode() != 'development':
             raise AccessError(403, 'Not available in production')
+        if route in HOSTING and self.mode() != 'development':
+            application.business.controls.refresh()
+            if not application.business.controls.settings['sites.hosting']:
+                raise AccessError(403, "Not available in production: this instance keeps its sites to itself (Controls, sites.hosting)")
         query = {key: values[0] for key, values in parse_qs(scope.get('query_string', b'').decode('ascii', 'replace')).items()}
         try:
             return 200, getattr(self, 'do_' + route[0].lower() + '_' + route[1].replace('/', '_').replace('-', '_'))(application.business, body or {}, query), []
@@ -128,6 +134,11 @@ class Manage:
         from .sites import list_files
         return {'site': query.get('site', ''), 'files': list_files(business, query.get('site', ''))}
 
+    def do_get_sites_file(self, business, body, query):
+        from .sites import file_text, read_file
+        path = text(query, 'path')
+        return file_text(path, read_file(business, text(query, 'site'), path, release=query.get('release') or None))
+
     def do_get_sites_releases(self, business, body, query):
         from .sites import list_releases
         return {'site': query.get('site', ''), 'releases': list_releases(business, query.get('site', ''))}
@@ -172,18 +183,18 @@ class Manage:
             raise ValueError('Each file is base64 encoded') from None
         if len(contents) != len(files):
             raise ValueError('Each file is base64 encoded')
-        written = write_files(business, site, contents, actor=ACTOR) if contents else []
+        written = write_files(business, site, contents, actor=actor(body)) if contents else []
         for path in remove:
-            delete_file(business, site, text({'path': path}, 'path'), actor=ACTOR)
+            delete_file(business, site, text({'path': path}, 'path'), actor=actor(body))
         return {'site': site, 'written': written, 'deleted': remove}
 
     def do_post_sites_publish(self, business, body, query):
         from .sites import publish
-        return publish(business, text(body, 'site'), actor=ACTOR, note=body.get('note') or '')
+        return publish(business, text(body, 'site'), actor=actor(body), note=body.get('note') or '')
 
     def do_post_sites_rollback(self, business, body, query):
         from .sites import rollback
-        return rollback(business, text(body, 'site'), body.get('release') or None, actor=ACTOR)
+        return rollback(business, text(body, 'site'), body.get('release') or None, actor=actor(body))
 
 
     # ---------- a new instance, until its owner has chosen a password (docs/operations/project-endpoint.md) ----------
@@ -195,6 +206,7 @@ class Manage:
         require_new_owner(business)
         if body.get('email'):
             set_email_from_shell(Path(business.database.path), ADMINISTRATOR, text(body, 'email'))
+        business.controls.save(project_user(), {'changes': [{'kind': 'setting', 'key': 'sites.hosting', 'value': True}]})
         host = None
         if body.get('host'):
             site = text(body, 'site')
@@ -231,6 +243,11 @@ def project_user():
     """Who a management write is: the project, with the admin role, and no account (its id is 0)."""
     from .auth import User
     return User(0, ACTOR, 'admin', system=ACTOR)
+
+
+def actor(body):
+    """Who the audit names for a site change: the project, and the person at the hosting service it acts for."""
+    return f"{ACTOR} ({text(body, 'by')})" if body.get('by') else ACTOR
 
 
 def text(body, key):

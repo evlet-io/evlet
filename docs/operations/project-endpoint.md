@@ -141,6 +141,7 @@ read anything there. In production no code changes, so it holds.
 | `instance_archive`, `instance_unarchive` | Stop an instance, write a final backup and move its folder (database, files, `secret.key`) to the server's [archives](archives.md); or bring one archived from this project back by its archive id, under its old name or a new one. Nothing is deleted. Both always ask |
 | `instance_provision` | A customer's new instance in one step ([below](#a-customers-instance)). It always asks |
 | `instance_signin_link` | A one-time link for the owner of a new instance to choose their first password |
+| `hosted_site_read`, `hosted_site_write`, `hosted_site_publish`, `hosted_site_rollback` | A site of an instance whose setting `sites.hosting` is on, for the customer named in `by` ([below](#a-customers-instance)) |
 
 `sources` is a list of URL prefixes in `project.json`, such as `["https://github.com/acme/"]`. Edit it on the server;
 no tool changes it.
@@ -158,6 +159,10 @@ site `website`. A step that fails takes the new instance away again.
   instance's own host, and signs the built-in Administrator in. The operation log never holds it.
 - Both the link and the management channel's `provision` route work only while the Administrator has no password. Once
   the owner has chosen one, nobody above the instance can sign in as them this way.
+- A customer may ask the hosting service itself to change the website, as with an assistant connected to their hosting account.
+  `hosted_site_read`, `hosted_site_write`, `hosted_site_publish` and `hosted_site_rollback` do that. They reach site files only, never records, and
+  each write is audited on the instance as `project (<by>)`. They need the instance's setting `sites.hosting`, which `instance_provision` turns on;
+  the owner turns it off by resetting it in Controls, Overrides, and it stays off until an admin of the instance turns it on.
 
 #### Develop (development only)
 
@@ -211,7 +216,7 @@ its database or its `/api`:
 | `GET settings`, `POST settings` | App settings; writes in development only |
 | `GET hosts`, `POST hosts/add`, `hosts/remove`, `hosts/check` | Hosts from data, in both modes |
 | `GET hosts/served` | The hosts it serves now, for the endpoint's [Caddy routes](#caddy) |
-| `GET sites`, `sites/files`, `sites/releases`; `POST sites/files`, `sites/publish`, `sites/rollback` | Site files and releases; writes in development only |
+| `GET sites`, `sites/files`, `sites/releases`, `sites/file`; `POST sites/files`, `sites/publish`, `sites/rollback` | Site files and releases. In production `sites/file` and the writes need the instance's setting `sites.hosting` ([A customer's instance](#a-customers-instance)) |
 | `POST provision`, `POST signin-link` | A new instance's owner address, first website and first sign-in link, until its owner has a password ([A customer's instance](#a-customers-instance)) |
 
 ### evlet restart and evlet upgrade

@@ -18,17 +18,19 @@ from .identity import RecordId
 from .models import ValidationError
 
 
-def api(function=None, *, method='POST', permission=None, name=None, public=False, tool=False):
+def api(function=None, *, method='POST', permission=None, name=None, public=False, tool=False, readonly=False):
     """Declare a service endpoint.
 
     public=True runs it as the 'public' role without sign-in, rate limited per address. tool=True offers it to
     Eva and MCP clients, which read its docstring; tool='eva' offers it to Eva (chats and scheduled tasks) only,
-    tool='mcp' to MCP clients only. Public endpoints can't be tools."""
-    if method not in ('GET', 'POST') or permission is None or type(public) is not bool or (public and tool):
+    tool='mcp' to MCP clients only. Public endpoints can't be tools. readonly=True is for a POST service that changes
+    nothing here but asks another system to: it holds no write lock, so a slow answer never holds up a save."""
+    if method not in ('GET', 'POST') or permission is None or type(public) is not bool or type(readonly) is not bool or (public and tool):
         raise ValueError('APIs require GET/POST and an explicit resource permission; public endpoints cannot be tools')
     tool_origins(tool)
     def decorate(callable):
-        callable.__api__ = {'method': method, 'permission': permission, 'name': name, 'public': public, 'tool': tool}
+        callable.__api__ = {'method': method, 'permission': permission, 'name': name, 'public': public, 'tool': tool,
+                            'readonly': readonly or method == 'GET'}
         return callable
     return decorate(function) if function is not None else decorate
 
@@ -57,6 +59,7 @@ class Endpoint:
     available: object = None
     # ask(arguments) -> None for the usual approval, False to skip it, or a dict to always ask (shown on the card).
     ask: object = None
+    readonly: bool = False
 
     def __post_init__(self):
         tool_origins(self.tool)
@@ -186,7 +189,7 @@ def collect_service(package, module):
             alias = declaration['name'] or identity.removeprefix(package.name + '.')
             if not re.fullmatch(r'[A-Za-z][A-Za-z0-9_.]*', alias): raise ValueError('Invalid endpoint name')
             endpoints.append(Endpoint(package.name + '.' + alias, function, declaration['method'], declaration['permission'], declaration.get('public', False),
-                                      declaration.get('tool', False)))
+                                      declaration.get('tool', False), readonly=declaration.get('readonly', False)))
         declaration = getattr(function, '__cron__', None)
         if declaration:
             identity = package.name + '.' + declaration['name'] if declaration['name'] else identity
@@ -234,14 +237,14 @@ def dispatch(business, scope, body, user):
                     values[key] = values[key] == 'true'
         except (ValueError, UnicodeError): raise ValidationError({'arguments': 'Invalid query arguments'}) from None
     arguments = typed_arguments(endpoint.function, values, skip=1)
-    with business.context(user, readonly=endpoint.method == 'GET') as context:
+    with business.context(user, readonly=endpoint.readonly or endpoint.method == 'GET') as context:
         with trusted():
             result = endpoint.function(context, **arguments)
         from .prompts import is_prompt, outcome_of
         if is_prompt(result):
             # A prompt without a record: the ticket names this endpoint, checked again on submit.
-            if endpoint.method != 'POST':
-                raise ValueError('An @api function that returns a Prompt uses POST')
+            if endpoint.readonly or endpoint.method != 'POST':
+                raise ValueError('An @api function that returns a Prompt uses POST without readonly')
             result = outcome_of(business, context, result, origin='api:' + endpoint.name)
         encoded = json.dumps(result, allow_nan=False)
         if len(encoded.encode()) > 1024 * 1024: raise ValueError('Endpoint result exceeds 1 MiB')

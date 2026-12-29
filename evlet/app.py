@@ -461,6 +461,8 @@ class Application:
         # Portal hosts serve the personal settings subset; the settings routes refuse the rest there.
         if path.startswith('/api/_settings/me') and self.routes.realm(host) == 'portal':
             return
+        if path == '/api/_oauth/authorize' and self.routes.assistants(host) is not None:
+            return
         parts = path.split('/')
         if path.startswith('/api/_services/'):
             if any(path.removeprefix('/api/_services/') in item.endpoints for item in scopes):

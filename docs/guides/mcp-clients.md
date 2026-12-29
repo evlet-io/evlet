@@ -195,7 +195,7 @@ approved the client, narrowed like an API key: reads only unless `mcp.allow_writ
 and the person turned on "Can make changes" for that client, hidden models removed, and the
 apps the person chose. Account, tenant, row, field and action checks are the browser's.
 
-OAuth 2.1, served on the primary host only (any other host gets 404):
+OAuth 2.1, served on the primary host (and on a portal that [connects assistants](#assistants-on-a-portal); any other host gets 404):
 
 | Route | Purpose |
 |---|---|
@@ -254,6 +254,37 @@ OAuth 2.1, served on the primary host only (any other host gets 404):
 - **Jobs.** A job an assistant queues (`evlet_job_assistants`) runs with the same narrowing,
   rebuilt from the current settings, and fails with "The AI assistant that queued this job was
   disconnected." when the connection was signed out first, like jobs queued with an API key.
+
+## Assistants on a portal
+
+A portal can let its own people connect an assistant, with tools the app chose for them. Name the portal's page that asks,
+and list the services in the portal's API scope:
+
+```python
+shop = Frontend("shop", kind="static", dist="shop", path="/shop", auth="portal",
+                api=("shop.portal",), assistants="/connect")
+
+@api(name="order_status", method="GET", permission=(Order, "read"), tool="mcp")
+def order_status(context, order: RecordId):
+    """Where one of the person's orders is."""
+```
+
+On a [sub-host](hosts-and-realms.md) whose root is this frontend, Evlet then serves the OAuth routes above and
+`https://<that host>/_/mcp`. What differs from the desk:
+
+- **Tools.** The services of the frontend's API scopes marked `tool=True` or `tool="mcp"`, each under its own name
+  (`order_status`), described by its docstring. A GET service is a read tool. No record, site or Evlet tool is offered.
+- **Consent.** `/_/oauth/authorize` sends the browser to `/connect` with the same query. The page signs the person in, reads
+  `GET /api/_oauth/authorize?<query>` (`client`, `returns_to`, `user`, `writes`), then posts `{query, approve, allow_changes}` to
+  the same address and goes to the `redirect` in the answer. Show `returns_to`: anyone may register a client under any name.
+- **Changes** need `mcp.allow_writes` in Controls and the person's `allow_changes`. No call waits for an approval in Evlet, since
+  portals have no page for it: mark only services a person may let an assistant call.
+- **A service that passes the work on** to another system, and changes nothing here, takes `readonly=True` with its `POST`: it stays a
+  changing tool, and holds no write lock while it waits.
+- **Who.** Everyone with a portal role; Allow MCP is for desk people. `mcp.enabled` turns both off.
+- `GET /api/_settings/me/ai` lists the person's assistants and `DELETE /api/_settings/me/ai/<id>` disconnects one.
+
+Tokens belong to the realm: a portal person's token is refused on the primary host, and a desk person's on the portal.
 
 ## Transport limits and verification
 

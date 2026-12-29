@@ -4,6 +4,8 @@ signed requests, publishes its first website and signs the owner in once. The in
 import base64
 from http.client import HTTPConnection
 import json
+from sqlite3 import connect
+from urllib.parse import urlencode
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 import pytest
@@ -85,7 +87,7 @@ def test_a_customers_instance_is_made_served_and_handed_over_once(cloud):
     assert status == 200, started
     cloud.runtime.wait()
     found = oplog.operation(cloud.root, started['operation'])
-    assert found['result'] == 'ok' and found['origin'] == 'cloud', found
+    assert found['result'] == 'ok' and found['origin'] == 'cloud', (found.get('error') or '')[:3000]
     port = endpoint.instance_ports(cloud.root)['blue_shop']
     config = read_instance(cloud.root / 'instances/blue_shop')
     assert config.domain == 'blue-shop.example.com' and [str(item) for item in config.trusted_proxies] == ['127.0.0.1/32', '::1/128']
@@ -109,12 +111,35 @@ def test_a_customers_instance_is_made_served_and_handed_over_once(cloud):
     assert len(kept['arguments']) < 1000 and 'characters)' in kept['arguments'] and len(kept['summary']) < 1000
     assert cloud.runtime.manage('blue_shop', 'GET', 'hosts')['hosts'][0]['host'] == 'blue-shop.example.org'
     assert cloud.runtime.manage('blue_shop', 'GET', 'sites')['sites'][0]['api'] == ['notes.site']
-    # Once the owner has a password, Cloud can sign nobody in and change no website.
+    # Once the owner has a password, Cloud can sign nobody in.
     set_password_from_shell(folder / 'data/database.sqlite3', 'admin', PASSWORD)
     _, refused = cloud('POST', 'instance_signin_link', {'instance': 'blue_shop'})
     assert refused['result'] == 'failed' and 'already chosen' in refused['error']
     with pytest.raises(ChannelError, match='already chosen'):
         cloud.runtime.manage('blue_shop', 'POST', 'provision', {'email': 'other@example.com'})
+
+    # Cloud still changes the website for its customer, until the owner turns that off.
+    of = {'instance': 'blue_shop', 'site': 'website'}
+    by = {**of, 'by': 'owner@example.com'}
+    read = lambda **more: cloud('GET', 'hosted_site_read?' + urlencode({**of, **more}))
+    status, answer = read()
+    assert status == 200 and [item['path'] for item in answer['files']] == ['index.html', 'photo.jpg', 'style.css'] and len(answer['releases']) == 1
+    assert read(path='index.html')[1]['text'] == '<h1>Blue Shop</h1>' and read(path='photo.jpg')[1]['text'] is None
+    assert read(path='../config.py')[0] == 422
+    files = json.dumps({'index.html': '<h1>New</h1>', 'dot.png': {'base64': 'iVBORw0KGgo='}})
+    assert cloud('POST', 'hosted_site_write', {**by, 'files': files, 'delete': '["photo.jpg"]'})[1]['result'] == 'ok'
+    first = answer['releases'][0]['release']
+    _, published = cloud('POST', 'hosted_site_publish', {**by, 'note': 'A new heading'})
+    assert published['result'] == 'ok' and published['published_by'] == 'project (owner@example.com)' and published['release'] != first, published
+    assert cloud('POST', 'hosted_site_rollback', by)[1]['release'] == first
+    assert cloud('POST', 'site_publish', of)[0] == 403  # the develop tools stay closed in production
+    with connect(folder / 'data/database.sqlite3') as connection:
+        connection.execute("DELETE FROM evlet_overrides WHERE key='sites.hosting'")
+        connection.execute("UPDATE evlet_config SET version=version+1")
+    status, answer = read(path='index.html')
+    assert status == 403 and 'sites.hosting' in answer['error']
+    _, refused = cloud('POST', 'hosted_site_publish', by)
+    assert refused['result'] == 'failed' and 'sites.hosting' in refused['error']
 
 
 def test_wrong_requests_are_refused_and_an_unfinished_instance_is_taken_away(cloud, monkeypatch):

@@ -464,11 +464,13 @@ class Tools:
 
     # ---------- running a call ----------
 
-    def execute(self, user, name, values, scope=None, *, run_id=None, client=None):
-        """Run one tool call as user and log it. Raises ConnectorError (refused or failed) or ApprovalNeeded."""
+    def execute(self, user, name, values, scope=None, *, run_id=None, client=None, service=None):
+        """Run one tool call as user and log it. Raises ConnectorError (refused or failed) or ApprovalNeeded.
+
+        service: (Tool, Endpoint) of a portal's own tool, instead of one of Evlet's (evlet/assistants.py)."""
         self.prune()
         origin = origin_of(user)
-        tool = self.definition(name)
+        tool = self.definition(name) if service is None else service[0]
         if (tool is None or origin not in tool.origins) and origin != 'mcp':
             raise ConnectorError(404, 'Unknown tool')
         access = user.access
@@ -492,7 +494,8 @@ class Tools:
             if tool.writes and access is not None and not access.write:
                 raise ConnectorError(403, "This assistant can't make changes. You can allow it in Settings, under AI." if origin == 'mcp' else 'This key can only read.')
             values = arguments(tool, values)
-            result = self.run(user, origin, tool, values, scope, run_id, client)
+            result = self.run(user, origin, tool, values, scope, run_id, client) if service is None \
+                else self.call_service(Dispatch(self.business, scope, user), service[1], values)
             if name == 'create_record' and isinstance(result, dict) and type(result.get('id')) is int:
                 record_id = result['id']
             self.finish(call_id, 'ok', started, record_id=record_id)
