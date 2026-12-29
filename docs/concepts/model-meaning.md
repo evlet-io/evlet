@@ -38,7 +38,7 @@ the fields the caller may read.
 ## Cards
 
 `Meta.cards` names up to five derived values shown as cards at the top of a compact record
-page: fields with `compute=`, `fetch=` or `query=`, fields `derive()` sets (`derived=True`),
+page: fields `derive()` sets (`derived=True`), fields with `fetch=` or `query=`,
 and per-record measures. Like key fields,
 the schema lists only the cards the caller may read. See
 [Compact record page](../guides/record-layouts.md#compact-record-page).

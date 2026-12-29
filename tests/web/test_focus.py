@@ -18,12 +18,15 @@ def probe(focus):
     """A model with one field of each kind Meta.focus refuses, and Meta.focus set to `focus`."""
     class Probe(Model):
         customer = Text(default='')
-        total = Currency(compute='1')
+        total = Currency(derived=True)
         locked = Text(read_only=True)
         secret = Text(hidden=True)
         scratch = Text(stored=False)
         number = Sequence('P-{n:03}')
         lines = Table(Line)
+
+        def derive(self):
+            self.total = 1
         Meta = type('Meta', (), {'focus': focus})
     return Registry(Probe)
 
@@ -99,7 +102,7 @@ def test_prompt_focus_is_checked_and_shown_on_the_surface():
     cases = [
         (('missing', {}), "Probe.Meta.focus: Probe has no field 'missing'"),
         (('tag', {'tag': Text(read_only=True)}), 'Probe.Meta.focus: tag is read only'),
-        (('total', {'total': Currency(compute='1', stored=False)}), 'Probe.Meta.focus: total is calculated'),
+        (('total', {'total': Currency(derived=True), 'derive': lambda self: None}), 'Probe.Meta.focus: total is calculated'),
         (('secret', {'secret': Text(hidden=True)}), 'Probe.Meta.focus: secret is hidden'),
         (('lines', {'lines': Table(Line)}), 'Probe.Meta.focus: lines is a table'),
         (('customer', {'customer': Link(Ticket, read_only=True)}), 'Probe.Meta.focus: customer is read only'),

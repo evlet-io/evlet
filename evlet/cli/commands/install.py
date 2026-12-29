@@ -19,8 +19,6 @@ def add_migrate(commands):
     migrate = commands.add_parser('migrate', help='Back up and migrate a selected instance; recover interrupted installation')
     migrate.add_argument('instance', nargs='?', help=INSTANCE_HELP + ' (default: the only one)')
     migrate.add_argument('--trust', action='store_true', help='Trust changed app source without prompting')
-    migrate.add_argument('--recompute-posted', action='store_true',
-                         help='Let Recompute operations recalculate released records (in a release=True step) too; each changed one gets an Activity entry')
     migrate.add_argument('--allow-destructive', action='store_true',
                          help='Let DropField delete the columns and values of retired fields; a backup is written first')
     migrate.add_argument('--allow-maintenance', action='store_true',
@@ -39,8 +37,8 @@ def add_makemigration(commands):
 
 def run_plan(args, context):
     from ..core import migration_plan
-    if args.recompute_posted or args.allow_destructive or args.allow_maintenance:
-        raise ValueError('--plan writes nothing; run migrate without --plan to use --recompute-posted, '
+    if args.allow_destructive or args.allow_maintenance:
+        raise ValueError('--plan writes nothing; run migrate without --plan to use '
                          '--allow-destructive or --allow-maintenance')
     migration_plan(context.root, args.instance, trust=args.trust, confirm=context.confirm, out=print)
 
@@ -58,7 +56,7 @@ def run_install(args, context):
     if args.command == 'migrate' and args.plan:
         return run_plan(args, context)
     if args.command == 'migrate':
-        core.migrate(context.root, args.instance, trust=args.trust, confirm=context.confirm, recompute_posted=args.recompute_posted,
+        core.migrate(context.root, args.instance, trust=args.trust, confirm=context.confirm,
                      allow_destructive=args.allow_destructive, allow_maintenance=args.allow_maintenance, out=print)
     else:
         core.install_app(context.root, args.instance, args.name, trust=args.trust, confirm=context.confirm,

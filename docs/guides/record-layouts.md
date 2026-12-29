@@ -36,22 +36,16 @@ class Employee(Model):
 - **A Table is never a field.** It is always its own block, `Main('lines')` or `TableSection('lines')`.
   The form of 0.4.9, `Main(fields, 'lines', ...)`, still works: it reads as `Main(fields)` followed by
   `Main('lines')` for each Table named.
-- **Nothing is lost.** Every visible field shows somewhere; `hidden=True` keeps it out, `applies_when`
-  still hides one that does not apply, and `visible_when` hides one while it is false (keeping its value). A
-  Table's `applies_when` and `visible_when` hide its whole block, in the primary area or as a row of more
-  information ([Table rules](field-rules.md#table-rules)). Fields no block names go, in declaration order, to one last
+- **Nothing is lost.** Every visible field shows somewhere; `hidden=True` keeps it out. Fields no block names go, in declaration order, to one last
   Section labelled Other (closed, like any section). Tables no block names follow it, each as a
   `TableSection` under its own label. On a new record a row of more information that holds a required
   field starts open. A layout need not name the title, name or State, which the header shows; left
   out, they still go to Other, where a new record fills them in.
-- **Totals under a table.** Without `totals=`, the totals under a table are inferred: the parent's sums over its
-  columns (a sum shows there only while its column is hidden) and the parent fields calculated only from those sums.
-  `Table(Line, totals=("net_total", "discount_percent", "grand_total"))` replaces them with the named fields of the
-  record, as a right-aligned stack in that order: label on the left, value on the right, the last line emphasized
-  as the grand total. A calculated, read-only or locked field is a read-only value, formatted as in the form; a
-  field the person may edit is edited in its line with its usual control, shows its error there, and recalculates
-  the lines below it as it is typed. Tab reaches the stack after the table. A field whose `applies_when` or `visible_when` is
-  false has no line, and a table with no rows, or hidden by its own `applies_when` or `visible_when`, shows no totals. A declared field keeps its line even while its column's
+- **Totals under a table.** `Table(Line, sums=("net", "amount"))` shows the sums of those columns in a line at the table's foot.
+  `Table(Line, totals=("net_total", "discount_percent", "grand_total"))` shows the named fields of the record under it, as a right-aligned stack in that order: label on the left, value on the right, the last line emphasized
+  as the grand total. A derived, read-only or locked field is a read-only value, formatted as in the form; a
+  field the person may edit is edited in its line with its usual control, shows its error there, and the lines below it follow
+  once the edit is committed. Tab reaches the stack after the table. A table with no rows shows no totals. A declared field keeps its line even while its column's
   sum shows in the total line, which stays as it is. The stack is the same in `Main('lines')`, a `TableSection`,
   a Prompt's table and the side panel, and takes the full width on a phone. A field in a table's totals counts as
   placed: it is not in Details or Other, and a block that names it again is ignored with a layout warning
@@ -134,8 +128,8 @@ class Shipment(Model):
         )
 ```
 
-- **`Meta.cards`** names zero to five derived values: fields with `compute=`, `fetch=` or `query=`
-  (stored or `stored=False`), fields `derive()` sets (`derived=True`), and per-record
+- **`Meta.cards`** names zero to five derived values: fields `derive()` sets (`derived=True`), fields with `fetch=` or `query=`
+  (stored or `stored=False`), and per-record
   measures (`Meta.measures` with `model=` and `link=`). A card shows a field the same way whichever
   of these fills it: money with its currency's places and symbol, other values as the form shows them. A
   count reads as a plain number, never money. A sum of money whose code each record takes from its own

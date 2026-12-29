@@ -73,13 +73,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "status",
@@ -106,13 +100,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "total",
@@ -128,8 +116,9 @@
           "placeholder": "",
           "hidden": false,
           "read_only": true,
-          "stored": true,
+          "calculated": true,
           "default_kind": "none",
+          "stored": true,
           "operators": [
             "eq",
             "ne",
@@ -141,13 +130,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "name",
@@ -173,13 +156,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         }
       ],
       "document_version": 1,
@@ -187,29 +164,17 @@
       "behavior": {
         "title": {},
         "status": {},
-        "total": {
-          "compute": {
-            "$expr": "sum",
-            "args": [
-              {
-                "$expr": "ref",
-                "args": [
-                  "items.amount"
-                ]
-              }
-            ]
-          }
-        },
+        "total": {},
         "name": {}
       },
       "order": [
         "title",
         "status",
-        "items.amount",
         "total",
         "name",
         "items.qty",
         "items.rate",
+        "items.amount",
         "items.stock"
       ],
       "sources": {},
@@ -230,6 +195,10 @@
           "min_rows": 1,
           "max_rows": 100
         }
+      ],
+      "derives": [
+        "total",
+        "items.amount"
       ],
       "actions": [
         {
@@ -324,13 +293,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "rate",
@@ -360,13 +323,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "amount",
@@ -382,8 +339,9 @@
           "placeholder": "",
           "hidden": false,
           "read_only": true,
-          "stored": true,
+          "calculated": true,
           "default_kind": "none",
+          "stored": true,
           "operators": [
             "eq",
             "ne",
@@ -395,13 +353,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "stock",
@@ -418,14 +370,9 @@
           "hidden": false,
           "read_only": true,
           "stored": false,
+          "calculated": true,
           "default_kind": "none",
-          "operators": [],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          "operators": []
         }
       ],
       "document_version": 1,
@@ -433,25 +380,7 @@
       "behavior": {
         "qty": {},
         "rate": {},
-        "amount": {
-          "compute": {
-            "$expr": "mul",
-            "args": [
-              {
-                "$expr": "ref",
-                "args": [
-                  "qty"
-                ]
-              },
-              {
-                "$expr": "ref",
-                "args": [
-                  "rate"
-                ]
-              }
-            ]
-          }
-        },
+        "amount": {},
         "stock": {
           "query": true
         }
@@ -465,6 +394,9 @@
       },
       "child_only": true,
       "children": [],
+      "derives": [
+        "amount"
+      ],
       "actions": [],
       "attachments": false
     }

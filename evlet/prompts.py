@@ -14,7 +14,7 @@ from . import model_keyed
 from . import qb
 from .adapter import Column, TableDefinition
 from .auth import AccessError, allow, has_role
-from .documents import Draft, Record, handler_context, settle, source_values
+from .documents import DERIVED, Draft, Record, handler_context, settle, source_values
 from .identity import RecordId, jsonable
 from .models import Model, ValidationError, checked_body, storage_name
 from .permissions import trusted
@@ -44,7 +44,7 @@ def ensure_tickets(connection):
 
 
 class Prompt(Model):
-    """A form without storage: fields, Child Tables, formulas, field rules and @validate, laid out with Meta.layout.
+    """A form without storage: fields, Child Tables, derive() and @validate, laid out with Meta.layout.
 
     load(self, source) fills it; submit(self) runs in one transaction. Return the class, or an instance with
     starting values, from an @action, a submit() or an @api function to show it."""
@@ -57,7 +57,7 @@ class Prompt(Model):
         if unknown:
             raise ValueError(f'{cls.__name__}.Meta supports {", ".join(META)}, not {", ".join(unknown)}')
         PROMPTS[f'{cls.__module__}.{cls.__qualname__}'] = cls
-        # Its name, and its rows', in the schema and the finite plan the browser runs.
+        # Its name, and its rows', in the schema.
         from .declarations import Table
         cls.__form_name__ = '_prompt.' + prompt_name(cls)
         from .ui.metadata import refuse_removed
@@ -236,19 +236,22 @@ def shown(field, value):
 
 def draft_values(draft):
     return {**{name: shown(field, draft._values.get(name)) for name, field in draft._definition.__declared_fields__.items()},
-            '_sources': source_values(draft, set(draft._definition.__declared_fields__),
-                                      ('compute', 'visible_if', 'required_if', 'read_only_if', 'default_ref', 'filters')),
+            '_sources': source_values(draft, set(draft._definition.__declared_fields__)),
             'children': {name: [{'_key': row.key, **draft_values(row)} for row in rows] for name, rows in draft._rows.items()}}
 
 
-def form_draft(definition, context, values, *, source=None, loaded=None):
-    """Apply what a person sent to a form draft: unknown and read-only inputs are refused."""
+def form_draft(definition, context, values, *, source=None, loaded=None, derives=None):
+    """Apply what a person sent to a form draft: unknown and read-only inputs are refused, as is what derive() sets."""
+    derives = getattr(definition, '__derives__', ()) if derives is None else derives
     if not isinstance(values, dict): raise ValidationError({'_form': 'Use a field object'})
     scalars, collections = context._business.split_body(values)
     if set(scalars) - set(definition.__declared_fields__) or set(collections) - set(definition.__tables__):
         raise ValidationError({'_form': 'Unknown input field'})
     if any(definition.__declared_fields__[name].read_only for name in scalars):
         raise AccessError(403, 'A protected input cannot be supplied')
+    written = [name for name in (*scalars, *collections) if name in derives]
+    if written:
+        raise ValidationError({name: DERIVED for name in written})
     draft = loaded or Draft(definition, context=context, source=source)
     object.__setattr__(draft, '_submitted', frozenset(scalars))
     draft._values.update(scalars)
@@ -266,7 +269,8 @@ def form_draft(definition, context, values, *, source=None, loaded=None):
             seen.add(key)
             row = originals.get(key)
             if row is None and originals: raise ValidationError({name: 'A selected row is no longer available'})
-            row = form_draft(table.child, context, value, source=source, loaded=row)
+            row = form_draft(table.child, context, value, source=source, loaded=row,
+                             derives=[key.split('.', 1)[1] for key in derives if key.startswith(name + '.')])
             object.__setattr__(row, 'parent', draft)
             if key: object.__setattr__(row, 'key', key)
             result.append(row)
@@ -379,7 +383,7 @@ def check(prompt):
 
 
 def schema(registry, prompt, name):
-    """The prompt as the browser's record engine reads a model: fields, layout, Tables, rules and the finite plan."""
+    """The prompt as the browser's record engine reads a model: fields, layout and Tables."""
     from .reactivity import map_filters, plans, serialized as rule
     from .ui.metadata import field_schema
     title = option(prompt, 'title') or prompt.__name__
@@ -394,7 +398,9 @@ def schema(registry, prompt, name):
                            for kind, entry in value.items()} for key, value in plans(prompt).items()},
         'children': [{'name': table, 'model': declared.child.__form_name__, 'label': declared.label or table.replace('_', ' ').capitalize(),
                       'row_changes': True, 'min_rows': declared.min_rows, 'max_rows': min(declared.max_rows, 100),
-                      **({'totals': list(declared.totals)} if declared.totals else {})}
+                      **({'totals': list(declared.totals)} if declared.totals else {}),
+                      **({'sums': list(declared.sums)} if declared.sums else {}),
+                      **({'read_only': True} if declared.derived else {})}
                      for table, declared in prompt.__tables__.items()],
         'permissions': {'create': True, 'update': True, 'delete': False}, 'actions': [], 'autosave': False,
         **({'focus': option(prompt, 'focus')} if option(prompt, 'focus') else {}),
@@ -402,10 +408,10 @@ def schema(registry, prompt, name):
     for table, declared in prompt.__tables__.items():
         entries += schema(registry, declared.child, declared.child.__form_name__)
         entries[-1]['child_only'] = True
-    plan = registry.plan_for(prompt) if issubclass(prompt, Prompt) else None
-    if plan is not None:
-        entries[0]['calculation'] = {'language': plan['language'], 'numeric_profile': plan['numeric_profile'],
-                                     'model_schema_hash': plan['model_schema_hash'], 'capabilities': {}, 'plan': plan}
+    derives = getattr(prompt, '__derives__', ())
+    if derives:
+        # What derive() sets, as "field", "table" or "table.field": shown, never sent.
+        entries[0]['derives'] = list(derives)
     return entries
 
 

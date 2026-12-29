@@ -262,9 +262,8 @@ export interface UnsavedRead { entry: UnsavedEntry | null; dropped: string[] | '
 
 const reportName = (name: string) => { if (!NAME.test(name)) throw new Error(`Unknown report ${name}`); return name; };
 
-/** What a report's filter check answers: the settled values, errors, field states and conditions. */
-export interface ReportCheck { values: Record<string, unknown>; errors: Record<string, string>; states: Record<string, string>;
-  rules: Record<string, { visible?: boolean; required?: boolean; read_only?: boolean }>; revision?: unknown }
+/** What a report's filter check answers: the settled values, errors and field states. */
+export interface ReportCheck { values: Record<string, unknown>; errors: Record<string, string>; states: Record<string, string>; revision?: unknown }
 /** One page of a report: cleaned rows, the row count, totals (all rows, or this page) and the filters it ran with. */
 export interface ReportPage { rows: Array<Record<string, unknown>>; total: number; limit: number; offset: number; sort: string | null;
   totals?: { scope: 'all' | 'page'; values: Record<string, string | null> }; filters: Record<string, unknown>; revision?: unknown;

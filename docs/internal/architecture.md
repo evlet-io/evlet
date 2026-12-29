@@ -119,11 +119,10 @@ validation are later work.
 
 These decisions by the project owner still shape the code:
 
-1. **One expression language.** Formulas use the finite-v1 language (`qty * rate`, `parent.x`,
-   `F("x")`, `lines.sum("net")`, `round()`) everywhere ([calculations](../concepts/calculations.md)).
-2. **Auto-rounding.** A calculated result is quantized to its target field's scale with that field's
-   `rounding`: `"half_up"` by default for Currency, `"half_even"` for Decimal. Explicit
-   `round(x, n)` rounds half up. Range errors stay errors.
+1. **No formulas in models (December 2026, 0.7).** Values are worked out in `derive()` on the server, as plain Python.
+   What stays of the expression language is [conditions](../reference/conditions.md) on moves, actions and measures.
+2. **Auto-rounding.** What `derive()` assigns is quantized to its field's scale, or its currency's places, with that field's
+   `rounding`: `"half_up"` by default for Currency, `"half_even"` for Decimal. Range errors stay errors.
 3. **The browser renders generated screens only.** The interface keeps login, Docs, the shell and
    the generated model screens. It does not render the Projects demo, Python pages or native panels;
    the Python page API was removed in 0.4.
@@ -176,7 +175,7 @@ writes stdout.
 | Function | Command |
 | --- | --- |
 | `install_app(root, instance, app, *, trust, confirm, hosts='offer', ask, out)` | `evlet install` (`hosts`: `'offer'`, `'take'` for `--yes`, `'skip'` for `--no-host`) |
-| `migrate(root, instance, *, trust, confirm, recompute_posted, allow_destructive, allow_maintenance, out)` | `evlet migrate` |
+| `migrate(root, instance, *, trust, confirm, allow_destructive, allow_maintenance, out)` | `evlet migrate` |
 | `migration_plan(root, instance, *, trust, confirm, out)` | `evlet migrate --plan` |
 | `make_migration(root, app, instance, *, name, trust, confirm, out)` | `evlet makemigration` |
 | `backup_create(root, instance, *, to, with_files, out)` | `evlet backup` |

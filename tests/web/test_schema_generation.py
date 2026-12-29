@@ -119,7 +119,8 @@ def test_relationship_search_reaches_records_beyond_first_hundred(database, appl
     first = database.create(Customer, customer_name='Old customer')
     with database.transaction() as tx:
         for i in range(105): tx.create(Customer, customer_name=f'Recent customer {i}')
-    invoice = database.create(Invoice, customer=first.id, reference='OLD', total='12.50')
+    with database.transaction() as tx, tx.maintenance():
+        invoice = tx.create(Invoice, customer=first.id, reference='OLD', total='12.50')
     page = request(application, 'GET', '/api/customer?q=Old&limit=20')[1]
     assert page['total'] == 1 and page['items'][0]['id'] == str(first.id)
     assert request(application, 'GET', f'/api/customer/{first.id}')[1]['customer_name'] == 'Old customer'

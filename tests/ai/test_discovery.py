@@ -8,10 +8,8 @@ import pytest
 Validator = pytest.importorskip('jsonschema').Draft202012Validator  # in the mcp extra
 
 from evlet import Child, Database, Integer, Link, Model, Policy, Registry, Rule, State, Table, Text, User, action, identity
-from evlet.calc import F
 from evlet.discovery import Discovery
 from examples.playground.models import Customer, Project, ProjectTask
-from finite_fixtures import FiniteMeta
 from support import client, http
 from support_ai import add_user, start
 
@@ -136,16 +134,18 @@ def test_the_read_schema_covers_approval_release_restore_and_action_metadata(tmp
         label = Text(default='')
 
     class Report(Model):
-        Meta = FiniteMeta
         permissions = {'admin': EVERY}
         title = Text(default='Report')
         amount = Integer(default=2)
-        total = Integer(compute=F('amount') * 2)
+        total = Integer(derived=True)
         lines = Table(ReportLine, max_rows=101)
         docstate = State(State.Step('draft'), State.Step('issued', release=True), rules=(
             State.Move('draft', 'issued', 'Issue', key='issue', primary=True, ask=('title',), remark='optional', self_approve=True,
                        levels=(State.Level(by=('admin',), pending='Waiting for approval'),)),
             State.Move('issued', 'draft', 'Reopen', key='reopen')))
+
+        def derive(self):
+            self.total = self.amount * 2
 
         @action
         def summarize(self):
@@ -160,7 +160,6 @@ def test_the_read_schema_covers_approval_release_restore_and_action_metadata(tmp
     read.validate(paged)
     read.validate(admin('GET', f"/api/report/{paged['id']}")[1])
     created = admin('POST', '/api/report', {})[1]
-    assert created['_calculation']['language'] == 'finite-v1'
     assert created['_version'] == {'number': None, 'released': False, 'state': None}
     move = created['_moves'][0]
     assert move['remark'] == {'mode': 'optional', 'label': None, 'required': False} and move['asks'] == ['title']
@@ -192,7 +191,6 @@ def test_nested_sections_validate_on_read_create_and_update_and_keep_permissions
         parts = Table(Part, sections=True)
 
     class Report(Model):
-        Meta = FiniteMeta
         permissions = {'admin': EVERY, 'viewer': Rule(('read',))}
         lines = Table(Line, sections=True)
     app = start(Database(tmp_path / 'nested.sqlite3', Registry(Report)))
@@ -243,7 +241,6 @@ def test_a_read_only_row_does_not_advertise_writable_descendants(tmp_path):
         parts = Table(Part)
 
     class Report(Model):
-        Meta = FiniteMeta
         permissions = {'editor': Rule(('read', 'update'))}
         lines = Table(Line)
     app = start(Database(tmp_path / 'permissions.sqlite3', Registry(Report)))

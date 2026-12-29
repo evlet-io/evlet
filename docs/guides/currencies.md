@@ -50,17 +50,15 @@ Currencies ([Currencies in Controls](#currencies-in-controls)).
 | Where | What the places decide |
 | --- | --- |
 | Writes (forms, the API, trusted `tx.create`/`update`, ledger `insert_many`, Effects) | An amount with more places than its currency has is refused: `Use at most 3 decimal places for KWD`. It is never rounded silently |
-| Finite calculations (`compute=`, `initial=`), table sums, totals | The result rounds to its currency's places with the field's `rounding` ([Writers, scales and rounding](../reference/formulas.md#writers-scales-and-rounding)) |
-| Legacy string formulas | Round half even to the record's currency |
-| `derive()` | Round yourself with `round_money(value, code)`; an amount left with too many places is refused like any write |
+| `derive()` | What it assigns rounds to its currency's places with the field's `rounding` ([Derived values](derived-values.md#rounding)). Round values in between with `round_money(value, code)` |
 | Lists, forms, cards, totals, measures, reports, print, CSV | Exactly the currency's places: `KWD 1.500`, `JPY 1,500` |
 
 The currency an amount is in comes from its [currency source](#where-a-currency-fields-code-comes-from),
 read for each record: a field of the record, a field of the linked record (read in the same
 transaction), an app setting, or a fixed code. An amount with no currency source, or whose source is
 empty, has 2 places, as before. A Table row reads its document's currency through a field of its own,
-for example `currency = Text(max_length=3, compute=parent.currency)` with
-`amount = Currency(currency="currency", compute=qty * rate)`.
+for example `currency = Text(max_length=3, derived=True)` with
+`amount = Currency(currency="currency", derived=True)`, where `derive()` sets `line.currency = self.currency` first.
 
 Trusted code reads the same table:
 
@@ -115,19 +113,17 @@ record and changes nothing. An instance does this only in `evlet migrate`, after
 (framework step `0007_money_scale`); serving it before that is refused. An application that is not
 an instance does it on startup, like its other framework steps, or in `database.migrate()` before any
 app migration runs. Applied migration checksums do not change: a
-Currency field's scale belongs to the framework and checksums as 2, and saved documents keep their
-calculation version, so they stay editable after the move (also when a formula reads the Link its
-currency comes through, such as `customer` for `currency='customer.currency'`).
+Currency field's scale belongs to the framework and checksums as 2.
 
 `Table(Line, totals=("net_total", "discount_percent", "discount_amount", "tax_total", "grand_total"))`
 names fields of the model that owns the table, in display order, to show as a stack under it: a
 document's Net total, Discount, Tax and Grand total ([Record layouts](record-layouts.md)). They are
-ordinary fields: nothing new is stored and no calculation changes. Defining the model fails, naming
+ordinary fields: nothing new is stored. Defining the model fails, naming
 the model, the table and the field, when a name is not a field of that model, is a Table, is
 `hidden=True`, is listed twice, or is already in the totals of another Table.
 
-`Percent` and `Duration` work as numbers in finite expressions; `Phone` works as text.
-`Time`, `Tags` and references cannot be used in calculations.
+`Percent` and `Duration` work as numbers in [conditions](../reference/conditions.md); `Phone` works as text.
+`Time`, `Tags` and references cannot be used in them.
 
 ## Currencies in Controls
 

@@ -1,6 +1,6 @@
 """Conditions for naming series, stored as text: `total >= 250000 and status == "sent"`.
 
-No functions, attributes or arithmetic; names are the model's fields. Compiled to finite-v1 nodes.
+No functions, attributes or arithmetic; names are the model's fields. Compiled to nodes.
 A condition is never pending: a comparison with an empty field is false.
 
     expr    := or
@@ -201,7 +201,7 @@ class Parser:
 
 
 class Condition:
-    """A parsed condition: `fields` it reads, its finite-v1 `expression`, and `matches(values)`."""
+    """A parsed condition: `fields` it reads, its `expression`, and `matches(values)`."""
 
     def __init__(self, source, fields):
         parser = Parser(source, fields)
@@ -222,7 +222,7 @@ def parse(source, fields):
     return Condition(source, fields)
 
 
-# Compiling the parsed tree to finite-v1 nodes
+# Compiling the parsed tree to nodes
 
 def kind(field):
     """How a field's values compare: number, yes/no, date (as year-month-day text) or text."""
@@ -266,7 +266,7 @@ ORDER = {'>': 'gt', '>=': 'gte', '<': 'lt', '<=': 'lte'}
 
 
 def compile_tree(tree, kinds):
-    """The parser's tree as finite-v1 nodes. Every comparison is decided, so the result is never pending."""
+    """The parser's tree as nodes. Every comparison is decided, so the result is never pending."""
     op = tree[0]
     if op in ('and', 'or'):
         return node(op, compile_tree(tree[1], kinds), compile_tree(tree[2], kinds))

@@ -118,25 +118,7 @@
       "notes": {},
       "status": {},
       "title": {},
-      "total": {
-       "compute": {
-        "$expr": "add",
-        "args": [
-         {
-          "$expr": "ref",
-          "args": [
-           "declared"
-          ]
-         },
-         {
-          "$expr": "ref",
-          "args": [
-           "fee"
-          ]
-         }
-        ]
-       }
-      }
+      "total": {}
      },
      "cards": [
       "total",
@@ -156,19 +138,18 @@
        "row_changes": true
       }
      ],
+     "derives": [
+      "total"
+     ],
      "description": "",
      "document_version": 1,
      "fields": [
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Shipment",
-       "locked_when": null,
        "max_length": 255,
        "name": "title",
        "operators": [
@@ -185,23 +166,17 @@
        "placeholder": "",
        "read_only": false,
        "required": true,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default": "",
        "default_kind": "static",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Carrier",
-       "locked_when": null,
        "max_length": 255,
        "name": "carrier",
        "operators": [
@@ -218,27 +193,21 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
        "choices": [
         "booked",
         "sent"
        ],
-       "compute": null,
        "default": "booked",
        "default_kind": "static",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Status",
-       "locked_when": null,
        "max_length": 255,
        "name": "status",
        "operators": [
@@ -251,23 +220,17 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "select",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default": "0.0000",
        "default_kind": "static",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Declared value",
-       "locked_when": null,
        "maximum": null,
        "minimum": "0",
        "name": "declared",
@@ -286,24 +249,18 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "scale": 4,
        "stored": true,
        "type": "decimal",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default": "0.0000",
        "default_kind": "static",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Fee",
-       "locked_when": null,
        "maximum": null,
        "minimum": "0",
        "name": "fee",
@@ -322,23 +279,18 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "scale": 4,
        "stored": true,
        "type": "decimal",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
+       "calculated": true,
        "default_kind": "none",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Total",
-       "locked_when": null,
        "maximum": null,
        "minimum": null,
        "name": "total",
@@ -357,23 +309,17 @@
        "placeholder": "",
        "read_only": true,
        "required": false,
-       "required_when": null,
        "scale": 4,
        "stored": true,
        "type": "decimal",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Notes",
-       "locked_when": null,
        "max_length": 65535,
        "name": "notes",
        "operators": [
@@ -390,22 +336,16 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "longtext",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": true,
        "index": false,
-       "initial": null,
        "label": "Name",
-       "locked_when": null,
        "max_length": 140,
        "name": "name",
        "operators": [
@@ -422,11 +362,9 @@
        "placeholder": "",
        "read_only": true,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": true,
-       "visible_when": null
+       "unique": true
       }
      ],
      "key_fields": [
@@ -599,15 +537,11 @@
      "document_version": 1,
      "fields": [
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Shipment",
-       "locked_when": null,
        "maximum": null,
        "minimum": 1,
        "name": "shipment",
@@ -621,23 +555,17 @@
        "placeholder": "",
        "read_only": false,
        "required": true,
-       "required_when": null,
        "stored": true,
        "target": "shipment",
        "type": "link",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Label",
-       "locked_when": null,
        "max_length": 255,
        "name": "label",
        "operators": [
@@ -654,23 +582,17 @@
        "placeholder": "",
        "read_only": false,
        "required": true,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default": "0.0000",
        "default_kind": "static",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Weight",
-       "locked_when": null,
        "maximum": null,
        "minimum": "0",
        "name": "weight",
@@ -689,23 +611,17 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "scale": 4,
        "stored": true,
        "type": "decimal",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": true,
        "index": false,
-       "initial": null,
        "label": "Name",
-       "locked_when": null,
        "max_length": 140,
        "name": "name",
        "operators": [
@@ -722,22 +638,16 @@
        "placeholder": "",
        "read_only": true,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": true,
-       "visible_when": null
+       "unique": true
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": true,
        "index": false,
-       "initial": null,
        "label": "Title",
-       "locked_when": null,
        "max_length": 255,
        "name": "title",
        "operators": [
@@ -754,11 +664,9 @@
        "placeholder": "",
        "read_only": true,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       }
      ],
      "label": "Parcel",
@@ -825,16 +733,12 @@
      "description": "",
      "fields": [
       {
-       "applies_when": null,
-       "compute": null,
        "default": "",
        "default_kind": "static",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Place",
-       "locked_when": null,
        "max_length": 255,
        "name": "place",
        "operators": [
@@ -851,11 +755,9 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       }
      ],
      "label": "Stop",
@@ -2000,15 +1902,11 @@
      "document_version": 1,
      "fields": [
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Site name",
-       "locked_when": null,
        "max_length": 255,
        "name": "title",
        "operators": [
@@ -2025,27 +1923,21 @@
        "placeholder": "",
        "read_only": false,
        "required": true,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
        "choices": [
         "north",
         "south"
        ],
-       "compute": null,
        "default": "north",
        "default_kind": "static",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Region",
-       "locked_when": null,
        "max_length": 255,
        "name": "region",
        "operators": [
@@ -2058,22 +1950,16 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "select",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Notes",
-       "locked_when": null,
        "max_length": 65535,
        "name": "notes",
        "operators": [
@@ -2090,22 +1976,16 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "longtext",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": true,
        "index": false,
-       "initial": null,
        "label": "Name",
-       "locked_when": null,
        "max_length": 140,
        "name": "name",
        "operators": [
@@ -2122,11 +2002,9 @@
        "placeholder": "",
        "read_only": true,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": true,
-       "visible_when": null
+       "unique": true
       }
      ],
      "label": "Site",
@@ -2317,15 +2195,11 @@
      "document_version": 1,
      "fields": [
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Site",
-       "locked_when": null,
        "maximum": null,
        "minimum": 1,
        "name": "site",
@@ -2339,23 +2213,17 @@
        "placeholder": "",
        "read_only": false,
        "required": true,
-       "required_when": null,
        "stored": true,
        "target": "site",
        "type": "link",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Title",
-       "locked_when": null,
        "max_length": 255,
        "name": "title",
        "operators": [
@@ -2372,27 +2240,21 @@
        "placeholder": "",
        "read_only": false,
        "required": true,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
        "choices": [
         "open",
         "done"
        ],
-       "compute": null,
        "default": "open",
        "default_kind": "static",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Status",
-       "locked_when": null,
        "max_length": 255,
        "name": "status",
        "operators": [
@@ -2405,27 +2267,21 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "select",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
        "choices": [
         "north",
         "south"
        ],
-       "compute": null,
        "default": "north",
        "default_kind": "static",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Region",
-       "locked_when": null,
        "max_length": 255,
        "name": "region",
        "operators": [
@@ -2438,23 +2294,17 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "select",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default": "0.0000",
        "default_kind": "static",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Hours",
-       "locked_when": null,
        "maximum": null,
        "minimum": "0",
        "name": "hours",
@@ -2473,23 +2323,17 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "scale": 4,
        "stored": true,
        "type": "decimal",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": true,
        "index": false,
-       "initial": null,
        "label": "Name",
-       "locked_when": null,
        "max_length": 140,
        "name": "name",
        "operators": [
@@ -2506,11 +2350,9 @@
        "placeholder": "",
        "read_only": true,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": true,
-       "visible_when": null
+       "unique": true
       }
      ],
      "label": "Job",
@@ -2602,16 +2444,12 @@
      "description": "",
      "fields": [
       {
-       "applies_when": null,
-       "compute": null,
        "default": "",
        "default_kind": "static",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Note",
-       "locked_when": null,
        "max_length": 255,
        "name": "note",
        "operators": [
@@ -2628,23 +2466,17 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default": "0.0000",
        "default_kind": "static",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Hours",
-       "locked_when": null,
        "maximum": null,
        "minimum": "0",
        "name": "hours",
@@ -2663,12 +2495,10 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "scale": 4,
        "stored": true,
        "type": "decimal",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       }
      ],
      "label": "Visit",
@@ -2917,238 +2747,10 @@
        "autosave": false,
        "behavior": {
         "account": {},
-        "hours": {
-         "finite": true
-        },
+        "hours": {},
         "kind": {},
         "rate": {},
         "visit_on": {}
-       },
-       "calculation": {
-        "capabilities": {},
-        "language": "finite-v1",
-        "model_schema_hash": "sha256:a38935d3eea6df45fa9f482647b3106cddb98e90ef846d85ca3a398c498078a8",
-        "numeric_profile": "finite40-hu18-v1",
-        "plan": {
-         "compiler_version": "evlet-finite-1",
-         "expression_version": 1,
-         "fields": [
-          {
-           "expression": {
-            "$expr": "eq",
-            "args": [
-             {
-              "$expr": "ref",
-              "field": "kind",
-              "scope": "self"
-             },
-             {
-              "$expr": "literal",
-              "type": "text",
-              "value": "install"
-             }
-            ]
-           },
-           "field": "rate",
-           "kind": "applies_when",
-           "path": [],
-           "reads": [
-            [
-             "self",
-             null,
-             "kind"
-            ]
-           ],
-           "result_type": "boolean",
-           "rounding": null,
-           "scale": null,
-           "stored": true,
-           "target": "rate:applies_when",
-           "target_type": "currency"
-          },
-          {
-           "expression": {
-            "$expr": "eq",
-            "args": [
-             {
-              "$expr": "ref",
-              "field": "kind",
-              "scope": "self"
-             },
-             {
-              "$expr": "literal",
-              "type": "text",
-              "value": "install"
-             }
-            ]
-           },
-           "field": "rate",
-           "kind": "required_when",
-           "path": [],
-           "reads": [
-            [
-             "self",
-             null,
-             "kind"
-            ]
-           ],
-           "result_type": "boolean",
-           "rounding": null,
-           "scale": null,
-           "stored": true,
-           "target": "rate:required_when",
-           "target_type": "currency"
-          },
-          {
-           "expression": {
-            "$expr": "aggregate",
-            "field": "hours",
-            "kind": "sum",
-            "table": "stops",
-            "where": null
-           },
-           "field": "hours",
-           "path": [],
-           "reads": [
-            [
-             "membership",
-             "stops",
-             null
-            ],
-            [
-             "member",
-             "stops",
-             "hours"
-            ]
-           ],
-           "result_type": "decimal",
-           "rounding": "half_even",
-           "scale": 4,
-           "stored": true,
-           "target": "hours",
-           "target_type": "decimal"
-          }
-         ],
-         "language": "finite-v1",
-         "limits": {
-          "collection_rows": 1000,
-          "decimal_text": 128,
-          "document_rows": 5000,
-          "evaluation_steps": 1000000,
-          "expression_depth": 32,
-          "expression_nodes": 128,
-          "graph_edges": 250000,
-          "graph_nodes": 50000,
-          "table_depth": 8
-         },
-         "model_schema_hash": "sha256:a38935d3eea6df45fa9f482647b3106cddb98e90ef846d85ca3a398c498078a8",
-         "numeric_profile": "finite40-hu18-v1",
-         "plan_version": 1,
-         "root_resource": "_prompt.plan_visit",
-         "tables": {
-          "$root": {
-           "fields": {
-            "account": {
-             "computed": false,
-             "default": null,
-             "kind": "link",
-             "maximum": null,
-             "minimum": "1",
-             "required": false,
-             "scale": 0,
-             "stored": true,
-             "type": "link"
-            },
-            "hours": {
-             "computed": true,
-             "default": null,
-             "kind": "decimal",
-             "maximum": null,
-             "minimum": null,
-             "required": false,
-             "scale": 4,
-             "stored": true,
-             "type": "decimal"
-            },
-            "kind": {
-             "computed": false,
-             "default": {
-              "value": "survey"
-             },
-             "kind": "select",
-             "maximum": null,
-             "minimum": null,
-             "required": false,
-             "scale": null,
-             "stored": true,
-             "type": "text"
-            },
-            "rate": {
-             "computed": false,
-             "default": null,
-             "kind": "currency",
-             "maximum": null,
-             "minimum": null,
-             "required": false,
-             "scale": 6,
-             "stored": true,
-             "type": "decimal"
-            },
-            "visit_on": {
-             "computed": false,
-             "default": null,
-             "kind": "date",
-             "maximum": null,
-             "minimum": null,
-             "required": true,
-             "scale": null,
-             "stored": true,
-             "type": "date"
-            }
-           },
-           "model": "_prompt.plan_visit",
-           "path": [],
-           "tables": [
-            "stops"
-           ]
-          },
-          "stops[*]": {
-           "fields": {
-            "hours": {
-             "computed": false,
-             "default": {
-              "value": "0"
-             },
-             "kind": "decimal",
-             "maximum": null,
-             "minimum": "0",
-             "required": false,
-             "scale": 4,
-             "stored": true,
-             "type": "decimal"
-            },
-            "place": {
-             "computed": false,
-             "default": null,
-             "kind": "text",
-             "maximum": null,
-             "minimum": null,
-             "required": true,
-             "scale": null,
-             "stored": true,
-             "type": "text"
-            }
-           },
-           "max_rows": 100,
-           "min_rows": 1,
-           "model": "_prompt.plan_visit.stops",
-           "path": [
-            "stops"
-           ],
-           "tables": []
-          }
-         }
-        }
        },
        "children": [
         {
@@ -3159,6 +2761,9 @@
          "name": "stops",
          "row_changes": true
         }
+       ],
+       "derives": [
+        "hours"
        ],
        "fields": [
         {
@@ -3230,6 +2835,7 @@
          "unique": false
         },
         {
+         "calculated": true,
          "default_kind": "none",
          "help_text": "",
          "hidden": false,
@@ -3239,7 +2845,7 @@
          "minimum": null,
          "name": "hours",
          "placeholder": "",
-         "read_only": true,
+         "read_only": false,
          "required": false,
          "scale": 4,
          "stored": true,
@@ -3479,16 +3085,12 @@
      "document_version": 1,
      "fields": [
       {
-       "applies_when": null,
-       "compute": null,
        "default": "account",
        "default_kind": "static",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Account name",
-       "locked_when": null,
        "max_length": 255,
        "name": "title",
        "operators": [
@@ -3505,22 +3107,16 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": true,
        "index": false,
-       "initial": null,
        "label": "Name",
-       "locked_when": null,
        "max_length": 140,
        "name": "name",
        "operators": [
@@ -3537,11 +3133,9 @@
        "placeholder": "",
        "read_only": true,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": true,
-       "visible_when": null
+       "unique": true
       }
      ],
      "label": "Account",
@@ -3662,7 +3256,6 @@
   "body": {
    "error": "Validation failed",
    "fields": {
-    "rate": "This field is required",
     "stops.row-1.place": "This field is required",
     "visit_on": "This field is required"
    }
@@ -3722,7 +3315,6 @@
   "body": {
    "errors": {},
    "revision": 1,
-   "rules": {},
    "states": {},
    "values": {
     "_sources": {},
@@ -3740,7 +3332,6 @@
     "min_days": "Expected an integer"
    },
    "revision": 1,
-   "rules": {},
    "states": {},
    "values": {
     "_sources": {},
@@ -3944,16 +3535,12 @@
      "document_version": 1,
      "fields": [
       {
-       "applies_when": null,
-       "compute": null,
        "default": "customer",
        "default_kind": "static",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Customer name",
-       "locked_when": null,
        "max_length": 255,
        "name": "title",
        "operators": [
@@ -3970,23 +3557,17 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default": "0.00",
        "default_kind": "static",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Rate",
-       "locked_when": null,
        "maximum": null,
        "minimum": null,
        "name": "rate",
@@ -4005,24 +3586,18 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "scale": 6,
        "stored": true,
        "type": "currency",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default": 30,
        "default_kind": "static",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Credit days",
-       "locked_when": null,
        "maximum": null,
        "minimum": null,
        "name": "credit_days",
@@ -4041,22 +3616,16 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "integer",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": true,
        "index": false,
-       "initial": null,
        "label": "Name",
-       "locked_when": null,
        "max_length": 140,
        "name": "name",
        "operators": [
@@ -4073,11 +3642,9 @@
        "placeholder": "",
        "read_only": true,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": true,
-       "visible_when": null
+       "unique": true
       }
      ],
      "label": "Customer",
@@ -4439,16 +4006,12 @@
      "document_version": 1,
      "fields": [
       {
-       "applies_when": null,
-       "compute": null,
        "default": "customer",
        "default_kind": "static",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Customer name",
-       "locked_when": null,
        "max_length": 255,
        "name": "title",
        "operators": [
@@ -4465,23 +4028,17 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default": "0.00",
        "default_kind": "static",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Rate",
-       "locked_when": null,
        "maximum": null,
        "minimum": null,
        "name": "rate",
@@ -4500,24 +4057,18 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "scale": 6,
        "stored": true,
        "type": "currency",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default": 30,
        "default_kind": "static",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Credit days",
-       "locked_when": null,
        "maximum": null,
        "minimum": null,
        "name": "credit_days",
@@ -4536,22 +4087,16 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "integer",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": true,
        "index": false,
-       "initial": null,
        "label": "Name",
-       "locked_when": null,
        "max_length": 140,
        "name": "name",
        "operators": [
@@ -4568,11 +4113,9 @@
        "placeholder": "",
        "read_only": true,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": true,
-       "visible_when": null
+       "unique": true
       }
      ],
      "label": "Customer",
@@ -4665,16 +4208,12 @@
      "document_version": 1,
      "fields": [
       {
-       "applies_when": null,
-       "compute": null,
        "default": "product",
        "default_kind": "static",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Title",
-       "locked_when": null,
        "max_length": 255,
        "name": "title",
        "operators": [
@@ -4691,23 +4230,17 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default": "0.00",
        "default_kind": "static",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Price",
-       "locked_when": null,
        "maximum": null,
        "minimum": null,
        "name": "price",
@@ -4726,23 +4259,17 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "scale": 6,
        "stored": true,
        "type": "currency",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": true,
        "index": false,
-       "initial": null,
        "label": "Name",
-       "locked_when": null,
        "max_length": 140,
        "name": "name",
        "operators": [
@@ -4759,11 +4286,9 @@
        "placeholder": "",
        "read_only": true,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": true,
-       "visible_when": null
+       "unique": true
       }
      ],
      "label": "Product",
@@ -4842,565 +4367,15 @@
      "autosave": true,
      "behavior": {
       "customer": {},
-      "due": {
-       "finite": true
-      },
+      "due": {},
       "issued": {},
-      "line_count": {
-       "finite": true
-      },
+      "line_count": {},
       "name": {},
       "reason": {},
       "remark": {},
       "stage": {},
       "title": {},
-      "total": {
-       "finite": true
-      }
-     },
-     "calculation": {
-      "capabilities": {
-       "due": "local_universal",
-       "line_count": "local_universal",
-       "lines[*].amount": "local_universal",
-       "total": "local_universal"
-      },
-      "language": "finite-v1",
-      "model_schema_hash": "sha256:3d7170ab36e01e6d6aca82f036452a3de2c5f62584cb361660588085d89c6937",
-      "numeric_profile": "finite40-hu18-v1",
-      "plan": {
-       "compiler_version": "evlet-finite-1",
-       "expression_version": 1,
-       "fields": [
-        {
-         "expression": {
-          "$expr": "date_add",
-          "args": [
-           {
-            "$expr": "ref",
-            "field": "issued",
-            "scope": "self"
-           },
-           {
-            "$expr": "hop",
-            "field": "customer",
-            "steps": [
-             [
-              "customer",
-              "credit_days",
-              "decimal"
-             ]
-            ]
-           }
-          ]
-         },
-         "field": "due",
-         "path": [],
-         "reads": [
-          [
-           "self",
-           null,
-           "issued"
-          ],
-          [
-           "self",
-           null,
-           "customer"
-          ],
-          [
-           "lookup",
-           "customer",
-           "credit_days"
-          ]
-         ],
-         "result_type": "date",
-         "rounding": null,
-         "scale": null,
-         "stored": true,
-         "target": "due",
-         "target_type": "date"
-        },
-        {
-         "expression": {
-          "$expr": "eq",
-          "args": [
-           {
-            "$expr": "ref",
-            "field": "stage",
-            "scope": "self"
-           },
-           {
-            "$expr": "literal",
-            "type": "text",
-            "value": "lost"
-           }
-          ]
-         },
-         "field": "reason",
-         "kind": "applies_when",
-         "path": [],
-         "reads": [
-          [
-           "self",
-           null,
-           "stage"
-          ]
-         ],
-         "result_type": "boolean",
-         "rounding": null,
-         "scale": null,
-         "stored": true,
-         "target": "reason:applies_when",
-         "target_type": "text"
-        },
-        {
-         "expression": {
-          "$expr": "eq",
-          "args": [
-           {
-            "$expr": "ref",
-            "field": "stage",
-            "scope": "self"
-           },
-           {
-            "$expr": "literal",
-            "type": "text",
-            "value": "lost"
-           }
-          ]
-         },
-         "field": "reason",
-         "kind": "required_when",
-         "path": [],
-         "reads": [
-          [
-           "self",
-           null,
-           "stage"
-          ]
-         ],
-         "result_type": "boolean",
-         "rounding": null,
-         "scale": null,
-         "stored": true,
-         "target": "reason:required_when",
-         "target_type": "text"
-        },
-        {
-         "expression": {
-          "$expr": "eq",
-          "args": [
-           {
-            "$expr": "ref",
-            "field": "stage",
-            "scope": "self"
-           },
-           {
-            "$expr": "literal",
-            "type": "text",
-            "value": "won"
-           }
-          ]
-         },
-         "field": "remark",
-         "kind": "locked_when",
-         "path": [],
-         "reads": [
-          [
-           "self",
-           null,
-           "stage"
-          ]
-         ],
-         "result_type": "boolean",
-         "rounding": null,
-         "scale": null,
-         "stored": true,
-         "target": "remark:locked_when",
-         "target_type": "text"
-        },
-        {
-         "expression": {
-          "$expr": "hop",
-          "field": "product",
-          "steps": [
-           [
-            "product",
-            "price",
-            "decimal"
-           ]
-          ]
-         },
-         "field": "rate",
-         "kind": "initial",
-         "path": [
-          "lines"
-         ],
-         "reads": [
-          [
-           "self",
-           null,
-           "product"
-          ],
-          [
-           "lookup",
-           "product",
-           "price"
-          ]
-         ],
-         "result_type": "decimal",
-         "rounding": "half_up",
-         "scale": 6,
-         "stored": true,
-         "target": "lines[*].rate:initial",
-         "target_type": "currency"
-        },
-        {
-         "expression": {
-          "$expr": "round",
-          "args": [
-           {
-            "$expr": "mul",
-            "args": [
-             {
-              "$expr": "ref",
-              "field": "qty",
-              "scope": "self"
-             },
-             {
-              "$expr": "ref",
-              "field": "rate",
-              "scope": "self"
-             }
-            ]
-           },
-           {
-            "$expr": "literal",
-            "type": "integer",
-            "value": 2
-           }
-          ]
-         },
-         "field": "amount",
-         "path": [
-          "lines"
-         ],
-         "reads": [
-          [
-           "self",
-           null,
-           "qty"
-          ],
-          [
-           "self",
-           null,
-           "rate"
-          ]
-         ],
-         "result_type": "decimal",
-         "rounding": "half_up",
-         "scale": 6,
-         "stored": true,
-         "target": "lines[*].amount",
-         "target_type": "currency"
-        },
-        {
-         "expression": {
-          "$expr": "aggregate",
-          "field": "amount",
-          "kind": "sum",
-          "table": "lines",
-          "where": null
-         },
-         "field": "total",
-         "path": [],
-         "reads": [
-          [
-           "membership",
-           "lines",
-           null
-          ],
-          [
-           "member",
-           "lines",
-           "amount"
-          ]
-         ],
-         "result_type": "decimal",
-         "rounding": "half_up",
-         "scale": 6,
-         "stored": true,
-         "target": "total",
-         "target_type": "currency"
-        },
-        {
-         "expression": {
-          "$expr": "aggregate",
-          "field": null,
-          "kind": "count",
-          "table": "lines",
-          "where": null
-         },
-         "field": "line_count",
-         "path": [],
-         "reads": [
-          [
-           "membership",
-           "lines",
-           null
-          ]
-         ],
-         "result_type": "decimal",
-         "rounding": "half_up",
-         "scale": 0,
-         "stored": true,
-         "target": "line_count",
-         "target_type": "integer"
-        }
-       ],
-       "language": "finite-v1",
-       "limits": {
-        "collection_rows": 1000,
-        "decimal_text": 128,
-        "document_rows": 5000,
-        "evaluation_steps": 1000000,
-        "expression_depth": 32,
-        "expression_nodes": 128,
-        "graph_edges": 250000,
-        "graph_nodes": 50000,
-        "table_depth": 8
-       },
-       "model_schema_hash": "sha256:76e551b3168001883b346c68fb593cd65f6b4bbc0cbf3310e5bc287a5dd123ac",
-       "numeric_profile": "finite40-hu18-v1",
-       "plan_version": 1,
-       "root_resource": "order",
-       "source_plan_hash": "sha256:3d7170ab36e01e6d6aca82f036452a3de2c5f62584cb361660588085d89c6937",
-       "tables": {
-        "$root": {
-         "fields": {
-          "customer": {
-           "computed": false,
-           "default": null,
-           "kind": "link",
-           "maximum": null,
-           "minimum": "1",
-           "required": false,
-           "scale": 0,
-           "stored": true,
-           "type": "link"
-          },
-          "due": {
-           "computed": true,
-           "default": null,
-           "kind": "date",
-           "maximum": null,
-           "minimum": null,
-           "required": false,
-           "scale": null,
-           "stored": true,
-           "type": "date"
-          },
-          "issued": {
-           "computed": false,
-           "default": null,
-           "kind": "date",
-           "maximum": null,
-           "minimum": null,
-           "required": false,
-           "scale": null,
-           "stored": true,
-           "type": "date"
-          },
-          "line_count": {
-           "computed": true,
-           "default": null,
-           "kind": "integer",
-           "maximum": null,
-           "minimum": null,
-           "required": false,
-           "scale": 0,
-           "stored": true,
-           "type": "decimal"
-          },
-          "name": {
-           "computed": false,
-           "default": null,
-           "kind": "text",
-           "maximum": null,
-           "minimum": null,
-           "required": false,
-           "scale": null,
-           "stored": true,
-           "type": "text"
-          },
-          "reason": {
-           "computed": false,
-           "default": null,
-           "kind": "text",
-           "maximum": null,
-           "minimum": null,
-           "required": false,
-           "scale": null,
-           "stored": true,
-           "type": "text"
-          },
-          "remark": {
-           "computed": false,
-           "default": null,
-           "kind": "text",
-           "maximum": null,
-           "minimum": null,
-           "required": false,
-           "scale": null,
-           "stored": true,
-           "type": "text"
-          },
-          "stage": {
-           "computed": false,
-           "default": {
-            "value": "open"
-           },
-           "kind": "select",
-           "maximum": null,
-           "minimum": null,
-           "required": false,
-           "scale": null,
-           "stored": true,
-           "type": "text"
-          },
-          "title": {
-           "computed": false,
-           "default": {
-            "value": "order"
-           },
-           "kind": "text",
-           "maximum": null,
-           "minimum": null,
-           "required": false,
-           "scale": null,
-           "stored": true,
-           "type": "text"
-          },
-          "total": {
-           "computed": true,
-           "default": null,
-           "kind": "currency",
-           "maximum": null,
-           "minimum": null,
-           "required": false,
-           "scale": 6,
-           "stored": true,
-           "type": "decimal"
-          }
-         },
-         "lookups": [
-          {
-           "fields": [
-            "credit_days"
-           ],
-           "model": "customer"
-          }
-         ],
-         "model": "order",
-         "path": [],
-         "tables": [
-          "lines"
-         ]
-        },
-        "lines[*]": {
-         "fields": {
-          "amount": {
-           "computed": true,
-           "default": null,
-           "kind": "currency",
-           "maximum": null,
-           "minimum": null,
-           "required": false,
-           "scale": 6,
-           "stored": true,
-           "type": "decimal"
-          },
-          "product": {
-           "computed": false,
-           "default": null,
-           "kind": "link",
-           "maximum": null,
-           "minimum": "1",
-           "required": false,
-           "scale": 0,
-           "stored": true,
-           "type": "link"
-          },
-          "qty": {
-           "computed": false,
-           "default": {
-            "value": "1"
-           },
-           "kind": "decimal",
-           "maximum": null,
-           "minimum": "0",
-           "required": false,
-           "scale": 4,
-           "stored": true,
-           "type": "decimal"
-          },
-          "rate": {
-           "computed": false,
-           "default": null,
-           "kind": "currency",
-           "maximum": null,
-           "minimum": null,
-           "required": false,
-           "scale": 6,
-           "stored": true,
-           "type": "decimal"
-          }
-         },
-         "lookups": [
-          {
-           "fields": [
-            "price"
-           ],
-           "model": "product"
-          }
-         ],
-         "max_rows": 1000,
-         "min_rows": 0,
-         "model": "order_lines",
-         "path": [
-          "lines"
-         ],
-         "tables": [
-          "parts"
-         ]
-        },
-        "lines[*].parts[*]": {
-         "fields": {
-          "hours": {
-           "computed": false,
-           "default": {
-            "value": "0"
-           },
-           "kind": "decimal",
-           "maximum": null,
-           "minimum": "0",
-           "required": false,
-           "scale": 4,
-           "stored": true,
-           "type": "decimal"
-          }
-         },
-         "max_rows": 9,
-         "min_rows": 0,
-         "model": "order_lines_parts",
-         "path": [
-          "lines",
-          "parts"
-         ],
-         "tables": []
-        }
-       }
-      }
+      "total": {}
      },
      "child_only": false,
      "children": [
@@ -5412,23 +4387,28 @@
        "min_rows": 0,
        "model": "order_lines",
        "name": "lines",
-       "row_changes": true
+       "row_changes": true,
+       "sums": [
+        "amount"
+       ]
       }
+     ],
+     "derives": [
+      "due",
+      "total",
+      "line_count",
+      "lines.amount"
      ],
      "description": "",
      "document_version": 1,
      "fields": [
       {
-       "applies_when": null,
-       "compute": null,
        "default": "order",
        "default_kind": "static",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Title",
-       "locked_when": null,
        "max_length": 255,
        "name": "title",
        "operators": [
@@ -5445,22 +4425,16 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Customer",
-       "locked_when": null,
        "maximum": null,
        "minimum": 1,
        "name": "customer",
@@ -5474,29 +4448,23 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "stored": true,
        "target": "customer",
        "type": "link",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
        "choices": [
         "open",
         "won",
         "lost"
        ],
-       "compute": null,
        "default": "open",
        "default_kind": "static",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Stage",
-       "locked_when": null,
        "max_length": 255,
        "name": "stage",
        "operators": [
@@ -5509,22 +4477,16 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "select",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Issued",
-       "locked_when": null,
        "name": "issued",
        "operators": [
         "eq",
@@ -5539,42 +4501,17 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "date",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": {
-        "$expr": "date_add",
-        "args": [
-         {
-          "$expr": "ref",
-          "field": "issued",
-          "scope": "self"
-         },
-         {
-          "$expr": "hop",
-          "field": "customer",
-          "steps": [
-           [
-            "customer",
-            "credit_days",
-            "decimal"
-           ]
-          ]
-         }
-        ]
-       },
+       "calculated": true,
        "default_kind": "none",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Due",
-       "locked_when": null,
        "name": "due",
        "operators": [
         "eq",
@@ -5589,36 +4526,16 @@
        "placeholder": "",
        "read_only": true,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "date",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": {
-        "$expr": "eq",
-        "args": [
-         {
-          "$expr": "ref",
-          "field": "stage",
-          "scope": "self"
-         },
-         {
-          "$expr": "literal",
-          "type": "text",
-          "value": "lost"
-         }
-        ]
-       },
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Reason",
-       "locked_when": null,
        "max_length": 255,
        "name": "reason",
        "operators": [
@@ -5635,50 +4552,16 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": {
-        "$expr": "eq",
-        "args": [
-         {
-          "$expr": "ref",
-          "field": "stage",
-          "scope": "self"
-         },
-         {
-          "$expr": "literal",
-          "type": "text",
-          "value": "lost"
-         }
-        ]
-       },
        "stored": true,
        "type": "text",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Remark",
-       "locked_when": {
-        "$expr": "eq",
-        "args": [
-         {
-          "$expr": "ref",
-          "field": "stage",
-          "scope": "self"
-         },
-         {
-          "$expr": "literal",
-          "type": "text",
-          "value": "won"
-         }
-        ]
-       },
        "max_length": 255,
        "name": "remark",
        "operators": [
@@ -5695,28 +4578,17 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": {
-        "$expr": "aggregate",
-        "field": "amount",
-        "kind": "sum",
-        "table": "lines",
-        "where": null
-       },
+       "calculated": true,
        "default_kind": "none",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Total",
-       "locked_when": null,
        "maximum": null,
        "minimum": null,
        "name": "total",
@@ -5735,29 +4607,18 @@
        "placeholder": "",
        "read_only": true,
        "required": false,
-       "required_when": null,
        "scale": 6,
        "stored": true,
        "type": "currency",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": {
-        "$expr": "aggregate",
-        "field": null,
-        "kind": "count",
-        "table": "lines",
-        "where": null
-       },
+       "calculated": true,
        "default_kind": "none",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Line count",
-       "locked_when": null,
        "maximum": null,
        "minimum": null,
        "name": "line_count",
@@ -5776,22 +4637,16 @@
        "placeholder": "",
        "read_only": true,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "integer",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": true,
        "index": false,
-       "initial": null,
        "label": "Name",
-       "locked_when": null,
        "max_length": 140,
        "name": "name",
        "operators": [
@@ -5808,11 +4663,9 @@
        "placeholder": "",
        "read_only": true,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": true,
-       "visible_when": null
+       "unique": true
       }
      ],
      "label": "Order",
@@ -5934,15 +4787,11 @@
      "document_version": 1,
      "fields": [
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Full name",
-       "locked_when": null,
        "max_length": 255,
        "name": "title",
        "operators": [
@@ -5959,22 +4808,16 @@
        "placeholder": "",
        "read_only": false,
        "required": true,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Email",
-       "locked_when": null,
        "max_length": 254,
        "name": "email",
        "operators": [
@@ -5991,22 +4834,16 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "email",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Phone",
-       "locked_when": null,
        "max_length": 255,
        "name": "phone",
        "operators": [
@@ -6023,22 +4860,16 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Notes",
-       "locked_when": null,
        "max_length": 65535,
        "name": "notes",
        "operators": [
@@ -6055,22 +4886,16 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "longtext",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": true,
        "index": false,
-       "initial": null,
        "label": "Name",
-       "locked_when": null,
        "max_length": 140,
        "name": "name",
        "operators": [
@@ -6087,11 +4912,9 @@
        "placeholder": "",
        "read_only": true,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": true,
-       "visible_when": null
+       "unique": true
       }
      ],
      "label": "Contact",
@@ -6168,15 +4991,11 @@
      "document_version": 1,
      "fields": [
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Number",
-       "locked_when": null,
        "max_length": 40,
        "name": "number",
        "operators": [
@@ -6193,22 +5012,16 @@
        "placeholder": "Assigned on save",
        "read_only": true,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": true,
-       "visible_when": null
+       "unique": true
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Customer",
-       "locked_when": null,
        "maximum": null,
        "minimum": 1,
        "name": "customer",
@@ -6222,23 +5035,17 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "stored": true,
        "target": "customer",
        "type": "link",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Issued",
-       "locked_when": null,
        "name": "issued",
        "operators": [
         "eq",
@@ -6253,22 +5060,16 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "date",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": true,
        "index": false,
-       "initial": null,
        "label": "Name",
-       "locked_when": null,
        "max_length": 140,
        "name": "name",
        "operators": [
@@ -6285,22 +5086,16 @@
        "placeholder": "",
        "read_only": true,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": true,
-       "visible_when": null
+       "unique": true
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": true,
        "index": false,
-       "initial": null,
        "label": "Title",
-       "locked_when": null,
        "max_length": 255,
        "name": "title",
        "operators": [
@@ -6317,11 +5112,9 @@
        "placeholder": "",
        "read_only": true,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       }
      ],
      "label": "Quote",
@@ -6390,12 +5183,12 @@
      "attachments": false,
      "autosave": true,
      "behavior": {
-      "amount": {
-       "finite": true
-      },
+      "amount": {},
       "product": {},
       "qty": {},
-      "rate": {}
+      "rate": {
+       "fetch": "product.price"
+      }
      },
      "child_only": true,
      "children": [
@@ -6410,19 +5203,18 @@
        "row_changes": true
       }
      ],
+     "derives": [
+      "amount"
+     ],
      "description": "",
      "document_version": 1,
      "fields": [
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Product",
-       "locked_when": null,
        "maximum": null,
        "minimum": 1,
        "name": "product",
@@ -6436,24 +5228,18 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "stored": true,
        "target": "product",
        "type": "link",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default": "1.0000",
        "default_kind": "static",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Qty",
-       "locked_when": null,
        "maximum": null,
        "minimum": "0",
        "name": "qty",
@@ -6472,33 +5258,18 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "scale": 4,
        "stored": true,
        "type": "decimal",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
+       "fetch": "product.price",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": {
-        "$expr": "hop",
-        "field": "product",
-        "steps": [
-         [
-          "product",
-          "price",
-          "decimal"
-         ]
-        ]
-       },
        "label": "Rate",
-       "locked_when": null,
        "maximum": null,
        "minimum": null,
        "name": "rate",
@@ -6517,47 +5288,18 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "scale": 6,
        "stored": true,
        "type": "currency",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": {
-        "$expr": "round",
-        "args": [
-         {
-          "$expr": "mul",
-          "args": [
-           {
-            "$expr": "ref",
-            "field": "qty",
-            "scope": "self"
-           },
-           {
-            "$expr": "ref",
-            "field": "rate",
-            "scope": "self"
-           }
-          ]
-         },
-         {
-          "$expr": "literal",
-          "type": "integer",
-          "value": 2
-         }
-        ]
-       },
+       "calculated": true,
        "default_kind": "none",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Amount",
-       "locked_when": null,
        "maximum": null,
        "minimum": null,
        "name": "amount",
@@ -6576,12 +5318,10 @@
        "placeholder": "",
        "read_only": true,
        "required": false,
-       "required_when": null,
        "scale": 6,
        "stored": true,
        "type": "currency",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       }
      ],
      "label": "Line",
@@ -6645,16 +5385,12 @@
      "description": "",
      "fields": [
       {
-       "applies_when": null,
-       "compute": null,
        "default": "0.0000",
        "default_kind": "static",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Hours",
-       "locked_when": null,
        "maximum": null,
        "minimum": "0",
        "name": "hours",
@@ -6673,12 +5409,10 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "scale": 4,
        "stored": true,
        "type": "decimal",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       }
      ],
      "label": "Part",
@@ -7316,7 +6050,6 @@
      "name": "owner"
     }
    },
-   "approved": false,
    "children": {
     "lines": [
      {
@@ -7337,17 +6070,57 @@
    },
    "discount": "0.00",
    "discount_percent": "0.00",
-   "freight": null,
+   "freight": "0.00",
    "grand_total": "250.00",
-   "handling": "0.00",
-   "hide_lines": false,
    "id": "0000000000001",
    "name": null,
    "net_total": "250.00",
-   "shipped": false,
    "title": "Harbour works"
   },
-  "etag": "\"2c752051ad89fed88a225919d836add09b112f7e519cd567f448ceca9a55c79a\"",
+  "etag": "\"6c022eea69ddbc3de0e97c58d46c87b979b6a4f89e5ee42a6444bb02c5280be6\"",
+  "status": 200
+ },
+ "totals_draft": {
+  "body": {
+   "errors": {},
+   "revision": null,
+   "states": {},
+   "values": {
+    "_key": "0000000000001",
+    "_sources": {},
+    "children": {
+     "lines": [
+      {
+       "_key": "0000000000001",
+       "_sources": {},
+       "amount": "200.00",
+       "id": "0000000000001",
+       "item": "Survey",
+       "qty": "2.0000",
+       "rate": "100.00"
+      },
+      {
+       "_key": "0000000000002",
+       "_sources": {},
+       "amount": "50.00",
+       "id": "0000000000002",
+       "item": "Report",
+       "qty": "1.0000",
+       "rate": "50.00"
+      }
+     ]
+    },
+    "discount": "25.00",
+    "discount_percent": "10.00",
+    "freight": "0.00",
+    "grand_total": "225.00",
+    "id": "0000000000001",
+    "name": null,
+    "net_total": "250.00",
+    "title": "Harbour works"
+   }
+  },
+  "etag": null,
   "status": 200
  },
  "totals_empty": {
@@ -7364,23 +6137,19 @@
      "name": "owner"
     }
    },
-   "approved": false,
    "children": {
     "lines": []
    },
    "discount": "0.00",
    "discount_percent": "0.00",
-   "freight": null,
+   "freight": "0.00",
    "grand_total": "0.00",
-   "handling": "0.00",
-   "hide_lines": false,
    "id": "0000000000002",
    "name": null,
    "net_total": "0.00",
-   "shipped": false,
    "title": "Empty"
   },
-  "etag": "\"0bf501d9c9133516e23ec204b52372ef323b74b469a90b057c863762c59e2004\"",
+  "etag": "\"0ce662c4e57590805aef10a3decff0728542fff1a38d17dbe1d1ebc3825f2ad6\"",
   "status": 200
  },
  "totals_prompt": {
@@ -7397,10 +6166,6 @@
      "name": "owner"
     }
    },
-   "_calculation": {
-    "language": "finite-v1",
-    "model_schema_hash": "sha256:4bdc5af83f2e3610f37ae7a70d97773d7bcd08638d32e84afd01a34f7ed34c1c"
-   },
    "_outcome": {
     "prompt": {
      "errors": {},
@@ -7410,207 +6175,8 @@
        "autosave": false,
        "behavior": {
         "discount_percent": {},
-        "grand_total": {
-         "finite": true
-        },
-        "net_total": {
-         "finite": true
-        }
-       },
-       "calculation": {
-        "capabilities": {},
-        "language": "finite-v1",
-        "model_schema_hash": "sha256:2f300dd1e21376336fb7dfc4360c0374ae780bb1d64718043da359c277723b36",
-        "numeric_profile": "finite40-hu18-v1",
-        "plan": {
-         "compiler_version": "evlet-finite-1",
-         "expression_version": 1,
-         "fields": [
-          {
-           "expression": {
-            "$expr": "aggregate",
-            "field": "amount",
-            "kind": "sum",
-            "table": "lines",
-            "where": null
-           },
-           "field": "net_total",
-           "path": [],
-           "reads": [
-            [
-             "membership",
-             "lines",
-             null
-            ],
-            [
-             "member",
-             "lines",
-             "amount"
-            ]
-           ],
-           "result_type": "decimal",
-           "rounding": "half_up",
-           "scale": 6,
-           "stored": true,
-           "target": "net_total",
-           "target_type": "currency"
-          },
-          {
-           "expression": {
-            "$expr": "div",
-            "args": [
-             {
-              "$expr": "mul",
-              "args": [
-               {
-                "$expr": "ref",
-                "field": "net_total",
-                "scope": "self"
-               },
-               {
-                "$expr": "sub",
-                "args": [
-                 {
-                  "$expr": "literal",
-                  "type": "decimal",
-                  "value": "100"
-                 },
-                 {
-                  "$expr": "ref",
-                  "field": "discount_percent",
-                  "scope": "self"
-                 }
-                ]
-               }
-              ]
-             },
-             {
-              "$expr": "literal",
-              "type": "decimal",
-              "value": "100"
-             }
-            ]
-           },
-           "field": "grand_total",
-           "path": [],
-           "reads": [
-            [
-             "self",
-             null,
-             "net_total"
-            ],
-            [
-             "self",
-             null,
-             "discount_percent"
-            ]
-           ],
-           "result_type": "decimal",
-           "rounding": "half_up",
-           "scale": 6,
-           "stored": true,
-           "target": "grand_total",
-           "target_type": "currency"
-          }
-         ],
-         "language": "finite-v1",
-         "limits": {
-          "collection_rows": 1000,
-          "decimal_text": 128,
-          "document_rows": 5000,
-          "evaluation_steps": 1000000,
-          "expression_depth": 32,
-          "expression_nodes": 128,
-          "graph_edges": 250000,
-          "graph_nodes": 50000,
-          "table_depth": 8
-         },
-         "model_schema_hash": "sha256:2f300dd1e21376336fb7dfc4360c0374ae780bb1d64718043da359c277723b36",
-         "numeric_profile": "finite40-hu18-v1",
-         "plan_version": 1,
-         "root_resource": "_prompt.quick_bill",
-         "tables": {
-          "$root": {
-           "fields": {
-            "discount_percent": {
-             "computed": false,
-             "default": {
-              "value": "0"
-             },
-             "kind": "percent",
-             "maximum": "100",
-             "minimum": "0",
-             "required": false,
-             "scale": 2,
-             "stored": true,
-             "type": "decimal"
-            },
-            "grand_total": {
-             "computed": true,
-             "default": null,
-             "kind": "currency",
-             "maximum": null,
-             "minimum": null,
-             "required": false,
-             "scale": 6,
-             "stored": true,
-             "type": "decimal"
-            },
-            "net_total": {
-             "computed": true,
-             "default": null,
-             "kind": "currency",
-             "maximum": null,
-             "minimum": null,
-             "required": false,
-             "scale": 6,
-             "stored": true,
-             "type": "decimal"
-            }
-           },
-           "model": "_prompt.quick_bill",
-           "path": [],
-           "tables": [
-            "lines"
-           ]
-          },
-          "lines[*]": {
-           "fields": {
-            "amount": {
-             "computed": false,
-             "default": {
-              "value": "0"
-             },
-             "kind": "currency",
-             "maximum": null,
-             "minimum": null,
-             "required": false,
-             "scale": 6,
-             "stored": true,
-             "type": "decimal"
-            },
-            "item": {
-             "computed": false,
-             "default": null,
-             "kind": "text",
-             "maximum": null,
-             "minimum": null,
-             "required": false,
-             "scale": null,
-             "stored": true,
-             "type": "text"
-            }
-           },
-           "max_rows": 100,
-           "min_rows": 0,
-           "model": "_prompt.quick_bill.lines",
-           "path": [
-            "lines"
-           ],
-           "tables": []
-          }
-         }
-        }
+        "grand_total": {},
+        "net_total": {}
        },
        "children": [
         {
@@ -7620,6 +6186,9 @@
          "model": "_prompt.quick_bill.lines",
          "name": "lines",
          "row_changes": true,
+         "sums": [
+          "amount"
+         ],
          "totals": [
           "net_total",
           "discount_percent",
@@ -7627,8 +6196,13 @@
          ]
         }
        ],
+       "derives": [
+        "net_total",
+        "grand_total"
+       ],
        "fields": [
         {
+         "calculated": true,
          "default_kind": "none",
          "help_text": "",
          "hidden": false,
@@ -7638,7 +6212,7 @@
          "minimum": null,
          "name": "net_total",
          "placeholder": "",
-         "read_only": true,
+         "read_only": false,
          "required": false,
          "scale": 6,
          "stored": true,
@@ -7664,6 +6238,7 @@
          "unique": false
         },
         {
+         "calculated": true,
          "default_kind": "none",
          "help_text": "",
          "hidden": false,
@@ -7673,7 +6248,7 @@
          "minimum": null,
          "name": "grand_total",
          "placeholder": "",
-         "read_only": true,
+         "read_only": false,
          "required": false,
          "scale": 6,
          "stored": true,
@@ -7802,7 +6377,6 @@
      }
     }
    },
-   "approved": false,
    "children": {
     "lines": [
      {
@@ -7823,17 +6397,14 @@
    },
    "discount": "0.00",
    "discount_percent": "0.00",
-   "freight": null,
+   "freight": "0.00",
    "grand_total": "250.00",
-   "handling": "0.00",
-   "hide_lines": false,
    "id": "0000000000001",
    "name": null,
    "net_total": "250.00",
-   "shipped": false,
    "title": "Harbour works"
   },
-  "etag": "\"2c752051ad89fed88a225919d836add09b112f7e519cd567f448ceca9a55c79a\"",
+  "etag": "\"6c022eea69ddbc3de0e97c58d46c87b979b6a4f89e5ee42a6444bb02c5280be6\"",
   "status": 200
  },
  "totals_schema": {
@@ -7885,567 +6456,13 @@
      "attachments": false,
      "autosave": true,
      "behavior": {
-      "approved": {},
-      "discount": {
-       "finite": true
-      },
+      "discount": {},
       "discount_percent": {},
       "freight": {},
-      "grand_total": {
-       "finite": true
-      },
-      "handling": {},
-      "hide_lines": {},
+      "grand_total": {},
       "name": {},
-      "net_total": {
-       "finite": true
-      },
-      "shipped": {},
+      "net_total": {},
       "title": {}
-     },
-     "calculation": {
-      "capabilities": {
-       "discount": "local_universal",
-       "grand_total": "local_universal",
-       "lines[*].amount": "local_universal",
-       "net_total": "local_universal"
-      },
-      "language": "finite-v1",
-      "model_schema_hash": "sha256:4bdc5af83f2e3610f37ae7a70d97773d7bcd08638d32e84afd01a34f7ed34c1c",
-      "numeric_profile": "finite40-hu18-v1",
-      "plan": {
-       "compiler_version": "evlet-finite-1",
-       "expression_version": 1,
-       "fields": [
-        {
-         "expression": {
-          "$expr": "round",
-          "args": [
-           {
-            "$expr": "mul",
-            "args": [
-             {
-              "$expr": "ref",
-              "field": "qty",
-              "scope": "self"
-             },
-             {
-              "$expr": "ref",
-              "field": "rate",
-              "scope": "self"
-             }
-            ]
-           },
-           {
-            "$expr": "literal",
-            "type": "integer",
-            "value": 2
-           }
-          ]
-         },
-         "field": "amount",
-         "path": [
-          "lines"
-         ],
-         "reads": [
-          [
-           "self",
-           null,
-           "qty"
-          ],
-          [
-           "self",
-           null,
-           "rate"
-          ]
-         ],
-         "result_type": "decimal",
-         "rounding": "half_up",
-         "scale": 6,
-         "stored": true,
-         "target": "lines[*].amount",
-         "target_type": "currency"
-        },
-        {
-         "expression": {
-          "$expr": "aggregate",
-          "field": "amount",
-          "kind": "sum",
-          "table": "lines",
-          "where": null
-         },
-         "field": "net_total",
-         "path": [],
-         "reads": [
-          [
-           "membership",
-           "lines",
-           null
-          ],
-          [
-           "member",
-           "lines",
-           "amount"
-          ]
-         ],
-         "result_type": "decimal",
-         "rounding": "half_up",
-         "scale": 6,
-         "stored": true,
-         "target": "net_total",
-         "target_type": "currency"
-        },
-        {
-         "expression": {
-          "$expr": "eq",
-          "args": [
-           {
-            "$expr": "ref",
-            "field": "approved",
-            "scope": "self"
-           },
-           {
-            "$expr": "literal",
-            "type": "boolean",
-            "value": true
-           }
-          ]
-         },
-         "field": "discount_percent",
-         "kind": "locked_when",
-         "path": [],
-         "reads": [
-          [
-           "self",
-           null,
-           "approved"
-          ]
-         ],
-         "result_type": "boolean",
-         "rounding": null,
-         "scale": null,
-         "stored": true,
-         "target": "discount_percent:locked_when",
-         "target_type": "percent"
-        },
-        {
-         "expression": {
-          "$expr": "round",
-          "args": [
-           {
-            "$expr": "div",
-            "args": [
-             {
-              "$expr": "mul",
-              "args": [
-               {
-                "$expr": "ref",
-                "field": "net_total",
-                "scope": "self"
-               },
-               {
-                "$expr": "ref",
-                "field": "discount_percent",
-                "scope": "self"
-               }
-              ]
-             },
-             {
-              "$expr": "literal",
-              "type": "decimal",
-              "value": "100"
-             }
-            ]
-           },
-           {
-            "$expr": "literal",
-            "type": "integer",
-            "value": 2
-           }
-          ]
-         },
-         "field": "discount",
-         "path": [],
-         "reads": [
-          [
-           "self",
-           null,
-           "net_total"
-          ],
-          [
-           "self",
-           null,
-           "discount_percent"
-          ]
-         ],
-         "result_type": "decimal",
-         "rounding": "half_up",
-         "scale": 6,
-         "stored": true,
-         "target": "discount",
-         "target_type": "currency"
-        },
-        {
-         "expression": {
-          "$expr": "eq",
-          "args": [
-           {
-            "$expr": "ref",
-            "field": "shipped",
-            "scope": "self"
-           },
-           {
-            "$expr": "literal",
-            "type": "boolean",
-            "value": true
-           }
-          ]
-         },
-         "field": "freight",
-         "kind": "applies_when",
-         "path": [],
-         "reads": [
-          [
-           "self",
-           null,
-           "shipped"
-          ]
-         ],
-         "result_type": "boolean",
-         "rounding": null,
-         "scale": null,
-         "stored": true,
-         "target": "freight:applies_when",
-         "target_type": "currency"
-        },
-        {
-         "expression": {
-          "$expr": "eq",
-          "args": [
-           {
-            "$expr": "ref",
-            "field": "shipped",
-            "scope": "self"
-           },
-           {
-            "$expr": "literal",
-            "type": "boolean",
-            "value": true
-           }
-          ]
-         },
-         "field": "handling",
-         "kind": "visible_when",
-         "path": [],
-         "reads": [
-          [
-           "self",
-           null,
-           "shipped"
-          ]
-         ],
-         "result_type": "boolean",
-         "rounding": null,
-         "scale": null,
-         "stored": true,
-         "target": "handling:visible_when",
-         "target_type": "currency"
-        },
-        {
-         "expression": {
-          "$expr": "sub",
-          "args": [
-           {
-            "$expr": "ref",
-            "field": "net_total",
-            "scope": "self"
-           },
-           {
-            "$expr": "ref",
-            "field": "discount",
-            "scope": "self"
-           }
-          ]
-         },
-         "field": "grand_total",
-         "path": [],
-         "reads": [
-          [
-           "self",
-           null,
-           "net_total"
-          ],
-          [
-           "self",
-           null,
-           "discount"
-          ]
-         ],
-         "result_type": "decimal",
-         "rounding": "half_up",
-         "scale": 6,
-         "stored": true,
-         "target": "grand_total",
-         "target_type": "currency"
-        },
-        {
-         "expression": {
-          "$expr": "eq",
-          "args": [
-           {
-            "$expr": "ref",
-            "field": "hide_lines",
-            "scope": "self"
-           },
-           {
-            "$expr": "literal",
-            "type": "boolean",
-            "value": false
-           }
-          ]
-         },
-         "field": "lines",
-         "kind": "visible_when",
-         "path": [],
-         "reads": [
-          [
-           "self",
-           null,
-           "hide_lines"
-          ]
-         ],
-         "result_type": "boolean",
-         "rounding": null,
-         "scale": null,
-         "stored": true,
-         "table": true,
-         "target": "lines:visible_when",
-         "target_type": "table"
-        }
-       ],
-       "language": "finite-v1",
-       "limits": {
-        "collection_rows": 1000,
-        "decimal_text": 128,
-        "document_rows": 5000,
-        "evaluation_steps": 1000000,
-        "expression_depth": 32,
-        "expression_nodes": 128,
-        "graph_edges": 250000,
-        "graph_nodes": 50000,
-        "table_depth": 8
-       },
-       "model_schema_hash": "sha256:6574dc0d2ccea636591736bf86f8eed4c06f49d0a9de516becf6d5293e06998b",
-       "numeric_profile": "finite40-hu18-v1",
-       "plan_version": 1,
-       "root_resource": "bill",
-       "source_plan_hash": "sha256:4bdc5af83f2e3610f37ae7a70d97773d7bcd08638d32e84afd01a34f7ed34c1c",
-       "tables": {
-        "$root": {
-         "fields": {
-          "approved": {
-           "computed": false,
-           "default": {
-            "value": false
-           },
-           "kind": "boolean",
-           "maximum": null,
-           "minimum": null,
-           "required": false,
-           "scale": null,
-           "stored": true,
-           "type": "boolean"
-          },
-          "discount": {
-           "computed": true,
-           "default": null,
-           "kind": "currency",
-           "maximum": null,
-           "minimum": null,
-           "required": false,
-           "scale": 6,
-           "stored": true,
-           "type": "decimal"
-          },
-          "discount_percent": {
-           "computed": false,
-           "default": {
-            "value": "0"
-           },
-           "kind": "percent",
-           "maximum": "100",
-           "minimum": "0",
-           "required": false,
-           "scale": 2,
-           "stored": true,
-           "type": "decimal"
-          },
-          "freight": {
-           "computed": false,
-           "default": {
-            "value": "0"
-           },
-           "kind": "currency",
-           "maximum": null,
-           "minimum": null,
-           "required": false,
-           "scale": 6,
-           "stored": true,
-           "type": "decimal"
-          },
-          "grand_total": {
-           "computed": true,
-           "default": null,
-           "kind": "currency",
-           "maximum": null,
-           "minimum": null,
-           "required": false,
-           "scale": 6,
-           "stored": true,
-           "type": "decimal"
-          },
-          "handling": {
-           "computed": false,
-           "default": {
-            "value": "0"
-           },
-           "kind": "currency",
-           "maximum": null,
-           "minimum": null,
-           "required": false,
-           "scale": 6,
-           "stored": true,
-           "type": "decimal"
-          },
-          "hide_lines": {
-           "computed": false,
-           "default": {
-            "value": false
-           },
-           "kind": "boolean",
-           "maximum": null,
-           "minimum": null,
-           "required": false,
-           "scale": null,
-           "stored": true,
-           "type": "boolean"
-          },
-          "name": {
-           "computed": false,
-           "default": null,
-           "kind": "text",
-           "maximum": null,
-           "minimum": null,
-           "required": false,
-           "scale": null,
-           "stored": true,
-           "type": "text"
-          },
-          "net_total": {
-           "computed": true,
-           "default": null,
-           "kind": "currency",
-           "maximum": null,
-           "minimum": null,
-           "required": false,
-           "scale": 6,
-           "stored": true,
-           "type": "decimal"
-          },
-          "shipped": {
-           "computed": false,
-           "default": {
-            "value": false
-           },
-           "kind": "boolean",
-           "maximum": null,
-           "minimum": null,
-           "required": false,
-           "scale": null,
-           "stored": true,
-           "type": "boolean"
-          },
-          "title": {
-           "computed": false,
-           "default": {
-            "value": "bill"
-           },
-           "kind": "text",
-           "maximum": null,
-           "minimum": null,
-           "required": false,
-           "scale": null,
-           "stored": true,
-           "type": "text"
-          }
-         },
-         "model": "bill",
-         "path": [],
-         "tables": [
-          "lines"
-         ]
-        },
-        "lines[*]": {
-         "fields": {
-          "amount": {
-           "computed": true,
-           "default": null,
-           "kind": "currency",
-           "maximum": null,
-           "minimum": null,
-           "required": false,
-           "scale": 6,
-           "stored": true,
-           "type": "decimal"
-          },
-          "item": {
-           "computed": false,
-           "default": null,
-           "kind": "text",
-           "maximum": null,
-           "minimum": null,
-           "required": false,
-           "scale": null,
-           "stored": true,
-           "type": "text"
-          },
-          "qty": {
-           "computed": false,
-           "default": {
-            "value": "1"
-           },
-           "kind": "decimal",
-           "maximum": null,
-           "minimum": "0",
-           "required": false,
-           "scale": 4,
-           "stored": true,
-           "type": "decimal"
-          },
-          "rate": {
-           "computed": false,
-           "default": {
-            "value": "0"
-           },
-           "kind": "currency",
-           "maximum": null,
-           "minimum": null,
-           "required": false,
-           "scale": 6,
-           "stored": true,
-           "type": "decimal"
-          }
-         },
-         "max_rows": 100,
-         "min_rows": 0,
-         "model": "bill_lines",
-         "path": [
-          "lines"
-         ],
-         "tables": []
-        }
-       }
-      }
      },
      "child_only": false,
      "children": [
@@ -8458,30 +6475,34 @@
        "model": "bill_lines",
        "name": "lines",
        "row_changes": true,
+       "sums": [
+        "amount"
+       ],
        "totals": [
         "net_total",
         "discount_percent",
         "discount",
         "freight",
-        "handling",
         "grand_total"
        ]
       }
+     ],
+     "derives": [
+      "net_total",
+      "discount",
+      "grand_total",
+      "lines.amount"
      ],
      "description": "",
      "document_version": 1,
      "fields": [
       {
-       "applies_when": null,
-       "compute": null,
        "default": "bill",
        "default_kind": "static",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Title",
-       "locked_when": null,
        "max_length": 255,
        "name": "title",
        "operators": [
@@ -8498,106 +6519,17 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
-       "default": false,
-       "default_kind": "static",
-       "help_text": "",
-       "hidden": false,
-       "index": false,
-       "initial": null,
-       "label": "Shipped",
-       "locked_when": null,
-       "name": "shipped",
-       "operators": [
-        "eq",
-        "ne",
-        "isnull"
-       ],
-       "placeholder": "",
-       "read_only": false,
-       "required": false,
-       "required_when": null,
-       "stored": true,
-       "type": "boolean",
-       "unique": false,
-       "visible_when": null
-      },
-      {
-       "applies_when": null,
-       "compute": null,
-       "default": false,
-       "default_kind": "static",
-       "help_text": "",
-       "hidden": false,
-       "index": false,
-       "initial": null,
-       "label": "Approved",
-       "locked_when": null,
-       "name": "approved",
-       "operators": [
-        "eq",
-        "ne",
-        "isnull"
-       ],
-       "placeholder": "",
-       "read_only": false,
-       "required": false,
-       "required_when": null,
-       "stored": true,
-       "type": "boolean",
-       "unique": false,
-       "visible_when": null
-      },
-      {
-       "applies_when": null,
-       "compute": null,
-       "default": false,
-       "default_kind": "static",
-       "help_text": "",
-       "hidden": false,
-       "index": false,
-       "initial": null,
-       "label": "Hide lines",
-       "locked_when": null,
-       "name": "hide_lines",
-       "operators": [
-        "eq",
-        "ne",
-        "isnull"
-       ],
-       "placeholder": "",
-       "read_only": false,
-       "required": false,
-       "required_when": null,
-       "stored": true,
-       "type": "boolean",
-       "unique": false,
-       "visible_when": null
-      },
-      {
-       "applies_when": null,
-       "compute": {
-        "$expr": "aggregate",
-        "field": "amount",
-        "kind": "sum",
-        "table": "lines",
-        "where": null
-       },
+       "calculated": true,
        "default_kind": "none",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Net total",
-       "locked_when": null,
        "maximum": null,
        "minimum": null,
        "name": "net_total",
@@ -8616,38 +6548,18 @@
        "placeholder": "",
        "read_only": true,
        "required": false,
-       "required_when": null,
        "scale": 6,
        "stored": true,
        "type": "currency",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default": "0.00",
        "default_kind": "static",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Discount %",
-       "locked_when": {
-        "$expr": "eq",
-        "args": [
-         {
-          "$expr": "ref",
-          "field": "approved",
-          "scope": "self"
-         },
-         {
-          "$expr": "literal",
-          "type": "boolean",
-          "value": true
-         }
-        ]
-       },
        "maximum": "100",
        "minimum": "0",
        "name": "discount_percent",
@@ -8666,57 +6578,18 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "scale": 2,
        "stored": true,
        "type": "percent",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": {
-        "$expr": "round",
-        "args": [
-         {
-          "$expr": "div",
-          "args": [
-           {
-            "$expr": "mul",
-            "args": [
-             {
-              "$expr": "ref",
-              "field": "net_total",
-              "scope": "self"
-             },
-             {
-              "$expr": "ref",
-              "field": "discount_percent",
-              "scope": "self"
-             }
-            ]
-           },
-           {
-            "$expr": "literal",
-            "type": "decimal",
-            "value": "100"
-           }
-          ]
-         },
-         {
-          "$expr": "literal",
-          "type": "integer",
-          "value": 2
-         }
-        ]
-       },
+       "calculated": true,
        "default_kind": "none",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Discount",
-       "locked_when": null,
        "maximum": null,
        "minimum": null,
        "name": "discount",
@@ -8735,38 +6608,18 @@
        "placeholder": "",
        "read_only": true,
        "required": false,
-       "required_when": null,
        "scale": 6,
        "stored": true,
        "type": "currency",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": {
-        "$expr": "eq",
-        "args": [
-         {
-          "$expr": "ref",
-          "field": "shipped",
-          "scope": "self"
-         },
-         {
-          "$expr": "literal",
-          "type": "boolean",
-          "value": true
-         }
-        ]
-       },
-       "compute": null,
        "default": "0.00",
        "default_kind": "static",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Freight",
-       "locked_when": null,
        "maximum": null,
        "minimum": null,
        "name": "freight",
@@ -8785,87 +6638,18 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "scale": 6,
        "stored": true,
        "type": "currency",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
-       "default": "0.00",
-       "default_kind": "static",
-       "help_text": "",
-       "hidden": false,
-       "index": false,
-       "initial": null,
-       "label": "Handling",
-       "locked_when": null,
-       "maximum": null,
-       "minimum": null,
-       "name": "handling",
-       "operators": [
-        "eq",
-        "ne",
-        "gt",
-        "gte",
-        "lt",
-        "lte",
-        "between",
-        "isnull",
-        "in",
-        "nin"
-       ],
-       "placeholder": "",
-       "read_only": false,
-       "required": false,
-       "required_when": null,
-       "scale": 6,
-       "stored": true,
-       "type": "currency",
-       "unique": false,
-       "visible_when": {
-        "$expr": "eq",
-        "args": [
-         {
-          "$expr": "ref",
-          "field": "shipped",
-          "scope": "self"
-         },
-         {
-          "$expr": "literal",
-          "type": "boolean",
-          "value": true
-         }
-        ]
-       }
-      },
-      {
-       "applies_when": null,
-       "compute": {
-        "$expr": "sub",
-        "args": [
-         {
-          "$expr": "ref",
-          "field": "net_total",
-          "scope": "self"
-         },
-         {
-          "$expr": "ref",
-          "field": "discount",
-          "scope": "self"
-         }
-        ]
-       },
+       "calculated": true,
        "default_kind": "none",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Grand total",
-       "locked_when": null,
        "maximum": null,
        "minimum": null,
        "name": "grand_total",
@@ -8884,23 +6668,17 @@
        "placeholder": "",
        "read_only": true,
        "required": false,
-       "required_when": null,
        "scale": 6,
        "stored": true,
        "type": "currency",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": true,
        "index": false,
-       "initial": null,
        "label": "Name",
-       "locked_when": null,
        "max_length": 140,
        "name": "name",
        "operators": [
@@ -8917,11 +6695,9 @@
        "placeholder": "",
        "read_only": true,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": true,
-       "visible_when": null
+       "unique": true
       }
      ],
      "label": "Bill",
@@ -8930,10 +6706,7 @@
        "collapsed": false,
        "collapsible": false,
        "fields": [
-        "title",
-        "shipped",
-        "approved",
-        "hide_lines"
+        "title"
        ],
        "flow": "rows",
        "label": "Details",
@@ -8943,22 +6716,18 @@
      "list_fields": [
       "id",
       "title",
-      "shipped",
-      "approved",
-      "hide_lines"
+      "net_total",
+      "discount_percent",
+      "discount"
      ],
      "name": "bill",
      "open_in": "page",
      "order": [
       "title",
-      "shipped",
-      "approved",
-      "hide_lines",
       "net_total",
       "discount_percent",
       "discount",
       "freight",
-      "handling",
       "grand_total",
       "name",
       "lines.item",
@@ -8999,29 +6768,19 @@
      "actions": [],
      "attachments": false,
      "autosave": true,
-     "behavior": {
-      "amount": {
-       "finite": true
-      },
-      "item": {},
-      "qty": {},
-      "rate": {}
-     },
      "child_only": true,
      "children": [],
+     "derives": [
+      "amount"
+     ],
      "description": "",
-     "document_version": 1,
      "fields": [
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Item",
-       "locked_when": null,
        "max_length": 255,
        "name": "item",
        "operators": [
@@ -9038,23 +6797,17 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default": "1.0000",
        "default_kind": "static",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Qty",
-       "locked_when": null,
        "maximum": null,
        "minimum": "0",
        "name": "qty",
@@ -9073,24 +6826,18 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "scale": 4,
        "stored": true,
        "type": "decimal",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default": "0.00",
        "default_kind": "static",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Rate",
-       "locked_when": null,
        "maximum": null,
        "minimum": null,
        "name": "rate",
@@ -9109,47 +6856,18 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "scale": 6,
        "stored": true,
        "type": "currency",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": {
-        "$expr": "round",
-        "args": [
-         {
-          "$expr": "mul",
-          "args": [
-           {
-            "$expr": "ref",
-            "field": "qty",
-            "scope": "self"
-           },
-           {
-            "$expr": "ref",
-            "field": "rate",
-            "scope": "self"
-           }
-          ]
-         },
-         {
-          "$expr": "literal",
-          "type": "integer",
-          "value": 2
-         }
-        ]
-       },
+       "calculated": true,
        "default_kind": "none",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Amount",
-       "locked_when": null,
        "maximum": null,
        "minimum": null,
        "name": "amount",
@@ -9168,12 +6886,10 @@
        "placeholder": "",
        "read_only": true,
        "required": false,
-       "required_when": null,
        "scale": 6,
        "stored": true,
        "type": "currency",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       }
      ],
      "label": "Bill line",
@@ -9201,7 +6917,6 @@
      ],
      "name": "bill_lines",
      "open_in": "page",
-     "order": [],
      "permissions": {
       "create": true,
       "delete": true,
@@ -9218,11 +6933,9 @@
        }
       ]
      },
-     "resource": "Bill.lines",
      "search_fields": [
       "item"
      ],
-     "sources": {},
      "title_field": "item"
     }
    ],
@@ -9366,16 +7079,12 @@
      "document_version": 1,
      "fields": [
       {
-       "applies_when": null,
-       "compute": null,
        "default": "customer",
        "default_kind": "static",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Customer name",
-       "locked_when": null,
        "max_length": 255,
        "name": "title",
        "operators": [
@@ -9392,23 +7101,17 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default": "0.00",
        "default_kind": "static",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Rate",
-       "locked_when": null,
        "maximum": null,
        "minimum": null,
        "name": "rate",
@@ -9427,24 +7130,18 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "scale": 6,
        "stored": true,
        "type": "currency",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default": 30,
        "default_kind": "static",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Credit days",
-       "locked_when": null,
        "maximum": null,
        "minimum": null,
        "name": "credit_days",
@@ -9463,22 +7160,16 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "integer",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": true,
        "index": false,
-       "initial": null,
        "label": "Name",
-       "locked_when": null,
        "max_length": 140,
        "name": "name",
        "operators": [
@@ -9495,11 +7186,9 @@
        "placeholder": "",
        "read_only": true,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": true,
-       "visible_when": null
+       "unique": true
       }
      ],
      "label": "Customer",
@@ -9592,16 +7281,12 @@
      "document_version": 1,
      "fields": [
       {
-       "applies_when": null,
-       "compute": null,
        "default": "product",
        "default_kind": "static",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Title",
-       "locked_when": null,
        "max_length": 255,
        "name": "title",
        "operators": [
@@ -9618,23 +7303,17 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default": "0.00",
        "default_kind": "static",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Price",
-       "locked_when": null,
        "maximum": null,
        "minimum": null,
        "name": "price",
@@ -9653,23 +7332,17 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "scale": 6,
        "stored": true,
        "type": "currency",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": true,
        "index": false,
-       "initial": null,
        "label": "Name",
-       "locked_when": null,
        "max_length": 140,
        "name": "name",
        "operators": [
@@ -9686,11 +7359,9 @@
        "placeholder": "",
        "read_only": true,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": true,
-       "visible_when": null
+       "unique": true
       }
      ],
      "label": "Product",
@@ -9749,565 +7420,15 @@
      "autosave": true,
      "behavior": {
       "customer": {},
-      "due": {
-       "finite": true
-      },
+      "due": {},
       "issued": {},
-      "line_count": {
-       "finite": true
-      },
+      "line_count": {},
       "name": {},
       "reason": {},
       "remark": {},
       "stage": {},
       "title": {},
-      "total": {
-       "finite": true
-      }
-     },
-     "calculation": {
-      "capabilities": {
-       "due": "local_universal",
-       "line_count": "local_universal",
-       "lines[*].amount": "local_universal",
-       "total": "local_universal"
-      },
-      "language": "finite-v1",
-      "model_schema_hash": "sha256:3d7170ab36e01e6d6aca82f036452a3de2c5f62584cb361660588085d89c6937",
-      "numeric_profile": "finite40-hu18-v1",
-      "plan": {
-       "compiler_version": "evlet-finite-1",
-       "expression_version": 1,
-       "fields": [
-        {
-         "expression": {
-          "$expr": "date_add",
-          "args": [
-           {
-            "$expr": "ref",
-            "field": "issued",
-            "scope": "self"
-           },
-           {
-            "$expr": "hop",
-            "field": "customer",
-            "steps": [
-             [
-              "customer",
-              "credit_days",
-              "decimal"
-             ]
-            ]
-           }
-          ]
-         },
-         "field": "due",
-         "path": [],
-         "reads": [
-          [
-           "self",
-           null,
-           "issued"
-          ],
-          [
-           "self",
-           null,
-           "customer"
-          ],
-          [
-           "lookup",
-           "customer",
-           "credit_days"
-          ]
-         ],
-         "result_type": "date",
-         "rounding": null,
-         "scale": null,
-         "stored": true,
-         "target": "due",
-         "target_type": "date"
-        },
-        {
-         "expression": {
-          "$expr": "eq",
-          "args": [
-           {
-            "$expr": "ref",
-            "field": "stage",
-            "scope": "self"
-           },
-           {
-            "$expr": "literal",
-            "type": "text",
-            "value": "lost"
-           }
-          ]
-         },
-         "field": "reason",
-         "kind": "applies_when",
-         "path": [],
-         "reads": [
-          [
-           "self",
-           null,
-           "stage"
-          ]
-         ],
-         "result_type": "boolean",
-         "rounding": null,
-         "scale": null,
-         "stored": true,
-         "target": "reason:applies_when",
-         "target_type": "text"
-        },
-        {
-         "expression": {
-          "$expr": "eq",
-          "args": [
-           {
-            "$expr": "ref",
-            "field": "stage",
-            "scope": "self"
-           },
-           {
-            "$expr": "literal",
-            "type": "text",
-            "value": "lost"
-           }
-          ]
-         },
-         "field": "reason",
-         "kind": "required_when",
-         "path": [],
-         "reads": [
-          [
-           "self",
-           null,
-           "stage"
-          ]
-         ],
-         "result_type": "boolean",
-         "rounding": null,
-         "scale": null,
-         "stored": true,
-         "target": "reason:required_when",
-         "target_type": "text"
-        },
-        {
-         "expression": {
-          "$expr": "eq",
-          "args": [
-           {
-            "$expr": "ref",
-            "field": "stage",
-            "scope": "self"
-           },
-           {
-            "$expr": "literal",
-            "type": "text",
-            "value": "won"
-           }
-          ]
-         },
-         "field": "remark",
-         "kind": "locked_when",
-         "path": [],
-         "reads": [
-          [
-           "self",
-           null,
-           "stage"
-          ]
-         ],
-         "result_type": "boolean",
-         "rounding": null,
-         "scale": null,
-         "stored": true,
-         "target": "remark:locked_when",
-         "target_type": "text"
-        },
-        {
-         "expression": {
-          "$expr": "hop",
-          "field": "product",
-          "steps": [
-           [
-            "product",
-            "price",
-            "decimal"
-           ]
-          ]
-         },
-         "field": "rate",
-         "kind": "initial",
-         "path": [
-          "lines"
-         ],
-         "reads": [
-          [
-           "self",
-           null,
-           "product"
-          ],
-          [
-           "lookup",
-           "product",
-           "price"
-          ]
-         ],
-         "result_type": "decimal",
-         "rounding": "half_up",
-         "scale": 6,
-         "stored": true,
-         "target": "lines[*].rate:initial",
-         "target_type": "currency"
-        },
-        {
-         "expression": {
-          "$expr": "round",
-          "args": [
-           {
-            "$expr": "mul",
-            "args": [
-             {
-              "$expr": "ref",
-              "field": "qty",
-              "scope": "self"
-             },
-             {
-              "$expr": "ref",
-              "field": "rate",
-              "scope": "self"
-             }
-            ]
-           },
-           {
-            "$expr": "literal",
-            "type": "integer",
-            "value": 2
-           }
-          ]
-         },
-         "field": "amount",
-         "path": [
-          "lines"
-         ],
-         "reads": [
-          [
-           "self",
-           null,
-           "qty"
-          ],
-          [
-           "self",
-           null,
-           "rate"
-          ]
-         ],
-         "result_type": "decimal",
-         "rounding": "half_up",
-         "scale": 6,
-         "stored": true,
-         "target": "lines[*].amount",
-         "target_type": "currency"
-        },
-        {
-         "expression": {
-          "$expr": "aggregate",
-          "field": "amount",
-          "kind": "sum",
-          "table": "lines",
-          "where": null
-         },
-         "field": "total",
-         "path": [],
-         "reads": [
-          [
-           "membership",
-           "lines",
-           null
-          ],
-          [
-           "member",
-           "lines",
-           "amount"
-          ]
-         ],
-         "result_type": "decimal",
-         "rounding": "half_up",
-         "scale": 6,
-         "stored": true,
-         "target": "total",
-         "target_type": "currency"
-        },
-        {
-         "expression": {
-          "$expr": "aggregate",
-          "field": null,
-          "kind": "count",
-          "table": "lines",
-          "where": null
-         },
-         "field": "line_count",
-         "path": [],
-         "reads": [
-          [
-           "membership",
-           "lines",
-           null
-          ]
-         ],
-         "result_type": "decimal",
-         "rounding": "half_up",
-         "scale": 0,
-         "stored": true,
-         "target": "line_count",
-         "target_type": "integer"
-        }
-       ],
-       "language": "finite-v1",
-       "limits": {
-        "collection_rows": 1000,
-        "decimal_text": 128,
-        "document_rows": 5000,
-        "evaluation_steps": 1000000,
-        "expression_depth": 32,
-        "expression_nodes": 128,
-        "graph_edges": 250000,
-        "graph_nodes": 50000,
-        "table_depth": 8
-       },
-       "model_schema_hash": "sha256:76e551b3168001883b346c68fb593cd65f6b4bbc0cbf3310e5bc287a5dd123ac",
-       "numeric_profile": "finite40-hu18-v1",
-       "plan_version": 1,
-       "root_resource": "order",
-       "source_plan_hash": "sha256:3d7170ab36e01e6d6aca82f036452a3de2c5f62584cb361660588085d89c6937",
-       "tables": {
-        "$root": {
-         "fields": {
-          "customer": {
-           "computed": false,
-           "default": null,
-           "kind": "link",
-           "maximum": null,
-           "minimum": "1",
-           "required": false,
-           "scale": 0,
-           "stored": true,
-           "type": "link"
-          },
-          "due": {
-           "computed": true,
-           "default": null,
-           "kind": "date",
-           "maximum": null,
-           "minimum": null,
-           "required": false,
-           "scale": null,
-           "stored": true,
-           "type": "date"
-          },
-          "issued": {
-           "computed": false,
-           "default": null,
-           "kind": "date",
-           "maximum": null,
-           "minimum": null,
-           "required": false,
-           "scale": null,
-           "stored": true,
-           "type": "date"
-          },
-          "line_count": {
-           "computed": true,
-           "default": null,
-           "kind": "integer",
-           "maximum": null,
-           "minimum": null,
-           "required": false,
-           "scale": 0,
-           "stored": true,
-           "type": "decimal"
-          },
-          "name": {
-           "computed": false,
-           "default": null,
-           "kind": "text",
-           "maximum": null,
-           "minimum": null,
-           "required": false,
-           "scale": null,
-           "stored": true,
-           "type": "text"
-          },
-          "reason": {
-           "computed": false,
-           "default": null,
-           "kind": "text",
-           "maximum": null,
-           "minimum": null,
-           "required": false,
-           "scale": null,
-           "stored": true,
-           "type": "text"
-          },
-          "remark": {
-           "computed": false,
-           "default": null,
-           "kind": "text",
-           "maximum": null,
-           "minimum": null,
-           "required": false,
-           "scale": null,
-           "stored": true,
-           "type": "text"
-          },
-          "stage": {
-           "computed": false,
-           "default": {
-            "value": "open"
-           },
-           "kind": "select",
-           "maximum": null,
-           "minimum": null,
-           "required": false,
-           "scale": null,
-           "stored": true,
-           "type": "text"
-          },
-          "title": {
-           "computed": false,
-           "default": {
-            "value": "order"
-           },
-           "kind": "text",
-           "maximum": null,
-           "minimum": null,
-           "required": false,
-           "scale": null,
-           "stored": true,
-           "type": "text"
-          },
-          "total": {
-           "computed": true,
-           "default": null,
-           "kind": "currency",
-           "maximum": null,
-           "minimum": null,
-           "required": false,
-           "scale": 6,
-           "stored": true,
-           "type": "decimal"
-          }
-         },
-         "lookups": [
-          {
-           "fields": [
-            "credit_days"
-           ],
-           "model": "customer"
-          }
-         ],
-         "model": "order",
-         "path": [],
-         "tables": [
-          "lines"
-         ]
-        },
-        "lines[*]": {
-         "fields": {
-          "amount": {
-           "computed": true,
-           "default": null,
-           "kind": "currency",
-           "maximum": null,
-           "minimum": null,
-           "required": false,
-           "scale": 6,
-           "stored": true,
-           "type": "decimal"
-          },
-          "product": {
-           "computed": false,
-           "default": null,
-           "kind": "link",
-           "maximum": null,
-           "minimum": "1",
-           "required": false,
-           "scale": 0,
-           "stored": true,
-           "type": "link"
-          },
-          "qty": {
-           "computed": false,
-           "default": {
-            "value": "1"
-           },
-           "kind": "decimal",
-           "maximum": null,
-           "minimum": "0",
-           "required": false,
-           "scale": 4,
-           "stored": true,
-           "type": "decimal"
-          },
-          "rate": {
-           "computed": false,
-           "default": null,
-           "kind": "currency",
-           "maximum": null,
-           "minimum": null,
-           "required": false,
-           "scale": 6,
-           "stored": true,
-           "type": "decimal"
-          }
-         },
-         "lookups": [
-          {
-           "fields": [
-            "price"
-           ],
-           "model": "product"
-          }
-         ],
-         "max_rows": 1000,
-         "min_rows": 0,
-         "model": "order_lines",
-         "path": [
-          "lines"
-         ],
-         "tables": [
-          "parts"
-         ]
-        },
-        "lines[*].parts[*]": {
-         "fields": {
-          "hours": {
-           "computed": false,
-           "default": {
-            "value": "0"
-           },
-           "kind": "decimal",
-           "maximum": null,
-           "minimum": "0",
-           "required": false,
-           "scale": 4,
-           "stored": true,
-           "type": "decimal"
-          }
-         },
-         "max_rows": 9,
-         "min_rows": 0,
-         "model": "order_lines_parts",
-         "path": [
-          "lines",
-          "parts"
-         ],
-         "tables": []
-        }
-       }
-      }
+      "total": {}
      },
      "child_only": false,
      "children": [
@@ -10319,23 +7440,28 @@
        "min_rows": 0,
        "model": "order_lines",
        "name": "lines",
-       "row_changes": true
+       "row_changes": true,
+       "sums": [
+        "amount"
+       ]
       }
+     ],
+     "derives": [
+      "due",
+      "total",
+      "line_count",
+      "lines.amount"
      ],
      "description": "",
      "document_version": 1,
      "fields": [
       {
-       "applies_when": null,
-       "compute": null,
        "default": "order",
        "default_kind": "static",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Title",
-       "locked_when": null,
        "max_length": 255,
        "name": "title",
        "operators": [
@@ -10352,22 +7478,16 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Customer",
-       "locked_when": null,
        "maximum": null,
        "minimum": 1,
        "name": "customer",
@@ -10381,29 +7501,23 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "stored": true,
        "target": "customer",
        "type": "link",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
        "choices": [
         "open",
         "won",
         "lost"
        ],
-       "compute": null,
        "default": "open",
        "default_kind": "static",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Stage",
-       "locked_when": null,
        "max_length": 255,
        "name": "stage",
        "operators": [
@@ -10416,22 +7530,16 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "select",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Issued",
-       "locked_when": null,
        "name": "issued",
        "operators": [
         "eq",
@@ -10446,42 +7554,17 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "date",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": {
-        "$expr": "date_add",
-        "args": [
-         {
-          "$expr": "ref",
-          "field": "issued",
-          "scope": "self"
-         },
-         {
-          "$expr": "hop",
-          "field": "customer",
-          "steps": [
-           [
-            "customer",
-            "credit_days",
-            "decimal"
-           ]
-          ]
-         }
-        ]
-       },
+       "calculated": true,
        "default_kind": "none",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Due",
-       "locked_when": null,
        "name": "due",
        "operators": [
         "eq",
@@ -10496,36 +7579,16 @@
        "placeholder": "",
        "read_only": true,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "date",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": {
-        "$expr": "eq",
-        "args": [
-         {
-          "$expr": "ref",
-          "field": "stage",
-          "scope": "self"
-         },
-         {
-          "$expr": "literal",
-          "type": "text",
-          "value": "lost"
-         }
-        ]
-       },
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Reason",
-       "locked_when": null,
        "max_length": 255,
        "name": "reason",
        "operators": [
@@ -10542,50 +7605,16 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": {
-        "$expr": "eq",
-        "args": [
-         {
-          "$expr": "ref",
-          "field": "stage",
-          "scope": "self"
-         },
-         {
-          "$expr": "literal",
-          "type": "text",
-          "value": "lost"
-         }
-        ]
-       },
        "stored": true,
        "type": "text",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Remark",
-       "locked_when": {
-        "$expr": "eq",
-        "args": [
-         {
-          "$expr": "ref",
-          "field": "stage",
-          "scope": "self"
-         },
-         {
-          "$expr": "literal",
-          "type": "text",
-          "value": "won"
-         }
-        ]
-       },
        "max_length": 255,
        "name": "remark",
        "operators": [
@@ -10602,28 +7631,17 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": {
-        "$expr": "aggregate",
-        "field": "amount",
-        "kind": "sum",
-        "table": "lines",
-        "where": null
-       },
+       "calculated": true,
        "default_kind": "none",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Total",
-       "locked_when": null,
        "maximum": null,
        "minimum": null,
        "name": "total",
@@ -10642,29 +7660,18 @@
        "placeholder": "",
        "read_only": true,
        "required": false,
-       "required_when": null,
        "scale": 6,
        "stored": true,
        "type": "currency",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": {
-        "$expr": "aggregate",
-        "field": null,
-        "kind": "count",
-        "table": "lines",
-        "where": null
-       },
+       "calculated": true,
        "default_kind": "none",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Line count",
-       "locked_when": null,
        "maximum": null,
        "minimum": null,
        "name": "line_count",
@@ -10683,22 +7690,16 @@
        "placeholder": "",
        "read_only": true,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "integer",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": true,
        "index": false,
-       "initial": null,
        "label": "Name",
-       "locked_when": null,
        "max_length": 140,
        "name": "name",
        "operators": [
@@ -10715,11 +7716,9 @@
        "placeholder": "",
        "read_only": true,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": true,
-       "visible_when": null
+       "unique": true
       }
      ],
      "label": "Order",
@@ -10818,15 +7817,11 @@
      "document_version": 1,
      "fields": [
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Full name",
-       "locked_when": null,
        "max_length": 255,
        "name": "title",
        "operators": [
@@ -10843,22 +7838,16 @@
        "placeholder": "",
        "read_only": false,
        "required": true,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Email",
-       "locked_when": null,
        "max_length": 254,
        "name": "email",
        "operators": [
@@ -10875,11 +7864,9 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "email",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       }
      ],
      "label": "Contact",
@@ -10948,15 +7935,11 @@
      "document_version": 1,
      "fields": [
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Number",
-       "locked_when": null,
        "max_length": 40,
        "name": "number",
        "operators": [
@@ -10973,22 +7956,16 @@
        "placeholder": "Assigned on save",
        "read_only": true,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": true,
-       "visible_when": null
+       "unique": true
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Customer",
-       "locked_when": null,
        "maximum": null,
        "minimum": 1,
        "name": "customer",
@@ -11002,23 +7979,17 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "stored": true,
        "target": "customer",
        "type": "link",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Issued",
-       "locked_when": null,
        "name": "issued",
        "operators": [
         "eq",
@@ -11033,22 +8004,16 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "date",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": true,
        "index": false,
-       "initial": null,
        "label": "Name",
-       "locked_when": null,
        "max_length": 140,
        "name": "name",
        "operators": [
@@ -11065,22 +8030,16 @@
        "placeholder": "",
        "read_only": true,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": true,
-       "visible_when": null
+       "unique": true
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": true,
        "index": false,
-       "initial": null,
        "label": "Title",
-       "locked_when": null,
        "max_length": 255,
        "name": "title",
        "operators": [
@@ -11097,11 +8056,9 @@
        "placeholder": "",
        "read_only": true,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       }
      ],
      "label": "Quote",
@@ -11170,12 +8127,12 @@
      "attachments": false,
      "autosave": true,
      "behavior": {
-      "amount": {
-       "finite": true
-      },
+      "amount": {},
       "product": {},
       "qty": {},
-      "rate": {}
+      "rate": {
+       "fetch": "product.price"
+      }
      },
      "child_only": true,
      "children": [
@@ -11190,19 +8147,18 @@
        "row_changes": true
       }
      ],
+     "derives": [
+      "amount"
+     ],
      "description": "",
      "document_version": 1,
      "fields": [
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Product",
-       "locked_when": null,
        "maximum": null,
        "minimum": 1,
        "name": "product",
@@ -11216,24 +8172,18 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "stored": true,
        "target": "product",
        "type": "link",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default": "1.0000",
        "default_kind": "static",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Qty",
-       "locked_when": null,
        "maximum": null,
        "minimum": "0",
        "name": "qty",
@@ -11252,33 +8202,18 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "scale": 4,
        "stored": true,
        "type": "decimal",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
+       "fetch": "product.price",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": {
-        "$expr": "hop",
-        "field": "product",
-        "steps": [
-         [
-          "product",
-          "price",
-          "decimal"
-         ]
-        ]
-       },
        "label": "Rate",
-       "locked_when": null,
        "maximum": null,
        "minimum": null,
        "name": "rate",
@@ -11297,47 +8232,18 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "scale": 6,
        "stored": true,
        "type": "currency",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": {
-        "$expr": "round",
-        "args": [
-         {
-          "$expr": "mul",
-          "args": [
-           {
-            "$expr": "ref",
-            "field": "qty",
-            "scope": "self"
-           },
-           {
-            "$expr": "ref",
-            "field": "rate",
-            "scope": "self"
-           }
-          ]
-         },
-         {
-          "$expr": "literal",
-          "type": "integer",
-          "value": 2
-         }
-        ]
-       },
+       "calculated": true,
        "default_kind": "none",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Amount",
-       "locked_when": null,
        "maximum": null,
        "minimum": null,
        "name": "amount",
@@ -11356,12 +8262,10 @@
        "placeholder": "",
        "read_only": true,
        "required": false,
-       "required_when": null,
        "scale": 6,
        "stored": true,
        "type": "currency",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       }
      ],
      "label": "Line",
@@ -11425,16 +8329,12 @@
      "description": "",
      "fields": [
       {
-       "applies_when": null,
-       "compute": null,
        "default": "0.0000",
        "default_kind": "static",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Hours",
-       "locked_when": null,
        "maximum": null,
        "minimum": "0",
        "name": "hours",
@@ -11453,12 +8353,10 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "scale": 4,
        "stored": true,
        "type": "decimal",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       }
      ],
      "label": "Part",
@@ -11867,15 +8765,11 @@
      "document_version": 1,
      "fields": [
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Title",
-       "locked_when": null,
        "max_length": 255,
        "name": "title",
        "operators": [
@@ -11892,23 +8786,17 @@
        "placeholder": "",
        "read_only": false,
        "required": true,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default": "",
        "default_kind": "static",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Site",
-       "locked_when": null,
        "max_length": 255,
        "name": "site",
        "operators": [
@@ -11925,23 +8813,17 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default": "",
        "default_kind": "static",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Lead",
-       "locked_when": null,
        "max_length": 255,
        "name": "lead",
        "operators": [
@@ -11958,23 +8840,17 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default": "",
        "default_kind": "static",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Starts",
-       "locked_when": null,
        "max_length": 255,
        "name": "starts",
        "operators": [
@@ -11991,23 +8867,17 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default": "",
        "default_kind": "static",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Ends",
-       "locked_when": null,
        "max_length": 255,
        "name": "ends",
        "operators": [
@@ -12024,23 +8894,17 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default": 0,
        "default_kind": "static",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Cost",
-       "locked_when": null,
        "maximum": null,
        "minimum": null,
        "name": "cost",
@@ -12059,22 +8923,16 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "integer",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Permit",
-       "locked_when": null,
        "max_length": 255,
        "name": "permit",
        "operators": [
@@ -12091,22 +8949,16 @@
        "placeholder": "",
        "read_only": false,
        "required": true,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Notes",
-       "locked_when": null,
        "max_length": 65535,
        "name": "notes",
        "operators": [
@@ -12123,22 +8975,16 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "longtext",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": true,
        "index": false,
-       "initial": null,
        "label": "Name",
-       "locked_when": null,
        "max_length": 140,
        "name": "name",
        "operators": [
@@ -12155,11 +9001,9 @@
        "placeholder": "",
        "read_only": true,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": true,
-       "visible_when": null
+       "unique": true
       }
      ],
      "label": "Crew",
@@ -12363,15 +9207,11 @@
      "document_version": 1,
      "fields": [
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Crew",
-       "locked_when": null,
        "maximum": null,
        "minimum": 1,
        "name": "crew",
@@ -12385,24 +9225,18 @@
        "placeholder": "",
        "read_only": false,
        "required": true,
-       "required_when": null,
        "stored": true,
        "target": "crew",
        "type": "link",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default": "",
        "default_kind": "static",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Note",
-       "locked_when": null,
        "max_length": 255,
        "name": "note",
        "operators": [
@@ -12419,22 +9253,16 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": true,
        "index": false,
-       "initial": null,
        "label": "Name",
-       "locked_when": null,
        "max_length": 140,
        "name": "name",
        "operators": [
@@ -12451,22 +9279,16 @@
        "placeholder": "",
        "read_only": true,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": true,
-       "visible_when": null
+       "unique": true
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default_kind": "none",
        "help_text": "",
        "hidden": true,
        "index": false,
-       "initial": null,
        "label": "Title",
-       "locked_when": null,
        "max_length": 255,
        "name": "title",
        "operators": [
@@ -12483,11 +9305,9 @@
        "placeholder": "",
        "read_only": true,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       }
      ],
      "label": "Crew visit",
@@ -12551,16 +9371,12 @@
      "description": "",
      "fields": [
       {
-       "applies_when": null,
-       "compute": null,
        "default": "",
        "default_kind": "static",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Person",
-       "locked_when": null,
        "max_length": 255,
        "name": "person",
        "operators": [
@@ -12577,23 +9393,17 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default": "",
        "default_kind": "static",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Role",
-       "locked_when": null,
        "max_length": 255,
        "name": "role",
        "operators": [
@@ -12610,23 +9420,17 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       },
       {
-       "applies_when": null,
-       "compute": null,
        "default": "",
        "default_kind": "static",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Note",
-       "locked_when": null,
        "max_length": 255,
        "name": "note",
        "operators": [
@@ -12643,11 +9447,9 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       }
      ],
      "label": "Hand",
@@ -12719,16 +9521,12 @@
      "description": "",
      "fields": [
       {
-       "applies_when": null,
-       "compute": null,
        "default": "",
        "default_kind": "static",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "initial": null,
        "label": "Tool",
-       "locked_when": null,
        "max_length": 255,
        "name": "tool",
        "operators": [
@@ -12745,11 +9543,9 @@
        "placeholder": "",
        "read_only": false,
        "required": false,
-       "required_when": null,
        "stored": true,
        "type": "text",
-       "unique": false,
-       "visible_when": null
+       "unique": false
       }
      ],
      "label": "Tool",

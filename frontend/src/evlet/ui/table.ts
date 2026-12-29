@@ -3,7 +3,7 @@
 
 import { each, html, type Child } from '../dom';
 import { cell, derive, effect, getOwner, onCleanup, runWithOwner, untrack, type Cell, type Derive, type Readable } from '../reactive';
-import { compare as compareNumbers, parse as parseNumber } from '../model/finite';
+import { compare as compareNumbers, parse as parseNumber } from '../model/number';
 import { Checkbox, Icon } from './base';
 import { dragList } from './draglist';
 import { read, uid, type Prop } from './core';
@@ -485,4 +485,3 @@ export function DataTable<T>(props: DataTableProps<T>): HTMLElement {
 
 /** A column for a status pill, an avatar and so on, from a plain render function. */
 export const column = <T>(key: string, label: string, options: Omit<Column<T>, 'key' | 'label'> = {}): Column<T> => ({ key, label, ...options });
-

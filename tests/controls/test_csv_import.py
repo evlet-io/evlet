@@ -6,8 +6,6 @@ import io
 import pytest
 
 from evlet import Child, Currency, Date, Integer, Link, Model, Registry, Rule, Table, Text, ValidationError, validate
-from evlet.calc import round
-from finite_fixtures import FiniteMeta
 from support import client
 from support_controls import add_user, start
 
@@ -28,18 +26,23 @@ class Line(Child):
     item = Text(required=True)
     qty = Integer(default=1, minimum=1)
     rate = Currency(default=0)
-    amount = Currency(compute=round(qty * rate, 2))
+    amount = Currency(derived=True)
 
 
 class Invoice(Model):
-    class Meta(FiniteMeta):
+    class Meta:
         importable = True
     permissions = FULL
     customer = Link(Customer, required=True)
     posted = Date(required=True)
     reference = Text(default='')
     lines = Table(Line)
-    total = Currency(compute=lines.sum('amount'))
+    total = Currency(derived=True)
+
+    def derive(self):
+        for line in self.lines:
+            line.amount = (line.qty or 0) * (line.rate or 0)
+        self.total = sum(line.amount for line in self.lines)
 
     @validate
     def has_lines(self):

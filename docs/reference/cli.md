@@ -265,10 +265,7 @@ such a migration is refused. The backup `migrate` writes before every change
 holds the deleted values. `migrate --allow-maintenance` lets `RunData` steps declared with
 `maintenance=True` write confirmed, tracked and posted records; each one is recorded in the Controls
 audit log ([Data steps](migrations.md#data-steps)).
-`migrate --recompute-posted` lets the `Recompute` operations of that run recalculate posted
-records too; it prints how many changed, and each one gets an Activity entry
-([Recalculating stored values](migrations.md#recalculating-stored-values)). Without the flag, posted
-records keep their saved results. Normal
+Normal
 `serve` checks locked source versions and content; run `migrate` to record an
 intentional source change. Use `serve --jobs` to enable the short-task queue in
 that process. No worker is mandatory.

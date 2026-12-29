@@ -302,10 +302,10 @@ class Database:
         from .migrations import initialize
         initialize(self)
 
-    def migrate(self, migrations, *, recompute_posted=False, allow_destructive=False, allow_maintenance=False, storage=None):
+    def migrate(self, migrations, *, allow_destructive=False, allow_maintenance=False, storage=None):
         """Apply pending migrations; `storage` deletes the attachment files DeleteModel removed, after the commit."""
         from .migrations import migrate
-        return migrate(self, migrations, recompute_posted=recompute_posted, allow_destructive=allow_destructive,
+        return migrate(self, migrations, allow_destructive=allow_destructive,
                        allow_maintenance=allow_maintenance, storage=storage)
 
     def plan(self, migrations):
@@ -601,12 +601,6 @@ class Session:
         The reason is required and goes to the audit log."""
         return periods.unlocked(self, reason)
 
-    def _guard(self, model):
-        plan_for = getattr(self.registry, 'plan_for', None)
-        if not self._maintenance and plan_for is not None and plan_for(model) is not None:
-            raise ValueError(f'{model.__name__} is a finite-v1 document; write it through Context.create/update '
-                             '(document settlement) or inside session.maintenance() for an audited repair')
-
     def _state(self, model, value, current):
         """A State changes only through its moves; raw writes may set it only inside maintenance()."""
         name = getattr(model, '__state__', None)
@@ -628,7 +622,6 @@ class Session:
         return self._create(model, values)
 
     def _create(self, model, values):
-        self._guard(model)
         self._state(model, values.get(getattr(model, '__state__', None) or '', MISSING), None)
         table = self.registry.name_for(model)
         record = model(**values)
@@ -679,7 +672,6 @@ class Session:
         return self._update(model, record_id, changes)
 
     def _update(self, model, record_id, changes):
-        self._guard(model)
         current = self.get(model, record_id)
         self._state(model, changes.get(getattr(model, '__state__', None) or '', MISSING), current)
         record = model(**{**current._values, **changes})
@@ -774,7 +766,6 @@ class Session:
         self._delete(model, record_id)
 
     def _delete(self, model, record_id):
-        self._guard(model)
         current = self.get(model, record_id)
         periods.check(self, model, before=current._values)
         record_id = current.id

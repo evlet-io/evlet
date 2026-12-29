@@ -2,7 +2,6 @@
 // the record store, help text and tooltips, and the Image field.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { FieldSchema } from '../model/schema';
-import { formula, phrase } from '../ui/explain';
 import { apiLinks, BaseField, ComputedField, CurrencyField, FieldControl, fieldFor, ImageControl, localField, setLinkSource, TextField } from '../ui/fields';
 import { durationText, formatValue, InputError, KINDS, parseDateTime, parseDuration, parseTime } from '../ui/kinds';
 import { conditionsFor } from '../app/filters';
@@ -59,15 +58,6 @@ describe('field types: parsing and display', () => {
     expect(parse('phone', '+971 50 418 2290')).toBe('+971504182290');
     expect(fails('phone', '12')).toBe('A phone number has 3 to 15 digits');
     expect(fails('text', 'abcdef', { max_length: 3 })).toBe('Use 3 characters or fewer');
-  });
-
-  it('explains rules in words and formulas', () => {
-    const order = schema.models.find(model => model.name === 'order')!;
-    const field = (name: string) => order.fields.find(item => item.name === name)!;
-    expect(formula(schema.models.find(model => model.name === 'order_lines')!.fields.find(item => item.name === 'amount')!.compute)).toBe('round(qty * rate, 2)');
-    expect(formula(field('due').compute)).toBe('issued + days(customer.credit_days)');
-    expect(formula(field('total').compute)).toBe('lines.sum("amount")');
-    expect(phrase(field('remark').locked_when, name => order.fields.find(item => item.name === name)!.label)).toBe('Stage is won');
   });
 });
 
@@ -127,13 +117,13 @@ describe('BaseField', () => {
     expect(host.querySelector('.err')!.textContent).toBe('Enter a number, for example 1250.50');
   });
 
-  it('hides while applies_when is false, locks with a reason, and refuses the wrong type', () => {
+  it('hides, locks and refuses the wrong type', () => {
     const field = localField({ name: 'reason', type: 'text', label: 'Reason' }, null);
     const host = render(() => BaseField({ field }));
     const root = host.querySelector<HTMLElement>('.fld')!;
-    field.rules.set({ applies: false, required: false, locked: false, visible: false });
+    field.rules.set({ required: false, locked: false, visible: false });
     expect(root.hidden).toBe(true);
-    field.rules.set({ applies: true, required: false, locked: true, visible: true });
+    field.rules.set({ required: false, locked: true, visible: true });
     expect(root.hidden).toBe(false);
     expect(host.querySelector('input')!.disabled).toBe(true);
     expect(host.querySelector('.ff-hint')!.textContent).toBe('locked');
@@ -174,23 +164,7 @@ describe('BaseField', () => {
 });
 
 describe('fields bound to the record store', () => {
-  it('follows applies_when, required_when and locked_when, and says why', async () => {
-    const { store } = backend();
-    await store.open(id(1));
-    const host = render(() => ['stage', 'reason', 'remark'].map(name => BaseField({ field: store.field(name) })));
-    const reason = host.querySelector<HTMLElement>('[data-field="reason"]')!, remark = host.querySelector<HTMLElement>('[data-field="remark"]')!;
-    expect(reason.hidden).toBe(true);
-    pick(host.querySelector<HTMLElement>('[data-field="stage"] .in-select')!, 'Lost');
-    expect(store.field('stage').value.peek()).toBe('lost');
-    expect(reason.hidden).toBe(false);
-    expect(reason.querySelector('.req')).not.toBeNull();
-    reason.querySelector<HTMLElement>('.req')!.dispatchEvent(new MouseEvent('mouseenter'));
-    expect(tipText()).toBe('Required when Stage is lost');
-    // Remark locks when the saved stage is won; this order was saved as open.
-    expect(remark.querySelector('input')!.disabled).toBe(false);
-  });
-
-  it('marks calculated values with their rule and shows the result read only', async () => {
+  it('marks calculated values and shows the result read only', async () => {
     const { store } = backend();
     await store.open(id(1));
     await store.idle();
@@ -198,13 +172,13 @@ describe('fields bound to the record store', () => {
     const hint = host.querySelector<HTMLElement>('[data-field="total"] .ff-hint.calc')!;
     expect(hint.textContent).toBe('ƒ calculated');
     hint.dispatchEvent(new FocusEvent('focus'));
-    expect(tipText()).toBe('= lines.sum("amount")');
+    expect(tipText()).toBe('Worked out from the other values');
     expect(host.querySelector('[data-field="total"] .fval.ro')!.textContent).toBe('AED 300.00');
     expect(host.querySelector('[data-field="due"] .fval.ro')!.textContent).toBe('16-12-2026');
     expect(host.querySelector('[data-field="total"] input')).toBeNull();
   });
 
-  it('shows where an initial value comes from until the user edits it', async () => {
+  it('shows where a fetched value comes from until the user edits it', async () => {
     const { store } = await bigOrder(1);
     const line = store.table('lines').add({ product: 1 });
     await store.idle();
@@ -222,6 +196,7 @@ describe('fields bound to the record store', () => {
     const host = render(() => [BaseField({ field: store.field('title') }), ComputedField({ field: store.field('total') }), BaseField({ field: lines[0].field('qty') })]);
     const done = watch(host);
     lines[1].field('qty').set('5');
+    await store.idle();
     const records = done();
     // Only the total's text changed (qty of the second line is not shown).
     expect(records.length).toBe(1);

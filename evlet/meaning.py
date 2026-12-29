@@ -159,8 +159,8 @@ def cards_for(registry, models, children):
             if field is not None:
                 if field.hidden:
                     raise ValueError(f'{where}: {name} is hidden')
-                if field.compute is None and field.fetch is None and field.query is None and name not in getattr(model, '__derives__', ()):
-                    raise ValueError(f'{where}: {name} is not derived; a card shows a field with compute=, fetch= or '
+                if field.fetch is None and field.query is None and name not in getattr(model, '__derives__', ()):
+                    raise ValueError(f'{where}: {name} is not derived; a card shows a field with fetch= or '
                                      'query=, a field derive() sets (derived=True), or a per-record measure')
             elif measure is not None:
                 if measure.link is None:

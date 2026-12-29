@@ -1,7 +1,6 @@
 """Restoring a saved version brings back every paged and nested row, while a partial list is never taken as the whole."""
 
 from evlet import Child, Database, Model, Registry, Rule, State, Table, Text, ValidationError, qb, validate
-from finite_fixtures import FiniteMeta
 from support import client
 from support_data import etag, start
 
@@ -14,7 +13,6 @@ def test_restoring_a_version_brings_back_every_nested_row_with_its_id(tmp_path):
         text = Text(default='line')
         parts = Table(Part)
     class Report(Model):
-        Meta = FiniteMeta
         permissions = {'admin': Rule(('read', 'create', 'update', 'delete', 'restore'))}
         lines = Table(Line, max_rows=101)
         docstate = State(State.Step('draft'), State.Step('issued', release=True), rules=(

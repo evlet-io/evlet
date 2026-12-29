@@ -18,7 +18,7 @@ export interface NodeChanges {
 }
 export interface TableChanges { added?: NodeChanges[]; changed?: Record<string, NodeChanges>; removed?: string[] }
 
-const writable = (row: Row) => [...row.fields.values()].filter(field => !field.calculated && !field.meta.read_only);
+const writable = (row: Row) => [...row.fields.values()].filter(field => !field.calculated && !field.meta.read_only && !field.fetched);
 const present = (value: unknown) => value !== null && value !== undefined;
 
 export const isEmpty = (node: NodeChanges | null | undefined) => !node || (!Object.keys(node.values ?? {}).length && !Object.keys(node.children ?? {}).length);

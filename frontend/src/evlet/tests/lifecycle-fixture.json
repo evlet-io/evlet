@@ -105,13 +105,7 @@
                 "nicontains",
                 "startswith",
                 "isnull"
-              ],
-              "compute": null,
-              "initial": null,
-              "applies_when": null,
-              "required_when": null,
-              "locked_when": null,
-              "visible_when": null
+              ]
             },
             {
               "name": "customer",
@@ -137,13 +131,7 @@
                 "nicontains",
                 "startswith",
                 "isnull"
-              ],
-              "compute": null,
-              "initial": null,
-              "applies_when": null,
-              "required_when": null,
-              "locked_when": null,
-              "visible_when": null
+              ]
             },
             {
               "name": "remarks",
@@ -170,13 +158,7 @@
                 "nicontains",
                 "startswith",
                 "isnull"
-              ],
-              "compute": null,
-              "initial": null,
-              "applies_when": null,
-              "required_when": null,
-              "locked_when": null,
-              "visible_when": null
+              ]
             },
             {
               "name": "docstate",
@@ -209,13 +191,7 @@
                 "in",
                 "nin",
                 "isnull"
-              ],
-              "compute": null,
-              "initial": null,
-              "applies_when": null,
-              "required_when": null,
-              "locked_when": null,
-              "visible_when": null
+              ]
             },
             {
               "name": "name",
@@ -241,13 +217,7 @@
                 "nicontains",
                 "startswith",
                 "isnull"
-              ],
-              "compute": null,
-              "initial": null,
-              "applies_when": null,
-              "required_when": null,
-              "locked_when": null,
-              "visible_when": null
+              ]
             },
             {
               "name": "title",
@@ -273,13 +243,7 @@
                 "nicontains",
                 "startswith",
                 "isnull"
-              ],
-              "compute": null,
-              "initial": null,
-              "applies_when": null,
-              "required_when": null,
-              "locked_when": null,
-              "visible_when": null
+              ]
             }
           ],
           "document_version": 1,
@@ -493,13 +457,7 @@
                 "nicontains",
                 "startswith",
                 "isnull"
-              ],
-              "compute": null,
-              "initial": null,
-              "applies_when": null,
-              "required_when": null,
-              "locked_when": null,
-              "visible_when": null
+              ]
             },
             {
               "name": "quantity",
@@ -528,13 +486,7 @@
                 "isnull",
                 "in",
                 "nin"
-              ],
-              "compute": null,
-              "initial": null,
-              "applies_when": null,
-              "required_when": null,
-              "locked_when": null,
-              "visible_when": null
+              ]
             },
             {
               "name": "rate",
@@ -564,13 +516,7 @@
                 "isnull",
                 "in",
                 "nin"
-              ],
-              "compute": null,
-              "initial": null,
-              "applies_when": null,
-              "required_when": null,
-              "locked_when": null,
-              "visible_when": null
+              ]
             }
           ],
           "permissions": {

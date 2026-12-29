@@ -35,16 +35,11 @@ logger = logging.getLogger(__name__)
 PUBLIC_LIMITS = TableDefinition('evlet_public_limits', (
     Column('client', 'TEXT', required=True), Column('period', 'INTEGER', required=True),
     Column('calls', 'INTEGER', required=True), Column('resets', 'INTEGER', required=True)), primary_key=('client', 'period'))
-# The plan each saved document was calculated with.
-CALCULATION_VERSIONS = TableDefinition('evlet_calculation_versions', (
-    Column('resource', 'TEXT', required=True), Column('record_id', 'INTEGER', required=True),
-    Column('plan_hash', 'TEXT', required=True)), primary_key=('resource', 'record_id'))
 # A create and its retry receipt commit together. A replay is read again under the caller's current permissions.
 CREATE_REQUESTS = TableDefinition('evlet_create_requests', (
     Column('principal', 'TEXT', required=True), Column('model', 'TEXT', required=True), Column('key', 'TEXT', required=True),
     Column('request_hash', 'TEXT', required=True), Column('record_id', 'INTEGER', required=True),
     Column('expires', 'INTEGER', required=True)), primary_key=('principal', 'model', 'key'))
-model_keyed.register('evlet_calculation_versions', 'resource')
 model_keyed.register('evlet_create_requests', 'model')
 # A record's files beside its rich text images (purpose "image").
 FILES = qb.or_(qb.is_null('purpose'), qb.ne('purpose', 'image'))
@@ -60,11 +55,8 @@ class Action:
     roles: tuple = ('admin', 'editor')
 
 
-RULES = ('applies_when', 'required_when', 'locked_when', 'visible_when')
 # Rows a detail response embeds per owned collection; larger collections are paged through lines().
 EMBEDDED_ROWS = ROW_LIMIT
-EMPTY_EXPRESSIONS = {'compute': None, 'initial': None, 'applies_when': None, 'required_when': None, 'locked_when': None,
-                     'visible_when': None}
 
 
 @dataclass(frozen=True)
@@ -194,11 +186,7 @@ class Business:
             self.child_models.add(child.model)
         registered = set(self.registry.children)
         if any(child.parent in self.child_models and child not in registered for child in children):
-            raise ValueError('Nested child tables are only supported for finite-v1 Table declarations')
-        for child in self.children.values():
-            if child not in registered and self.registry.plan_for(child.model) is not None:
-                raise ValueError(f'Rows of {child.parent.__name__}.{child.name} use finite calculations, initial values or field rules, '
-                                 'which ChildTable rows do not run; declare the rows with Table(Child) on the parent instead')
+            raise ValueError('Nested child tables are only supported for Table declarations')
         auth.owners = {**{child.model: child.parent for child in self.registry.children}, **{child.model: child.parent for child in self.children.values()}}
         # Rows of a ChildTable are listed as children of their parent, not as related records.
         self.relations = {}
@@ -241,13 +229,6 @@ class Business:
         if any(endpoint.public for endpoint in self.apis):
             with self.database.transaction() as tx:
                 tx.connection.ensure_table(PUBLIC_LIMITS)
-        if self.registry.plans:
-            with self.database.transaction() as tx:
-                tx.connection.ensure_table(CALCULATION_VERSIONS)
-                # Rows stamped with the whole plan's hash move to its formula hash, so they save without recalculating.
-                for root, plan in self.registry.plans.items():
-                    tx.connection.run(qb.update('evlet_calculation_versions', plan_hash=self.registry.formula_hashes[root])
-                                      .where(plan_hash=plan['model_schema_hash']))
         if self.registry.sequences or self.registry.naming:
             from .sequences import upgrade_counters
             with self.database.transaction() as tx:
@@ -417,15 +398,12 @@ class Business:
                         dependencies = filter_inputs(model, owner, original) if key == 'filters' else references(original)
                         if all(readable_path(self, user, model, path) for path in dependencies):
                             allowed[key] = value
-                        elif key == 'compute' and self.policy.derivation_allowed(user, model, name):
-                            allowed[key] = value
                         elif key == 'filters':
                             allowed['filters_blocked'] = True
                     available_behavior[name] = allowed
                 entry['behavior'] = available_behavior
-                from .reactivity import references
                 used_sources = {}
-                for path in (path for name in readable for path in references(plans(model)[name].get('compute'))):
+                for path in (path for name in readable for path in filter_inputs(model, owner, plans(model)[name].get('filters'))):
                     if path.count('.') == 1: used_sources.setdefault(path.split('.')[0], set()).add(path.split('.')[1])
                 if 'sources' in entry:
                     entry['sources'] = {name: {key: value for key, value in outputs.items() if key in used_sources[name]}
@@ -443,10 +421,9 @@ class Business:
                     return self.policy.fields(user, child) if child is not None and self.policy.allows(user, child, 'read') else None
                 if 'order' in entry:
                     entry['order'] = [key for key in entry['order'] if ordered(key)]
-            expressions = self.field_expressions(user, model)
             # operators: what a list filter may use on the field (evlet.query); none when it is not stored.
             entry['fields'] = [{**field, 'read_only': field['name'] not in writable, 'stored': model.__declared_fields__[field['name']].stored,
-                                'operators': operators_for(model, field['name']), **expressions.get(field['name'], EMPTY_EXPRESSIONS)}
+                                'operators': operators_for(model, field['name'])}
                                for field in entry['fields'] if field['name'] in readable]
             entry['fields'] = [self.currency_for(user, model, field, readable) for field in entry['fields']]
             entry['list_fields'] = [name for name in entry['list_fields'] if name == 'id' or name in readable]
@@ -501,10 +478,11 @@ class Business:
                                   **({'copy': False} if getattr(getattr(model, '__tables__', {}).get(child.name), 'copy', True) is False else {}),
                                   # Table(totals=...): the owner's fields shown under the table, in order (docs/concepts/generated-ui.md).
                                   **({'totals': list(totals)} if (totals := getattr(getattr(model, '__tables__', {}).get(child.name), 'totals', ())) else {}),
-                                  # Table(sections=True): rows may include section rows {"id", "section"}; each shows the sums
-                                  # of its rows for the fields the total line sums (computed by the client, never stored).
-                                  **({'sections': True, 'section_sums': list(total_fields(model, child.name))}
-                                     if sections_enabled(model, child.name) else {}),
+                                  # Table(sections=True): rows may include section rows {"id", "section"}.
+                                  **({'sections': True} if sections_enabled(model, child.name) else {}),
+                                  # Table(sums=...): added up by the client in the total line and under each section row, never stored.
+                                  **({'sums': shown} if (shown := [name for name in total_fields(model, child.name)
+                                                                   if name in self.policy.fields(user, child.model)]) else {}),
                                   # A Table that derive() fills (derived=True) is read only on the form; the save sends none of its rows.
                                   **({'read_only': True} if child.name in getattr(model, '__derives__', ()) else {})}
                                  for child in self.children.values() if child.parent is model and self.policy.allows(user, child.model, 'read')]
@@ -558,9 +536,6 @@ class Business:
             if 'record_layout' in entry:
                 from .ui.metadata import layout_for_role
                 entry['record_layout'] = layout_for_role(self, user, model, entry['record_layout'], readable)
-            plan = self.registry.plans.get(model)
-            if plan is not None:
-                entry['calculation'] = self.calculation_projection(user, model, plan)
         # Named sidebars, after the models and reports above are filtered for this role (evlet.workspaces).
         if self.workspaces is not None:
             result['workspaces'] = self.workspaces.schema(user, result)
@@ -691,7 +666,7 @@ class Business:
                 raise AccessError(404, 'Draft evaluation is unavailable')
             if self.registry.api.get(model) == 'read':
                 raise AccessError(403, read_only(model))
-            if set(body) - {'id', 'values', 'revision', 'calculation'} or not isinstance(body.get('values', {}), dict):
+            if set(body) - {'id', 'values', 'revision'} or not isinstance(body.get('values', {}), dict):
                 raise ValidationError({'draft': 'Invalid draft request'})
             record_id = body.get('id')
             if record_id is not None:
@@ -699,8 +674,6 @@ class Business:
                     record_id = RecordId(record_id)
                 except ValueError:
                     raise ValidationError({'draft': 'Invalid draft request'}) from None
-            if 'calculation' in body:
-                self.check_calculation(model, body['calculation'])
             with self.context(user, readonly=True) as context:
                 result, errors, states = self.draft_answer(context, model, record_id, body.get('values', {}))
             return 200, {'values': result, 'errors': errors, 'states': states, 'revision': body.get('revision')}, []
@@ -863,9 +836,7 @@ class Business:
                         shown = self.policy.allows(user, owner, 'read') and row_visible(owner, parts[1])
                         continue
                     name = parts[0]
-                    shown = (name not in owner.__declared_fields__ or name in (readable if owner is model else self.policy.fields(user, owner))
-                             # A hidden intermediate's formula ships with the plan, so its errors can name it.
-                             or self.policy.allows(user, owner, 'read') and self.policy.intermediate(user, owner, name))
+                    shown = (name not in owner.__declared_fields__ or name in (readable if owner is model else self.policy.fields(user, owner)))
                     break
                 if shown: visible[key] = message
                 else: hidden = True
@@ -919,22 +890,11 @@ class Business:
             move = parts[5] if len(parts) == 6 and parts[4] == 'moves' and method == 'POST' else None
             if not ((len(parts) == 3 and method == 'POST') or (len(parts) == 4 and method == 'PATCH') or action or move):
                 raise AccessError(405, 'Method not allowed')
-            plan = self.registry.plan_for(model)
-            recalculate = False
-            calculation = None
-            has_calculation = plan is not None and '_calculation' in body
-            if has_calculation:
-                body = dict(body)
-                calculation = body.pop('_calculation')
             with self.context(user) as context:
                 if retry is not None:
                     repeated = self.repeated_create(context._tx, user, model, retry)
                     if repeated is not None:
                         return repeated
-                if has_calculation:
-                    self.check_calculation(model, calculation)
-                    recalculate = calculation.get('recalculate', False)
-                context._recalculate = (model, record_id) if recalculate and record_id else None
                 context._person = None if action or move else (model, record_id)
                 if record_id:
                     record = self.policy.record(context._tx, user, model, record_id, 'update')
@@ -1081,8 +1041,8 @@ class Business:
     def saved_answer(self, tx, user, model, record_id, *, context=None, written=None, status=201):
         """(status, body, headers) answering a save of one record, so a create and its replay answer alike.
 
-        The body is the record's detail with its first page of rows, moves, actions, virtual results and the
-        `_calculation` stamp; the ETag covers every readable row. `written` is what a document write returned;
+        The body is the record's detail with its first page of rows, moves, actions and virtual results;
+        the ETag covers every readable row. `written` is what a document write returned;
         without it the record is read here.
         """
         from .documents import Context
@@ -1097,11 +1057,7 @@ class Business:
         if self.virtual_models(model) and self.policy.allows(user, model, 'read'):
             reader = Context(self, tx, user, readonly=True)
             result = self.add_virtual_values(reader, model, record.id, result, loaded, record if loaded is not None else None)
-        result = {**result, **extra}
-        plan = self.registry.plan_for(model)
-        if plan is not None:
-            result['_calculation'] = {'language': plan['language'], 'model_schema_hash': plan['model_schema_hash']}
-        return status, result, [(b'etag', etag)]
+        return status, {**result, **extra}, [(b'etag', etag)]
 
     @staticmethod
     def remember_create(tx, request, record_id):
@@ -1122,9 +1078,9 @@ class Business:
         return cache[model]
 
     def virtual_values(self, context, model, record_id, loaded=None, record=None):
-        """A saved document's virtual results (compute, fetch, Query lookups, query functions), as the caller sees them.
+        """A saved document's virtual results (fetch, Query lookups, query functions), as the caller sees them.
 
-        Returns {(model, record or row id): {field: value}}, calculated as the draft preview does over every saved
+        Returns {(model, record or row id): {field: value}}, worked out as the draft preview does over every saved
         row, each only when its field is readable. `loaded` holds rows a detail just read, so they are not read again.
         """
         if not getattr(model, '__declaration_mode__', False) or model in self.child_models or not self.virtual_models(model):
@@ -1159,7 +1115,7 @@ class Business:
                     values[name] = None
             result[definition, item.id] = values
             serialized.setdefault(definition, []).append(values)
-        # Calculated Links and References the user cannot follow are emptied, one batch per model.
+        # Virtual Links and References the user cannot follow are emptied, one batch per model.
         for definition, rows in serialized.items():
             self.policy.hide_unfollowable(context._tx, context.user, definition, rows)
         return result
@@ -1198,121 +1154,6 @@ class Business:
                 # A record with a version is kept: delete answers 409, so screens do not offer it.
                 result['_deletable'] = False
         return {**availability(self, reader, model, record, loaded), **result}
-
-    def field_expressions(self, user, model):
-        """Serialized finite expressions per readable field: compute, initial and the three rules.
-
-        A calculation or initial is shown with its field, which is readable only when its inputs are.
-        A rule is shown only when this role can read every input it reads; it is still enforced.
-        """
-        plan = self.registry.plan_for(model)
-        if plan is None:
-            return {}
-        owners, path, item = {child.model: child for child in self.children.values()}, [], model
-        while item in owners:
-            path.insert(0, owners[item].name)
-            item = owners[item].parent
-        result = {}
-        for entry in plan['fields']:
-            if entry['path'] != path or entry.get('table'):
-                continue
-            kind = entry.get('kind') or 'compute'
-            if kind in RULES and not self.policy.expression_allowed(user, model, entry['field'], kind):
-                continue
-            result.setdefault(entry['field'], dict(EMPTY_EXPRESSIONS))[kind] = entry['expression']
-        return result
-
-    def calculation_projection(self, user, model, plan):
-        """Which calculated results this user may evaluate locally; never ships hidden inputs.
-
-        A result is local only when it and all its inputs are readable and every collection it aggregates is
-        complete for this user. The plan ships only when every calculated field is local.
-        """
-        owners = {child.model: child for child in self.children.values()}
-        models = {}
-        for item in self.registry.models.values():
-            path, current = [], item
-            while current in owners:
-                path.insert(0, owners[current].name)
-                current = owners[current].parent
-            if current is model:
-                models[tuple(path)] = item
-        def readable(target):
-            return self.policy.fields(user, target) if target is not None and self.policy.allows(user, target, 'read') else set()
-        capabilities, local, withheld, intermediates = {}, True, set(), {}
-        for field in plan['fields']:
-            target = models.get(tuple(field['path']))
-            if field.get('table'):
-                # A Table's rule ships when its rows and every input it reads are readable. applies_when empties the
-                # Table for calculations, so withholding it would make the preview disagree: then no plan is shipped.
-                rows = models.get(tuple(field['path']) + (field['field'],))
-                shown = rows is not None and self.policy.allows(user, rows, 'read') and target is not None and self.policy.allows(user, target, 'read')
-                if not shown or not self.policy.expression_allowed(user, target, field['field'], field['kind']):
-                    withheld.add(field['target'])
-                    local = local and (not shown or field['kind'] != 'applies_when')
-                continue
-            if field.get('kind'):
-                # Rules and initials over unreadable inputs are left out (the server still applies them). If one of them
-                # writes a value the preview would disagree with the save, so then no plan ships.
-                readable_field = field['field'] in readable(target)
-                if not readable_field or not self.policy.expression_allowed(user, target, field['field'], field['kind']):
-                    withheld.add(field['target'])
-                    local = local and (not readable_field or field['kind'] not in ('initial', 'applies_when'))
-                continue
-            # Link lookups are local only when the browser can read their records through the record routes.
-            fetchable = all(self.registry.models[name] not in self.child_models for scope, name, _ in field['reads'] if scope == 'lookup')
-            if field['field'] in readable(target) and fetchable:
-                capabilities[field['target']] = 'local_universal'
-                continue
-            if target is not None and fetchable and self.policy.allows(user, target, 'read') and self.policy.intermediate(user, target, field['field']):
-                # A hidden intermediate: computed in the browser for the formulas that read it, never shown or named.
-                intermediates.setdefault(tuple(field['path']), set()).add(field['field'])
-                continue
-            local = False
-            # Fields this role cannot see at all are not named.
-            if target is not None and self.policy.allows(user, target, 'read') and field['field'] in self.policy.presented(user, target):
-                capabilities[field['target']] = 'unavailable'
-        result = {'language': plan['language'], 'numeric_profile': plan['numeric_profile'],
-                  'model_schema_hash': plan['model_schema_hash'], 'capabilities': capabilities}
-        if local:
-            # Ship only fields this role can read: no hidden names, bounds or defaults.
-            from copy import deepcopy
-            from .calc import fingerprint
-            projected = deepcopy(dict(plan))
-            projected['fields'] = [field for field in projected['fields'] if field['target'] not in withheld]
-            # Owned tables this role cannot read are left out with everything below them.
-            hidden_paths = [tuple(entry['path']) for key, entry in projected['tables'].items() if key != '$root'
-                            and (models.get(tuple(entry['path'])) is None or not self.policy.allows(user, models[tuple(entry['path'])], 'read'))]
-            for key in list(projected['tables']):
-                path = tuple(projected['tables'][key]['path'])
-                if any(path[:len(item)] == item for item in hidden_paths):
-                    del projected['tables'][key]
-            for entry in projected['tables'].values():
-                entry['tables'] = [name for name in entry['tables'] if tuple(entry['path']) + (name,) not in hidden_paths]
-            for entry in projected['tables'].values():
-                target = models.get(tuple(entry['path']))
-                visible = readable(target) | intermediates.get(tuple(entry['path']), set())
-                entry['fields'] = {name: meta for name, meta in entry['fields'].items() if name in visible}
-                # Looked-up fields are named only when this role can read them; withheld rules may read others.
-                if 'lookups' in entry:
-                    lookups = [{**lookup, 'fields': [name for name in lookup['fields'] if name in readable(self.registry.models[lookup['model']])]}
-                               for lookup in entry['lookups']]
-                    entry['lookups'] = [lookup for lookup in lookups if lookup['fields']]
-                    if not entry['lookups']:
-                        del entry['lookups']
-            projected['source_plan_hash'] = plan['model_schema_hash']
-            projected['model_schema_hash'] = fingerprint(projected)
-            result['plan'] = projected
-        return result
-
-    def check_calculation(self, model, calculation):
-        """A client names the plan it previewed; a different active plan is a conflict."""
-        plan = self.registry.plan_for(model)
-        if plan is None or not isinstance(calculation, dict) or set(calculation) - {'language', 'model_schema_hash', 'recalculate'} \
-                or type(calculation.get('recalculate', False)) is not bool:
-            raise ValidationError({'calculation': 'Invalid calculation metadata'})
-        if calculation.get('language', plan['language']) != plan['language'] or calculation.get('model_schema_hash') != plan['model_schema_hash']:
-            raise AccessError(409, 'SCHEMA_VERSION_MISMATCH: this document uses a newer calculation plan; reload it')
 
     @staticmethod
     def revision(detail):

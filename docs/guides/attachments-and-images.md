@@ -99,9 +99,8 @@ rich text images). The field's value is that attachment's id: an `int` in Python
   (`tx.delete`). Files on disk or in object storage are reclaimed by the storage's `collect()`.
 - **Trusted Python and the Connector.** A trusted session may save any held image's id (it has no
   person); the other rules are the same. The Connector uses the HTTP routes above.
-- **Options.** `label`, `help_text`, `tooltip`, `required`, `hidden`, `read_only`, `panel` and the
-  rules (`required_when`, `locked_when`, `applies_when`, `visible_when`). Images have no `default`, `compute`,
-  `query` or `fetch`, and cannot be unique or indexed.
+- **Options.** `label`, `help_text`, `tooltip`, `required`, `hidden`, `read_only`, and `panel`.
+  Images have no `default`, `derived`, `query` or `fetch`, and cannot be unique or indexed.
 - **Migrations.** One nullable integer column, added with `AddField("product", "photo", Image())`.
 
 `Meta.image` names the Image field shown as the record's avatar or thumbnail. It is checked when

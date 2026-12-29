@@ -34,7 +34,7 @@ export function layoutFocusOrder<S extends { label: string }>(sections: readonly
 
 function takesFocus(field: FieldLike): boolean {
   const meta = field.meta;
-  if (meta.hidden || meta.read_only || field.calculated || (meta.compute !== null && meta.compute !== undefined)) return false;
+  if (meta.hidden || meta.read_only || field.calculated) return false;
   return untrack(() => field.editable.get() && field.rules.get().visible);
 }
 

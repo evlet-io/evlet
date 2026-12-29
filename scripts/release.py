@@ -111,7 +111,7 @@ def release(dry_run):
         run(python, '-m', 'pip', 'install', '--quiet', wheels[0])
         run(python, '-I', 'scripts/check_package.py')
         run(python, '-I', 'scripts/smoke_cli.py')
-        run(python, '-I', 'scripts/smoke_finite.py')
+        run(python, '-I', 'scripts/smoke_document.py')
     run(VENV, 'scripts/check_flat_package.py', wheels[0])
     run(VENV, '-m', 'twine', 'check', '--strict', *files)
 

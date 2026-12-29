@@ -8,6 +8,7 @@ Run from the repository root: .venv/bin/python -m scripts.generate_ui_framework_
 
 import asyncio
 import base64
+from datetime import timedelta
 import json
 from pathlib import Path
 from urllib.parse import quote
@@ -17,7 +18,7 @@ from evlet import (Application, Database, LocalAuth, Registry, Model, Child, Tab
                    Date, Link, Rule, ValidationError, Select, action, Email, LongText, Attachments, Boolean, Count,
                    MultiSelect, Naming, Percent, AnyLink, Related, Sequence, Series, State, Sum, AppSettings, UserPreferences, Prompt, Outcome,
                    Report, Column, Chart, Count, Html, Main, Ref, Section, TableSection, release, state, validate)
-from evlet.calc import D, F, round, days
+from evlet.calc import D, F
 from evlet.identity import sequential_ids
 from evlet.audit import fixed_times
 
@@ -28,9 +29,11 @@ OUTPUT = Path(__file__).resolve().parent.parent / 'frontend/src/evlet/tests/api-
 SCREENS = OUTPUT.with_name('screens-fixture.json')
 
 
-class FiniteMeta:
-    calculation_language = 'finite-v1'
-    numeric_profile = 'finite40-hu18-v1'
+def derive_total(document):
+    """derive() of a document with lines: each line's amount, then their sum."""
+    for line in document.lines:
+        line.amount = (line.qty or 0) * (line.rate or 0)
+    document.total = sum(line.amount for line in document.lines)
 
 
 class Customer(Model):
@@ -53,8 +56,8 @@ class Part(Child):
 class Line(Child):
     product = Link(Product)
     qty = Decimal(default=1, minimum='0')
-    rate = Currency(initial=F('product.price'))
-    amount = Currency(compute=round(F('qty') * F('rate'), 2))
+    rate = Currency(fetch='product.price')
+    amount = Currency(derived=True)
     parts = Table(Part, max_rows=9)
 
     @validate
@@ -64,18 +67,28 @@ class Line(Child):
 
 
 class Order(Model):
-    Meta = FiniteMeta
     permissions = ALL
     title = Text(default='order')
     customer = Link(Customer)
     stage = Select(('open', 'won', 'lost'), default='open')
     issued = Date()
-    due = Date(compute=F('issued') + days(F('customer.credit_days')))
-    reason = Text(applies_when=F('stage') == 'lost', required_when=F('stage') == 'lost')
-    remark = Text(locked_when=F('stage') == 'won')
-    lines = Table(Line, max_rows=1000)
-    total = Currency(compute=lines.sum('amount'))
-    line_count = Integer(compute=lines.count())
+    due = Date(derived=True)
+    reason = Text()
+    remark = Text()
+    lines = Table(Line, max_rows=1000, sums=('amount',))
+    total = Currency(derived=True)
+    line_count = Integer(derived=True)
+
+    def derive(self):
+        derive_total(self)
+        self.line_count = len(self.lines)
+        customer = self.customer and self.context.session.get(Customer, self.customer)
+        self.due = self.issued + timedelta(days=customer.credit_days) if customer and self.issued else None
+
+    @validate
+    def say_why_it_was_lost(self):
+        if self.stage == 'lost' and not self.reason:
+            raise ValidationError({'reason': 'This field is required'})
 
     @action
     def close(self, note: str = ''):
@@ -116,10 +129,10 @@ class InvoiceLine(Child):
     item = Text(default='')
     qty = Decimal(default=1, minimum='0')
     rate = Currency(default=0)
-    amount = Currency(compute=round(F('qty') * F('rate'), 2))
+    amount = Currency(derived=True)
 
 
-class InvoiceMeta(FiniteMeta):
+class InvoiceMeta:
     board = 'docstate'
     measures = {'outstanding': Sum('outstanding', where=F('docstate') == 'issued'), 'count': Count(),
                 'payments': Count('payment', link='invoice'), 'paid': Sum('amount', model='payment', link='invoice')}
@@ -153,10 +166,13 @@ class Invoice(Model):
             State.Move('issued', 'draft', 'Reopen', key='reopen', by=('admin',), remark='required'),
             State.Move('issued', 'void', 'Void', key='void', remark=State.Remark('required', label='Reason')),
         ), show='bar')
-    lines = Table(InvoiceLine, max_rows=1000)
-    total = Currency(compute=lines.sum('amount'))
+    lines = Table(InvoiceLine, max_rows=1000, sums=('amount',))
+    total = Currency(derived=True)
     outstanding = Currency(default=0)
     remarks = Text(default='', versioned=False)
+
+    def derive(self):
+        derive_total(self)
 
     @action(label='Record payment', inputs={'amount': Currency(required=True), 'paid_on': Date(required=True)},
             available_when=F('docstate') == 'issued')
@@ -511,9 +527,17 @@ class PlanVisit(Prompt):
     account = Link(Account, read_only=True)
     visit_on = Date(required=True)
     kind = Select(['survey', 'install'], default='survey')
-    rate = Currency(applies_when=F('kind') == 'install', required_when=F('kind') == 'install')
+    rate = Currency()
     stops = Table(Stop, required=True)
-    hours = Decimal(compute=stops.sum('hours'))
+    hours = Decimal(derived=True)
+
+    def derive(self):
+        self.hours = sum(stop.hours or 0 for stop in self.stops)
+
+    @validate
+    def an_installation_has_a_rate(self):
+        if self.kind == 'install' and self.rate is None:
+            raise ValidationError({'rate': 'This field is required'})
 
     def load(self, source):
         self.account = source.id
@@ -710,13 +734,16 @@ class Shipment(Model):
     declared = Decimal(default=0, minimum='0', label='Declared value')
     fee = Decimal(default=0, minimum='0')
     # A derived field: a card may show it.
-    total = Decimal(compute='declared + fee', label='Total')
+    total = Decimal(derived=True, label='Total')
     notes = LongText()
 
     class Stop(Child):
         place = Text(default='')
 
     stops = Table(Stop)
+
+    def derive(self):
+        self.total = (self.declared or 0) + (self.fee or 0)
 
     class Meta:
         status = 'status'
@@ -836,26 +863,26 @@ class BillLine(Child):
     item = Text()
     qty = Decimal(default=1, minimum='0')
     rate = Currency(default=0)
-    amount = Currency(compute=round(F('qty') * F('rate'), 2))
+    amount = Currency(derived=True)
 
 
 class Bill(Model):
-    """Declared totals under a table: a typed discount, lines that apply or show only when shipped, a total to lock,
-    and a Table that can be hidden."""
+    """Declared totals under a table, with a typed discount between them."""
     permissions = ALL
     title = Text(default='bill')
-    shipped = Boolean(default=False)
-    approved = Boolean(default=False)
-    hide_lines = Boolean(default=False, label='Hide lines')
-    # A Table hidden by its visible_when shows no totals stack; handling's line follows its own visible_when.
-    lines = Table(BillLine, visible_when=F('hide_lines') == False,  # noqa: E712
-                  totals=('net_total', 'discount_percent', 'discount', 'freight', 'handling', 'grand_total'))
-    net_total = Currency(compute=lines.sum('amount'), label='Net total')
-    discount_percent = Percent(default='0', label='Discount %', locked_when=F('approved') == True)  # noqa: E712
-    discount = Currency(compute=round(F('net_total') * F('discount_percent') / 100, 2))
-    freight = Currency(default=0, applies_when=F('shipped') == True)  # noqa: E712
-    handling = Currency(default=0, visible_when=F('shipped') == True)  # noqa: E712
-    grand_total = Currency(compute=F('net_total') - F('discount'), label='Grand total')
+    lines = Table(BillLine, sums=('amount',), totals=('net_total', 'discount_percent', 'discount', 'freight', 'grand_total'))
+    net_total = Currency(derived=True, label='Net total')
+    discount_percent = Percent(default='0', label='Discount %')
+    discount = Currency(derived=True)
+    freight = Currency(default=0)
+    grand_total = Currency(derived=True, label='Grand total')
+
+    def derive(self):
+        for line in self.lines:
+            line.amount = (line.qty or 0) * (line.rate or 0)
+        self.net_total = sum(line.amount for line in self.lines)
+        self.discount = self.net_total * (self.discount_percent or 0) / 100
+        self.grand_total = self.net_total - self.discount + (self.freight or 0)
 
     @action('Quick bill')
     def quick_bill(self):
@@ -870,10 +897,14 @@ class QuickLine(Child):
 class QuickBill(Prompt):
     class Meta:
         title = 'Quick bill'
-    lines = Table(QuickLine, totals=('net_total', 'discount_percent', 'grand_total'))
-    net_total = Currency(compute=lines.sum('amount'), label='Net total')
+    lines = Table(QuickLine, sums=('amount',), totals=('net_total', 'discount_percent', 'grand_total'))
+    net_total = Currency(derived=True, label='Net total')
     discount_percent = Percent(default='0', label='Discount %')
-    grand_total = Currency(compute=F('net_total') * (100 - F('discount_percent')) / 100, label='Grand total')
+    grand_total = Currency(derived=True, label='Grand total')
+
+    def derive(self):
+        self.net_total = sum(line.amount or 0 for line in self.lines)
+        self.grand_total = self.net_total * (100 - (self.discount_percent or 0)) / 100
 
     def submit(self):
         return Outcome('Billed')
@@ -901,6 +932,7 @@ def record_totals(folder):
     rows = [{'_key': 'a', 'item': 'Survey', 'qty': '2', 'rate': '100.00'}, {'_key': 'b', 'item': 'Report', 'qty': '1', 'rate': '50.00'}]
     bill = admin('POST', '/api/bill', {'title': 'Harbour works', 'children': {'lines': rows}})[1]
     keep('totals_bill', admin('GET', f"/api/bill/{bill['id']}"))
+    keep('totals_draft', admin('POST', '/api/_draft/bill', {'id': bill['id'], 'values': {'discount_percent': '10.00'}}))
     keep('totals_empty', admin('GET', f"/api/bill/{admin('POST', '/api/bill', {'title': 'Empty'})[1]['id']}"))
     revision = {b'if-match': out['totals_bill']['etag'].encode()}
     opened = keep('totals_prompt', admin('POST', f"/api/bill/{bill['id']}/actions/quick_bill", {}, headers=revision))

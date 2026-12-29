@@ -3,7 +3,6 @@
 import pytest
 
 from evlet import Currency, Database, Model, Registry, Rule, Select, State, Text
-from evlet.calc import F, when
 from datetime import date
 
 from evlet import Date, User
@@ -32,8 +31,6 @@ class Bill(Model):
     permissions = ALL
 
     class Meta:
-        calculation_language = 'finite-v1'
-        numeric_profile = 'finite40-hu18-v1'
         status = 'payment_status'
 
     title = Text(required=True)
@@ -48,7 +45,10 @@ class Bill(Model):
     total = Currency(default=0)
     paid = Currency(default=0)
     payment_status = Select(('unpaid', 'partly_paid', 'paid'), colors={'unpaid': 'rose', 'partly_paid': 'amber', 'paid': 'green'},
-                            compute=when(F('paid') >= F('total'), 'paid', when(F('paid') > 0, 'partly_paid', 'unpaid')))
+                            derived=True)
+
+    def derive(self):
+        self.payment_status = 'paid' if self.paid >= self.total else 'partly_paid' if self.paid > 0 else 'unpaid'
 
 
 class Ledger(Model):
@@ -79,11 +79,15 @@ class Claim(Model):
 
 
 class Ticket(Model):
-    """A legacy formula may calculate a Select, but only one of its choices."""
+    """derive() may set a Select, but only to one of its choices."""
     permissions = ALL
     hours = Currency(default=0)
-    size = Select(('small', 'large'), compute="'large' if hours > 8 else 'small'")
-    odd = Select(('a', 'b'), compute="'c' if hours > 100 else 'a'")
+    size = Select(('small', 'large'), derived=True)
+    odd = Select(('a', 'b'), derived=True)
+
+    def derive(self):
+        self.size = 'large' if self.hours > 8 else 'small'
+        self.odd = 'c' if self.hours > 100 else 'a'
 
 
 @pytest.fixture
@@ -196,7 +200,7 @@ def test_moves_in_a_closed_period_are_blocked(app):
     assert c('GET', f'/api/claim/{new["id"]}')[1]['_moves'][0]['allowed'] is True
 
 
-def test_a_legacy_formula_may_calculate_a_select_but_only_its_choices(app):
+def test_derive_may_set_a_select_but_only_to_its_choices(app):
     c = client(app)
     status, body, _ = c('POST', '/api/ticket', {'hours': '10.00'})
     assert status == 201 and body['size'] == 'large' and body['odd'] == 'a'
@@ -215,4 +219,4 @@ def test_playground_invoice_shows_a_calculated_payment_status(secured):
     url = f'/api/invoice/{created["id"]}'
     assert c('PATCH', url, {'amount_paid': '40.00'}, headers=etag(c, url))[1]['payment_status'] == 'partly_paid'
     assert c('PATCH', url, {'amount_paid': '100.00'}, headers=etag(c, url))[1]['payment_status'] == 'paid'
-    assert c('PATCH', url, {'payment_status': 'unpaid'}, headers=etag(c, url))[0] == 403
+    assert c('PATCH', url, {'payment_status': 'unpaid'}, headers=etag(c, url))[0] == 422

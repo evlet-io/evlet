@@ -13,11 +13,11 @@ class Invoice(Model):
     class Line(Child):
         qty = Decimal(default=1)
         rate = Currency(default=0)
-        amount = Currency(compute=F("qty") * F("rate"))
+        amount = Currency(derived=True)
         note = Text(default="", versioned=False)
 
     lines = Table(Line)
-    total = Currency(compute=lines.sum("amount"))
+    total = Currency(derived=True)
     remarks = Text(default="", versioned=False)
     docstate = State(
         State.Step("draft", "Draft"),
@@ -31,6 +31,11 @@ class Invoice(Model):
         ),
         show="bar",
     )
+
+    def derive(self):
+        for line in self.lines:
+            line.amount = (line.qty or 0) * (line.rate or 0)
+        self.total = sum(line.amount for line in self.lines)
 
     @validate
     def has_lines(self):
@@ -58,13 +63,12 @@ class Invoice(Model):
   in an app migration ([Migrations](../reference/migrations.md)); there is no alias.
 * Its label is "Status" unless it declares one: `State(..., label="Stage")`.
 * It is a `Select` over the step keys. Its schema type is `select`, it is read only in forms,
-  and finite expressions read it like any other Select (`F("docstate") == "issued"`).
+  and [conditions](../reference/conditions.md) read it like any other Select (`F("docstate") == "issued"`).
 * `default` is the first step when left out. A new record always starts in it. It cannot be
   final.
 * A model has at most one State, and only root documents have one (not `Table` rows).
 * It also takes `label`, `help_text`, `tooltip`, `placeholder`, `hidden`, `index`,
-  `max_length`, `panel`, `copy` and `column`. It takes no rules of the field kind,
-  calculations or validators.
+  `max_length`, `panel`, `copy` and `column`. It cannot be derived and takes no validator.
 * `show` is how the record page draws it: `"badge"`, `"bar"` or `"none"`
   ([below](#how-a-state-and-a-status-show)).
 
@@ -94,14 +98,14 @@ class Invoice(Model):
   defaults to `("admin", "editor")`. The caller also needs update permission on the record
   within its row scope. `by=()` makes a rule only the application uses
   ([System moves](#system-moves)).
-* `when` is a finite-v1 Boolean expression, the same language as `locked_when`, decided on
+* `when` is a [condition](../reference/conditions.md) decided on
   the record as saved, before the move. A guard that is pending (an input is empty) or fails
   blocks the move.
 * `remark` is `None` (the move takes no remark), `"optional"`, `"required"`, or
   `State.Remark("optional", label="Why?", required_when=F("total") > 1000)`. `label` is what
-  the move dialog asks; `required_when` is a finite Boolean on the saved record that makes an
+  the move dialog asks; `required_when` is a condition on the saved record that makes an
   optional remark required.
-* `ask` adds fields the move dialog asks for to those it asks for anyway
+* `ask` names fields the move dialog asks for
   ([Values a move asks for](#values-a-move-asks-for)).
 * `primary=True` marks the main button. Without one, screens use the first allowed rule.
 * `levels` makes the rule an approval, and `reject=True` marks a rule back from one
@@ -230,7 +234,7 @@ approval's `pending` text yet, so those two are drawn as status badges for judgi
 ### Meta.status
 
 `Meta.status` names a Select or a State to show as the record's status badge. Use it for a
-status the system sets, such as an invoice's payment status calculated from what was paid:
+status the system sets, such as an invoice's payment status worked out from what was paid:
 
 ```python
 class Invoice(Model):
@@ -241,13 +245,17 @@ class Invoice(Model):
     amount_paid = Currency(default="0.00")
     payment_status = Select(["unpaid", "partly_paid", "paid"], label="Payment status",
                             colors={"unpaid": "rose", "partly_paid": "amber", "paid": "green"},
-                            compute="'paid' if amount_paid >= total else ('partly_paid' if amount_paid > 0 else 'unpaid')")
+                            derived=True)
+
+    def derive(self):
+        paid, total = self.amount_paid or 0, self.total or 0
+        self.payment_status = "paid" if paid >= total else "partly_paid" if paid > 0 else "unpaid"
 ```
 
 * The field must be a visible Select or State of a root model; anything else fails at
   registration (`Meta.status names a visible Select or State field of the model`). The schema
   carries `status` (the field name) only for roles that can read the field.
-* The badge is never a button. A calculated or read-only Select cannot be edited anywhere. A
+* The badge is never a button. A derived or read-only Select cannot be edited anywhere. A
   Select people may write still shows as a badge; they change it in the form, not from the badge.
 * When `Meta.status` names the model's State, the State's badge shows in the header whatever its
   `show`, with its moves. When it names another field, both badges show, the State's first (if
@@ -281,18 +289,22 @@ POST /api/invoice/01hc1sd9vc1ye/moves/void   {"remark": "Entered twice"}
   every refused move, so it cannot tell which states and rules exist.
 * The response is the permission-filtered detail with a new ETag.
 * Moves and actions are declared, checked code. They may change a record in a locked state,
-  but each field's `locked_when`, `applies_when`, `required_when`, validation and the
-  permissions on what is returned still apply.
+  but validation and the permissions on what is returned still apply.
 
 ### Values a move asks for
 
-A move may carry values for the fields its target state brings in. A move *asks* for a root
-field when the field's `applies_when` or `required_when` reads the State, is false in a source
-state of the rule, and is true (or depends on other values) in the target state, and for every
-field the rule lists in `ask`. Only fields the role may write are asked for.
+A move may carry values for the fields its target state brings in: the root fields its rule lists in
+`ask`. Only fields the role may write are asked for. A `@validate` that reads the target state makes one required.
 
 ```python
-lost_reason = Text(applies_when=F("docstate") == "lost", required_when=F("docstate") == "lost", versioned=False)
+lost_reason = Text(versioned=False)
+docstate = State(..., rules=(State.Move("open", "lost", "Mark lost", key="lost", ask=("lost_reason",)),))
+
+@validate
+def lost_deals_say_why(self):
+    if self.docstate == "lost" and not self.lost_reason:
+        raise ValidationError({"lost_reason": "Say why the deal was lost"})
+
 # POST /api/deal/01hc1sd9vc1ye/moves/lost  {"lost_reason": "Chose another vendor"}
 context.move(Deal, deal_id, "lost", lost_reason="Chose another vendor")
 ```
@@ -305,8 +317,7 @@ context.move(Deal, deal_id, "lost", lost_reason="Chose another vendor")
   cannot read, so the answer never confirms a hidden field.
 * The rule is checked first, so values never reveal which rules exist: an unknown key is 404
   with or without values.
-* `_moves` and the schema's `state.rules` list the asked fields as `asks`. `_moves` also leaves
-  out a field whose `locked_when` holds on the record.
+* `_moves` and the schema's `state.rules` list the asked fields as `asks`.
 
 ## Ordinary writes and locks
 
@@ -323,42 +334,22 @@ Ordinary writes are HTTP create, update and delete, `Context.create`, `Context.u
   changed field gets the error `This record is issued, so it is locked`; a row collection that
   gained, lost or reordered rows gets it under the collection name.
 * A field declared `versioned=False` stays editable by ordinary writes, on the record and on its
-  rows: it says where the document is in its process, not what it says. Its own `locked_when`
-  still applies. Calculated fields cannot be `versioned=False`.
+  rows: it says where the document is in its process, not what it says. Derived fields cannot be `versioned=False`.
 * A Table declared `append_when_released=True` is a log of what follows the release, such as
   the arrivals on a sent stock transfer. Trusted code (an action, a hook, a job, a script through
   `context`) may append rows at its end while the record is locked; the saved rows stay as they
   are, and no request (browser, API, MCP, Eva) may add a row. Its rows are not part of the
   released content, so appending one makes no new version.
 * A locked record keeps its saved results. An ordinary write changes only the `versioned=False`
-  fields; every calculated value, at every depth, keeps the value it had when the record was
+  fields; every derived and stored value, at every depth, keeps the value it had when the record was
   locked, even if a linked record or today's date changed since. Moves and actions settle
-  normally and recalculate, unless the record is in its released set ([releases](hooks-and-releases.md#releases-and-versions)). So that this stays
-  consistent, a stored result (at any depth) may not read a `versioned=False` field;
-  registration fails with a message naming the field. This covers finite formulas, legacy
-  string formulas, reads through virtual results, Query fields and `fetch="customer.name"`
-  copies whose Link is `versioned=False`. A virtual result may read such a field.
-* Rules and validation on such a write read the saved results too: `required_when`,
-  `applies_when`, `locked_when`, `required_if` and validators see the values the record keeps.
-  Fetched copies are not refreshed.
-* `"_calculation": {"recalculate": true}` on a locked record is refused with 409.
-* An ordinary write on a locked record does not recalculate, so it does not need the active
-  formula version. A move or action on such a record recalculates, so it answers 409
-  `SCHEMA_VERSION_MISMATCH`; send `{"_calculation": {"model_schema_hash": "<active hash>",
-  "recalculate": true}}` with the move (or the action) to recalculate with the active formulas.
-* A record in its released set keeps its stored calculated values for every writer, moves and
-  actions included, even after a linked record or a formula changed. `"recalculate": true` on it
-  is refused with 409 `This record is released, so it keeps its saved results. To change its
-  totals, move it out of the released set.` Actions, hooks and moves within the set may change
-  only `versioned=False` fields ([Releases and versions](hooks-and-releases.md#releases-and-versions)). The values and
-  hooks of a move out of the set may not change anything a stored result reads (a source field,
-  or the rows of a Table that feeds a stored result); such a change is refused with 409, for
-  example `Quantity feeds released totals. To change it, move the record out of the released set
-  first.`
-* The `Recompute` migration operation keeps the saved results of records in their released set,
-  unless an admin migrates with `evlet migrate <instance> --recompute-posted`
-  ([Calculations](../concepts/calculations.md)).
-* Deleting a record in a locked state is refused with 409, and so is deleting a record that has
+  normally and run `derive()`, unless the record is in its released set ([releases](hooks-and-releases.md#releases-and-versions)). Because `derive()` does not run on such a write, do not read a `versioned=False` field there: the
+  result would not follow it.
+* `@validate` on such a write reads the saved results too, and fetched copies are not refreshed.
+* A record in its released set keeps its stored derived values for every writer, moves and
+  actions included, even after a linked record or `derive()` changed. To change its totals, move it out of the
+  released set. Actions, hooks and moves within the set may change
+  only `versioned=False` fields ([Releases and versions](hooks-and-releases.md#releases-and-versions)). * Deleting a record in a locked state is refused with 409, and so is deleting a record that has
   a version: `This record has a release, so it cannot be deleted. Move it to a final state
   instead.`
 * Uploading or removing an attachment is an ordinary write: on a locked record it is refused
@@ -382,8 +373,7 @@ overrides (`POST /api/_controls/overrides`, audited under "Approval Rules"), kin
 | `rule` | a new key | the same, with `from` (a list of steps) and `to` |
 
 * `by` is a list of role names (custom roles included) and `{"field": "approver"}` user fields.
-* `when`, a level's `when` and a remark's `required_when` are condition text in the expression
-  language (`total >= 10000 and customer_group == "Export"`), parsed and checked against the
+* `when`, a level's `when` and a remark's `required_when` are condition text (`total >= 10000 and customer_group == "Export"`), parsed and checked against the
   model's fields on save; no Python runs. `levels` is a list of `{"by", "when", "pending"}`.
 * A value of `null` resets the item to the code. A code rule cannot be deleted, only turned off,
   because an upgrade would bring it back.
@@ -402,5 +392,5 @@ overrides (`POST /api/_controls/overrides`, audited under "Approval Rules"), kin
 ## Not yet
 
 * Draft previews (`/api/_draft`) do not report the State lock; the save does. A preview of a
-  locked or posted record shows the calculated values it keeps, like the save.
+  locked or posted record shows the derived values it keeps, like the save.
 

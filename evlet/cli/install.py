@@ -126,7 +126,7 @@ def _finish_publish(path, value):
     sync_directory(data)
 
 
-def install(root, name, *, app_name=None, app_names=(), trust=False, confirm=None, recompute_posted=False, allow_destructive=False,
+def install(root, name, *, app_name=None, app_names=(), trust=False, confirm=None, allow_destructive=False,
             allow_maintenance=False, held=False):
     """Install app_name (and app_names) in the instance, or migrate the apps it has. An app the project's apps/ does not
     have comes from the instance's custom_apps. held: the caller holds the instance's exclusive guard already."""
@@ -181,7 +181,7 @@ def install(root, name, *, app_name=None, app_names=(), trust=False, confirm=Non
             # An app new to this instance gets its tables from its models; its migrations are recorded without running.
             from ..migrations import migrate
             new_apps = [new_app(app, package.name) for package in packages if package.name not in before['apps']]
-            applied = migrate(app.database, app.database.migrations, recompute_posted=recompute_posted, allow_destructive=allow_destructive,
+            applied = migrate(app.database, app.database.migrations, allow_destructive=allow_destructive,
                               allow_maintenance=allow_maintenance, new_apps=new_apps)
             # Framework steps run on the same staged copy, after the backup, before the additive startup tables.
             framework = upgrade(app.database)
@@ -212,8 +212,7 @@ def install(root, name, *, app_name=None, app_names=(), trust=False, confirm=Non
         if applied.files:
             from ..storage import LocalFileStorage
             LocalFileStorage(path / 'files/private').discard(applied.files)
-        return {'apps': [package.name for package in packages], 'migrations': applied, 'framework': framework, 'backup': str(backup) if backup else None,
-                'posted': getattr(applied, 'posted', 0)}
+        return {'apps': [package.name for package in packages], 'migrations': applied, 'framework': framework, 'backup': str(backup) if backup else None}
 
 
 def app_prefix(name):

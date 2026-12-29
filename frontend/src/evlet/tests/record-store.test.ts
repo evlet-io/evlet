@@ -1,15 +1,14 @@
 // The record store (model/record.ts) over the recorded order: opening, rules, editing, change sets, conflicts,
-// actions, derived values, the calculation day and what happens after it is disposed.
+// actions, the values the server works out, and what happens after it is disposed.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createClient } from '../api';
 import { effect, scope } from '../reactive';
 import { buildChanges } from '../model/changes';
-import { RecordStore, sameValue, STALE_FORMULAS, calculationToday } from '../model/record';
-import { CalcError } from '../model/finite';
+import { RecordStore, sameValue } from '../model/record';
 import { type AppSchema } from '../model/schema';
-import { copy, id, responses, server, withTableRules, type Sent } from './server';
+import { copy, id, responses, server, type Sent } from './server';
+import { previewOrder } from './preview';
 import { stopAll } from './screens-helpers';
-import { todayDate } from '../model/format';
 import { flush, deferred } from './app-helpers';
 
 describe('the record store', () => {
@@ -31,7 +30,7 @@ describe('the record store', () => {
       ['POST', /\/api\/_draft\/order$/, 'draft'],
     ];
     const stub = server(routes);
-    const store = new RecordStore({ api: createClient({ fetch: stub.fetch }), schema, model: 'order', today: () => '2026-11-01' });
+    const store = new RecordStore({ api: createClient({ fetch: stub.fetch }), schema, model: 'order', evaluate: previewOrder });
     stores.push(store);
     return { store, sent: stub.sent };
   }
@@ -39,13 +38,11 @@ describe('the record store', () => {
   const line = (store: RecordStore, n: number) => store.table('lines').rows.peek().find(row => row.id === id(n))!;
 
   describe('opening a record', () => {
-    it('pages in rows over 100, then allows edits, with calculations matching the server', async () => {
+    it('pages in rows over 100, then allows edits, and reads nothing else', async () => {
       const { store, sent } = backend();
       await store.open(id(1));
       await store.idle();
-      expect(paths(sent).slice(0, 2)).toEqual(['GET /api/order/0000000000001', 'GET /api/order/0000000000001/lines/lines?limit=100&offset=100']);
-      expect(paths(sent)).toContain('GET /api/customer/0000000000001');
-      expect(paths(sent)).toContain('GET /api/product/0000000000001');
+      expect(paths(sent)).toEqual(['GET /api/order/0000000000001', 'GET /api/order/0000000000001/lines/lines?limit=100&offset=100']);
       const lines = store.table('lines');
       expect(lines.rows.peek()).toHaveLength(120);
       expect(lines.partial.peek()).toBe(false);
@@ -53,7 +50,6 @@ describe('the record store', () => {
       expect(store.field('total').value.peek()).toBe('300.00');
       expect(store.field('line_count').value.peek()).toBe(120);
       expect(store.field('due').value.peek()).toBe('2026-12-16');
-      expect(store.field('due').result.peek()).toEqual({ state: 'ready' });
       expect(store.dirty.peek()).toBe(false);
       expect(store.etag.peek()).toBe(responses.detail.etag);
     });
@@ -82,27 +78,24 @@ describe('the record store', () => {
     it('exposes field metadata from the schema for renderers', async () => {
       const { store } = backend();
       await store.open(id(1));
-      const total = store.field('total'), stage = store.field('stage'), reason = store.field('reason');
+      const total = store.field('total'), stage = store.field('stage');
       expect([total.label, total.meta.type, total.meta.scale, total.calculated]).toEqual(['Total', 'currency', 6, true]);
       expect(stage.meta.choices).toEqual(['open', 'won', 'lost']);
-      expect(reason.meta.applies_when).not.toBeNull();
       expect(store.actions.map(action => action.name)).toEqual(['close']);
       expect(store.state).toBeNull();
       expect(total.editable.peek()).toBe(false);
       expect(store.field('title').editable.peek()).toBe(true);
     });
 
-    // Tags, MultiSelect and Reference values are lists and objects. The calculation plan lists them as
-    // inputs, and they must reach the form as loaded, not as empty (which made every saved record with
-    // one look edited, and a save would clear it).
-    it('keeps list and object values the calculation session reads, so the record opens unchanged', async () => {
+    // Tags, MultiSelect and Reference values are lists and objects: they must reach the form as loaded, not as
+    // empty (which made every saved record with one look edited, and a save would clear it).
+    it('keeps list and object values, so the record opens unchanged', async () => {
       const changed = copy(schema);
       const order = changed.models.find(model => model.name === 'order')!;
       const remark = order.fields.find(field => field.name === 'remark')!;
       const extra = { tags: 'tags', kinds: 'multiselect', about: 'reference' } as const;
       for (const [name, type] of Object.entries(extra)) {
-        order.fields.push({ ...remark, name, label: name, type, locked_when: null, max_length: null } as any);
-        (order.calculation as any).plan.tables.$root.fields[name] = { computed: false, default: null, kind: type, maximum: null, minimum: null, required: false, scale: null, stored: true, type };
+        order.fields.push({ ...remark, name, label: name, type, max_length: null } as any);
       }
       const values = { tags: ['vip', 'gulf'], kinds: ['build'], about: { model: 'customer', id: id(1) } };
       const detail = copy(responses.detail);
@@ -113,7 +106,7 @@ describe('the record store', () => {
         ['GET', /\/api\/customer\/0000000000001$/, { ...responses.customer, status: 200 }],
         ['GET', /\/api\/product\/0000000000001$/, { ...responses.product, status: 200 }],
       ]);
-      const store = new RecordStore({ api: createClient({ fetch: stub.fetch }), schema: changed, model: 'order', today: () => '2026-11-01' });
+      const store = new RecordStore({ api: createClient({ fetch: stub.fetch }), schema: changed, model: 'order' });
       stores.push(store);
       await store.open(id(1));
       await store.idle();
@@ -130,44 +123,8 @@ describe('the record store', () => {
     });
   });
 
-  describe('visible_when and Table rules', () => {
-    it('hide a field and a Table live: the field keeps its value, the Table reads as empty while it does not apply', async () => {
-      const stub = server([
-        ['GET', /\/api\/order\/0000000000001$/, 'detail'],
-        ['GET', /\/api\/order\/0000000000001\/lines\/lines\?limit=100&offset=100$/, 'lines_page'],
-        ['GET', /\/api\/customer\/0000000000001$/, { ...responses.customer, status: 200 }],
-        ['GET', /\/api\/product\/0000000000001$/, { ...responses.product, status: 200 }],
-      ]);
-      const store = new RecordStore({ api: createClient({ fetch: stub.fetch }), schema: withTableRules(schema), model: 'order', today: () => '2026-11-01' });
-      stores.push(store);
-      await store.open(id(1));
-      await store.idle();
-      const remark = store.field('remark'), lines = store.table('lines');
-      expect(remark.rules.peek()).toEqual({ applies: true, required: false, locked: false, visible: true });
-      expect(lines.rules.peek()).toEqual({ applies: true, visible: true });
-      remark.set('Call first');
-      store.field('stage').set('won');
-      // Hidden, but its value stays and is sent with the save.
-      expect(remark.rules.peek().visible).toBe(false);
-      expect(remark.value.peek()).toBe('Call first');
-      expect(buildChanges(store.root)).toMatchObject({ remark: 'Call first', stage: 'won' });
-      expect(lines.rules.peek()).toEqual({ applies: true, visible: true });
-      expect(store.field('total').value.peek()).toBe('300.00');
-      store.field('stage').set('lost');
-      expect(lines.rules.peek()).toEqual({ applies: false, visible: false });
-      // The rows stay in the draft until the save removes them; calculations already read the Table as empty.
-      expect(lines.rows.peek()).toHaveLength(120);
-      expect(store.field('total').value.peek()).toBe('0.00');
-      expect(store.field('line_count').value.peek()).toBe(0);
-      store.field('stage').set('open');
-      expect(lines.rules.peek()).toEqual({ applies: true, visible: true });
-      expect(remark.rules.peek().visible).toBe(true);
-      expect(store.field('total').value.peek()).toBe('300.00');
-    });
-  });
-
   describe('editing', () => {
-    it('a quantity edit recalculates its amount and the total, and notifies only those readers', async () => {
+    it('a quantity edit brings back its amount and the total, and notifies only those readers', async () => {
       const { store } = backend();
       await store.open(id(1));
       const rows = store.table('lines').rows.peek();
@@ -178,23 +135,11 @@ describe('the record store', () => {
       });
       amountRuns = totalRuns = 0;
       line(store, 5).field('qty').set('3');
+      await store.idle();
       expect(line(store, 5).field('amount').value.peek()).toBe('7.50');
       expect(store.field('total').value.peek()).toBe('305.00');
       expect([amountRuns, totalRuns]).toEqual([1, 1]);
       stop();
-    });
-
-    it('starts a new calculation session when the engine fails to settle', async () => {
-      const { store } = backend();
-      await store.open(id(1));
-      await store.idle();
-      const failed = store.engine!;
-      failed.batch = () => { failed.broken = true; throw new CalcError('CALCULATION_LIMIT_EXCEEDED', 'The document graph exceeds its node or edge limit'); };
-      expect(() => line(store, 5).field('qty').set('3')).toThrow('CALCULATION_LIMIT_EXCEEDED');
-      expect(store.engine).not.toBe(failed);
-      expect(store.engine!.broken).toBe(false);
-      line(store, 5).field('qty').set('3');
-      expect(store.field('total').value.peek()).toBe('305.00');
     });
 
     it('tracks dirty fields and reverts to the saved values', async () => {
@@ -213,33 +158,28 @@ describe('the record store', () => {
       expect(store.dirty.peek()).toBe(false);
     });
 
-    it('a new line takes its rate from the product (initial) and updates the totals', async () => {
+    it('a new line takes its rate from the product (fetch) and updates the totals; the rate follows the Link until typed', async () => {
       const { store } = backend();
       await store.open(id(1));
       await store.idle();
       const row = store.table('lines').add({ product: id(1) });
+      await store.idle();
       expect(row.isNew).toBe(true);
       expect(row.field('rate').value.peek()).toBe('250.00');
       expect(row.field('amount').value.peek()).toBe('250.00');
       expect(store.field('total').value.peek()).toBe('550.00');
       expect(store.field('line_count').value.peek()).toBe(121);
+      // Fetched, not typed: the server sets it again on save, so it is not sent.
+      expect((buildChanges(store.root) as any).children.lines.create[0]).not.toHaveProperty('rate');
+      row.field('rate').set('200.00');
+      await store.idle();
+      expect(row.field('rate').value.peek()).toBe('200.00');
+      expect(row.field('amount').value.peek()).toBe('200.00');
+      expect((buildChanges(store.root) as any).children.lines.create[0]).toMatchObject({ rate: '200.00' });
       store.table('lines').remove(row);
+      await store.idle();
       expect(store.field('total').value.peek()).toBe('300.00');
       expect(store.dirty.peek()).toBe(false);
-    });
-
-    it('rules flow into field cells; a lock is decided on the saved record', async () => {
-      const { store } = backend();
-      await store.open(id(1));
-      const reason = store.field('reason'), remark = store.field('remark');
-      expect(reason.rules.peek()).toEqual({ applies: false, required: false, locked: false, visible: false });
-      store.field('stage').set('lost');
-      expect(reason.rules.peek()).toEqual({ applies: true, required: true, locked: false, visible: true });
-      expect(reason.editable.peek()).toBe(true);
-      store.field('stage').set('won');
-      // The server checks locked_when on the record as saved (stage open), so remark stays editable until saved.
-      expect(remark.rules.peek().locked).toBe(false);
-      expect(reason.editable.peek()).toBe(false);
     });
 
     it('refuses writes to calculated fields', async () => {
@@ -260,7 +200,7 @@ describe('the record store', () => {
         ['GET', /\/api\/customer\/0000000000001$/, { ...responses.customer, status: 200 }],
         ['GET', /\/api\/product\/0000000000001$/, { ...responses.product, status: 200 }],
       ]);
-      const store = new RecordStore({ api: createClient({ fetch: stub.fetch }), schema: derived, model: 'order', today: () => '2026-11-01' });
+      const store = new RecordStore({ api: createClient({ fetch: stub.fetch }), schema: derived, model: 'order' });
       stores.push(store);
       await store.open(id(1));
       await store.idle();
@@ -282,11 +222,12 @@ describe('the record store', () => {
         title: 'Renamed',
         children: { lines: { create: [{ _key: 'n1', qty: '2', rate: '1' }], update: [{ id: id(2), qty: '3' }], delete: [id(3)] } },
       });
+      await store.idle();
       expect(store.field('total').value.peek()).toBe('304.50');
       expect(await store.save()).toBe(true);
       const patch = sent.find(item => item.method === 'PATCH')!;
       expect(patch.headers['if-match']).toBe(responses.detail.etag);
-      expect(patch.body._calculation).toEqual({ language: 'finite-v1', model_schema_hash: (schema.models.find(model => model.name === 'order')!.calculation!.model_schema_hash) });
+      expect(Object.keys(patch.body).sort()).toEqual(['children', 'title']);
       expect(store.etag.peek()).toBe(responses.update.etag);
       expect(store.dirty.peek()).toBe(false);
       expect(lines.rows.peek()).toHaveLength(120);
@@ -330,6 +271,7 @@ describe('the record store', () => {
       await store.create({ title: 'Fresh' });
       expect(store.field('stage').value.peek()).toBe('open');
       store.table('lines').add({ qty: '2', rate: '3' });
+      await store.idle();
       expect(store.field('total').value.peek()).toBe('6.00');
       expect(buildChanges(store.root)).toEqual({ title: 'Fresh', stage: 'open', children: { lines: [{ _key: 'n1', qty: '2', rate: '3' }] } });
     });
@@ -348,7 +290,7 @@ describe('the record store', () => {
       const open = async () => {
         const stub = server([['GET', /\/api\/project\/0000000000004$/, { status: 200, body: detail, etag: '"r1"' }],
           ['PATCH', /\/api\/project\/0000000000004$/, { status: 200, body: detail, etag: '"r2"' }]]);
-        const store = new RecordStore({ api: createClient({ fetch: stub.fetch }), schema: plain, model: 'project', today: () => '2026-11-01' });
+        const store = new RecordStore({ api: createClient({ fetch: stub.fetch }), schema: plain, model: 'project' });
         stores.push(store);
         return { store, sent: stub.sent };
       };
@@ -386,7 +328,7 @@ describe('the record store', () => {
       const withOwner = { ...schema, models: schema.models.map(model => model === order ? { ...order, fields: [...order.fields,
         { name: 'owner', type: 'text', label: 'Owner', required: true, read_only: false, default_kind: 'user' },
         { name: 'author_id', type: 'integer', label: 'Author', required: false, read_only: false, default_kind: 'user' }] } : model) };
-      const store = new RecordStore({ api: createClient({ fetch: server([]).fetch }), schema: withOwner, model: 'order', today: () => '2026-11-01',
+      const store = new RecordStore({ api: createClient({ fetch: server([]).fetch }), schema: withOwner, model: 'order',
         user: { id: 7, username: 'sara', role: 'editor' } });
       stores.push(store);
       await store.create({ title: 'Fresh' });
@@ -401,17 +343,6 @@ describe('the record store', () => {
       expect(await store.save()).toBe(false);
       expect(store.conflict.peek()).toMatchObject({ status: 409, message: 'This record changed since you opened it. Reload it before saving.' });
       expect(store.field('title').value.peek()).toBe('Mine');
-      expect(store.dirty.peek()).toBe(true);
-    });
-
-    it('says a record saved under other formulas needs recalculating, not that someone else changed it', async () => {
-      const error = 'SCHEMA_VERSION_MISMATCH: this record was calculated with another plan; resubmit with "_calculation": {"model_schema_hash": <active>, "recalculate": true} to recalculate it';
-      const { store } = backend([['PATCH', /\/api\/order\/0000000000001$/, { status: 409, body: { error }, etag: null }]]);
-      await store.open(id(1));
-      store.field('title').set('Mine');
-      expect(await store.save()).toBe(false);
-      expect(store.conflict.peek()).toBeNull();
-      expect(store.formError.peek()).toBe(STALE_FORMULAS);
       expect(store.dirty.peek()).toBe(true);
     });
 
@@ -455,7 +386,7 @@ describe('the record store', () => {
       await store.open(id(1));
       store.field('stage').set('lost');
       const result = await store.preview();
-      expect(result.states).toEqual({ reason: 'required-input' });
+      expect(result.revision).toBe(3);
       expect(sent.at(-1)!.body).toMatchObject({ id: id(1), values: { stage: 'lost' } });
     });
 
@@ -489,7 +420,8 @@ describe('the record store', () => {
 
   describe('values the server derives (derived=True)', () => {
     // The recorded order schema, as if derive() filled the remark and each line's rate.
-    const derivedSchema = (derives: string[]) => ({ ...schema, models: schema.models.map(model => model.name === 'order' ? { ...model, derives } : model) });
+    const derivedSchema = (derives: string[]) => ({ ...schema, models: schema.models.map(model => ({ ...model, fields: model.fields.map(field =>
+      derives.includes(model.name === 'order' ? field.name : `${model.name.slice('order_'.length)}.${field.name}`) ? { ...field, calculated: true } : field) })) });
     function deriving(derives: string[], reply: (sent: Sent) => any) {
       const stub = server([
         ['GET', /\/api\/order\/0000000000001$/, 'detail'],
@@ -498,7 +430,7 @@ describe('the record store', () => {
         ['GET', /\/api\/product\/0000000000001$/, { ...responses.product, status: 200 }],
         ['POST', /\/api\/_draft\/order$/, async sent => ({ status: 200, etag: null, body: await reply(sent) })],
       ]);
-      const store = new RecordStore({ api: createClient({ fetch: stub.fetch }), schema: derivedSchema(derives) as AppSchema, model: 'order', today: () => '2026-11-01' });
+      const store = new RecordStore({ api: createClient({ fetch: stub.fetch }), schema: derivedSchema(derives) as AppSchema, model: 'order' });
       stores.push(store);
       return { store, sent: stub.sent };
     }
@@ -514,7 +446,7 @@ describe('the record store', () => {
         children: { lines: [{ id: id(1), _key: id(1), rate: '9.99' }] } }, errors: {}, states: {}, revision: null }));
       await store.open(id(1));
       await store.idle();
-      expect(store.field('remark').derived).toBe(true);
+      expect(store.field('remark').calculated).toBe(true);
       expect(store.field('remark').editable.peek()).toBe(false);
       store.field('title').set('A');
       store.field('title').set('AB');
@@ -558,8 +490,8 @@ describe('the record store', () => {
       await store.open(id(1));
       await store.idle();
       store.field('title').set('First');
-      const first = store.refreshDerived();
-      const second = store.refreshDerived();
+      const first = store.refresh();
+      const second = store.refresh();
       await Promise.all([first, second]);
       expect(store.field('remark').value.peek()).toBe('answer 2');
     });
@@ -588,8 +520,10 @@ describe('the record store', () => {
       expect(shown.at(-1)).toBe('for New');
     });
 
-    it('never asks the server for a model that derives nothing', async () => {
-      const { store, sent } = backend();
+    it('never asks the server for a model it works nothing out for', async () => {
+      const stub = server([['GET', /\/api\/customer\/0000000000001$/, { ...responses.customer, status: 200 }]]);
+      const store = new RecordStore({ api: createClient({ fetch: stub.fetch }), schema, model: 'customer' }), { sent } = stub;
+      stores.push(store);
       await store.open(id(1));
       await store.idle();
       store.field('title').set('No preview');
@@ -617,7 +551,7 @@ describe('after disposal', () => {
     expect(() => store.root).toThrow('Open or create');
   });
 
-  it('does not append late child pages or restart calculations after disposal', async () => {
+  it('does not append late child pages after disposal', async () => {
     const answer = deferred<any>();
     const stub = server([
       ['GET', /\/api\/order\/0000000000001$/, 'detail'],
@@ -633,22 +567,6 @@ describe('after disposal', () => {
     expect(store.table('lines').rows.peek()).toBe(rows);
     expect(rows).toHaveLength(100);
     expect(store.ready.peek()).toBe(false);
-    expect(store.engine).toBeNull();
     expect(stub.sent).toHaveLength(2);
-  });
-});
-
-describe('the calculation day', () => {
-
-  it('is the day in the server zone the schema names', () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-11-20T21:30:00Z'));
-    try {
-      expect(calculationToday('UTC')()).toBe('2026-11-20');
-      expect(calculationToday('Asia/Tokyo')()).toBe('2026-11-21');
-    } finally { vi.useRealTimers(); }
-    // No zone, or one the browser does not know: the person's day.
-    expect(calculationToday(undefined)()).toBe(todayDate());
-    expect(calculationToday('Not/AZone')()).toBe(todayDate());
   });
 });

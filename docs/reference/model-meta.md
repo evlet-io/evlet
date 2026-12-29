@@ -14,8 +14,6 @@ do not change the stored schema or need a migration.
 | `search_fields` | The fields list search matches, at most eight. | [search and link options](../guides/search-and-link-options.md) |
 | `option` | What each Link option shows for this model. | [search and link options](../guides/search-and-link-options.md#what-each-option-shows) |
 | `layout` | Sections, `Main` blocks and Tables of the record page. | [record layouts](../guides/record-layouts.md) |
-| `calculation_language` | The formula language version, `"finite-v1"`. | [calculations](../concepts/calculations.md) |
-| `numeric_profile` | The numeric profile of the calculation plan. | [calculations](../concepts/calculations.md) |
 | `measures` | Declared aggregates shown as stat cards and served over HTTP. | [measures](../guides/measures.md#declared-measures) |
 | `key_fields` | The fields that identify a record, in its header. | [model meaning](../concepts/model-meaning.md#key-fields) |
 | `relations` | Related records of other models. | [model meaning](../concepts/model-meaning.md#relations) |

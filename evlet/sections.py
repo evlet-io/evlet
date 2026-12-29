@@ -144,17 +144,8 @@ def ordered_positions(items):
 
 
 def total_fields(model, name):
-    """Row fields the Table's total line sums: the parent's unfiltered sums over it, in declaration order."""
-    from .calc import Expr
-    table = getattr(model, '__tables__', {}).get(name)
-    result = []
-    for field in getattr(model, '__declared_fields__', {}).values():
-        compute = field.compute
-        if isinstance(compute, Expr) and compute.op == 'aggregate' and compute.meta.get('kind') == 'sum' \
-                and compute.meta.get('table') is table and compute.meta.get('where') is None \
-                and compute.meta.get('field') and compute.meta['field'] not in result:
-            result.append(compute.meta['field'])
-    return tuple(result)
+    """Row fields a section's subtotal and the Table's total line add up: Table(sums=...)."""
+    return getattr(getattr(model, '__tables__', {}).get(name), 'sums', ())
 
 
 def sums(rows, fields):

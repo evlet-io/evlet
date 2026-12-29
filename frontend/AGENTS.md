@@ -2,7 +2,7 @@
 
 This area is the browser interface, built on Evlet's own UI framework in
 `src/evlet/`: the reactive core, DOM templates, router, API client, model runtime,
-the finite engine (`model/finite.ts`), the component library (`ui/`) and the
+the component library (`ui/`) and the
 generated screens (`app/`). See `docs/reference/ui-framework.md` and `docs/concepts/generated-ui.md`. There is no
 SolidJS, Vue or legacy harness, and the framework has no runtime dependencies. Do
 not add one without a written justification.
@@ -31,7 +31,6 @@ recorded from the real ASGI routes; the tests replay them and
 `tests/web/test_recorded_contracts.py` checks them against fresh responses. Regenerate
 intentional updates from the repo root with
 `.venv/bin/python -m scripts.generate_ui_framework_fixtures`, then inspect the diff.
-`src/evlet/tests/finite-fixtures.json` comes from `scripts/generate_finite_fixtures.py`.
 A failing fixture is evidence of a contract change, not a reason to regenerate it
 without review.
 

@@ -6,11 +6,11 @@ import re
 
 from .auth import AccessError, allow, has_role
 from .models import Model, ValidationError
-from .documents import Record, settle, walk
+from .documents import Record, settle
 from .permissions import trusted
 from .prompts import draft_values, form_draft
 from .ui.metadata import field_schema, source_schema
-from .reactivity import evaluate, map_filters, plans, serialized
+from .reactivity import map_filters, plans, serialized
 
 
 @dataclass(frozen=True)
@@ -207,23 +207,6 @@ def metadata(definition, name, source=None):
     return result
 
 
-def rules(draft):
-    """Visible, required and read-only states of every filter with a string condition, by path."""
-    result = {}
-    for prefix, item in walk(draft):
-        entries = plans(item._definition)
-        for name in item._definition.__declared_fields__:
-            entry = entries.get(name, {})
-            state = {}
-            for key, label in (('visible_if', 'visible'), ('required_if', 'required'), ('read_only_if', 'read_only')):
-                if key in entry:
-                    try: state[label] = bool(evaluate(entry[key], item.read))
-                    except (ValueError, TypeError, ArithmeticError): state[label] = key == 'visible_if'
-            if state:
-                result[prefix + name] = state
-    return result
-
-
 class Forms:
     def __init__(self, business, reports=()):
         self.business = business
@@ -320,9 +303,6 @@ class Forms:
             hidden, chart = self.hidden(user, report), report.chart
             if chart is not None and (chart.x in hidden or set(chart.y) <= hidden): chart = None
             descriptor = metadata(report, name)
-            for field in descriptor['fields']:
-                declared = report.__declared_fields__[field['name']]
-                if declared.compute is not None or declared.query is not None: field['calculated'] = True
             result.append({**descriptor, 'autorun': report.autorun,
                            'columns': [self.column(column, user) for column in report.columns if column.name not in hidden],
                            'group': report.group, 'model': None if report.model is None else self.surfaced(report.model),
@@ -466,7 +446,7 @@ class Forms:
                 errors, states = settle(context, draft, complete=operation == 'run')
                 filters = draft_values(draft)
                 if operation == 'evaluate':
-                    return 200, {'values': filters, 'errors': errors, 'states': states, 'rules': rules(draft), 'revision': body.get('revision')}, []
+                    return 200, {'values': filters, 'errors': errors, 'states': states, 'revision': body.get('revision')}, []
                 object.__setattr__(draft, '_readonly', True)
                 result = self.page(context, report, draft, limit, offset, sort)
                 return 200, {**result, 'filters': filters, 'revision': body.get('revision'), 'limit': limit, 'offset': offset, 'sort': sort}, []

@@ -57,7 +57,7 @@ export class Folds {
 
   /** Where a section starts before the person chose: open on a new record with a required field, else the app's value. */
   start(collapsed: FoldStart, index: number, fields: FieldLike[]): boolean {
-    if (this.isNew && untrack(() => fields.some(field => field.rules.get().required && field.rules.get().applies))) return true;
+    if (this.isNew && untrack(() => fields.some(field => field.rules.get().required))) return true;
     if (collapsed === true) return false;
     if (this.phone && index > 0) return false;
     if (collapsed === 'empty') return this.isNew || !untrack(() => fields.every(isBlank));

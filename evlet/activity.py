@@ -35,7 +35,7 @@ model_keyed.register('evlet_activity', 'model', append_only=APPEND_ONLY)
 model_keyed.register('evlet_activity_hashed', 'model')
 # Table names before framework step 0016_activity; read only by that step and the ones before it.
 LEGACY_TABLE, LEGACY_HASHED, LEGACY_INDEX = 'evlet_journal', 'evlet_journal_hashed', 'evlet_journal_record'
-# Kinds the engine writes; `recomputed` comes from a Recompute migration.
+# Kinds the engine writes; `recomputed` came from the Recompute migrations of 0.6 and before.
 # Older kinds (voided, revised, unposted, reposted, confirmed, cancelled, reopened, effects) stay readable.
 ENGINE_KINDS = ('created', 'changed', 'moved', 'approved', 'rejected', 'released', 'restored', 'snapshot', 'number', 'file',
                 'deleted', 'effects', 'recomputed')
@@ -223,19 +223,6 @@ def insert(connection, registry, model, record_id, kind, actor, data, **scalars)
     entry = qb.insert('evlet_activity', model=name, record_id=record_id, kind=kind, actor=actor, at=at, data=text, prev_hash=prev_hash,
                       hash=digest, **{key: value for key, value in scalars.items() if value is not None})
     return connection.run(entry.returning_id()).id
-
-
-def recomputed(connection, registry, changes):
-    """`recomputed` entries, as the engine, for the records a Recompute migration changed:
-    {(model, record_id): {"fields": ..., "rows": ...}} in the shape of a `changed` entry."""
-    changes = {key: data for key, data in changes.items() if key[0] in registry.activities}
-    if not changes:
-        return
-    ensure_table(connection,
-                 hashed=[registry.name_for(model) for model, activity in registry.activities.items() if activity.tamper_evident])
-    for (model, record_id), data in sorted(changes.items(), key=lambda item: (registry.name_for(item[0][0]), item[0][1])):
-        from .statemanager import changes_base
-        insert(connection, registry, model, record_id, 'recomputed', ENGINE, data, base=changes_base(connection, registry, model, record_id, data))
 
 
 def skipped(business, model):

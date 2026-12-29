@@ -89,8 +89,7 @@ function demoFields() {
     state: localField({ name: 'docstate', type: 'state', label: 'Status' }, 'issued'),
     sequence: localField({ name: 'number', type: 'sequence', label: 'Number' }, 'INV-2026-00041'),
     reference: localField({ name: 'source_doc', type: 'reference', label: 'Settles' }, { model: 'invoice', id: 41 }),
-    computed: localField({ name: 'total', type: 'currency', label: 'Total', scale: 6, read_only: true,
-      compute: { $expr: 'add', args: [{ $expr: 'ref', scope: 'self', field: 'net_total' }, { $expr: 'ref', scope: 'self', field: 'vat_total' }] } }, '25200.00'),
+    computed: localField({ name: 'total', type: 'currency', label: 'Total', scale: 6, read_only: true, calculated: true }, '25200.00'),
   };
 }
 
@@ -371,4 +370,3 @@ export function LibraryPage(options: { record?: RecordStore | null; theme?: Cell
   }, { passive: true });
   return page;
 }
-

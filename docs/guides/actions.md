@@ -20,7 +20,7 @@ def record_payment(self, amount): ...
   Callers must omit it: even an unchanged value or `null` is refused with a field error
   (422) before the action runs. The browser displays it read only and omits it from the
   request. Trusted Python application code may supply it through `context.action()`.
-* `available_when` is a finite-v1 Boolean expression decided on the saved record before
+* `available_when` is a [condition](../reference/conditions.md) decided on the saved record before
   the inputs are read. When it is not true the server answers 409, for example
   `Record payment is not available: the condition for this action is not met`. 409 is used
   because the record's current state, not the caller's role, is what blocks it; a role the
@@ -194,7 +194,7 @@ include keys that are not part of the ETag:
                      "remark": {"mode": "required", "label": null}}]}
 ```
 
-* System moves are left out. `by` lists role names. `when` is the serialized finite-v1
+* System moves are left out. `by` lists role names. `when` is the serialized
   expression when the role can read every value it reads, otherwise `null`. `asks` appears when
   the rule asks for fields.
 * Each model action has `roles`, `inputs` (field schemas, as in `fields`), `available_when`

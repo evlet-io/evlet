@@ -57,11 +57,7 @@ mark only.
 | `../app/filters.ts` | The list filter builder: filterBuilder, FilterPanel, FilterChips, filterFields, conditionsFor, encode, decode, compact |
 | `library.ts` | The Library page; open `/evlet.html` on the dev server (`npm run dev`) |
 
-Fields bind to the record store's field cells: the value, `error`, the `applies`, `required`
-and `locked` rules, and `result` for calculated fields. A field explains the model in place:
-a lock hint says why ("Locked when Stage is won"), a calculated value shows its rule
-(`ƒ calculated`, "= round(qty * rate, 2)"), an initial value says where it came from
-("from product") until the user edits it. Typed text is parsed per type (DD-MM-YYYY dates,
+Fields bind to the record store's field cells: the value, `error`, and `editable`. Typed text is parsed per type (DD-MM-YYYY dates,
 GST date-times, exact decimals, `1h 30m` durations) and a wrong value stays in the input with
 a message that says how to fix it. `localField()` makes the same cells for forms that are not
 records, such as small forms that are not records.
@@ -211,8 +207,7 @@ the border turns the accent blue, with no glow or ring, so nothing moves; with a
 stays rose on focus. The rich text frame, link pickers, selects, tags, date and time inputs and the
 search boxes focus the same way; child table cells show the active cell's 2 px accent outline.
 Buttons and other controls keep the page-wide `:focus-visible` outline, a solid 2 px accent line. The label is
-14 px, weight 500, 6 px above the input, and the required `*` is the accent blue (its
-`required_when` tooltip stays). `help_text` reads under the input in grey and is linked with
+14 px, weight 500, 6 px above the input, and the required `*` is the accent blue. `help_text` reads under the input in grey and is linked with
 `aria-describedby`; an error replaces it while there is one. A help text that names fields (`"per {uom}"`,
 `help_fields` in the schema) is filled in from the record as it changes (`helpTextOf(field, links)`), and a
 child table cell shows it as a small subtext line under the value (`.g-sub`, inside the 35 px row)
@@ -466,7 +461,7 @@ mount(document.querySelector('#app')!, () => DocFrame({
   A Table whose schema has `"sections": true` takes **section rows** (`{"id", "section": "<label>"}`
   among its rows in a payload, `Table.sections` in the store): each is a full-width heading with a
   drag handle, a chevron that hides its lines, its label (renamed in place), "N lines", and the sums of
-  its own lines in the fields the schema's `section_sums` names (none without it). Each open section but the last
+  its own lines in the fields the schema's `sums` names (none without it). Each open section but the last
   ends with its own Add row placeholder, which adds at the end of that section's lines; the table's last one adds
   at the end of the last section and offers "or add a section" (a new section starts with its label in edit). A
   closed section shows none, and adding into it opens it. New rows keep their place through the change set's
@@ -484,13 +479,10 @@ mount(document.querySelector('#app')!, () => DocFrame({
   record header above the table and the save bar below it, outside the rows that scroll; on a phone
   the header is one line. Esc or Back to form returns to the form. Under 480 px the control column
   and the first column get narrower; the control column drops the row number but keeps a narrow drag
-  handle, so rows and sections still reorder by touch. The footer and the totals under it come from the parent's calculated
-  sums over the table (`total = lines.sum("amount")`). A column's sum shows once: in the total line while
-  the column shows, and under the table only while it is hidden; totals built from those sums (a grand
-  total) stay under the table. A table whose schema entry has `totals` (`Table(totals=...)`) shows those fields
-  of the parent instead, as a stack (`.g-totals`, one `.g-tl[data-field]` line each, the last `.gt`): each is a
-  read-only value or, while `field.editable` holds, its `FieldControl` with its error, and is hidden while its
-  applies rule is false. Only rows in view are in the DOM.
+  handle, so rows and sections still reorder by touch. The total line at the foot adds up the columns the schema entry
+  names in `sums` (`Table(sums=...)`). A table whose schema entry has `totals` (`Table(totals=...)`) shows those fields
+  of the parent under it, as a stack (`.g-totals`, one `.g-tl[data-field]` line each, the last `.gt`): each is a
+  read-only value or, while `field.editable` holds, its `FieldControl` with its error. Only rows in view are in the DOM.
 - **DataTable** sorts (exact for decimals), resizes (double click resets), reorders columns
   (drag a header, or Alt and an arrow, within the pinned or the scrolling range), pins columns on
   the left (`pinned`, default 1, or the saved range), selects rows, moves with the arrow keys and

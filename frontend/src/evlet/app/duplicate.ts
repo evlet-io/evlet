@@ -25,17 +25,9 @@ export const duplicateAllowed = (model: { duplicate?: boolean }) => model.duplic
 /** Whether a Table's rows are copied: not one marked `copy: false`; absent means copy. */
 const tableCopied = (table: { copy?: boolean }) => table.copy !== false;
 
-/** Whether an expression reads through a Link (a `hop`): a value fetched from a linked record. */
-function readsLink(node: unknown): boolean {
-  if (Array.isArray(node)) return node.some(readsLink);
-  if (node === null || typeof node !== 'object') return false;
-  return (node as { $expr?: unknown }).$expr === 'hop' || Object.values(node).some(readsLink);
-}
-
 /** Whether a field's value is copied: visible, stored, writable, not server set and not fetched through a Link. */
 function copied(meta: FieldSchema, calculated: boolean, skip: ReadonlySet<string>): boolean {
-  return meta.name !== 'id' && !skip.has(meta.name) && meta.copy !== false && !meta.hidden && !meta.read_only && !calculated && !meta.compute
-    && !readsLink(meta.initial)
+  return meta.name !== 'id' && !skip.has(meta.name) && meta.copy !== false && !meta.hidden && !meta.read_only && !calculated && !meta.fetch
     && meta.stored !== false && meta.type !== 'sequence' && meta.type !== 'state' && (meta as { state?: boolean }).state !== true;
 }
 

@@ -6,7 +6,7 @@ from pathlib import Path
 import sqlite3
 
 from evlet import (AddField, AddIndex, AlterField, Boolean, CreateModel, State, Currency, Database, Date, DateTime, Decimal, Image, Integer,
-                   Link, LongText, Migration, Model, Percent, Recompute, Registry, RenameField, RetireField, RichText, RunData, Select, Text)
+                   Link, LongText, Migration, Model, Percent, Recompute, Registry, RenameField, RetireField, RichText, RunData, Select, Text, qb)
 from .items import core_fields, item_fields
 from .models import Customer, Invoice, registry
 
@@ -131,11 +131,20 @@ migrations.append(Migration('0010_invoice_project', AddField('invoice', 'project
 # Rich text: a project's brief (docs/internal/rich-text.md).
 migrations.append(Migration('0011_project_brief', AddField('project', 'brief', RichText(label='Brief'))))
 
-# What has been paid on an invoice, and the payment status calculated from it (the header badge).
+class NothingPaidYet(Recompute):
+    """Sets each saved invoice's payment status, when nothing had been paid on any of them.
+
+    It was a Recompute before 0.7 took formulas out. Being one keeps the migration's checksum, so databases that ran
+    it still match."""
+    def apply(self, connection):
+        connection.run(qb.update('invoice', payment_status='unpaid').where(payment_status=None))
+
+
+# What has been paid on an invoice, and the payment status that follows from it (the header badge).
 migrations.append(Migration('0012_invoice_payment_status',
     AddField('invoice', 'amount_paid', Currency(minimum='0', default='0.00')),
     AddField('invoice', 'payment_status', Select(['unpaid', 'partly_paid', 'paid'])),
-    Recompute('invoice', ('payment_status',)),
+    NothingPaidYet('invoice', ('payment_status',)),
 ))
 
 
@@ -286,7 +295,7 @@ class ExpenseReceiptRow(Model):
     note = Text(max_length=120)
 
 
-# Expense claims, whose form shows what the payment needs (visible_when, and applies_when on a Table).
+# Expense claims, with the people a split payment is shared between and the receipts.
 migrations.append(Migration('0022_expenses', CreateModel(ExpenseRecord), CreateModel(ExpenseSplitRow), CreateModel(ExpenseReceiptRow)))
 
 

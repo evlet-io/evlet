@@ -58,7 +58,7 @@ field types (text, numbers, dates, Booleans, tags).
 class Payment(Model):
     currency = Select(CURRENCIES, required=True, default="AED", remember=True)
     supplier = Link(Supplier, remember=True)
-    terms = Integer(initial=F("supplier.terms"), remember=True)
+    terms = Integer(fetch="supplier.terms", remember=True)
 ```
 
 - Every create and update a person saves over HTTP keeps the saved value in `evlet_user_prefs` (scope `remember`,
@@ -68,7 +68,7 @@ class Payment(Model):
   may still write, still valid for the field, and for a Link only a record they can still read. A role that cannot
   create gets `{}`. The schema marks such fields `"remember": true`.
 - The browser fills a new record with them before it shows the form, like values in the address. The address, an
-  outcome's values and a Duplicate's copy win over them; a field's `default=` and `initial=` apply when the person
+  outcome's values and a Duplicate's copy win over them; a field's `default=` and `fetch=` apply when the person
   has no remembered value. A remembered value is a suggestion: the server checks it on save like any other.
 - `remember=True` is refused on calculated, fetched, virtual and read-only fields, Sequences, States, Images and
   AnyLinks.

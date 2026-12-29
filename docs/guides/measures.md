@@ -120,7 +120,7 @@ It returns the same shape and applies the caller's row scope to every record cou
 
 ## where= conditions
 
-`where=` takes a [finite-v1](../concepts/calculations.md) Boolean expression. A record
+`where=` takes a [condition](../reference/conditions.md). A record
 counts only when the condition is true.
 
 ```python
@@ -150,16 +150,16 @@ Count(where=F("due_on") < today())
 Count(where=F("posting_date") >= today() - days(30))
 ```
 
-`month_start()` belongs only in a measure's `where=`. A `compute=`, rule or guard that uses it is
+`month_start()` belongs only in a measure's `where=`. A move or action condition that uses it is
 rejected when the model is registered, with a message that names the field.
 
 Not supported, and rejected with a clear message when the measure is declared (or
 when an ad hoc call is made): arithmetic (`F("total") - F("paid") > 0`), Link paths
-(`F("customer.name")`), `today()` outside a Date comparison, `when()`, `coalesce()`, `round()`, table aggregates,
+(`F("customer.name")`), `today()` outside a Date comparison, `coalesce()`, table aggregates,
 comparisons with no field, and `Tags`, `Reference` and `Time` fields. Put a calculation
 in a stored field and compare that field instead.
 
-Field kinds have these limits, as in finite-v1 generally:
+Field kinds have these limits, as in every condition:
 
 * `Date` fields compare with other `Date` fields or `None`. There is no date literal;
   use a filter (`{"posting_date__gte": "2025-01-01"}`) for a fixed date.
@@ -170,7 +170,7 @@ Field kinds have these limits, as in finite-v1 generally:
   On a model with a row scope for the caller's role, they are refused (see
   Permissions).
 
-Empty values follow finite-v1 exactly:
+Empty values are read exactly:
 
 * `==` and `!=` are always decided. `F("status") == None` is true for an empty status,
   and `F("status") != "issued"` is true for an empty status.
@@ -406,7 +406,7 @@ caller may read:
                                    {"$expr": "literal", "type": "text", "value": "issued"}]}}
 ```
 
-`where` is the finite-v1 expression IR, or `null`. Per-record entries name the related
+`where` is the condition as JSON, or `null`. Per-record entries name the related
 model (`model`) and its Link field (`link`).
 
 A measure declared with `trend=` or `color=` adds them, and only then:

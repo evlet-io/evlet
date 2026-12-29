@@ -35,7 +35,7 @@ routes, so a model-only application needs no frontend code.
   `source='model.field'`, or the report model's field of the same name) shows the choice's label, as the list
   does ("Draft", not "draft").
 - Prompts ([Prompts and bound records](../guides/prompts.md)): the form an action (or an `@api` shortcut) opens, built from the
-  record engine, calculated in the browser and submitted once through a ticket.
+  record engine and submitted once through a ticket.
 - Printing ([Print designs](../guides/printing.md)): Print in a record's More menu for roles that may print the
   model, when the server has the print extra. It opens a drawer with the server's PDF in the browser's
   own viewer, a choice of design, Download, and File a copy on records that keep attachments.
@@ -52,8 +52,7 @@ Columns menu and is left out of a list's default columns; the form still shows i
 Values the record fills itself (`derived=True`) show while the person edits: as soon as an edit
 is committed (a field left, Enter, an option picked; never on each keystroke) the form asks the
 server for a preview (`POST /api/_draft/{model}`) and shows what `derive()` set, without making
-it an unsaved change. There is no pause to wait for. Formulas (`compute=`) show at once without
-a request.
+it an unsaved change. There is no pause to wait for. Fetched and query values arrive the same way.
 
 A Table the record fills itself (`derived=True`, [Derived values](../guides/derived-values.md))
 is read only on the record page, in focus view and in the row editor, whatever the state: it reads

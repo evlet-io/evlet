@@ -133,7 +133,7 @@ class _Declared:
         for name, field in fields.items():
             if not re.fullmatch(r'[a-z][a-z0-9_]{0,40}', name):
                 raise ValueError(f'{cls.__name__}.{name}: use a lowercase name')
-            if field.compute is not None or field.query is not None or not field.stored or field.kind in ('link', 'reference', 'sequence', 'state'):
+            if field.query is not None or not field.stored or field.kind in ('link', 'reference', 'sequence', 'state'):
                 raise ValueError(f'{cls.__name__}.{name}: settings take plain fields, such as Text, Decimal, Select or Boolean')
             if field.default is not MISSING and not callable(field.default):
                 field.clean(field.default)

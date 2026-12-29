@@ -20,18 +20,18 @@ def request(app, method, path, data=None, *, body=None, content_type=b'applicati
     return sent[0]['status'], json.loads(content) if content else None, dict(sent[0]['headers'])
 
 
-def test_customer_invoice_and_payment_round_trip(application):
+def test_linked_records_round_trip(application):
     assert request(application, 'GET', '/health')[:2] == (200, {'status': 'ok'})
     status, schema, _ = request(application, 'GET', '/api/schema')
     assert status == 200 and {'customer', 'invoice', 'payment', 'project', 'projecttask'} <= {model['name'] for model in schema['models']}
     status, customer, headers = request(application, 'POST', '/api/customer', {'customer_name': 'Studio'})
     assert status == 201 and headers[b'location'] == f'/api/customer/{customer["id"]}'.encode()
-    status, invoice, _ = request(application, 'POST', '/api/invoice', {'customer': customer['id'], 'reference': 'INV-1', 'total': '19.95'})
-    assert status == 201 and invoice['total'] == '19.95'
-    status, payment, _ = request(application, 'POST', '/api/payment', {'invoice': invoice['id'], 'reference': 'PAY-1', 'amount': '19.95'})
-    assert status == 201 and payment['invoice'] == invoice['id']
-    status, read, headers = request(application, 'GET', f'/api/payment/{payment["id"]}')
-    assert read == payment and headers[b'x-content-type-options'] == b'nosniff' and headers[b'cache-control'] == b'no-store'
+    status, project, _ = request(application, 'POST', '/api/project', {'customer': customer['id'], 'title': 'Fit out', 'budget': '19.95'})
+    assert status == 201 and project['budget'] == '19.95'
+    status, task, _ = request(application, 'POST', '/api/projecttask', {'project': project['id'], 'title': 'Measure'})
+    assert status == 201 and task['project'] == project['id']
+    status, read, headers = request(application, 'GET', f'/api/projecttask/{task["id"]}')
+    assert read == task and headers[b'x-content-type-options'] == b'nosniff' and headers[b'cache-control'] == b'no-store'
     assert request(application, 'GET', '/api/customer?limit=1&offset=0')[1]['items'] == [customer]
 
 
@@ -46,7 +46,7 @@ def test_customer_invoice_and_payment_round_trip(application):
     ('POST', '/api/customer', {}, 422),
     ('POST', '/api/customer', {'customer_name': 'A', 'model': 'fake'}, 422),
     ('POST', '/api/customer', [], 422),
-    ('POST', '/api/invoice', {'customer': 99, 'reference': 'A', 'total': '1.00'}, 409),
+    ('POST', '/api/projecttask', {'project': 99, 'title': 'A'}, 409),
     ('GET', '/api/customer?limit=0', None, 422),
     ('GET', '/api/customer?limit=101', None, 422),
     ('GET', '/api/customer?offset=-1', None, 422),

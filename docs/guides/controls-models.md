@@ -194,9 +194,7 @@ its own field override, list columns and sort, layout, permission field lists (a
 readable field loses access) and naming series that use it. Removal needs SQLite 3.35 or later; on
 an older SQLite the page says so and only adding works. Each tenant has its own instance fields.
 
-Instance fields are plain values. No formula reads them, so finite calculation plans leave them
-out, and `Recompute` neither names nor changes them; it still skips records in their released set (unless an
-admin migrates with `--recompute-posted`). A
+Instance fields are plain values that `derive()` does not read. A
 released or locked record follows the same write rules for an instance field as for any other field.
 
 ### When an override no longer applies

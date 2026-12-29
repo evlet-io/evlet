@@ -1,4 +1,4 @@
-"""Decimal places per currency and where a Currency field's code comes from: writes, formulas, rounding and moving older databases."""
+"""Decimal places per currency and where a Currency field's code comes from: writes, derive(), rounding and moving older databases."""
 
 from decimal import Decimal as D
 import json
@@ -9,7 +9,6 @@ from evlet import (AddField, AlterField, Child, CreateModel, Currency, Database,
                    Rule, Select, Sum, Table, Text, ValidationError, currency_decimals, currency_unit, round_money, round_stored_money,
                    set_currency_decimals)
 from evlet.auth import User
-from evlet.calc import F, Document, compile_plan, formula_hash, parent
 from evlet.currencies import MONEY_SCALE, check, decimals_table, stored_excess
 from evlet.identity import RecordId
 from evlet.migrations import SchemaError, money_scale
@@ -42,27 +41,36 @@ class Deposit(Model):
 
 
 class Quote(Model):
-    """A finite document in its own currency: every calculated amount rounds to that currency's places."""
+    """A document in its own currency: every amount derive() sets rounds to that currency's places."""
     permissions = FULL
 
     class Line(Child):
-        currency = Text(max_length=3, compute=parent.currency)
+        currency = Text(max_length=3, derived=True)
         qty = Decimal(scale=3, default='1')
         rate = Currency(currency='currency', default='0')
-        amount = Currency(currency='currency', compute=F('qty') * F('rate'))
+        amount = Currency(currency='currency', derived=True)
 
     currency = Select(['AED', 'KWD', 'JPY', 'XCL'], default='AED')
     qty = Decimal(scale=3, default='1')
     rate = Currency(currency='currency', default='0')
-    net = Currency(currency='currency', compute=F('qty') * F('rate'))
-    vat = Currency(currency='currency', compute=F('net') * D('0.05'))
-    fee = Currency(currency='KWD', compute=F('qty') * D('0.1234'))
+    net = Currency(currency='currency', derived=True)
+    vat = Currency(currency='currency', derived=True)
+    fee = Currency(currency='KWD', derived=True)
     lines = Table(Line)
-    lines_total = Currency(currency='currency', compute=lines.sum('amount'))
+    lines_total = Currency(currency='currency', derived=True)
+
+    def derive(self):
+        self.net = self.qty * self.rate
+        self.vat = self.net * D('0.05')
+        self.fee = self.qty * D('0.1234')
+        for line in self.lines:
+            line.currency = self.currency
+            line.amount = line.qty * line.rate
+        self.lines_total = sum(line.amount for line in self.lines)
 
 
 class Ledger(Model):
-    """derive() rounds with the public helper; an amount it leaves with too many places is refused."""
+    """derive() may round with the public helper, or leave it to the field; an amount given as text is checked instead."""
     permissions = FULL
     currency = Select(['AED', 'KWD'], default='AED')
     net = Currency(currency='currency', default='0')
@@ -71,19 +79,10 @@ class Ledger(Model):
 
     def derive(self):
         raw = (self.net or D(0)) * D('0.05')
-        self.vat = round_money(raw, self.currency) if self.exact == 'yes' else raw
+        self.vat = round_money(raw, self.currency) if self.exact == 'yes' else raw if self.exact == 'no' else str(raw)
 
 
-class Legacy(Model):
-    """A legacy string formula: rounds half even to the currency of the record."""
-    permissions = FULL
-    currency = Select(['AED', 'KWD', 'JPY'], default='AED')
-    qty = Decimal(scale=3, default='1')
-    rate = Currency(currency='currency', default='0')
-    total = Currency(currency='currency', compute='qty * rate')
-
-
-MODELS = (Client, Deposit, Quote, Ledger, Legacy)
+MODELS = (Client, Deposit, Quote, Ledger)
 
 
 REGISTRY = Registry(*MODELS)
@@ -224,7 +223,7 @@ def test_rounding_stored_amounts_is_half_up_away_from_zero_for_negatives(app):
 
 # Calculations
 
-def test_finite_formulas_round_to_each_rows_currency_and_follow_a_change_of_currency(app):
+def test_derived_amounts_round_to_each_rows_currency_and_follow_a_change_of_currency(app):
     admin = login(app)
     # Rows read the document's currency, so their amounts round to it too.
     lines = [{'qty': '3', 'rate': '0.333'}, {'qty': '1.5', 'rate': '1.001'}]
@@ -245,50 +244,15 @@ def test_finite_formulas_round_to_each_rows_currency_and_follow_a_change_of_curr
     assert quote['net'] == '2000.00' and quote['vat'] == '100.00'   # 1999.5 -> 2000; 100
 
 
-def test_plan_carries_the_currency_source_and_keeps_saved_formula_hashes():
-    plan = compile_plan(REGISTRY, Quote)
-    entries = {field['target']: field for field in plan['fields']}
-    assert entries['net']['currency'] == {'expression': {'$expr': 'ref', 'scope': 'self', 'field': 'currency'}, 'reads': [['self', None, 'currency']]}
-    assert entries['fee']['currency'] == {'code': 'KWD'} and entries['net']['scale'] == MONEY_SCALE
-    # The hash a saved document recorded before: currency fields at scale 2, no currency source, its own reads only.
-    legacy = {**plan, 'fields': [{key: value for key, value in field.items() if key != 'currency'}
-                                 | ({'scale': 2, 'reads': [read for read in field['reads'] if read not in field.get('currency', {}).get('reads', [])]}
-                                    if field['target_type'] == 'currency' else {}) for field in plan['fields']]}
-    for table in legacy['tables'].values():
-        for meta in table['fields'].values():
-            if meta['kind'] == 'currency':
-                meta['scale'] = 2
-    assert formula_hash(plan) == formula_hash(legacy)
-
-
-def test_the_browser_equivalent_document_takes_the_currency_table_as_a_host_input():
-    plan = compile_plan(REGISTRY, Quote)
-    document = Document(plan, {'currency': 'XCL', 'qty': '1', 'rate': '0.123455'},
-                        currencies={'decimals': {'XCL': 5, 'KWD': 3}})
-    snapshot = document.snapshot()
-    assert snapshot['net'] == '0.12346' and snapshot['fee'] == '0.123'    # XCL 5 places; the fixed KWD fee 0.1234 -> 0.123
-    document = Document(plan, {'currency': 'XCL', 'qty': '1', 'rate': '0.1234'}, currencies={'decimals': {}})
-    assert document.snapshot()['net'] == '0.12'                            # a code the host does not list has 2
-
-
-def test_derive_rounds_with_round_money_and_an_unrounded_amount_is_refused(app):
+def test_an_amount_derive_sets_is_rounded_and_text_is_checked(app):
     with app.database.transaction() as tx:
         kwd = tx.create(Ledger, currency='KWD', net='10.123')
         aed = tx.create(Ledger, currency='AED', net='10.13')
-    assert (kwd.vat, aed.vat) == (D('0.506'), D('0.51'))   # 0.50615 -> 0.506, 0.5065 -> 0.51
+        same = tx.create(Ledger, currency='AED', net='10.13', exact='no')
+    assert (kwd.vat, aed.vat, same.vat) == (D('0.506'), D('0.51'), D('0.51'))   # 0.50615 -> 0.506, 0.5065 -> 0.51
     with pytest.raises(ValidationError) as caught, app.database.transaction() as tx:
-        tx.create(Ledger, currency='AED', net='10.13', exact='no')
+        tx.create(Ledger, currency='AED', net='10.13', exact='text')
     assert caught.value.errors == {'vat': 'Use at most 2 decimal places for AED'}
-
-
-def test_legacy_string_formulas_round_to_the_records_currency(app):
-    admin = login(app)
-    results = []
-    for currency, qty, rate in (('KWD', '1.5', '1.333'), ('JPY', '1.5', '101'), ('AED', '1.5', '1.33')):
-        status, record, _ = admin('POST', '/api/legacy', {'currency': currency, 'qty': qty, 'rate': rate})
-        assert status == 201, record
-        results.append(D(record['total']))
-    assert results == [D('2.000'), D('152'), D('2.00')]   # half even: 1.9995 -> 2.000, 151.5 -> 152, 1.995 -> 2.00
 
 
 def test_measures_and_table_sums_stay_exact_at_the_currency_places(app):
@@ -451,32 +415,32 @@ class Buyer(Model):
 
 
 class Order(Model):
-    """A finite document saved before amounts moved to 6 places: one of its amounts reads the same Link its currency
-    comes through."""
+    """A document saved before amounts moved to 6 places: one amount's currency comes through a Link."""
     permissions = FULL
 
     class Line(Child):
         qty = Decimal(scale=3, default='1')
         rate = Currency(currency='AED', default='0')
-        amount = Currency(currency='AED', compute=F('qty') * F('rate'))
+        amount = Currency(currency='AED', derived=True)
 
     buyer = Link(Buyer)
     reference = Text(default='')
     currency = Select(['AED', 'KWD', 'JPY'], default='AED')
     lines = Table(Line)
-    net = Currency(currency='currency', compute=lines.sum('amount'))
-    discount = Currency(currency='buyer.currency', compute=F('net') * F('buyer.discount') / D('100'))
-    vat = Currency(currency='currency', compute=F('net') * D('0.05'))
+    rate = Decimal(scale=2, fetch='buyer.discount')
+    net = Currency(currency='currency', derived=True)
+    discount = Currency(currency='buyer.currency', derived=True)
+    vat = Currency(currency='currency', derived=True)
+
+    def derive(self):
+        for line in self.lines:
+            line.amount = line.qty * line.rate
+        self.net = sum(line.amount for line in self.lines)
+        self.discount = self.net * (self.rate or D(0)) / 100
+        self.vat = self.net * D('0.05')
 
 
-# The formula version Evlet 0.4 recorded for every saved Order (its formula_hash before amounts moved to 6 places).
-ORDER_HASH_0_4 = 'sha256:a9279561798663a46a1050b6e15d1789225c11eb923be3054ef3cfcbb723902c'
-
-
-def test_saved_finite_documents_stay_editable_after_the_move_to_six_places(tmp_path):
-    # The currency sources add reads (buyer, buyer.currency) that the formula version leaves out, even when a formula
-    # reads the same Link: the move changes how amounts are stored, not the formulas.
-    assert formula_hash(Registry(Buyer, Order).plan_for(Order)) == ORDER_HASH_0_4
+def test_saved_documents_stay_editable_after_the_move_to_six_places(tmp_path):
     path = tmp_path / 'db.sqlite3'
     app = start(tmp_path, Buyer, Order)
     admin = login(app)
@@ -487,10 +451,6 @@ def test_saved_finite_documents_stay_editable_after_the_move_to_six_places(tmp_p
     record_id = int(RecordId(order['id']))
     app.database.close()
     legacy_database(app)
-    with app.database._connection() as connection:
-        changed = connection.execute("UPDATE evlet_calculation_versions SET plan_hash = ? WHERE resource = 'order'", (ORDER_HASH_0_4,))
-        assert changed.rowcount == 1
-        connection.commit()
     assert stored(app, 'order', 'net', record_id) == 2500
     # evlet migrate: framework step 0007_money_scale moves the amounts; the saved Order is then edited as before.
     moved = application(path, Buyer, Order)
@@ -503,12 +463,6 @@ def test_saved_finite_documents_stay_editable_after_the_move_to_six_places(tmp_p
                                    headers={b'if-match': headers[b'etag']})
     assert status == 200, saved
     assert (saved['currency'], D(saved['net']), D(saved['vat']), D(saved['discount'])) == ('KWD', D('25'), D('1.25'), D('2.5'))
-    # A real formula change is still refused until the record is recalculated.
-    with moved.database._connection() as connection:
-        connection.execute("UPDATE evlet_calculation_versions SET plan_hash = 'sha256:other' WHERE resource = 'order'")
-        connection.commit()
-    status, refused, _ = admin('PATCH', f'/api/order/{order["id"]}', {'reference': 'PO-8'}, headers={b'if-match': headers[b'etag']})
-    assert status == 409 and refused['error'].startswith('SCHEMA_VERSION_MISMATCH'), refused
 
 
 def test_money_scale_is_a_no_op_on_a_new_database(tmp_path):

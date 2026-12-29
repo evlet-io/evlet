@@ -154,7 +154,7 @@ original models, then explicitly upgraded.
 
 Supported operations are deliberately bounded: add a model (or adopt its existing table), add a child
 table, add a field, rename a field, add an index, retire or drop a field, delete a model, convert a field safely, make
-a field required or optional, run a data step, and recalculate stored values. Fixed backfills are validated; required added fields need a value. Callable or
+a field required or optional, and run a data step. Fixed backfills are validated; required added fields need a value. Callable or
 NUL-containing backfills, non-null Link backfills, other type changes, narrowing
 changes, and reverse migrations are not supported. They fail instead of rebuilding tables or guessing
 how to transform existing data. Changes to runtime defaults alone do not require a database migration.
@@ -293,12 +293,12 @@ migration = Migration(
 
 Each data step runs right after its own migration's structural operations, in declaration
 order, so a later migration in the same run (a `DropField`, say) cannot remove what it reads.
-`Recompute` still runs once, after every pending migration. `session` is a trusted Session over
+`session` is a trusted Session over
 the current models, so a step that runs before a later migration adds a field should not read or
 write that model through the session; use `session.connection` with parameterized SQL instead.
 Read retired columns the same way.
 
-By default the session refuses writes to confirmed, tracked, posted and finite-v1 documents, as any
+By default the session refuses writes to confirmed, tracked and posted documents, as any
 trusted session does. A step that must change them is declared `RunData(function, maintenance=True)`
 and runs only when the admin allows it for that run: `evlet migrate <instance> --allow-maintenance`,
 or `migrate(migrations, allow_maintenance=True)` from Python. Each such step writes a Controls
@@ -307,7 +307,7 @@ stay as they were; the step writes no Activity entries of its own.
 
 The migration checksum covers the function's source, `maintenance` and `seed`, so keep the function in
 the migration file and never change it once applied. Any exception rolls back the whole run,
-structural changes included. Like `Recompute`, data steps do not run on a new database or when a
+structural changes included. Data steps do not run on a new database or when a
 database adopts its baseline: they were written for older model shapes. Seed steps are the exception.
 
 ### Seed data
@@ -335,42 +335,28 @@ maintenance step. See [Seed data on new instances](../guides/upgrade-an-app.md#s
 
 ## Recalculating stored values
 
-```python
-from evlet import Migration, Recompute
+Changing `derive()` leaves saved records as they are until their next save. To store the new values at once, work them out
+in a data step:
 
-Migration("0004_vat_rounding",
-          Recompute("invoice_items", ("net", "vat")),
-          Recompute("invoice", ("net_total", "grand_total")))
+```python
+from evlet import Migration, RunData, round_money
+
+def vat_again(session):
+    Invoice = session.registry.models["invoice"]
+    for invoice in session.list(Invoice, filters=[["docstate", "eq", "draft"]]):
+        session.update(Invoice, invoice.id, vat=round_money(invoice.net_total * invoice.vat_rate, "AED"))
+
+Migration("0012_vat_rounding", RunData(vat_again, maintenance=True))
 ```
 
-`Recompute(model, fields)` recalculates stored calculated fields of every existing row with
-the current formulas. The model is a storage name, including an owned table such as
-`invoice_items`; each whole document is loaded and settled, so totals see the new row
-values, Link paths are read in the same transaction and results round with each field's
-`rounding`. `today()` is the UTC date. Recompute runs inside the migration transaction after
-the batch's structural changes, in declaration order. A result that is pending, an error or
-outside the field's bounds fails the migration and rolls back the whole batch. It is part of
-the migration checksum like any operation. When the batch recalculates every stored result
-of a finite-v1 document, its saved documents are marked as calculated with the active
-formulas, so they save without a recalculation request. On the recalculated rows, values of
-fields whose `applies_when` is false are stored as null, matching the results. String formulas are supported on
-models without tables or query sources. Like other operations, Recompute is not replayed
-when a database adopts its baseline (a fresh database, or one initialized without history).
+A migration session has no application behind it, so `derive()` does not run there. The other way is to save the records
+again from a [job](../guides/jobs.md), through `Context.update` or the session of
+`database.transaction()`, which do run it. Leave released records out: what their `@release` posted matches the totals they
+have.
 
-Recompute skips records in their released set (a `release=True` step): they keep their saved
-results and their recorded formula version, so what their `@release` posted still matches. Every
-other record is recalculated and moves to the active formula version. `database.migrate()` returns the applied migration names as a list whose
-`skipped` attribute counts the records kept, and the `evlet.migrations` logger reports the
-count. Each record Recompute changes gets a `recomputed` [Activity](../guides/activity.md) entry when its
-model keeps an Activity.
-
-Released records are recalculated only when an admin asks for it, for one migration run:
-`evlet migrate <instance> --recompute-posted`, or `database.migrate(migrations,
-recompute_posted=True)` from Python. The default stays off. Every Recompute operation of that
-run then includes released records; each one that changes gets a `recomputed` entry with
-`"posted": true`, the run writes one Controls audit row (actor `cli`, area `Records`) and logs
-a warning with the count, and `posted` on the returned list counts them. What their `@release`
-posted is not rewritten; reopen and release a record again to post its new totals. Browser requests never run migrations, so Controls has no such switch.
+`Recompute(model, fields)` of earlier versions recalculated formulas, which 0.7 no longer has. It still loads, so an
+app's history and its checksums stay valid, and does nothing on a table without rows. A database that has rows and has
+not applied it yet is refused with a message: migrate it with Evlet 0.6 first, or replace what it did with a data step.
 
 Back up existing databases before migrating. A backup is not a rollback command:
 restoring it after later writes would discard those newer writes.

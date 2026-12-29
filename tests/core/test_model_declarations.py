@@ -9,7 +9,6 @@ from evlet import (Activity, AnyLink, Child, Currency, Integer, Model, Registry,
                    models, release)
 from evlet.ui.metadata import view_for
 from examples.playground.models import Customer, Invoice, registry
-from finite_fixtures import FiniteMeta
 
 EVERYTHING = {'admin': Rule(('read', 'create', 'update', 'delete'))}
 STEPS = (State.Step('open'), State.Step('done'))
@@ -166,7 +165,7 @@ def test_the_state_shows_as_status_unless_it_has_a_label():
 # Build steps that higher layers own, set by evlet/__init__.py
 
 ORDER = ('ledger_declared', 'ledger_class', 'statemanager', 'activity_declared',
-         'meaning', 'guards', 'kept_plan', 'sequences', 'namings', 'measures', 'cards', 'posted_reads',
+         'meaning', 'guards', 'sequences', 'namings', 'measures', 'cards',
          'activities', 'api', 'ledger_schema')
 
 
@@ -215,12 +214,14 @@ class Posting(Model):
 
 
 class Bill(Model):
-    Meta = FiniteMeta
     permissions = EVERYTHING
     lines = Table(type('BillLine', (Child,), {'amount': Currency(default=0)}))
-    total = Currency(compute=lines.sum('amount'))
+    total = Currency(derived=True)
     docstate = State(State.Step('draft'), State.Step('issued', release=True),
                      rules=(State.Move('draft', 'issued', 'Issue', key='issue'),))
+
+    def derive(self):
+        self.total = sum(line.amount for line in self.lines)
 
     @release
     def post(self):
@@ -232,7 +233,7 @@ def test_registry_steps_run_in_order(calls):
     built.schema()
     first = list(dict.fromkeys(calls))
     assert [name for name in first if name in ORDER[4:]] == list(ORDER[4:])
-    assert built.posted_reads and built.kept_plans and built.activities is not None
+    assert built.guards and built.activities is not None
 
 
 def test_meta_duplicate_must_be_a_boolean():
@@ -240,4 +241,3 @@ def test_meta_duplicate_must_be_a_boolean():
         ticket = type('Ticket', (Model,), {'subject': Text(), 'Meta': type('Meta', (), {'duplicate': value})})
         with pytest.raises(ValueError, match=rf'Ticket.Meta.duplicate must be True or False, not {value!r}'):
             Registry(ticket)
-

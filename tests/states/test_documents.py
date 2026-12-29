@@ -1,8 +1,7 @@
-"""Documents with child tables: saves, previews, formulas, queries, field rules and what errors disclose."""
+"""Documents with child tables: saves, previews, derive(), queries and what errors disclose."""
 
 import json
 from decimal import Decimal as D
-from types import SimpleNamespace
 from urllib.parse import quote
 
 import pytest
@@ -11,7 +10,6 @@ from evlet import (Child, Currency, Database, Decimal, Integer, JobQueue, Link, 
                    Task, Text, User, ValidationError, action, depends, validate)
 from evlet.business import ChildTable
 from evlet.identity import RecordId
-from evlet.reactivity import compile_expression, evaluate, round_field, serialized
 from support import FIXTURES, PASSWORD
 from support_states import Order, collect, etag, schema_model, signed, start, template
 
@@ -34,7 +32,11 @@ class Basket(Model):
     class Item(Child):
         qty = Decimal(required=True)
         stock = Query(read_stock, fields={'actual': Decimal(), 'reserved': Decimal()})
-        available = Decimal(compute='stock.actual - stock.reserved', stored=False)
+
+        @depends('stock.actual', 'stock.reserved')
+        def free(self):
+            return self.stock.actual - self.stock.reserved
+        available = Decimal(query=free, stored=False)
     items = Table(Item)
 
 
@@ -48,20 +50,24 @@ class Line(Model):
     permissions = ADMIN_ONLY
     item = Text()
     stock = Query(Stock, filters={'item': Ref('item')}, fields=['qty'])
-    available = Decimal(compute='stock.qty', stored=False)
+
+    @depends('stock.qty')
+    def in_stock(self):
+        return self.stock.qty
+    available = Decimal(query=in_stock, stored=False)
 
 
 class Entry(Model):
     permissions = ADMIN_ONLY
     state = Text(default='Draft')
-    note = Text(read_only_if='state == "Closed"')
+    note = Text()
 
     @validate
     def check(self):
         CHECKS.append(self.note)
         with pytest.raises(AttributeError):
             self.note = 'forged'
-        if self.note == 'fail':
+        if self.note == 'fail' or self.state == 'Closed' and self.note != self.before.note:
             raise ValidationError({'note': 'Rejected'})
 
 
@@ -69,7 +75,11 @@ class Salary(Model):
     permissions = ADMIN_ONLY
     title = Text()
     secret = Currency(hidden=True, default='1250')
-    inferred = Currency(compute='secret * 2')
+
+    @depends('secret')
+    def twice(self):
+        return self.secret * 2
+    inferred = Currency(query=twice, stored=False)
 
 
 @depends('item')
@@ -82,8 +92,16 @@ class Sale(Model):
     item = Text()
     rate = Currency()
     stock = Query(stock_of, fields={'qty': Decimal(), 'cost': Currency()})
-    available = Decimal(compute='stock.qty', stored=False)
-    margin = Currency(compute='rate - stock.cost', stored=False)
+
+    @depends('stock.qty')
+    def in_stock(self):
+        return self.stock.qty
+    available = Decimal(query=in_stock, stored=False)
+
+    @depends('rate', 'stock.cost')
+    def over_cost(self):
+        return self.rate - self.stock.cost
+    margin = Currency(query=over_cost, stored=False)
 
 
 class Payslip(Model):
@@ -125,8 +143,12 @@ class Refund(Model):
     title = Text(required=True)
     qty = Decimal(scale=9)
     fx = Decimal(scale=9)
-    credit = Currency(compute='-(qty * fx)')
-    debit = Currency(compute='qty * fx')
+    credit = Currency(derived=True)
+    debit = Currency(derived=True)
+
+    def derive(self):
+        self.debit = self.qty * self.fx
+        self.credit = -(self.qty * self.fx)
 
 
 class Counter(Model):
@@ -209,38 +231,7 @@ def test_document_contract_fixture(tmp_path):
         assert collect(app) == json.loads((FIXTURES / 'document-contract.json').read_text())
 
 
-def test_browser_and_server_share_the_expression_vectors():
-    def convert(value):
-        if isinstance(value, list):
-            return [convert(item) for item in value]
-        return None if value is None else D(value)
-    for vector in json.loads((FIXTURES / 'document-vectors.json').read_text()):
-        expression = compile_expression(vector['source'])
-        assert serialized(expression) == vector['expression']
-        field = Decimal(scale=vector['scale'])
-
-        def run():
-            return field.serialize(field.clean(round_field(field, evaluate(expression, lambda path: convert(vector['inputs'][path])))))
-        if vector.get('error'):
-            with pytest.raises((ValueError, ArithmeticError)):
-                run()
-        else:
-            assert run() == vector['expected'], vector['source']
-
-
-def test_expressions_are_exact_lazy_and_closed():
-    assert evaluate(compile_expression('qty * rate'), {'qty': D('3'), 'rate': D('0.10')}.__getitem__) == D('0.30')
-    assert evaluate(compile_expression('1 / 0 if False else 7'), lambda path: None) == 7
-    assert evaluate(compile_expression('False and 1 / 0'), lambda path: None) is False
-    for expression in ('__import__("os")', 'x.__class__', '[x for x in rows]', '1.2 + 3'):
-        with pytest.raises(ValueError):
-            compile_expression(expression)
-    with pytest.raises(ValueError, match='Division by zero'):
-        evaluate(compile_expression('1 / 0'), lambda path: None)
-
-
 @pytest.mark.parametrize('fields, message', [
-    ({'title': Text(), 'amount': Currency(compute='title * 2')}, 'Arithmetic requires numbers, but title is a text field'),
     ({'storage_name': 'SalesOrders', 'title': Text()}, 'lowercase'),
 ])
 def test_bad_document_declarations_fail_before_any_schema(fields, message):
@@ -251,9 +242,16 @@ def test_bad_document_declarations_fail_before_any_schema(fields, message):
 def test_a_cycle_through_the_parent_is_refused():
     class Cyclic(Model):
         class Item(Child):
-            amount = Currency(compute='parent.total')
+            @depends('parent.total')
+            def of_total(self):
+                return self.parent.total
+            amount = Currency(query=of_total, stored=False)
         items = Table(Item)
-        total = Currency(compute='sum(items.amount)')
+
+        @depends('items.*.amount')
+        def added(self):
+            return sum(item.amount for item in self.items)
+        total = Currency(query=added, stored=False)
     with pytest.raises(ValueError, match='circular'):
         Registry(Cyclic)
 
@@ -269,7 +267,7 @@ def test_a_named_query_runs_once_per_input_read_only_and_saves_nothing(app):
     assert status == 200, result
     assert STOCK_CALLS == [D(3)]
     rows = result['values']['children']['items']
-    assert [row['available'] for row in rows] == ['5.0000', '5.0000'] and rows[0]['_sources']['stock']['actual'] == '7.0000'
+    assert [row['available'] for row in rows] == ['5.0000', '5.0000'] and rows[0]['_sources'] == {}
     assert app.database.count(Basket) == 0
 
 
@@ -284,14 +282,14 @@ def test_a_model_query_gives_zero_none_for_missing_and_none_for_ambiguous(app):
     assert available('one') is None
 
 
-def test_read_only_conditions_validation_rollback_and_delete_revision(app):
+def test_validation_rollback_and_delete_revision(app):
     c = signed(app)
     assert c('POST', '/api/entry', {'note': 'fail'})[0] == 422
     assert app.database.count(Entry) == 0
     url = f"/api/entry/{c('POST', '/api/entry', {'note': 'ok'})[1]['id']}"
     headers = etag(c, url)
     assert c('PATCH', url, {'note': 'ok'}, headers=headers)[0] == 200
-    # A no-op save keeps the revision; the read-only condition refuses the forged note.
+    # A no-op save keeps the revision; @validate refuses the forged note.
     assert c('PATCH', url, {'state': 'Closed', 'note': 'forged'}, headers=headers)[0] == 422
     assert c('DELETE', url)[0] == 428
     assert c('DELETE', url, headers=headers)[0] == 204
@@ -307,29 +305,12 @@ def test_hidden_fields_and_what_they_feed_are_not_disclosed(app):
     assert 'secret' not in str(metadata['behavior'])
 
 
-def test_previews_return_only_source_outputs_readable_fields_use(app):
+def test_previews_leave_source_outputs_and_what_reads_a_hidden_one_out(app):
     c = signed(app, 'owner')
     status, result, _ = c('POST', '/api/_draft/sale', {'values': {'item': 'A', 'rate': '20'}})
     assert status == 200, result
-    assert result['values']['_sources'] == {'stock': {'qty': '5.0000'}}
+    assert result['values']['available'] == '5.0000' and result['values']['_sources'] == {}
     assert 'margin' not in result['values'] and '12.34' not in str(result)
-    assert set(schema_model(c, 'sale')['sources']['stock']) == {'qty'}
-
-
-def test_source_outputs_follow_the_behaviours_each_route_exposes():
-    from evlet.documents import Draft, source_values
-
-    class Order(Model):
-        permissions = ADMIN_ONLY
-        item = Text()
-        stock = Query(stock_of, fields={'qty': Decimal(), 'cost': Currency()})
-        note = Text(visible_if='stock.qty > 0')
-    Registry(Order)
-    draft = Draft(Order, {'item': 'A'})
-    draft._sources['stock'] = SimpleNamespace(qty=D(5), cost=D('12.34'))
-    assert source_values(draft, {'item', 'note'}) == {}
-    dialog = ('compute', 'visible_if', 'required_if', 'read_only_if', 'default_ref', 'filters')
-    assert source_values(draft, {'item', 'note'}, dialog) == {'stock': {'qty': '5.0000'}}
 
 
 def test_validation_errors_do_not_name_hidden_fields(app):
@@ -436,7 +417,10 @@ def test_permission_defaults_and_inheritance():
         qty = Decimal(default='1')
         rate = Currency(default='0')
         note = Text(hidden=True)
-        total = Currency(compute='qty * rate')
+        total = Currency(derived=True)
+
+        def derive(self):
+            self.total = self.qty * self.rate
 
     class Order(Model):
         permissions = {'admin': Rule(every), 'editor': Rule(('read', 'create', 'update'))}

@@ -2,25 +2,33 @@
 
 from decimal import Decimal as D
 
-from evlet import Child, Decimal, Model, Table, Text
-from evlet.calc import F, when
-from finite_fixtures import FiniteMeta
+from evlet import Child, Decimal, Model, Table, Text, depends
 from support import client
 from support_records import ADMIN, ALL
 
 
 class Invoice(Model):
-    Meta = FiniteMeta
     permissions = ALL
 
     class Line(Child):
         amount = Decimal(scale=2, default=0)
-        half = Decimal(scale=2, compute=F('amount') / 2, stored=False)
+
+        @depends('amount')
+        def halved(self):
+            return self.amount / 2
+        half = Decimal(scale=2, query=halved, stored=False)
 
     lines = Table(Line)
-    total = Decimal(scale=2, compute=lines.sum('amount'))
+    total = Decimal(scale=2, derived=True)
     paid = Decimal(scale=2, default=0)
-    payment_status = Text(compute=when(F('paid') >= F('total'), 'paid', 'unpaid'), stored=False)
+
+    def derive(self):
+        self.total = sum(line.amount for line in self.lines)
+
+    @depends('paid', 'total')
+    def settled(self):
+        return 'paid' if self.paid >= self.total else 'unpaid'
+    payment_status = Text(query=settled, stored=False)
 
 
 def test_a_record_reads_its_virtual_values_as_the_http_detail_does(serve):

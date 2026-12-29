@@ -7,7 +7,6 @@ export * from './base';
 export * from './tooltip';
 export * from './layers';
 export * from './kinds';
-export * from './explain';
 export * from './fields';
 export * from './inline';
 export * from './fold';

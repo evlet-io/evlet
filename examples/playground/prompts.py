@@ -3,7 +3,6 @@
 from datetime import date
 
 from evlet import Child, Currency, Date, Decimal, Link, Main, Outcome, Percent, Prompt, Select, Table, Text, ValidationError, validate
-from evlet.calc import F
 
 from .items import UNITS
 from .models import Customer, Invoice, Item
@@ -11,7 +10,7 @@ from .models import Customer, Invoice, Item
 
 class PlanProject(Prompt):
     """What Plan project (an action on a planned project) opens: a start date, a rate and the tasks with their
-    hours. The budget is calculated as people type; submit() saves it on the project and adds the tasks."""
+    hours. derive() works the budget out as people type; submit() saves it on the project and adds the tasks."""
 
     class Meta:
         title = 'Plan a project'
@@ -27,8 +26,12 @@ class PlanProject(Prompt):
         hours = Decimal(scale=1, minimum='0', default='0')
 
     tasks = Table(Task, required=True)
-    hours = Decimal(scale=1, compute=tasks.sum('hours'))
-    budget = Currency(currency='AED', compute=F('hours') * F('hourly_rate'))
+    hours = Decimal(scale=1, derived=True)
+    budget = Currency(currency='AED', derived=True)
+
+    def derive(self):
+        self.hours = sum(task.hours or 0 for task in self.tasks)
+        self.budget = self.hours * (self.hourly_rate or 0)
 
     def load(self, project):
         self.starts_on = project.starts_on or date.today()
@@ -65,16 +68,23 @@ class QuickInvoice(Prompt):
         # Help text that names a field reads under the rate in each row ("per Box"), filled in as the unit changes.
         # {parent.reference} would name a field of the quick invoice itself.
         rate = Currency(currency='AED', minimum='0', default='0.00', help_text='per {uom}')
-        amount = Currency(currency='AED', compute=F('qty') * F('rate'))
+        amount = Currency(currency='AED', derived=True)
 
     # totals= puts these fields under the lines, in this order: the discount is typed in its line and the
     # lines below it follow at once. The last line reads as the grand total.
-    lines = Table(Line, required=True, totals=('total', 'discount_percent', 'discount', 'grand_total'))
+    lines = Table(Line, required=True, sums=('amount',), totals=('total', 'discount_percent', 'discount', 'grand_total'))
     # The same help text template works on a form field: it follows the customer picked above.
-    total = Currency(currency='AED', compute=lines.sum('amount'), label='Net total', help_text='Invoiced to {customer}')
+    total = Currency(currency='AED', derived=True, label='Net total', help_text='Invoiced to {customer}')
     discount_percent = Percent(default='0', label='Discount %')
-    discount = Currency(currency='AED', compute=F('total') * F('discount_percent') / 100)
-    grand_total = Currency(currency='AED', compute=F('total') - F('discount'), label='Grand total')
+    discount = Currency(currency='AED', derived=True)
+    grand_total = Currency(currency='AED', derived=True, label='Grand total')
+
+    def derive(self):
+        for line in self.lines:
+            line.amount = (line.qty or 0) * (line.rate or 0)
+        self.total = sum(line.amount for line in self.lines)
+        self.discount = self.total * (self.discount_percent or 0) / 100
+        self.grand_total = self.total - self.discount
 
     def submit(self):
         return Outcome(new=(Invoice, {'customer': self.customer, 'reference': self.reference,

@@ -132,7 +132,7 @@ def fields_of(model):
     return {name: field for name, field in model.__declared_fields__.items() if isinstance(field, Sequence)}
 
 
-def compile_sequences(registry, models, plans, child_models):
+def compile_sequences(registry, models, child_models):
     """{model: {field name: Sequence}} after checking each declaration against its model."""
     result = {}
     for model in models:
@@ -146,7 +146,7 @@ def compile_sequences(registry, models, plans, child_models):
             where = f'{model.__name__}.{name}'
             for scoped in sequence.scope:
                 field = fields.get(scoped)
-                plain = field is not None and field.stored and field.compute is None and field.query is None \
+                plain = field is not None and field.stored and field.query is None \
                     and field.fetch is None and isinstance(field, (Text, Integer, Date, Boolean)) \
                     and not isinstance(field, (LongText, Sequence, Tags, State))
                 if not plain:
@@ -162,12 +162,6 @@ def compile_sequences(registry, models, plans, child_models):
                 state = model.__state__
                 if state is None or sequence.assign_on not in fields[state].choices:
                     raise ValueError(f'{where}: assign_on is "create" or a state of the model, not {sequence.assign_on!r}')
-            plan = plans.get(model)
-            for entry in (plan or {}).get('fields', ()):
-                for scope, _, read in entry['reads']:
-                    if read == name and (scope == 'self' and not entry['path'] or scope == 'parent' and len(entry['path']) == 1):
-                        raise ValueError(f'{where}: calculations and field rules cannot read a Sequence, because the engine '
-                                         'assigns it after the document settles; read it in a move guard or an action instead')
         result[model] = MappingProxyType(declared)
     return MappingProxyType(result)
 
@@ -520,7 +514,7 @@ def compile_naming(model, naming, series=None):
     if naming.field == 'name' and not has_name(model):
         raise ValueError(f'{where}: {model.__name__} declares its own name field; rename it so the standard name can be used')
     if not isinstance(target, Text) or isinstance(target, (LongText, Sequence)) or not target.stored \
-            or not target.unique or target.required or target.compute is not None:
+            or not target.unique or target.required:
         raise ValueError(f'{where}: {naming.field} must be a stored Text field with unique=True and not required; '
                          'the server fills it on create')
     if naming.date_field is not None and not isinstance(fields.get(naming.date_field), Date):

@@ -4,7 +4,6 @@ import pytest
 
 from evlet import Child, Currency, Decimal, Integer, Link, Model, Registry, State, Table, Text, action, release, state, validate
 from evlet.calc import F
-from finite_fixtures import FiniteMeta
 
 Step, Move, Level = State.Step, State.Move, State.Level
 STEPS = (Step('a'), Step('b', lock=True), Step('c', final=True))
@@ -31,7 +30,7 @@ def levels():
     lambda: Move('a', 'b', levels=('cfo',)),
     lambda: Text(versioned='yes'), lambda: Integer(derived='yes'),
     lambda: action(inputs={'amount': 'Currency'})(lambda self, amount: None),
-    lambda: action(inputs={'amount': Currency(compute=F('x'))})(lambda self, amount: None),
+    lambda: action(inputs={'amount': Currency(derived=True)})(lambda self, amount: None),
 ])
 def test_bad_state_and_move_declarations_are_refused(bad):
     with pytest.raises(ValueError):
@@ -71,10 +70,10 @@ def test_state_rule_is_the_deprecated_name_of_state_move(monkeypatch):
     (lambda: {'count': Integer(derived=True)}, r'Bad.count is derived=True: declare a derive\(self\) method'),
     (lambda: {'rows': Table(type('Row', (Child,), {'qty': Integer()}), derived=True)}, 'Bad.rows is derived=True'),
     (lambda: {'count': Integer(), 'derive': lambda self: None}, 'declare the fields and Tables it sets with derived=True'),
-    (lambda: {'total': Decimal(scale=2, stored=False, derived=True), 'derive': lambda self: None}, 'calculated, State, Sequence'),
+    (lambda: {'total': Decimal(scale=2, stored=False, derived=True), 'derive': lambda self: None}, 'sets stored fields'),
     (lambda: {'lines': Table(type('Line', (Child,), {'net': Integer(derived=True)}))}, r'Bad.lines.net is derived=True: declare a derive\(self\)'),
     (lambda: {'lines': Table(type('Line', (Child,), {'qty': Integer(), 'net': Integer(stored=False, derived=True)})),
-      'derive': lambda self: None}, r'Line.net: derive\(\) sets stored source fields'),
+      'derive': lambda self: None}, r'Line.net: derive\(\) sets stored fields'),
     (lambda: {'lines': Table(type('Line', (Child,), {'qty': Integer(derived=True)}), derived=True), 'derive': lambda self: None},
      'builds its rows whole; Line.qty cannot also be derived=True'),
     (lambda: {'Meta': type('Meta', (), {'ledger': True}), 'amount': Decimal(scale=2), 'double': Decimal(scale=2, derived=True),
@@ -85,25 +84,13 @@ def test_bad_model_declarations_are_refused_when_the_class_is_defined(namespace,
         type('Bad', (Model,), namespace())
 
 
-def test_a_calculated_field_cannot_be_derived():
-    with pytest.raises(ValueError, match='calculated, State, Sequence'):
-        class Calculated(Model):
-            class Meta:
-                calculation_language = 'finite-v1'
-            amount = Decimal(scale=2)
-            total = Decimal(scale=2, compute=amount * 2, derived=True)
-
-            def derive(self):
-                pass
-
-
-@pytest.mark.parametrize('table', [
-    lambda: Table(type('Inner', (Child,), {'qty': Integer(derived=True)})),
-    lambda: Table(type('Inner', (Child,), {'qty': Integer()}), derived=True),
-])
-def test_derive_reaches_one_level_of_table(table):
-    with pytest.raises(ValueError, match=r'derive\(\) reaches one level of Table'):
-        type('Outer', (Child,), {'inner': table()})
+def test_derive_sets_the_rows_of_rows_but_never_builds_them():
+    inner = type('Inner', (Child,), {'qty': Integer(derived=True)})
+    outer = type('Outer', (Child,), {'inner': Table(inner), 'count': Integer(derived=True)})
+    model = type('Deep', (Model,), {'rows': Table(outer), 'derive': lambda self: None})
+    assert set(model.__derives__) == {'rows.inner.qty', 'rows.count'}
+    with pytest.raises(ValueError, match=r'derive\(\) builds only the Tables of the document itself'):
+        type('Built', (Child,), {'inner': Table(type('Row', (Child,), {'qty': Integer()}), derived=True)})
 
 
 @pytest.mark.parametrize('namespace, message', [
@@ -175,69 +162,30 @@ def test_action_inputs_are_checked_copied_and_cannot_shadow_context_arguments():
             action(inputs={name: Text()})(lambda self, **values: None)
 
 
-def test_the_state_field_is_in_the_finite_plan():
-    class Invoice(Model):
-        Meta = FiniteMeta
-        total = Currency(default=0)
-        reference = Text(default='', locked_when=F('docstate') != 'draft')
-        docstate = State(Step('draft'), Step('issued', lock=True), rules=(Move('draft', 'issued', 'Issue', when=F('total') > 0),))
-    registry = Registry(Invoice)
-    fields = registry.plans[Invoice]['tables']['$root']['fields']
-    assert fields['docstate']['type'] == 'text' and fields['docstate']['default'] == {'value': 'draft'}
-    assert any(entry['field'] == 'reference' and entry.get('kind') == 'locked_when' for entry in registry.plans[Invoice]['fields'])
-
-
-# Stored results must not read what may change while the record is locked.
+# A stored copy must not follow a Link that may change while the record is locked.
 
 class Owner(Model):
     title = Text(default='')
 
 
-class Extra(Child):
-    extra = Integer(default=0, versioned=False)
-
-
-class Fixed(Child):
-    qty = Integer(default=0)
-
-
-class Noted(Child):
-    note = Text(default='', versioned=False)
-    copied = Text(compute=F('note'))
-
-
-def locked_model(fields, meta=False):
-    namespace = {'docstate': State(Step('a'), Step('b', lock=True)), **fields}
-    if meta:
-        namespace['Meta'] = FiniteMeta
-    return Registry(Owner, type('Locked', (Model,), namespace))
-
-
-@pytest.mark.parametrize('fields, meta', [
-    ({'remarks': Text(default='', versioned=False), 'shown': Text(compute=F('remarks'))}, False),
-    ({'lines': Table(Noted)}, False),
-    ({'remarks': Text(default='', versioned=False), 'legacy': Text(compute='remarks')}, False),
-    ({'lines': Table(Extra), 'total': Integer(compute='sum(lines.extra)')}, False),
-    ({'remarks': Integer(default=0, versioned=False), 'v': Integer(compute='remarks * 2', stored=False), 's': Integer(compute='v + 1')}, False),
-    ({'owner': Link(Owner, versioned=False), 'owner_name': Text(fetch='owner.title')}, False),
-    ({'owner': Link(Owner, versioned=False), 'owner_name': Text(fetch='owner.title', read_only=True)}, False),
-    ({'owner': Link(Owner, versioned=False), 'owner_name': Text(fetch='owner.title'), 'shown': Text(compute=F('owner_name'))}, True),
-])
-def test_stored_results_cannot_read_fields_editable_while_locked(fields, meta):
-    with pytest.raises(ValueError, match='versioned=False field'):
-        locked_model(fields, meta)
+def locked_model(fields):
+    return Registry(Owner, type('Locked', (Model,), {'docstate': State(Step('a'), Step('b', lock=True)), **fields}))
 
 
 @pytest.mark.parametrize('fields', [
-    {'remarks': Text(default='', versioned=False), 'shown': Text(compute=F('remarks'), stored=False)},
-    {'lines': Table(Extra), 'n': Integer(compute='count(lines)')},
-    {'lines': Table(Fixed), 'total': Integer(compute='sum(lines.qty)'), 'remarks': Integer(default=0, versioned=False),
-     'v': Integer(compute='remarks * 2', stored=False)},
-    {'owner': Link(Owner), 'owner_name': Text(fetch='owner.title', read_only=True)},
+    {'owner': Link(Owner, versioned=False), 'owner_name': Text(fetch='owner.title')},
+    {'owner': Link(Owner, versioned=False), 'owner_name': Text(fetch='owner.title', read_only=True)},
+    {'lines': Table(type('Row', (Child,), {'owner': Link(Owner, versioned=False), 'owner_name': Text(fetch='owner.title')}))},
 ])
-def test_virtual_results_counts_and_fixed_links_may_read_them(fields):
+def test_a_stored_copy_cannot_follow_a_link_editable_while_locked(fields):
+    with pytest.raises(ValueError, match='versioned=False field'):
+        locked_model(fields)
+
+
+@pytest.mark.parametrize('fields', [
+    {'owner': Link(Owner), 'owner_name': Text(fetch='owner.title', read_only=True)},
+    {'owner': Link(Owner, versioned=False), 'owner_name': Text(fetch='owner.title', stored=False)},
+    {'owner': Link(Owner, versioned=False), 'owner_name': Text(fetch='owner.title', versioned=False)},
+])
+def test_fixed_links_and_copies_that_move_with_theirs_are_fine(fields):
     locked_model(fields)
-
-
-def test_without_a_state_versioned_false_changes_nothing():
-    Registry(type('Plain', (Model,), {'remarks': Text(default='', versioned=False), 'shown': Text(compute=F('remarks'))}))

@@ -16,8 +16,6 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / 'tests')]
 from evlet import Application, Database, LocalAuth, Registry, Model, Child, Table, Decimal, Currency, Integer, Text, Link, Rule
-from evlet.calc import round
-from finite_fixtures import FiniteMeta
 from support import http, client, PASSWORD
 
 ALL = {'admin': Rule(('read', 'create', 'update', 'delete'))}
@@ -36,17 +34,22 @@ class Line(Child):
     product = Link(Product)
     qty = Decimal(default=1)
     rate = Currency(default=0)
-    amount = Currency(compute=round(qty * rate, 2))
+    amount = Currency(derived=True)
     parts = Table(Part, max_rows=9)
 
 
 class Order(Model):
-    Meta = FiniteMeta
     permissions = ALL
     title = Text(default='order')
     lines = Table(Line, max_rows=1000)
-    total = Currency(compute=lines.sum('amount'))
-    line_count = Integer(compute=lines.count())
+    total = Currency(derived=True)
+    line_count = Integer(derived=True)
+
+    def derive(self):
+        for line in self.lines:
+            line.amount = line.qty * line.rate
+        self.total = sum(line.amount for line in self.lines)
+        self.line_count = len(self.lines)
 
 
 class Counting(Database):

@@ -280,6 +280,13 @@ def _key_expiry(connection):
     if connection.table_exists('evlet_api_keys') and 'expires_at' not in connection.columns('evlet_api_keys'):
         connection.add_column('evlet_api_keys', Column('expires_at', 'INTEGER'))
 
+
+def _calculation_versions(connection):
+    """Formulas are gone, and with them the record of which formulas a document was saved with."""
+    if connection.table_exists('evlet_calculation_versions'):
+        connection.drop_table('evlet_calculation_versions')
+
+
 def _manage_sites(connection):
     """The role flag Manage sites (evlet_roles.manage_sites): off for every role; admin always has it (evlet/sites.py)."""
     if connection.table_exists('evlet_roles') and 'manage_sites' not in connection.columns('evlet_roles'):
@@ -328,6 +335,8 @@ STEPS = (
                   'rebuilt in its own file with the origin cloud allowed, keeping every row.', _cloud_origin),
     FrameworkStep('0024_key_expiry', 'Let an API key expire: add evlet_api_keys.expires_at, empty for every existing key.',
                   _key_expiry),
+    FrameworkStep('0025_no_calculation_versions', 'Drop evlet_calculation_versions: formulas were replaced by derive(), so '
+                  'no document records the formulas it was saved with.', _calculation_versions),
 )
 
 LEDGER = TableDefinition('evlet_framework_migrations', (

@@ -178,8 +178,6 @@ def test_rules_lost_reason(crm):
     sara = login(crm, 'sara')
     url = deal_url(sara, 'Subcontractor management')
     assert sara('GET', url)[1]['lost_reason'] is None
-    # Before the deal is lost the reason does not apply, so a value sent now is cleared.
-    assert sara.write('PATCH', url, {'lost_reason': 'Too early'})[1]['lost_reason'] is None
     assert {move['to']: move.get('asks') for move in sara('GET', url)[1]['_moves']}['lost'] == ['lost_reason']
     assert sara.write('POST', url + '/moves/lost', {})[1]['fields'] == {'lost_reason': 'This field is required'}
     lost = sara.write('POST', url + '/moves/lost', {'lost_reason': 'Budget moved to next year'})

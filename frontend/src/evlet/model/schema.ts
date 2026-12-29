@@ -56,12 +56,10 @@ export interface FieldSchema {
   stored?: boolean;
   /** No two records may hold the same value: Duplicate leaves it empty. */
   unique?: boolean;
-  compute?: Expression;
-  initial?: Expression;
-  applies_when?: Expression;
-  required_when?: Expression;
-  locked_when?: Expression;
-  visible_when?: Expression;
+  /** The server works the value out (derived=True or query=): never edited, and shown from its previews. */
+  calculated?: boolean;
+  /** fetch='link.field': filled from the linked record when the Link changes, until the person sets a value. */
+  fetch?: string;
   /** What a list filter may use on the field (evlet/query.py); empty when it cannot be filtered. */
   operators?: string[];
   /** copy=False: Duplicate leaves this value out of the new record. Absent means it is copied. */
@@ -80,8 +78,8 @@ export interface ChildSchema { name: string; model: string; label: string; link:
   read_only?: boolean
   /** Table(sections=True): the rows may include section rows {id, section}, headings that group the rows below them. */
   sections?: boolean
-  /** Row fields each section row sums over its own rows. Absent: a section shows no sums. */
-  section_sums?: string[]
+  /** Table(sums=...): row fields added up in the total line, and under each section row. */
+  sums?: string[]
   /** Table(totals=...): fields of the owning record shown under the table, in order, in place of the inferred totals. */
   totals?: string[] }
 
@@ -96,16 +94,6 @@ export interface StateSchema {
   steps: Array<{ key: string; label: string; color: string | null; lock: boolean; release: boolean; final: boolean }>;
   rules: Array<{ key: string; from: string[]; to: string; label: string; by?: string[]; primary?: boolean; remark?: { mode: string; label: string | null } | null; asks?: string[] }>;
   show?: 'badge' | 'bar' | 'none';
-}
-
-export interface CalculationSchema {
-  language: string;
-  numeric_profile: string;
-  model_schema_hash: string;
-  /** Per target: local_universal (the browser may compute it) or unavailable. */
-  capabilities: Record<string, string>;
-  /** The plan to evaluate in the browser, present only when every result can be computed locally. */
-  plan?: any;
 }
 
 /** Hidden names by kind in a list's side panel. Display only: permissions never read it. */
@@ -143,8 +131,6 @@ export interface ModelSchema {
   board?: string;
   /** Meta.autosave: false keeps the "Discard your changes?" prompt instead of keeping unsaved changes. */
   autosave?: boolean;
-  /** What the server's derive() fills ("field", "table" or "table.field"); previewed when the person pauses. */
-  derives?: string[];
   /** Meta.summary: false leaves the record page's summary strip out. Absent means shown when it has values. */
   summary?: boolean;
   /** Meta.side_blocks: the record page's side blocks in order ('key_fields', 'related', 'files', 'info'). Absent means all. */
@@ -170,7 +156,6 @@ export interface ModelSchema {
   /** "read" when the model's Meta.api is "read": no screen offers a write, for any role. Absent means "full". */
   api?: 'read';
   child_only?: boolean;
-  calculation?: CalculationSchema;
   state?: StateSchema;
   /** Print designs the role may print a record of this model with, the default first. */
   prints?: PrintSchema[];
@@ -262,7 +247,7 @@ export interface ReportSchema {
   label: string;
   /** Shown on the report's Explorer card when sent. */
   description?: string;
-  fields: Array<FieldSchema & { calculated?: boolean }>;
+  fields: FieldSchema[];
   autorun: boolean;
   columns: ReportColumn[];
   /** The sidebar heading it is listed under; empty lists it under Reports alone. */
@@ -311,8 +296,8 @@ export class SchemaIndex {
   }
 }
 
-/** Whether the value of this field is calculated (compute=), so it is never edited. */
-export const isCalculated = (field: FieldSchema) => field.compute !== null && field.compute !== undefined;
+/** Whether the server works out the value of this field, so it is never edited. */
+export const isCalculated = (field: FieldSchema) => field.calculated === true;
 
 /** A write a person may be offered on a model's screens. */
 export type Verb = 'create' | 'update' | 'delete';

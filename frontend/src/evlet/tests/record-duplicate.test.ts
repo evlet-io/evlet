@@ -107,9 +107,10 @@ describe('duplicate', () => {
       for (const field of ['id', 'name', 'due', 'total', 'line_count', 'remark', 'issued']) expect(body).not.toHaveProperty(field);
       expect(body.children.lines).toHaveLength(120);
       const first = body.children.lines[0];
-      // The rate is fetched from the product (initial=F('product.price')): the copy reads the product as it is now
-      // (250.00), not the 2.50 the saved line held.
-      expect(first).toMatchObject({ product: '0000000000001', qty: '1.0000', rate: '250.00' });
+      // The rate is fetched from the product (fetch='product.price'): it is not copied, so the new order reads the
+      // product as it is now, not the 2.50 the saved line held.
+      expect(first).toMatchObject({ product: '0000000000001', qty: '1.0000' });
+      expect(first).not.toHaveProperty('rate');
       expect(first).not.toHaveProperty('id');
       expect(first).not.toHaveProperty('amount');
       expect(first).not.toHaveProperty('order');
@@ -314,7 +315,7 @@ describe('duplicate', () => {
       expect(first).not.toHaveProperty('rate');
     });
 
-    it("an outcome's new record shows the calculated record its answer carries, with no extra request; a blank new record asks nothing", async () => {
+    it("an outcome's new record shows the calculated record its answer carries, with no extra request; a blank new record asks once", async () => {
       const { host, router, sent } = await openOrder(derivedRoutes('9.99'));
       // `values` holds what the person may write; `calculated` adds the derived rate, which the form shows.
       await follow({ router } as any, { new: { model: 'order',
@@ -332,7 +333,7 @@ describe('duplicate', () => {
       const blank = start(derivedRoutes(), '/app/order/new');
       await until(() => expect(text(blank.host.querySelector('.doc-head h1'))).toBe('New order'));
       await flush();
-      expect(drafts(blank.sent)).toHaveLength(0);
+      expect(drafts(blank.sent)).toHaveLength(1);
     });
   });
 });

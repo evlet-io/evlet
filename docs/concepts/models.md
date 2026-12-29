@@ -42,7 +42,8 @@ app = Application(database)  # configure LocalAuth before serving protected reco
 | `Meta` options: labels, lists, search, layout | [Model Meta options](../reference/model-meta.md) |
 | Ids, names, titles, record times, abstract models, indexes | [Models and records](../reference/models.md) |
 | Typed queries from Python | [Queries](../reference/queries.md) |
-| Formulas and calculated fields | [Calculations](calculations.md) |
+| Totals and other derived values | [Calculations](calculations.md) |
+| Checks | [Validation](../guides/validation.md) |
 | States, moves and locks | [Documents and states](documents-and-states.md) |
 | Who may read and write | [Permissions](permissions.md) |
 | Schema changes | [Migrations](../reference/migrations.md) |

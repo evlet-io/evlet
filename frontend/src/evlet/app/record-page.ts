@@ -80,7 +80,7 @@ function initialValues(model: ScreenModel, query: Record<string, string>) {
   const values: Record<string, unknown> = {};
   for (const [name, text] of Object.entries(query)) {
     const meta = fieldOf(model, name);
-    if (RESERVED.has(name) || !meta || meta.hidden || meta.read_only || meta.compute || meta.type === 'sequence' || isStateField(model, meta)) continue;
+    if (RESERVED.has(name) || !meta || meta.hidden || meta.read_only || meta.calculated || meta.type === 'sequence' || isStateField(model, meta)) continue;
     values[name] = meta.type === 'link' ? recordId(text) ?? legacyRecordId(text)
       : meta.type === 'integer' ? (Number.isSafeInteger(Number(text)) ? Number(text) : null) : meta.type === 'boolean' ? text === 'true' : text;
   }
@@ -167,8 +167,9 @@ export function RecordPage(ctx: AppContext, name: string, idText: string, panel?
         await store.create({ ...remembered, ...addressed, ...(prefill?.values ?? {}), ...(duplicate?.values ?? {}) });
         // Copied values count as the person's own: the form is dirty from the start, and leaving keeps or asks.
         if (duplicate) for (const field of Object.keys(duplicate.values)) if (store.root.fields.has(field)) store.root.field(field).touched = true;
-        // A copy or address values get one derive() preview before the form shows (docs/reference/ui-record-page.md#duplicate).
-        if ((duplicate || Object.keys(addressed).length) && model.derives?.length) await store.refreshDerived();
+        // The form shows with what the server works out for these values, which an outcome's answer already holds
+        // (docs/reference/ui-record-page.md#duplicate).
+        if (!prefill?.ready) await store.refresh();
       } else await store.open(id!);
       if (!alive) return;
       status.set('ready');
@@ -216,7 +217,7 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
   // The record's name or number (the naming field, a Sequence): while this person can edit it, the form keeps it and
   // the header does not repeat it; otherwise the header shows it once and the form leaves it out (docs/ui.md).
   const numberNames = new Set([model.naming?.field, numbered?.name].filter((field): field is string => Boolean(field)));
-  const numberEditable = (field: FieldLike) => !field.meta.read_only && !field.meta.compute && field.meta.type !== 'sequence' && !field.rules.get().locked;
+  const numberEditable = (field: FieldLike) => !field.meta.read_only && !field.calculated && field.meta.type !== 'sequence' && !field.rules.get().locked;
   const views = new Map<string, FieldLike>();
   const view = (field: string): FieldLike => {
     let found = views.get(field);
@@ -327,7 +328,7 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
     let filled = true;
     for (const field of store.root.fields.values()) {
       const rules = field.rules.peek();
-      if (!rules.required || !rules.applies || !rules.visible || rules.locked || field.calculated || field.derived || field.meta.read_only || field.meta.hidden) continue;
+      if (!rules.required || !rules.visible || rules.locked || field.calculated || field.meta.read_only || field.meta.hidden) continue;
       if (!isEmpty(field.value.peek())) continue;
       field.error.set(`${field.label} is required`);
       filled = false;
@@ -623,7 +624,7 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
   };
 
   // Fields the header shows and edits (or nothing can edit): the form leaves these out.
-  const formEditable = (meta: FieldSchema) => !meta.read_only && !meta.compute && meta.type !== 'sequence';
+  const formEditable = (meta: FieldSchema) => !meta.read_only && !meta.calculated && meta.type !== 'sequence';
   const titleInHeader = typeof titleProp === 'object' && titleProp !== null && 'meta' in titleProp && titleProp.meta.type !== 'sequence';
   // The record's name or number when this person cannot edit it now (read only, or locked by its state or a rule): the
   // title, the breadcrumb or in a side panel the subtitle shows it.
@@ -818,8 +819,7 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
       button.tabIndex = -1;
       return button;
     })()}</span>` : null;
-    // Hidden while the Table's applies_when or visible_when is false (a save removes rows that do not apply).
-    return html`<div class="ev-cmp-table" class:is-empty=${empty} hidden=${() => !table.rules.get().visible} data-table-block=${child.name}>
+    return html`<div class="ev-cmp-table" class:is-empty=${empty} data-table-block=${child.name}>
       ${withTitle ? html`<div class="ev-cmp-th"><h3>${child.label}</h3><span class="muted num ev-cmp-count">${() => String(count())}</span>${selectionBar()}<span class="grow"></span>${tools}</div>`
         : toolsOut ? (toolsOut.set([selectionBar(), tools]), null) : html`<div class="ev-cmp-th ev-cmp-th-tools">${selectionBar()}<span class="grow"></span>${tools}</div>`}
       ${when(empty, () => html`<div class="ev-cmp-empty"><span>${`No ${child.label.toLowerCase()} yet.`}</span></div>`)}
@@ -831,7 +831,7 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
     const fieldsOf = (label: string) => {
       const section = groups.find(group => group.label === label);
       if (!section) return [];
-      const metas = isNew ? section.fields.filter(meta => (!meta.read_only || meta.name === model.naming?.field) && !meta.compute && !isStateField(model, meta)) : section.fields;
+      const metas = isNew ? section.fields.filter(meta => (!meta.read_only || meta.name === model.naming?.field) && !meta.calculated && !isStateField(model, meta)) : section.fields;
       return metas.map(meta => view(meta.name));
     };
     const grid = (fields: FieldLike[], flow?: 'rows' | 'columns') => isNew
@@ -865,8 +865,6 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
           const more = MoreRow({ title: child.label, folds, start, wide: true, eager: true,
             description: child.read_only ? derivedText() : undefined, tools: () => tools.get(),
             summary: () => rowsText(table.rows.get().length), none: 'No rows', body: () => compactTable(child, false, tools) });
-          // The whole row hides with its Table's rules.
-          effect(() => { more.hidden = !table.rules.get().visible; });
           rows.push(more);
           break;
         }
@@ -1076,7 +1074,7 @@ const askedFields = (model: ScreenModel, move: DetailMove) => (move.asks ?? []).
 /** What a move's dialog collects: its remark first, then the fields it asks for, writable here. Empty: it runs at once. */
 export function moveInputs(model: ScreenModel, move: DetailMove): FieldSchema[] {
   const remark = move.remark ? [{ name: 'remark', type: 'longtext', label: move.remark.label ?? 'Remark', required: move.remark.required, max_length: 1000 } as FieldSchema] : [];
-  return [...remark, ...askedFields(model, move).map(meta => ({ ...meta, read_only: false, required: Boolean(meta.required || meta.required_when), applies_when: null, required_when: null, locked_when: null }))];
+  return [...remark, ...askedFields(model, move).map(meta => ({ ...meta, read_only: false }))];
 }
 
 
@@ -1367,4 +1365,3 @@ function Activity(ctx: AppContext, model: ScreenModel, store: RecordStore, toolb
       })()}</div>`),
   ];
 }
-

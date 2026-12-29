@@ -4,7 +4,7 @@ What every model and record has: abstract bases, indexes, ids, names, titles and
 
 ## Abstract models
 
-A base that several documents share declares `Meta.abstract = True`. It holds fields, Tables, formulas,
+A base that several documents share declares `Meta.abstract = True`. It holds fields, Tables,
 `derive()` and hooks like any model, and it may live in `models/`, but it is not a model of its own: discovery
 skips it, so it has no table, no schema entry and no migration. Each concrete model built from it gets its own
 table with the base's fields and rows.
@@ -13,16 +13,20 @@ table with the base's fields and rows.
 class TradeDocument(Model):
     class Meta:
         abstract = True
-        calculation_language = "finite-v1"
 
     class Line(Child):
         qty = Decimal(scale=2, default=1)
         rate = Decimal(scale=2, default=0)
-        amount = Decimal(scale=2, compute=qty * rate)
+        amount = Decimal(scale=2, derived=True)
 
     party = Link(Party)
     lines = Table(Line)
-    total = Decimal(scale=2, compute=lines.sum("amount"))
+    total = Decimal(scale=2, derived=True)
+
+    def derive(self):
+        for line in self.lines:
+            line.amount = (line.qty or 0) * (line.rate or 0)
+        self.total = sum(line.amount for line in self.lines)
 
 class SalesOrder(TradeDocument):
     pass
@@ -245,8 +249,8 @@ not declare a field with one of these names.
 
 A record route or document write that changes nothing leaves the times alone. A change to a Table row counts as a
 change of its document. A note, message, file or other Activity entry does not change the record, so
-it does not move "Last modified". `sequences.backfill()` and `Recompute` migrations are repairs and
-leave the times alone.
+it does not move "Last modified". `sequences.backfill()` is a repair and
+leaves the times alone.
 
 **Why columns and not the Activity.** The [Activity](../guides/activity.md) records who and when, but only for
 models that activity (a State or `Meta.activity`), and raw `Session` writes, data migrations

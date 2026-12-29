@@ -495,7 +495,7 @@ describe('section rows', () => {
     expect([...host.querySelectorAll('tr.g-sec .g-sec-n')].map(node => node.textContent)).toEqual(['2 lines', '98 lines', '20 lines']);
   });
 
-  it('sums only the fields section_sums names, and none without it', async () => {
+  it('sums only the fields sums names, and none without it', async () => {
     const store = await sectionedOrder({ sums: null });
     const host = render(() => ChildTable({ table: store.table('lines'), columns: ['product', 'qty', 'amount'] }));
     const cells = host.querySelectorAll('tr.g-sec')[0].querySelectorAll('td');
@@ -531,7 +531,7 @@ describe('section rows', () => {
     expect(copied.lines[3]).toEqual({ section: 'Services' });
     expect(copied.lines.filter(item => 'section' in item)).toHaveLength(2);
     const { api } = backend();
-    const fresh = new RecordStore({ api, schema: (store as unknown as { index: { schema: AppSchema } }).index.schema, model: 'order', today: () => '2026-11-01' });
+    const fresh = new RecordStore({ api, schema: (store as unknown as { index: { schema: AppSchema } }).index.schema, model: 'order' });
     await fresh.create({ ...duplicateOf(model, store.root, 'Big order').values });
     const table = fresh.table('lines');
     expect(table.rows.peek()).toHaveLength(5);
@@ -631,12 +631,14 @@ describe('undo, duplicate and nested rows', () => {
     const host = render(() => ChildTable({ table: lines, columns: ['qty', 'rate', 'amount'] }));
     rowsIn(host)[0].querySelector<HTMLButtonElement>('[role="checkbox"]')!.click();
     deleteSelected(host);
+    await store.idle();
     expect(store.field('line_count').value.peek()).toBe(119);
     lastToast().querySelector('button')!.click();
     const restored = lines.rows.peek()[0];
     expect(restored).toBe(first);
     expect(restored.id).toBe(id(1));
     expect(restored.table('parts').rows.peek()).toHaveLength(2);
+    await store.idle();
     expect(store.field('line_count').value.peek()).toBe(120);
     expect(buildChanges(store.root)).toEqual({});
     expect(store.dirty.peek()).toBe(false);

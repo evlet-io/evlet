@@ -5,11 +5,9 @@ from urllib.parse import urlencode
 
 import pytest
 
-from evlet import AnyLink, Boolean, Currency, Database, Link, Model, Query, Ref, Registry, Rule, State, Text, User
+from evlet import AnyLink, Boolean, Currency, Database, Link, Model, Query, Ref, Registry, Rule, State, Text, User, depends
 from evlet.auth import AccessError
-from evlet.calc import F
 from evlet.permissions import calling
-from finite_fixtures import FiniteMeta
 from support import client
 from support_access import add_user, start
 
@@ -26,7 +24,6 @@ class Account(Model):
 
 
 class Ticket(Model):
-    Meta = FiniteMeta
     permissions = ALL
     memo = Text(default='')
     account = Link(Account)
@@ -44,20 +41,26 @@ class Booking(Model):
     permissions = ALL
     plan = Link(Plan)
     terms = Query(Plan, filters={'id': Ref('plan')}, fields=['limit'])
-    limit_copy = Currency(compute='terms.limit', stored=False)
+
+    @depends('terms.limit')
+    def copied(self):
+        return self.terms.limit
+    limit_copy = Currency(query=copied, stored=False)
 
 
 class Vault(Model):
-    # Neither model declares permissions, so the hidden Link stays readable to trusted code.
     class Meta:
         api = None
     balance = Currency(default='0')
 
 
 class Statement(Model):
-    Meta = FiniteMeta
-    vault = Link(Vault, hidden=True)
-    shown_balance = Currency(compute=F('vault.balance'), stored=False)
+    row = Query(Vault, filters={}, fields=['balance'])
+
+    @depends('row.balance')
+    def copied(self):
+        return self.row.balance
+    shown_balance = Currency(query=copied, stored=False)
 
 
 class Confidential(Model):
@@ -101,7 +104,7 @@ def test_the_draft_preview_hides_links_the_user_cannot_follow(app):
     assert values['account'] == private['id'] and values['about'] == {'model': 'account', 'id': private['id']}
 
 
-def test_a_formula_over_a_row_scoped_query_source_is_not_shown(app):
+def test_a_value_read_from_a_row_scoped_query_source_is_not_shown(app):
     admin = client(app)
     plan = admin('POST', '/api/plan', {'label': 'Gold', 'limit': '900'})[1]
     booking = admin('POST', '/api/booking', {'plan': plan['id']})[1]
@@ -112,9 +115,9 @@ def test_a_formula_over_a_row_scoped_query_source_is_not_shown(app):
 
 def test_trusted_code_does_not_fill_the_field_cache_for_callers(app):
     policy, editor = app.business.policy, User(2, 'editor', 'editor')
-    # Trusted code (a job, a schedule, start-up work) may read the vault through the formula.
+    # Trusted code (a job, a schedule, start-up work) may read the vault through the query.
     assert 'shown_balance' in policy.fields(editor, Statement)
-    # A caller may not reach a Meta.api = None model, so the formula over it stays hidden.
+    # A caller may not reach a Meta.api = None model, so the value read from it stays hidden.
     with calling():
         assert 'shown_balance' not in policy.fields(editor, Statement)
     assert 'shown_balance' in policy.fields(editor, Statement)

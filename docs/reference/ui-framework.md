@@ -15,10 +15,8 @@ the rest of this page describes how the interface is built and may change in any
 | `router.ts` | Typed route table over the History API, link handling, guards |
 | `api.ts` | Fetch client for the Python routes: session, CSRF, ETags, typed errors |
 | `model/record.ts` | Record store: a cell per field, row stores per Table, draft over saved values |
-| `model/session.ts` | Calculation session: the finite-v1 engine bound to a record's cells |
 | `model/changes.ts` | Save bodies and Table change sets |
 | `model/format.ts` | AED money, DD-MM-YYYY dates, GST time |
-| `model/finite.ts` | The finite-v1 evaluator, the browser twin of `evlet/calc.py` |
 | `model/schema.ts` | Types for `GET /api/schema` |
 | `ui/` | Components, their stylesheet and the Library page (see Components) |
 | `richtext/` | The rich text editor: model, operations, HTML reading and writing, rendering, undo ([Rich text](ui-components.md#rich-text)) |
@@ -194,55 +192,42 @@ await api.update('order', 1, { children: { lines: { update: [{ id: 2, qty: '3' }
 import { RecordStore } from './evlet/model/record';
 
 const record = new RecordStore({ api, schema, model: 'order' });
-await record.open(1);                      // pages in every row, then attaches calculations
+await record.open(1);                      // pages in every row
 const qty = record.table('lines').rows.peek()[0].field('qty');
-qty.set('3');                              // amount and total recalculate at once
+qty.set('3');                              // asks the server for a preview: amount and total follow
 record.field('total').value.get();         // exact decimal text, for example '305.00'
 record.dirty.get();                        // true
 await record.save();                       // the server's answer replaces the draft
 ```
 
-- Each field has `value` (the draft), `server` (the saved value), `dirty`, `error`, `rules`
-  (`applies`, `required`, `locked`), `result` (for calculated fields: ready, or pending or
-  error with a code), `editable` and `meta` (label, type, scale, choices, `compute`,
-  `initial` and the rule expressions from `/api/schema`). Numbers compare exactly, so
+- Each field has `value` (the draft), `server` (the saved value), `dirty`, `error`, `editable`
+  and `meta` (label, type, scale and choices from `/api/schema`). Numbers compare exactly, so
   `1.0` is not a change from `1.0000`.
 - Each Table is a `Table` with `rows` (a cell of `Row` objects with a stable `key`),
   `add`, `remove`, `move`, `removed`, `total` and `partial`. Rows nest to any depth. Key
   lists by `row.key`: rows keep their objects (and DOM) across saves, including new rows,
   which are matched through the `_row_ids` the server returns.
-- When the schema ships a calculation plan, a `FiniteDocument` session
-  (`frontend/src/evlet/model/finite.ts`, the same evaluator as the server's fixtures)
-  computes calculated fields, `initial` values and the field rules. Results flow into the
-  cells; a lock is decided on the record as saved, as the server enforces it. The store
-  supplies `today()` as the date in the server's zone (the schema's `timezone`, `Instance.timezone`, UTC by
-  default; `calculationToday(zone)` in `model/record.ts`), so a preview picks the day the save does, or the
-  person's day from an older server that sends no zone. It reads Link lookups (`customer.credit_days`)
-  with `GET /api/{model}/{id}`, following multi-step paths. Until a lookup arrives, a saved
-  result keeps its saved value.
 - A detail embeds the first 100 rows of a Table. `open` pages in the rest through the lines
   endpoint before edits are allowed (`ready`). `open(id, {loadAll: false})` skips this for
   read-only views. If paging fails, `loadError` holds the (usually retryable) error, edits
   say why they are refused, and `loadAll()` tries again. A save or action that succeeded
   still returns true when reading its result back fails; `loadError` reports that. Of two
   overlapping `open` calls, the later one wins.
-- Writes are refused, with the reason, for calculated, read-only, locked and not-applying
+- Writes are refused, with the reason, for derived, read-only and locked
   fields. A value the user cleared on a new record is sent as `null`.
 - New rows get keys that are unique in the record and never only digits (digit keys name
   saved rows): a requested `_key` is kept when it qualifies, otherwise `n1`, `n2`...
 - A server answer that leaves a field out keeps that field's saved value.
-- Lookups that fail (network, permission) leave their results pending and are tried again on
-  the next edit; `reload()` reads them again.
 - `save()` sends only changes for a saved record: changed fields, and each Table as
   `{create, update, delete, order}` (with `order` only when rows moved), nested for rows of
   rows. A new record sends everything with full row lists. A collection whose schema entry has
   `row_changes: false` (a `ChildTable` on a plain model) is always sent as a full list:
-  saved rows as `{id, ...changed values}`, new rows without `_key`. A plan's hash goes along as
-  `_calculation`. Conflicts land in `conflict`, field errors on their fields (by row id or
+  saved rows as `{id, ...changed values}`, new rows without `_key`. Conflicts land in `conflict`, field errors on their fields (by row id or
   `_key`, at any depth) and the rest in `formError`. `revert()` and `reload()` discard the
   draft. `runAction()` and `move()` require a clean record. `preview()` asks the server to
-  evaluate the draft for plans it does not ship.
-- A model with `derived=True` fields or Tables lists them in its schema as `derives` (only names the role can read).
+  settle the draft.
+- Values the server works out (`derived=True`, `fetch=`, `query=`) come from previews. A model with derived fields or
+  Tables lists them in its schema as `derives` (only names the role can read).
   A change to the draft (a field set, a row added, removed or moved) happens only when an edit is
   committed, never on each keystroke, so `refreshDerived()` sends the draft to
   `POST /api/_draft/{model}` at once (the same route and permission checks as any preview) and shows
@@ -250,7 +235,7 @@ await record.save();                       // the server's answer replaces the d
   rows of a derived Table. Changes in the same turn of the event loop go as one request; at most one
   is in flight, and if the draft changed meanwhile it sends once more when that one returns. An answer
   the draft has moved past is dropped. Derived fields are never editable, never an unsaved change and
-  never sent. A model without derived values never asks, and formulas the browser runs need no request.
+  never sent. A model without such values never asks.
 - `formatMoney('25200')` is `AED 25,200.00` (exact, half up). Money and numbers take decimal
   strings or safe integers only; a JavaScript fraction or text that is not a plain decimal
   shows `Invalid amount`. `formatDate('2026-11-01')` is `01-11-2026`; impossible dates show
@@ -370,9 +355,10 @@ page in a new browser tab.
 | `Meta.board` | Names the model's State field, such as `"stage"`, to offer a List and Board switch on its list; the board has one column per state. Without it the list has no board, and `?view=board` opens the table. Any other field fails registration |
 | `Meta.autosave` | `True` (default): leaving a record with unsaved edits keeps them for later instead of asking to discard them; `False` keeps the leave prompt ([Unsaved changes](ui-record-page.md#unsaved-changes)) |
 | `Table(...)` | Its own block, never a field: in the main zone (`Main('lines')`, or every Table of a model without `Meta.layout`) or as a row of more information (`TableSection`), always with its title bar, total line and totals (ChildTable, paging in over 100 rows) |
-| `compute=`, `initial=`, `applies_when`, `required_when`, `locked_when` | Calculated hints with the rule, initial-value hints, hidden, required and locked fields with the reason |
+| `derived=True`, `fetch=`, `query=` | Values the server works out, read only for derived and query ones, refreshed by a preview after each committed edit |
+| `Table(sums=...)` | The sums of those columns at the foot of the table, added up in the browser |
 | `@action` (arguments or `inputs`) | Header buttons; an action with inputs opens the prompt the server answers for them, and a move's remark and asked fields open in the same modal (`openForm`). An action that returns a Prompt opens it; an `Outcome` is followed (a toast, a record, a new record to review) |
-| `Prompt` ([Prompts and bound records](../guides/prompts.md)) | A modal built from the record engine when an action or an `@api` shortcut returns it; it calculates in the browser and submits through its ticket. `Outcome(new=...)` opens New filled in, with a note |
+| `Prompt` ([Prompts and bound records](../guides/prompts.md)) | A modal built from the record engine when an action or an `@api` shortcut returns it; it asks for its derived values and submits through its ticket. `Outcome(new=...)` opens New filled in, with a note |
 | `State` with rules | List tabs per state unless `Meta.list_tabs` names another field (counts from `GET /api/{model}/list_tabs`), a board when `Meta.board` names the State, a header status badge (`show="badge"`, the default) or the stage bar (`show="bar"`) or neither (`show="none"`), move buttons; the badge and the bar offer only the moves this person may take now (`allowed` in `_moves`), the rest are plain text; blocked moves stay visible and say why (`_moves`). With a state tab chosen, the board shows that one column; tabs by another field narrow the cards and keep every column. A board move offers Undo only when a declared move leads back for this role; a move that asks for values is made from the record, whose dialog asks for them |
 | Locked steps, `versioned=False` | Lock banner; only the declared fields stay editable; lines lock |
 | A rule with `remark` | The move dialog asks for the remark, required when `_moves` says so |
@@ -431,8 +417,7 @@ The tests in `frontend/src/evlet/tests/` run in jsdom with `npm test`. API and r
 tests replay responses recorded from the real ASGI routes in `api-fixture.json`, and the
 screen tests also those in `screens-fixture.json` (regenerate both with
 `.venv/bin/python -m scripts.generate_ui_framework_fixtures` and review the
-diff; `tests/web/test_recorded_contracts.py` records both again and compares). The finite engine and the
-record store replay the shared finite-v1 scenarios (`finite-fixtures.json`).
+diff; `tests/web/test_recorded_contracts.py` records both again and compares).
 `npm run bench:ui` measures the budgets; see "UI framework" in
 [Performance and limits](../operations/performance.md).
 

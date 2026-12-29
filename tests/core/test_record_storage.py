@@ -12,8 +12,8 @@ from evlet import (AddField, AddIndex, AnyLink, Boolean, ConflictError, Currency
                    Email, Integer, LongText, Migration, Model, NotFoundError, Percent, Phone, Ref, Registry, RenameField, Rule,
                    SchemaError, Select, Tags, Text, Time, URL, ValidationError, validate)
 from evlet.identity import RecordId, encode
-from examples.playground.models import Customer, Invoice, Payment
 from support import client, http
+from support_billing import Customer, Invoice, Payment, database  # noqa: F401
 from support_core import ALL
 
 

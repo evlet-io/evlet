@@ -5,8 +5,7 @@ from decimal import Decimal as D
 import pytest
 
 from evlet import Child, Database, Decimal, Integer, Model, Registry, Rule, Table, Text, ValidationError, action, validate
-from evlet.calc import F
-from support_states import ADMIN, build, template
+from support_states import ADMIN, template
 
 FULL = {'admin': Rule(('read', 'create', 'update', 'delete'))}
 DERIVED_WRITE = 'DERIVED_FIELD_WRITE: this value is set by the record'
@@ -179,21 +178,6 @@ def test_an_action_writing_through_its_session_stores_derived_values(app):
         order = tx.get(Order, result['_outcome']['order'])
         assert (order.label, order.line_count, order.total) == ('from desk', 1, D('3.00'))
         assert [line.net for line in rows(tx, order.id)] == [D('3.00')]
-
-
-def test_documents_with_calculations_stay_context_only(tmp_path):
-    class Priced(Model):
-        permissions = FULL
-        price = Decimal(scale=2, default=0)
-        base = Decimal(scale=2, derived=True)
-        doubled = Decimal(scale=2, compute=F('base') * 2)
-
-        def derive(self):
-            self.base = self.price
-    app = build(Database(tmp_path / 'priced.sqlite3', Registry(Priced)))
-    with app.database.transaction() as tx, pytest.raises(ValueError, match='finite-v1 document'):
-        tx.create(Priced, price='2')
-    app.database.close()
 
 
 def test_models_without_derive_keep_the_raw_session_write(app, tmp_path):

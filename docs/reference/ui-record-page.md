@@ -14,8 +14,8 @@ class Invoice(Model):
         focus = 'customer'
 ```
 
-It must be a visible field that people fill in: stored, not hidden, not read only, not calculated
-(`compute=`, `query=` or `fetch=`), not a `Table` and not a `Sequence`. Anything else fails when the
+It must be a visible field that people fill in: stored, not hidden, not read only, not worked out
+(`derived=True` or `query=`), not a `Table` and not a `Sequence`. Anything else fails when the
 registry is built with a `ValueError` that names the model and the field, such as
 `Invoice.Meta.focus: total is calculated; name a field people fill in`.
 
@@ -79,24 +79,24 @@ number is used, until Create, which sends a create (POST) like any new record.
   depth, without their ids, so they are created new on save. Values of a locked or posted record
   are copied too: duplicating a Done project gives a new Draft project with its fields.
 - **Left out:** the id, the name or number the server assigns (the naming field, Sequence fields),
-  the State (the copy starts in the default state), calculated and read-only fields (they
-  recalculate), fields the role cannot write, files and the Activity. Fields marked `unique` are
+  the State (the copy starts in the default state), derived and read-only fields (they
+  are worked out again), fields the role cannot write, files and the Activity. Fields marked `unique` are
   left empty, and the banner names them: "Unique fields were left empty: Code." When the server
   provides it, `"copy": false` on a field or on a Table entry leaves it out too; without the key it
   is copied. A field left out starts as on any new record (empty, or its default), and a table left
   out starts with no rows.
-- **Fetched again:** a field whose value comes from a linked record (`initial=F("item.description")`,
+- **Fetched again:** a field whose value comes from a linked record (`fetch="item.description"`,
   a unit from `item.sale_unit`, a currency from the customer) is not copied: the new record reads it
   from the linked record as it is now, as when the link is first chosen. A value someone changed by
   hand in the source is fetched again too. The link itself, and values typed into plain fields (a
   quantity), are copied.
 - **Saved values.** Duplicate copies the record as saved; edits not yet saved stay with it, and
   leaving it asks or keeps them as usual.
-- **Calculated before it shows.** On a model whose `derive()` sets values (`derived=True`), the copy goes
+- **Worked out before it shows.** On a model with derived, fetched or query values, the copy goes
   to `/api/_draft/<model>` once as it opens, and the form shows with what the server works out: each
   line's derived values (unit steps, prices) next to the copied quantities, which stay as copied. A new
-  record that the address fills in (`/app/<model>/new?customer=...`) does the same. A blank new record
-  sends no such request, and an outcome's new record arrives calculated already
+  record that the address fills in (`/app/<model>/new?customer=...`) does the same. So does a blank
+  new record. An outcome's new record arrives calculated already
   ([Outcome](../guides/prompts.md#outcome)).
 - **Cursor and title.** Nothing is added to the title. The cursor starts where it does on any new
   form: `Meta.focus`, or the first editable field.
@@ -141,9 +141,9 @@ A saved record's Duplicate action opens a new, unsaved record filled in from it.
 ordinary create: the server copies nothing itself and checks the new record as any other, so
 required, unique, row, field and action rules all apply. The browser copies the values a person
 could type and the rows of each `Table`. It leaves out what Evlet sets: the id, the name or
-document number, `Sequence` numbers, the State, calculated and read-only values and the record
-times. On a model with `derive()`, the copy is sent to `/api/_draft/<model>` once as it opens, so
-derived values show before the first edit. A field whose `initial=` reads through a Link is not copied:
+document number, `Sequence` numbers, the State, derived and read-only values and the record
+times. On a model with derived, fetched or query values, the copy is sent to `/api/_draft/<model>` once as it opens, so
+derived values show before the first edit. A field with `fetch=` is not copied:
 it is fetched again from the linked record as it is now. Two options steer it:
 
 ```python

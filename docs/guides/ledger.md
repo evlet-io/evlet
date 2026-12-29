@@ -25,9 +25,9 @@ Eva, the connector) must reach them.
   `Percent`, `Boolean`, `Date`, `DateTime`, `Select` and `Link` fields. `required`, `default`,
   `unique`, `index`, bounds, scale checks and coercion apply as usual. Class creation refuses, with
   a message naming the problem: other field types (`State`, `Sequence`, `RichText`, `LongText`,
-  `Tags`, `MultiSelect`, `Reference`, `Email` and the rest), computed, query, fetched and virtual
-  fields, field rules, child tables, actions, moves, state hooks, and
-  screen options (`help_text`, `hidden`, `read_only`, `visible_if`, Select `colors`, layouts,
+  `Tags`, `MultiSelect`, `Reference`, `Email` and the rest), derived, query, fetched and virtual
+  fields, child tables, actions, moves, state hooks, and
+  screen options (`help_text`, `hidden`, `read_only`, Select `colors`, layouts,
   tabs, `Meta.status` and every other Meta option not listed below).
 - **Links.** A ledger model may link to a normal model or to another ledger model, with real
   foreign keys. A normal model may link to a ledger row: callers see that field as the plain

@@ -49,7 +49,7 @@
    "id": "base-field",
    "name": "BaseField",
    "level": "Base",
-   "desc": "The reactive core every field type wraps. It owns the label, the value cell, required, locked and applies-when rules, the error and the hint. Field types only change the input and how the value is parsed and shown.",
+   "desc": "The reactive core every field type wraps. It owns the label, the value cell, the required mark, the lock, the error and the hint. Field types only change the input and how the value is parsed and shown.",
    "props": [
     [
      "label",
@@ -63,18 +63,13 @@
     ],
     [
      "required",
-     "boolean or rule",
-     "Static or required_when"
+     "boolean",
+     "required=True"
     ],
     [
      "locked",
-     "boolean or rule",
-     "Static or locked_when"
-    ],
-    [
-     "applies",
-     "rule",
-     "applies_when; hides and clears when false"
+     "boolean",
+     "The record is locked"
     ],
     [
      "error",
@@ -658,7 +653,7 @@
    "id": "computed-field",
    "name": "ComputedField",
    "level": "Element",
-   "desc": "A read-only value calculated from a rule. Hovering the hint shows the rule.",
+   "desc": "A read-only value the server works out in derive().",
    "props": [
     [
      "…BaseField",
@@ -668,7 +663,7 @@
     [
      "model",
      "field",
-     "compute=…"
+     "derived=True"
     ]
    ],
    "from": [
@@ -680,7 +675,7 @@
     "Child table cells"
    ],
    "variants": [],
-   "model": "compute=…"
+   "model": "derived=True"
   },
   {
    "cat": "inputs",

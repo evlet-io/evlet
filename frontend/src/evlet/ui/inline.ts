@@ -5,9 +5,8 @@ import { html, when, type Child } from '../dom';
 import { batch, cell, onCleanup, untrack } from '../reactive';
 import { Button, Icon, Switch } from './base';
 import { uid } from './core';
-import { phrase, labeller } from './explain';
 import { flowGrid, FoldSection, type Flow, type Folds, type FoldStart } from './fold';
-import { displayValue, FieldControl, FieldHints, LinkGo, recordOf, siblingsOf, writeValue, type Control, type FieldLike, type LinkSource } from './fields';
+import { displayValue, FieldControl, FieldHints, LinkGo, recordOf, writeValue, type Control, type FieldLike, type LinkSource } from './fields';
 import { kindOf } from './kinds';
 import { toast } from './layers';
 import { commitWithin } from './shortcuts';
@@ -27,12 +26,9 @@ export const CONFLICT_MESSAGE = 'Someone else changed this record. Reload to see
 /** Why a field can't be edited, in plain words. */
 export function lockReason(field: FieldLike): string {
   const meta = field.meta;
-  if (field.calculated) return 'Calculated from a rule';
+  if (field.calculated) return 'Worked out from the other values';
   if (meta.type === 'state') return 'Changes only through moves';
   if (meta.type === 'sequence') return 'Assigned by the system';
-  if (field.rules.get().locked && meta.locked_when) {
-    return `Locked when ${phrase(meta.locked_when, labeller(siblingsOf(field)))}`;
-  }
   if (field.rules.get().locked) return 'Locked';
   if (meta.read_only) return 'This value can’t be changed here';
   const record = recordOf(field);
@@ -250,4 +246,3 @@ export function FormSection(props: { title: string; note?: string; fields: Field
   return html`<section class="fs" aria-label=${props.title}><div class="fs-h"><h3>${props.title}</h3>${props.note ? html`<p>${props.note}</p>` : null}</div>
     ${grid}${props.extra ?? null}</section>` as HTMLElement;
 }
-

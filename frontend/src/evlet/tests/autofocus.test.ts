@@ -35,9 +35,9 @@ describe('initialFocusField', () => {
     expect(initialFocusField(model, [{ fields: [text_('a'), text_('b')] }])).toBe('a');
   });
 
-  it('skips read-only, calculated, hidden, locked and not applicable fields', () => {
-    const fields = [text_('ro', { read_only: true }), text_('calc', { compute: { $expr: 'field', name: 'x' } }), text_('hid', { hidden: true }),
-      text_('locked', {}, { locked: true }), text_('off', {}, { applies: false }), text_('ok')];
+  it('skips read-only, calculated, hidden, and locked fields', () => {
+    const fields = [text_('ro', { read_only: true }), text_('calc', { calculated: true }), text_('hid', { hidden: true }),
+      text_('locked', {}, { locked: true }), text_('ok')];
     expect(initialFocusField(model, [{ fields }])).toBe('ok');
   });
 

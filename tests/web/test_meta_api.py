@@ -6,7 +6,6 @@ from evlet import (Application, Column, Count, Currency, Database, Link, Report,
                    Registry, Rule, State, Text, ValidationError, action)
 from evlet.auth import LocalAuth, User
 from evlet.permissions import calling
-from finite_fixtures import FiniteMeta
 from support import PASSWORD, client, http
 
 ALL = {'admin': Rule(('read', 'create', 'update', 'delete')), 'editor': Rule(('read', 'create', 'update')), 'viewer': Rule(('read',))}
@@ -28,7 +27,7 @@ class Entry(Model):
 
 class Book(Model):
     """A read-only document: states, moves, void and actions exist, and still no caller may use them."""
-    Meta = type('Meta', (FiniteMeta,), {'api': 'read'})
+    Meta = type('Meta', (), {'api': 'read'})
     permissions = {**FULL, 'admin': Rule(('read', 'create', 'update', 'delete'))}
     memo = Text(default='')
     docstate = State(
@@ -67,7 +66,6 @@ class Sale(Model):
 
 
 class Order(Model):
-    Meta = FiniteMeta
     permissions = FULL
     memo = Text(default='')
 

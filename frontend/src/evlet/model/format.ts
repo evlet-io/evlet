@@ -2,7 +2,7 @@
 // setRegion applies the person's region preferences everywhere. Money is exact: decimal strings or
 // safe integers only; anything else shows a placeholder.
 
-import { parse, quantize, text } from './finite';
+import { parse, quantize, text } from './number';
 
 /** Gulf Standard Time (Asia/Dubai) has no daylight saving, so a fixed offset is exact. */
 export const GST_OFFSET_MINUTES = 4 * 60;
@@ -133,10 +133,6 @@ export function setCurrencyDecimals(next: Record<string, number> | null | undefi
 export function currencyDecimals(code: string | null | undefined): number {
   return typeof code === 'string' && Object.prototype.hasOwnProperty.call(decimals, code) ? decimals[code] : DEFAULT_DECIMALS;
 }
-
-/** Every code whose places are not 2, as currencyDecimals reads them: the calculation engine's host input. */
-export const currencyDecimalsTable = (): Record<string, number> =>
-  Object.fromEntries(Object.entries(decimals).filter(([, places]) => places !== DEFAULT_DECIMALS));
 
 /**
  * A money value as the API sends it: at least 2 places, more only when the amount has them.

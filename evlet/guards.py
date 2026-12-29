@@ -1,6 +1,6 @@
 """Guards and actions on the document pipeline.
 
-Guards (a rule's `when`, an action's `available_when`) are Boolean expressions decided on the saved record,
+Guards (a rule's `when`, an action's `available_when`) are conditions decided on the saved record,
 before the operation, in the same transaction. An undecided guard blocks. Rules live in evlet/statemanager.py.
 """
 
@@ -19,19 +19,15 @@ class Guard:
     ir: dict
     reads: tuple
     lookups: MappingProxyType
-    # Whether the guard needs the whole document (owned rows or virtual results); otherwise it reads
-    # the saved root values, stored results included, without loading any rows.
+    # Whether the guard reads owned rows; otherwise the saved root values are enough and no row is loaded.
     whole: bool
 
 
-def compile_guards(registry, models, plans, child_models):
-    """Guards of root documents: ({model: {rule key or action name: Guard}}, {model: plan}, {model: root plan}).
-
-    The root plan reads only saved root values, for guards that read no owned rows and no virtual results.
-    """
-    from .calc import CalcError, _Context, compile_expression, compile_plan, lift
+def compile_guards(registry, models, child_models):
+    """Guards of root documents: {model: {rule key or action name: Guard}}."""
+    from .calc import CalcError, _Context, compile_expression, lift
     from .statemanager import conditions
-    guards, guard_plans, root_plans = {}, {}, {}
+    guards = {}
     for model in models:
         state = model.__state__
         if model in child_models:
@@ -39,7 +35,7 @@ def compile_guards(registry, models, plans, child_models):
                 raise ValueError(f'{model.__name__}.{state}: a State belongs on a root document, not on Table rows')
             continue
         if state is not None:
-            check_kept_results(registry, model, plans.get(model))
+            check_kept_copies(registry, model)
         wanted = {} if state is None else conditions(model)
         for name in dir(model):
             declaration = getattr(getattr(model, name, None), '__action__', None)
@@ -47,13 +43,11 @@ def compile_guards(registry, models, plans, child_models):
                 wanted[name] = declaration['available_when']
         if not wanted and state is None:
             continue
-        # Every State gets its plans, so rules an instance adds later (statemanager.load_overrides) can be decided.
-        plan = plans.get(model) or compile_plan(registry, model, force=True)
         tables = {child.name: child.model for child in registry.children if child.parent is model}
         compiled = {}
         for key, expression in wanted.items():
             label = key.replace(':', '_') if key.startswith('rule:') else f'{key}_available_when'
-            ir, kind, reads = compile_expression(lift(expression), _Context(model, (), None, tables, registry=registry), label)
+            ir, kind, reads = compile_expression(lift(expression), _Context(model, tables, registry=registry), label)
             if kind != 'boolean':
                 raise CalcError('COMPUTE_TYPE_ERROR', f'{model.__name__}: {label} must be a Boolean expression, not {kind}')
             resolved, lookups = [], {}
@@ -65,181 +59,48 @@ def compile_guards(registry, models, plans, child_models):
                     lookups.setdefault(table, set()).add(read)
                 elif scope != 'today':
                     resolved.append((scope, tables[table], read))
-            whole = any(scope in ('member', 'membership') or scope == 'self' and not model.__declared_fields__[read].stored
-                        for scope, _, read in resolved)
+            whole = any(scope in ('member', 'membership') for scope, _, _ in resolved)
             compiled[key] = Guard(ir, tuple(resolved), MappingProxyType({name: tuple(sorted(fields)) for name, fields in lookups.items()}), whole)
-        guards[model], guard_plans[model], root_plans[model] = MappingProxyType(compiled), plan, root_plan(plan)
-    return MappingProxyType(guards), MappingProxyType(guard_plans), MappingProxyType(root_plans)
+        guards[model] = MappingProxyType(compiled)
+    return MappingProxyType(guards)
 
 
-def root_plan(plan):
-    """The root table of a plan with no calculations: every field, stored results included, is a saved value."""
-    from copy import deepcopy
-    result = deepcopy(dict(plan))
-    root = result['tables']['$root']
-    root['fields'] = {name: {**meta, 'computed': False, 'default': None} for name, meta in root['fields'].items()}
-    root['tables'] = []
-    result['tables'], result['fields'] = {'$root': root}, []
-    return result
-
-
-def kept_plan(plan):
-    """The plan of ordinary writes on a locked record: stored results, at every depth, are saved values.
-
-    Virtual results and the rules still evaluate, reading the kept results rather than recalculated ones.
-    """
-    from copy import deepcopy
-    result = deepcopy(dict(plan))
-    for table in result['tables'].values():
-        table['fields'] = {name: {**meta, 'computed': False, 'default': None} if meta['computed'] and meta['stored'] else meta
-                           for name, meta in table['fields'].items()}
-    result['fields'] = [field for field in result['fields'] if field.get('kind') or not field['stored']]
-    return result
-
-
-def check_kept_results(registry, model, plan):
-    """A locked record keeps its saved results, so no stored result may read a versioned=False field."""
-    for (member, name), (fields, _) in stored_reads(registry, model, plan).items():
-        if member.__declared_fields__[name].versioned and \
-                any(not target.__declared_fields__[read].versioned for target, read in fields):
-            raise ValueError(f'{member.__name__}.{name} is a stored result that reads a versioned=False field; '
-                             'a locked record keeps its saved results, so make the field it reads versioned '
-                             'or the result virtual (stored=False)')
-
-
-def stored_reads(registry, model, plan):
-    """What each stored result of a root document reads: {(model, result): ({(model, field)}, {row model})}.
-
-    Reads are followed through virtual results and fetched copies. A Link path reads the Link field. Row models
-    are the tables a finite aggregate reads as a set.
-    """
-    from .calc import is_finite
-    from .reactivity import template
-    members = [model] + [child.model for child in registry.children if registry.root_of(child.model) is model]
-    nodes, _, inputs, owners = template(registry, model)
-    keys = {}
-    for key, definition in owners.items():
-        keys.setdefault((definition, key.rpartition('.')[2]), key)
-
-    def derived(field):
-        return field.compute is not None or field.query is not None or bool(field.fetch)
-
-    def visit(target, name, fields, tables, seen):
-        field = target.__declared_fields__.get(name)
-        if field is None or (target, name) in fields:
-            return
-        fields.add((target, name))
-        if field.fetch:
-            visit(target, field.fetch.split('.')[0], fields, tables, seen)
-        elif is_finite(field):
-            for scope, source, read in registry.finite_reads(target, name) if plan is not None else ():
-                if scope in ('membership', 'member'):
-                    tables.add(source)
-                if read is not None and scope != 'lookup':
-                    visit(source, read, fields, tables, seen)
-        elif derived(field) and (target, name) in keys:
-            for dependency in inputs[keys[target, name]]:
-                node(dependency, fields, tables, seen)
-
-    def node(key, fields, tables, seen):
-        if key in seen:
-            return
-        seen.add(key)
-        if nodes[key].get('source'):
-            for dependency in inputs[key]:
-                node(dependency, fields, tables, seen)
-        else:
-            visit(owners[key], key.rpartition('.')[2], fields, tables, seen)
-    result = {}
-    for member in members:
+def check_kept_copies(registry, model):
+    """A locked record keeps its fetched copies, so none may follow a versioned=False Link."""
+    for member in [model] + [child.model for child in registry.children if registry.root_of(child.model) is model]:
         for name, field in member.__declared_fields__.items():
-            if field.stored and derived(field):
-                fields, tables = set(), set()
-                visit(member, name, fields, tables, set())
-                result[member, name] = (fields, tables)
-    return result
-
-
-def posted_reads(registry, model, plan):
-    """({(model, field)}, {(owner model, table name)}) a released record may not change.
-
-    The fields its stored results read, and the tables whose rows hold or feed a stored result."""
-    fields, read = set(), set()
-    for (member, _), (inputs, tables) in stored_reads(registry, model, plan).items():
-        fields |= inputs
-        read |= tables | {member} | {target for target, _ in inputs}
-    sources = {(target, name) for target, name in fields if target.__declared_fields__[name].stored
-               and target.__declared_fields__[name].compute is None and target.__declared_fields__[name].query is None
-               and not target.__declared_fields__[name].fetch and name != target.__state__}
-    # A table is frozen when its rows, or rows nested in them, are read or hold results.
-    frozen, changed = set(), True
-    while changed:
-        changed = False
-        for child in registry.children:
-            if (child.parent, child.name) not in frozen and (child.model in read or any(child.model is owner for owner, _ in frozen)):
-                frozen.add((child.parent, child.name))
-                changed = True
-    return sources, frozen
-
-
-def check_posted(context, draft, before):
-    """Refuse a change by a move out of the released set to anything the record's kept stored results read."""
-    from .documents import prior_versions, walk
-    registry = context._business.registry
-    fields, tables = registry.posted_reads[draft._definition]
-    labels = {(child.parent, child.name): child.label for child in registry.children}
-    prior = prior_versions(before, draft)
-    for _, item in walk(draft):
-        old, definition = prior(item), item._definition
-        if old is None:
-            continue
-        for name, field in definition.__declared_fields__.items():
-            if (definition, name) in fields and item._values.get(name) != old._values.get(name):
-                label = field.label or name.replace('_', ' ').capitalize()
-                raise AccessError(409, f'{label} feeds released totals. To change it, move the record out of the released set first.')
-        for name in definition.__tables__:
-            if (definition, name) in tables and [row.id for row in item._rows.get(name, [])] != [row.id for row in old._rows.get(name, [])]:
-                raise AccessError(409, f'{labels[definition, name]} feed released totals. To change them, move the record out of the released set first.')
+            if field.fetch and field.stored and field.versioned and not member.__declared_fields__[field.fetch.split('.')[0]].versioned:
+                raise ValueError(f'{member.__name__}.{name} is a stored copy that reads a versioned=False field; '
+                                 'a locked record keeps its copies, so make the Link versioned '
+                                 'or the copy virtual (stored=False)')
 
 
 # Guard evaluation
 
-def saved_data(item):
-    """A saved document tree as finite-engine data: source values with internal keys, at every depth."""
-    from .calc import is_finite
-    values = {name: item._values.get(name) for name, field in item._definition.__declared_fields__.items()
-              if not is_finite(field) and name not in getattr(item._definition, '__internal_fields__', ())}
-    values['_key'], values['id'] = 's' + str(item.id), item.id
-    if item._rows:
-        values['children'] = {name: [saved_data(row) for row in rows] for name, rows in item._rows.items()}
-    return values
+def saved_document(item, today):
+    """A saved document as conditions read it: its values and its own Tables' rows."""
+    from .calc import Saved
+    return Saved(item._definition.__declared_fields__, item._values,
+                 {name: (rows[0]._definition.__declared_fields__ if rows else {}, [row._values for row in rows])
+                  for name, rows in item._rows.items()}, today)
 
 
 class Guards:
-    """Guards of one saved record, evaluated over engine sessions built on first use.
+    """Guards of one saved record.
 
-    `values` are the saved root values. `load` returns the document tree, only for guards that read owned rows
-    or virtual results.
+    `values` are the saved root values. `load` returns the document tree, only for guards that read owned rows.
     """
     def __init__(self, context, model, values, load):
         self.context, self.model, self.values, self.load = context, model, values, load
         self.documents = {}
 
     def session(self, whole):
-        from .calc import Document
-        from .documents import host_today, resolve_lookups
-        business = self.context._business
+        from .calc import Saved
+        from .documents import host_today
         if whole not in self.documents:
-            if whole:
-                saved = self.load()
-                document = Document(business.registry.guard_plans[self.model], saved_data(saved), checked=True)
-            else:
-                plan = business.registry.guard_root_plans[self.model]
-                document = Document(plan, {name: self.values.get(name) for name in plan['tables']['$root']['fields']}, checked=True)
-            document.set_today(host_today(business))
-            if whole:
-                resolve_lookups(self.context, document)
-            self.documents[whole] = document
+            today = host_today(self.context._business)
+            self.documents[whole] = saved_document(self.load(), today) if whole \
+                else Saved(self.model.__declared_fields__, self.values, today=today)
         return self.documents[whole]
 
     def result(self, guard):
@@ -254,7 +115,7 @@ class Guards:
                 return error('DOCUMENT_STRUCTURE_ERROR', ['guard'])
             self.document = document
             for _ in range(MAX_HOPS + 1):
-                scope = Scope(self.document, self.document.root, at='guard')
+                scope = Scope(self.document, at='guard')
                 outcome = evaluate(guard.ir, scope, Budget())
                 wanted = {}
                 for name, record_id in scope.misses:
@@ -262,7 +123,7 @@ class Guards:
                         wanted.setdefault(name, []).append(record_id)
                 if not wanted:
                     return outcome
-                # Linked records are read with full access, like the stored lookups of calculations.
+                # Linked records are read with full access, so the answer does not depend on who asks.
                 lookups = dict(self.document.lookups)
                 for name, ids in wanted.items():
                     target, found = business.registry.models[name], dict(lookups.get(name, {}))
@@ -362,7 +223,6 @@ def loaded_document(business, model, record, loaded, context=None):
     from .documents import Draft, row_bounds
     if loaded is None or loaded.get('partial'):
         return None
-    finite = business.registry.plan_for(model) is not None
     count = [0]
 
     def build(definition, values, record_id, parent=None):
@@ -372,7 +232,7 @@ def loaded_document(business, model, record, loaded, context=None):
                 continue
             rows = loaded.get((child, record_id), ())
             count[0] += len(rows)
-            if len(rows) > row_bounds(business, child)[2] or finite and count[0] > LIMITS['document_rows']:
+            if len(rows) > row_bounds(business, child)[2] or count[0] > LIMITS['document_rows']:
                 return None
             item._rows[child.name] = []
             for row in rows:
@@ -407,10 +267,10 @@ def availability(business, context, model, record, loaded=None):
     guards_now = Guards(context, model, record._values, lambda: loaded_document(business, model, record, loaded)
                         or load_draft(context, model, record.id, {}, preview=True)[0])
 
-    result, locks = {}, []
+    result = {}
     if shown_state:
         from .statemanager import moves_available
-        result.update(moves_available(business, context, model, record, guards_now, updatable, locks))
+        result.update(moves_available(business, context, model, record, guards_now, updatable))
     actions = []
     for action_name, action in declared:
         if not has_role(user, action.roles) or not policy.allows(user, model, 'update'):
@@ -421,21 +281,6 @@ def availability(business, context, model, record, loaded=None):
         actions.append({'name': action_name, 'label': action.label, 'allowed': reason is None, **({'reason': reason} if reason else {})})
     result['_actions'] = actions
     return result
-
-
-def saved_locks(context, model, load):
-    """Root fields whose locked_when holds on the saved record; an undecided rule locks the field."""
-    from .calc import CalcError, Document
-    from .documents import host_today, resolve_lookups
-    business = context._business
-    names = {name for name, field in model.__declared_fields__.items() if field.locked_when is not None}
-    try:
-        document = Document(business.registry.plan_for(model), saved_data(load()), checked=True)
-        document.set_today(host_today(business))
-        resolve_lookups(context, document)
-    except (CalcError, ValidationError):
-        return names
-    return {name for name in names if document.locked(document.root, name)}
 
 
 def action_schema(business, user, model, name):

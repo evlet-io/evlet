@@ -1,5 +1,5 @@
 // ChildTable over a record store: cells, keyboard and focus, Columns menu, focus view, Tab entry, Link go-to,
-// columns that fit or hide by rule, and help text subtexts.
+// columns that fit, and help text subtexts.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cell, effect, scope } from '../reactive';
 import { ChildTable, fitColumns } from '../ui/childtable';
@@ -16,7 +16,7 @@ const cellOf = (row: Element, col: string) => [...row.querySelectorAll<HTMLEleme
 const footer = (host: Element) => [...host.querySelectorAll('tfoot td')].map(td => td.textContent!.trim());
 
 describe('ChildTable over a record store', () => {
-  it('renders lines, a locked calculated column and totals from the parent', async () => {
+  it('renders lines, a locked calculated column and its sum (Table(sums=...))', async () => {
     const { store } = await bigOrder(3);
     const host = render(() => ChildTable({ table: store.table('lines'), columns: ['product', 'qty', 'rate', 'amount'] }));
     expect(rowsIn(host)).toHaveLength(3);
@@ -70,7 +70,7 @@ describe('ChildTable over a record store', () => {
     expect(searched.at(-1)).toBe('l');
   });
 
-  it('edits a cell: the line amount and the total update, and nothing else is touched', async () => {
+  it('edits a cell: the line amount and its sum follow the preview, and nothing else is touched', async () => {
     const { store } = await bigOrder(3);
     const host = render(() => ChildTable({ table: store.table('lines'), columns: ['product', 'qty', 'rate', 'amount'] }));
     const qty = cellOf(rowsIn(host)[0], 'qty');
@@ -80,6 +80,7 @@ describe('ChildTable over a record store', () => {
     input.value = '4';
     const done = watch(host);
     key(input, 'Enter');
+    await store.idle();
     const changes = done();
     expect(store.table('lines').rows.peek()[0].field('qty').value.peek()).toBe('4.0000');
     expect(store.field('total').value.peek()).toBe('22.50');
@@ -175,6 +176,7 @@ describe('ChildTable over a record store', () => {
       expect(host.querySelector('.g-empty')).toBeNull();
       expect(host.querySelector('tbody tr.g-addrow-end')).not.toBeNull();
       expect(host.querySelector('tfoot')).toBeNull();
+      await store.idle();
       expect(store.field('total').value.peek()).toBe('0.00');
       const toast = [...document.querySelectorAll('.toast')].pop()!;
       expect(toast.textContent).toContain('Deleted 4 rows');
@@ -304,7 +306,7 @@ async function entryLines(lines = 2) {
   model.fields.push(field('note', 'text'), field('kind', 'select', { choices: ['spare', 'service', 'other'] }),
     field('phone', 'phone'), field('due', 'date'), field('code', 'text', { required: true }));
   const { api } = backend();
-  const store = new RecordStore({ api, schema: extended, model: 'order', today: () => '2026-11-01' });
+  const store = new RecordStore({ api, schema: extended, model: 'order' });
   const rows = Array.from({ length: lines }, (_, index) => ({ _key: `e${index}`, qty: '1', rate: '2.50' }));
   await store.create({ title: 'Entry', children: { lines: rows } });
   return store;
@@ -801,7 +803,7 @@ describe('ChildTable Tab entry and Link go-to', () => {
 
   it('Tab into an empty table lands on Add row, and Enter there adds a row', async () => {
     const { api } = backend();
-    const store = new RecordStore({ api, schema, model: 'order', today: () => '2026-11-01' });
+    const store = new RecordStore({ api, schema, model: 'order' });
     await store.create({ title: 'Empty' });
     const host = around(() => ChildTable({ table: store.table('lines'), columns: ['qty', 'rate'] }));
     const before = host.querySelector<HTMLInputElement>('.before')!;
@@ -850,41 +852,6 @@ describe('ChildTable Tab entry and Link go-to', () => {
     expect(product.classList.contains('editing')).toBe(false);
     // A row without a value shows no arrow.
     expect(cellOf(rowsIn(host)[1], 'product').querySelector('.link-go')).toBeNull();
-  });
-});
-
-// ---------- a column hidden by its rule on every row ----------
-
-/** The order with a rate that shows only while the order's stage is open: a visible_when that reads only the parent. */
-async function ratedByStage(lines = 2) {
-  const ruled = structuredClone(schema) as any;
-  const order = ruled.models.find((item: any) => item.name === 'order');
-  const rule = { $expr: 'eq', args: [{ $expr: 'ref', field: 'stage', scope: 'parent' }, { $expr: 'literal', type: 'text', value: 'open' }] };
-  ruled.models.find((item: any) => item.name === 'order_lines').fields.find((field: any) => field.name === 'rate').visible_when = rule;
-  order.calculation.plan.fields.unshift({ expression: rule, field: 'rate', kind: 'visible_when', path: ['lines'], reads: [['parent', null, 'stage']],
-    result_type: 'boolean', rounding: null, scale: null, stored: true, target: 'lines[*].rate:visible_when', target_type: 'currency' });
-  const { api } = backend();
-  const store = new RecordStore({ api, schema: ruled, model: 'order', today: () => '2026-11-01' });
-  await store.create({ title: 'Ruled', stage: 'open', children: { lines: Array.from({ length: lines }, (_, index) => ({ _key: `r${index}`, qty: '1', rate: '2.50' })) } });
-  return store;
-}
-const headersOf = (host: Element) => [...host.querySelectorAll('thead th[data-key]')].map(th => (th as HTMLElement).dataset.key);
-
-describe('a column its rule hides on every row', () => {
-  it('goes while the parent hides the field on every row and comes back when one row shows it', async () => {
-    const store = await ratedByStage();
-    const host = render(() => ChildTable({ table: store.table('lines'), columns: ['product', 'qty', 'rate', 'amount'] }));
-    expect(headersOf(host)).toEqual(['product', 'qty', 'rate', 'amount']);
-    store.field('stage').set('won');
-    expect(store.table('lines').rows.peek().every(row => row.field('rate').rules.peek().visible === false)).toBe(true);
-    expect(headersOf(host)).toEqual(['product', 'qty', 'amount']);
-    expect(cellOf(rowsIn(host)[0], 'rate')).toBeUndefined();
-    store.field('stage').set('open');
-    expect(headersOf(host)).toEqual(['product', 'qty', 'rate', 'amount']);
-    // One row that shows the field is enough to bring the column back.
-    store.field('stage').set('won');
-    store.table('lines').rows.peek()[1].field('rate').rules.set({ applies: true, required: false, locked: false, visible: true });
-    expect(headersOf(host)).toEqual(['product', 'qty', 'rate', 'amount']);
   });
 });
 
@@ -950,7 +917,7 @@ function withHelp(): AppSchema {
 
 async function order() {
   const { api } = backend();
-  const store = new RecordStore({ api, schema: withHelp(), model: 'order', today: () => '2026-11-01' });
+  const store = new RecordStore({ api, schema: withHelp(), model: 'order' });
   await store.create({ title: 'Spring', children: { lines: [{ _key: 'a', qty: '2', rate: '4.00', uom: 'box' }, { _key: 'b', qty: '1', rate: '9.00' }] } });
   return store;
 }

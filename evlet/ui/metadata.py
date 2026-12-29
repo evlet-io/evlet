@@ -25,7 +25,7 @@ def plural_for(label):
 OPEN_IN = ('page', 'panel')
 # The options a model's Meta may declare; each is public (docs/reference/model-meta.md).
 META_OPTIONS = frozenset(('label', 'plural', 'description', 'title_field', 'list_fields', 'search_fields', 'option', 'layout',
-                          'calculation_language', 'numeric_profile', 'measures', 'key_fields', 'relations', 'attachments',
+                          'measures', 'key_fields', 'relations', 'attachments',
                           'activity', 'naming', 'mail', 'title', 'open_in', 'api', 'period', 'period_scope', 'autosave',
                           'status', 'board', 'list_tabs', 'list_tab', 'summary', 'side_blocks', 'panel', 'panel_summary', 'ledger', 'append_only', 'timestamps', 'indexes',
                           'focus', 'cards', 'duplicate', 'image', 'abstract', 'importable'))
@@ -341,7 +341,7 @@ def check_focus(where, definition, name):
         raise ValueError(f'{where}: {definition.__name__} has no field {name!r}')
     problem = ('is numbered by a Sequence' if isinstance(field, Sequence) else
                'is hidden' if field.hidden else
-               'is calculated' if field.compute is not None or field.query is not None or field.fetch is not None else
+               'is calculated' if field.query is not None or field.fetch is not None or field.derived else
                'is read only' if field.read_only else
                'is not stored' if not field.stored else None)
     if problem:
@@ -362,6 +362,10 @@ def refuse_removed(name, meta):
             raise ValueError(f'{name}.Meta.{removed} was removed: record pages have no tabs. Lay the page out with '
                              'Meta.layout = (Main(fields), Main("lines"), Section(...), ...); Activity, Revisions and '
                              'Related show beside it or under "more information"')
+    for removed in ('calculation_language', 'numeric_profile'):
+        if isinstance(meta, type) and hasattr(meta, removed):
+            raise ValueError(f'{name}.Meta.{removed} was removed with formulas: delete it, and set the values in derive(self) '
+                             '(docs/guides/derived-values.md)')
     for removed in ('script', 'on_open'):
         if isinstance(meta, type) and hasattr(meta, removed):
             raise ValueError(f'{name}.Meta.{removed} was removed: models have no scripts. Write browser behaviour in a page '
@@ -784,7 +788,11 @@ def field_schema(field):
               **({'display_scale': field.display_scale} if getattr(field, 'display_scale', None) is not None else {}),
               # Forms leave out the standard title and a name no naming fills (evlet/naming.py); responses keep them.
               'hidden': field.hidden or form_hidden(field), 'read_only': field.read_only,
-              **({'stored': field.stored} if field.compute is not None or field.query is not None or not field.stored else {}),
+              **({'stored': field.stored} if field.query is not None or not field.stored else {}),
+              # derive() or a query works the value out: a form shows it from the server's preview and never sends it.
+              **({'calculated': True} if field.derived or field.query is not None else {}),
+              # Filled from the linked record when the Link changes, until somebody sets a value.
+              **({'fetch': field.fetch} if field.fetch is not None else {}),
               **currency_schema(field),
               **({'versioned': False} if not getattr(field, 'versioned', True) else {}),
               # Duplicate leaves this value out of the new record (display only).

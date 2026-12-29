@@ -48,8 +48,7 @@ describe('folded sections', () => {
     expect(['Main', 'Dates', 'Notes', 'Totals'].map(title => expanded(host, title))).toEqual(['plain', 'false', 'false', 'true']);
     // Closed, a row sums its values up on one line.
     expect(text(section(host, 'Dates').querySelector('.ev-more-sum'))).toMatch(/^Issued: .+ · Due: .+$/);
-    // Reason applies only to some stages, so the line leaves it out here.
-    expect(text(section(host, 'Notes').querySelector('.ev-more-sum'))).toBe('Remark: Not set');
+    expect(text(section(host, 'Notes').querySelector('.ev-more-sum'))).toBe('Reason: Not set · Remark: Not set');
     // Read-only and locked fields fold the same way: the section's contents are hidden.
     expect(section(host, 'Dates').querySelector<HTMLElement>('.ev-more-body')!.hidden).toBe(true);
     click(section(host, 'Dates').querySelector('.ev-more-toggle'));

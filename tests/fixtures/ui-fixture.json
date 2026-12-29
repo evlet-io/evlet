@@ -71,13 +71,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "email",
@@ -103,13 +97,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "active",
@@ -129,13 +117,7 @@
             "eq",
             "ne",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "currency",
@@ -167,13 +149,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "notes",
@@ -199,13 +175,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "name",
@@ -231,13 +201,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "title",
@@ -263,13 +227,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         }
       ],
       "document_version": 1,
@@ -464,13 +422,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "project",
@@ -497,13 +449,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "reference",
@@ -531,13 +477,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "total",
@@ -567,12 +507,6 @@
             "in",
             "nin"
           ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null,
           "currency_source": {
             "link": "customer",
             "field": "currency",
@@ -601,13 +535,7 @@
             "lte",
             "between",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "status",
@@ -635,13 +563,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "tax_rate",
@@ -673,13 +595,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "amount_paid",
@@ -710,12 +626,6 @@
             "in",
             "nin"
           ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null,
           "currency_source": {
             "link": "customer",
             "field": "currency",
@@ -744,21 +654,16 @@
           "placeholder": "",
           "hidden": false,
           "read_only": true,
-          "stored": true,
+          "calculated": true,
           "default_kind": "none",
+          "stored": true,
           "operators": [
             "eq",
             "ne",
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "name",
@@ -784,13 +689,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "title",
@@ -816,13 +715,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         }
       ],
       "document_version": 1,
@@ -845,50 +738,7 @@
         "status": {},
         "tax_rate": {},
         "amount_paid": {},
-        "payment_status": {
-          "compute": {
-            "$expr": "choose",
-            "args": [
-              {
-                "$expr": "gte",
-                "args": [
-                  {
-                    "$expr": "ref",
-                    "args": [
-                      "amount_paid"
-                    ]
-                  },
-                  {
-                    "$expr": "ref",
-                    "args": [
-                      "total"
-                    ]
-                  }
-                ]
-              },
-              "paid",
-              {
-                "$expr": "choose",
-                "args": [
-                  {
-                    "$expr": "gt",
-                    "args": [
-                      {
-                        "$expr": "ref",
-                        "args": [
-                          "amount_paid"
-                        ]
-                      },
-                      0
-                    ]
-                  },
-                  "partly_paid",
-                  "unpaid"
-                ]
-              }
-            ]
-          }
-        },
+        "payment_status": {},
         "name": {},
         "title": {}
       },
@@ -926,6 +776,9 @@
       ],
       "child_only": false,
       "children": [],
+      "derives": [
+        "payment_status"
+      ],
       "actions": [
         {
           "name": "post",
@@ -1035,13 +888,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "reference",
@@ -1067,13 +914,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "currency",
@@ -1106,13 +947,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "amount",
@@ -1142,12 +977,6 @@
             "in",
             "nin"
           ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null,
           "currency_source": {
             "field": "currency"
           }
@@ -1174,13 +1003,7 @@
             "lte",
             "between",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "name",
@@ -1206,13 +1029,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "title",
@@ -1238,13 +1055,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         }
       ],
       "permissions": {
@@ -1326,13 +1137,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "customer",
@@ -1356,13 +1161,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "posting_date",
@@ -1386,13 +1185,7 @@
             "lte",
             "between",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "amount",
@@ -1422,12 +1215,6 @@
             "in",
             "nin"
           ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null,
           "currency_source": {
             "link": "customer",
             "field": "currency",
@@ -1458,13 +1245,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "name",
@@ -1490,13 +1271,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "title",
@@ -1522,13 +1297,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         }
       ],
       "api": "read",
@@ -1691,13 +1460,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "customer",
@@ -1722,13 +1485,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "docstate",
@@ -1761,13 +1518,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "budget",
@@ -1798,12 +1549,6 @@
             "in",
             "nin"
           ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null,
           "currency": "AED"
         },
         {
@@ -1834,13 +1579,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "starts_on",
@@ -1865,13 +1604,7 @@
             "lte",
             "between",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "brief",
@@ -1892,13 +1625,7 @@
             "icontains",
             "nicontains",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "notes",
@@ -1924,13 +1651,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "name",
@@ -1956,13 +1677,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         }
       ],
       "document_version": 1,
@@ -2284,13 +1999,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "title",
@@ -2316,13 +2025,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "done",
@@ -2342,13 +2045,7 @@
             "eq",
             "ne",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "name",
@@ -2374,13 +2071,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         }
       ],
       "permissions": {
@@ -2751,13 +2442,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "item_name",
@@ -2783,13 +2468,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "item_group",
@@ -2819,13 +2498,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "stock_uom",
@@ -2855,13 +2528,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "brand",
@@ -2887,13 +2554,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "standard_rate",
@@ -2924,13 +2585,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "weight_kg",
@@ -2960,13 +2615,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "disabled",
@@ -2986,13 +2635,7 @@
             "eq",
             "ne",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "introduced_on",
@@ -3016,13 +2659,7 @@
             "lte",
             "between",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "default_customer",
@@ -3046,13 +2683,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "description",
@@ -3078,13 +2709,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "hs_code",
@@ -3110,13 +2735,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "country_of_origin",
@@ -3147,13 +2766,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "length_cm",
@@ -3183,13 +2796,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "width_cm",
@@ -3219,13 +2826,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "height_cm",
@@ -3255,13 +2856,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "volume_litres",
@@ -3291,13 +2886,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "shelf_life_days",
@@ -3326,13 +2915,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "warranty_months",
@@ -3361,13 +2944,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "is_stock_item",
@@ -3387,13 +2964,7 @@
             "eq",
             "ne",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "has_batch",
@@ -3413,13 +2984,7 @@
             "eq",
             "ne",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "has_serial",
@@ -3439,13 +3004,7 @@
             "eq",
             "ne",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "inspection_required",
@@ -3465,13 +3024,7 @@
             "eq",
             "ne",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "valuation_method",
@@ -3497,13 +3050,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "lead_time_days",
@@ -3532,13 +3079,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "tax_category",
@@ -3565,13 +3106,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "uae_price",
@@ -3601,13 +3136,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "uae_min_qty",
@@ -3635,13 +3164,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "uae_lead_days",
@@ -3669,13 +3192,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "uae_listed",
@@ -3695,13 +3212,7 @@
             "eq",
             "ne",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "uae_launch",
@@ -3725,13 +3236,7 @@
             "lte",
             "between",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "uae_channel",
@@ -3759,13 +3264,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "uae_vat",
@@ -3792,13 +3291,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "uae_discount",
@@ -3828,13 +3321,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "uae_promo_price",
@@ -3864,13 +3351,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "uae_status",
@@ -3897,13 +3378,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "ksa_price",
@@ -3933,13 +3408,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "ksa_min_qty",
@@ -3967,13 +3436,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "ksa_lead_days",
@@ -4001,13 +3464,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "ksa_listed",
@@ -4027,13 +3484,7 @@
             "eq",
             "ne",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "ksa_launch",
@@ -4057,13 +3508,7 @@
             "lte",
             "between",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "ksa_channel",
@@ -4091,13 +3536,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "ksa_vat",
@@ -4124,13 +3563,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "ksa_discount",
@@ -4160,13 +3593,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "ksa_promo_price",
@@ -4196,13 +3623,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "ksa_status",
@@ -4229,13 +3650,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "oman_price",
@@ -4265,13 +3680,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "oman_min_qty",
@@ -4299,13 +3708,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "oman_lead_days",
@@ -4333,13 +3736,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "oman_listed",
@@ -4359,13 +3756,7 @@
             "eq",
             "ne",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "oman_launch",
@@ -4389,13 +3780,7 @@
             "lte",
             "between",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "oman_channel",
@@ -4423,13 +3808,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "oman_vat",
@@ -4456,13 +3835,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "oman_discount",
@@ -4492,13 +3865,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "oman_promo_price",
@@ -4528,13 +3895,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "oman_status",
@@ -4561,13 +3922,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "qatar_price",
@@ -4597,13 +3952,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "qatar_min_qty",
@@ -4631,13 +3980,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "qatar_lead_days",
@@ -4665,13 +4008,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "qatar_listed",
@@ -4691,13 +4028,7 @@
             "eq",
             "ne",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "qatar_launch",
@@ -4721,13 +4052,7 @@
             "lte",
             "between",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "qatar_channel",
@@ -4755,13 +4080,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "qatar_vat",
@@ -4788,13 +4107,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "qatar_discount",
@@ -4824,13 +4137,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "qatar_promo_price",
@@ -4860,13 +4167,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "qatar_status",
@@ -4893,13 +4194,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "bahrain_price",
@@ -4929,13 +4224,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "bahrain_min_qty",
@@ -4963,13 +4252,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "bahrain_lead_days",
@@ -4997,13 +4280,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "bahrain_listed",
@@ -5023,13 +4300,7 @@
             "eq",
             "ne",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "bahrain_launch",
@@ -5053,13 +4324,7 @@
             "lte",
             "between",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "bahrain_channel",
@@ -5087,13 +4352,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "bahrain_vat",
@@ -5120,13 +4379,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "bahrain_discount",
@@ -5156,13 +4409,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "bahrain_promo_price",
@@ -5192,13 +4439,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "bahrain_status",
@@ -5225,13 +4466,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "kuwait_price",
@@ -5261,13 +4496,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "kuwait_min_qty",
@@ -5295,13 +4524,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "kuwait_lead_days",
@@ -5329,13 +4552,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "kuwait_listed",
@@ -5355,13 +4572,7 @@
             "eq",
             "ne",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "kuwait_launch",
@@ -5385,13 +4596,7 @@
             "lte",
             "between",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "kuwait_channel",
@@ -5419,13 +4624,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "kuwait_vat",
@@ -5452,13 +4651,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "kuwait_discount",
@@ -5488,13 +4681,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "kuwait_promo_price",
@@ -5524,13 +4711,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "kuwait_status",
@@ -5557,13 +4738,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "india_price",
@@ -5593,13 +4768,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "india_min_qty",
@@ -5627,13 +4796,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "india_lead_days",
@@ -5661,13 +4824,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "india_listed",
@@ -5687,13 +4844,7 @@
             "eq",
             "ne",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "india_launch",
@@ -5717,13 +4868,7 @@
             "lte",
             "between",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "india_channel",
@@ -5751,13 +4896,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "india_vat",
@@ -5784,13 +4923,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "india_discount",
@@ -5820,13 +4953,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "india_promo_price",
@@ -5856,13 +4983,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "india_status",
@@ -5889,13 +5010,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "egypt_price",
@@ -5925,13 +5040,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "egypt_min_qty",
@@ -5959,13 +5068,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "egypt_lead_days",
@@ -5993,13 +5096,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "egypt_listed",
@@ -6019,13 +5116,7 @@
             "eq",
             "ne",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "egypt_launch",
@@ -6049,13 +5140,7 @@
             "lte",
             "between",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "egypt_channel",
@@ -6083,13 +5168,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "egypt_vat",
@@ -6116,13 +5195,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "egypt_discount",
@@ -6152,13 +5225,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "egypt_promo_price",
@@ -6188,13 +5255,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "egypt_status",
@@ -6221,13 +5282,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "jordan_price",
@@ -6257,13 +5312,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "jordan_min_qty",
@@ -6291,13 +5340,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "jordan_lead_days",
@@ -6325,13 +5368,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "jordan_listed",
@@ -6351,13 +5388,7 @@
             "eq",
             "ne",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "jordan_launch",
@@ -6381,13 +5412,7 @@
             "lte",
             "between",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "jordan_channel",
@@ -6415,13 +5440,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "jordan_vat",
@@ -6448,13 +5467,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "jordan_discount",
@@ -6484,13 +5497,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "jordan_promo_price",
@@ -6520,13 +5527,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "jordan_status",
@@ -6553,13 +5554,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "export_price",
@@ -6589,13 +5584,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "export_min_qty",
@@ -6623,13 +5612,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "export_lead_days",
@@ -6657,13 +5640,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "export_listed",
@@ -6683,13 +5660,7 @@
             "eq",
             "ne",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "export_launch",
@@ -6713,13 +5684,7 @@
             "lte",
             "between",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "export_channel",
@@ -6747,13 +5712,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "export_vat",
@@ -6780,13 +5739,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "export_discount",
@@ -6816,13 +5769,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "export_promo_price",
@@ -6852,13 +5799,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "export_status",
@@ -6885,13 +5826,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "dubai_reorder_level",
@@ -6919,13 +5854,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "dubai_reorder_qty",
@@ -6953,13 +5882,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "dubai_bin",
@@ -6985,13 +5908,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "dubai_stocked",
@@ -7011,13 +5928,7 @@
             "eq",
             "ne",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "dubai_counted_on",
@@ -7041,13 +5952,7 @@
             "lte",
             "between",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "dubai_safety_stock",
@@ -7075,13 +5980,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "jebel_ali_reorder_level",
@@ -7109,13 +6008,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "jebel_ali_reorder_qty",
@@ -7143,13 +6036,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "jebel_ali_bin",
@@ -7175,13 +6062,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "jebel_ali_stocked",
@@ -7201,13 +6082,7 @@
             "eq",
             "ne",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "jebel_ali_counted_on",
@@ -7231,13 +6106,7 @@
             "lte",
             "between",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "jebel_ali_safety_stock",
@@ -7265,13 +6134,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "abu_dhabi_reorder_level",
@@ -7299,13 +6162,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "abu_dhabi_reorder_qty",
@@ -7333,13 +6190,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "abu_dhabi_bin",
@@ -7365,13 +6216,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "abu_dhabi_stocked",
@@ -7391,13 +6236,7 @@
             "eq",
             "ne",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "abu_dhabi_counted_on",
@@ -7421,13 +6260,7 @@
             "lte",
             "between",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "abu_dhabi_safety_stock",
@@ -7455,13 +6288,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "sharjah_reorder_level",
@@ -7489,13 +6316,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "sharjah_reorder_qty",
@@ -7523,13 +6344,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "sharjah_bin",
@@ -7555,13 +6370,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "sharjah_stocked",
@@ -7581,13 +6390,7 @@
             "eq",
             "ne",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "sharjah_counted_on",
@@ -7611,13 +6414,7 @@
             "lte",
             "between",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "sharjah_safety_stock",
@@ -7645,13 +6442,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "riyadh_reorder_level",
@@ -7679,13 +6470,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "riyadh_reorder_qty",
@@ -7713,13 +6498,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "riyadh_bin",
@@ -7745,13 +6524,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "riyadh_stocked",
@@ -7771,13 +6544,7 @@
             "eq",
             "ne",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "riyadh_counted_on",
@@ -7801,13 +6568,7 @@
             "lte",
             "between",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "riyadh_safety_stock",
@@ -7835,13 +6596,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "jeddah_reorder_level",
@@ -7869,13 +6624,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "jeddah_reorder_qty",
@@ -7903,13 +6652,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "jeddah_bin",
@@ -7935,13 +6678,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "jeddah_stocked",
@@ -7961,13 +6698,7 @@
             "eq",
             "ne",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "jeddah_counted_on",
@@ -7991,13 +6722,7 @@
             "lte",
             "between",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "jeddah_safety_stock",
@@ -8025,13 +6750,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "muscat_reorder_level",
@@ -8059,13 +6778,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "muscat_reorder_qty",
@@ -8093,13 +6806,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "muscat_bin",
@@ -8125,13 +6832,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "muscat_stocked",
@@ -8151,13 +6852,7 @@
             "eq",
             "ne",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "muscat_counted_on",
@@ -8181,13 +6876,7 @@
             "lte",
             "between",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "muscat_safety_stock",
@@ -8215,13 +6904,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "doha_reorder_level",
@@ -8249,13 +6932,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "doha_reorder_qty",
@@ -8283,13 +6960,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "doha_bin",
@@ -8315,13 +6986,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "doha_stocked",
@@ -8341,13 +7006,7 @@
             "eq",
             "ne",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "doha_counted_on",
@@ -8371,13 +7030,7 @@
             "lte",
             "between",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "doha_safety_stock",
@@ -8405,13 +7058,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "colour",
@@ -8437,13 +7084,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "material",
@@ -8469,13 +7110,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "finish",
@@ -8501,13 +7136,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "grade",
@@ -8533,13 +7162,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "model_number",
@@ -8565,13 +7188,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "part_number",
@@ -8597,13 +7214,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "standard",
@@ -8629,13 +7240,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "voltage",
@@ -8661,13 +7266,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "power_rating",
@@ -8693,13 +7292,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "thread_size",
@@ -8725,13 +7318,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "pressure_rating",
@@ -8757,13 +7344,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "temperature_range",
@@ -8789,13 +7370,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "shelf_life",
@@ -8821,13 +7396,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "pack_type",
@@ -8853,13 +7422,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "certification",
@@ -8885,13 +7448,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "manufacturer",
@@ -8917,13 +7474,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "manufacturer_part",
@@ -8949,13 +7500,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "range",
@@ -8981,13 +7526,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "season",
@@ -9013,13 +7552,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "style",
@@ -9045,13 +7578,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "size_code",
@@ -9077,13 +7604,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "pattern",
@@ -9109,13 +7630,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "capacity",
@@ -9141,13 +7656,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "connector",
@@ -9173,13 +7682,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "coating",
@@ -9205,13 +7708,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "hardness",
@@ -9237,13 +7734,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "density",
@@ -9269,13 +7760,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "flavour",
@@ -9301,13 +7786,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "fragrance",
@@ -9333,13 +7812,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "gauge",
@@ -9365,13 +7838,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "photo",
@@ -9389,13 +7856,7 @@
           "stored": true,
           "operators": [
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "name",
@@ -9421,13 +7882,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "title",
@@ -9453,13 +7908,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         }
       ],
       "document_version": 1,
@@ -10102,13 +8551,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "email",
@@ -10134,13 +8577,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "department",
@@ -10168,13 +8605,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "reports_to",
@@ -10198,13 +8629,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "skill_count",
@@ -10219,6 +8644,7 @@
           "placeholder": "",
           "hidden": false,
           "read_only": true,
+          "calculated": true,
           "default_kind": "none",
           "stored": true,
           "operators": [
@@ -10232,13 +8658,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "name",
@@ -10264,13 +8684,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "title",
@@ -10296,13 +8710,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         }
       ],
       "document_version": 1,
@@ -10346,8 +8754,7 @@
           "filterable": true,
           "min_rows": 0,
           "max_rows": 100,
-          "sections": true,
-          "section_sums": []
+          "sections": true
         },
         {
           "name": "skill_levels",
@@ -10478,7 +8885,7 @@
       ],
       "label": "Expense",
       "plural": "Expenses",
-      "description": "Expense claims: the form shows what the payment needs.",
+      "description": "Expense claims, checked against how they were paid.",
       "title_field": "title",
       "list_fields": [
         "id",
@@ -10539,13 +8946,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "amount",
@@ -10576,13 +8977,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "payment",
@@ -10610,13 +9005,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "card_last4",
@@ -10642,27 +9031,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": {
-            "$expr": "eq",
-            "args": [
-              {
-                "$expr": "ref",
-                "scope": "self",
-                "field": "payment"
-              },
-              {
-                "$expr": "literal",
-                "type": "text",
-                "value": "card"
-              }
-            ]
-          }
+          ]
         },
         {
           "name": "split_total",
@@ -10678,9 +9047,10 @@
           "placeholder": "",
           "hidden": false,
           "read_only": true,
-          "stored": true,
+          "calculated": true,
           "currency": "AED",
           "default_kind": "none",
+          "stored": true,
           "operators": [
             "eq",
             "ne",
@@ -10692,19 +9062,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": {
-            "$expr": "aggregate",
-            "kind": "sum",
-            "table": "splits",
-            "field": "amount",
-            "where": null
-          },
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "name",
@@ -10730,13 +9088,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         }
       ],
       "document_version": 1,
@@ -10746,9 +9098,7 @@
         "amount": {},
         "payment": {},
         "card_last4": {},
-        "split_total": {
-          "finite": true
-        },
+        "split_total": {},
         "name": {}
       },
       "order": [
@@ -10780,7 +9130,10 @@
           "row_changes": true,
           "filterable": true,
           "min_rows": 0,
-          "max_rows": 100
+          "max_rows": 100,
+          "sums": [
+            "amount"
+          ]
         },
         {
           "name": "receipts",
@@ -10793,357 +9146,11 @@
           "max_rows": 100
         }
       ],
+      "derives": [
+        "split_total"
+      ],
       "actions": [],
-      "attachments": false,
-      "calculation": {
-        "language": "finite-v1",
-        "numeric_profile": "finite40-hu18-v1",
-        "model_schema_hash": "sha256:0142cf595c19d92a103a3d9da7046024728eb2d94b2a8aa8d7a1dc7f165771c3",
-        "capabilities": {
-          "split_total": "local_universal"
-        },
-        "plan": {
-          "plan_version": 1,
-          "language": "finite-v1",
-          "numeric_profile": "finite40-hu18-v1",
-          "expression_version": 1,
-          "compiler_version": "evlet-finite-1",
-          "root_resource": "expense",
-          "limits": {
-            "expression_nodes": 128,
-            "expression_depth": 32,
-            "table_depth": 8,
-            "collection_rows": 1000,
-            "document_rows": 5000,
-            "graph_nodes": 50000,
-            "graph_edges": 250000,
-            "evaluation_steps": 1000000,
-            "decimal_text": 128
-          },
-          "tables": {
-            "$root": {
-              "path": [],
-              "model": "expense",
-              "fields": {
-                "title": {
-                  "type": "text",
-                  "kind": "text",
-                  "stored": true,
-                  "computed": false,
-                  "required": true,
-                  "scale": null,
-                  "minimum": null,
-                  "maximum": null,
-                  "default": null
-                },
-                "amount": {
-                  "type": "decimal",
-                  "kind": "currency",
-                  "stored": true,
-                  "computed": false,
-                  "required": false,
-                  "scale": 6,
-                  "minimum": "0",
-                  "maximum": null,
-                  "default": {
-                    "value": "0"
-                  }
-                },
-                "payment": {
-                  "type": "text",
-                  "kind": "select",
-                  "stored": true,
-                  "computed": false,
-                  "required": true,
-                  "scale": null,
-                  "minimum": null,
-                  "maximum": null,
-                  "default": {
-                    "value": "cash"
-                  }
-                },
-                "card_last4": {
-                  "type": "text",
-                  "kind": "text",
-                  "stored": true,
-                  "computed": false,
-                  "required": false,
-                  "scale": null,
-                  "minimum": null,
-                  "maximum": null,
-                  "default": null
-                },
-                "split_total": {
-                  "type": "decimal",
-                  "kind": "currency",
-                  "stored": true,
-                  "computed": true,
-                  "required": false,
-                  "scale": 6,
-                  "minimum": null,
-                  "maximum": null,
-                  "default": null
-                },
-                "name": {
-                  "type": "text",
-                  "kind": "text",
-                  "stored": true,
-                  "computed": false,
-                  "required": false,
-                  "scale": null,
-                  "minimum": null,
-                  "maximum": null,
-                  "default": null
-                }
-              },
-              "tables": [
-                "receipts",
-                "splits"
-              ]
-            },
-            "splits[*]": {
-              "path": [
-                "splits"
-              ],
-              "model": "expense_splits",
-              "fields": {
-                "person": {
-                  "type": "text",
-                  "kind": "text",
-                  "stored": true,
-                  "computed": false,
-                  "required": true,
-                  "scale": null,
-                  "minimum": null,
-                  "maximum": null,
-                  "default": null
-                },
-                "amount": {
-                  "type": "decimal",
-                  "kind": "currency",
-                  "stored": true,
-                  "computed": false,
-                  "required": false,
-                  "scale": 6,
-                  "minimum": "0",
-                  "maximum": null,
-                  "default": {
-                    "value": "0"
-                  }
-                }
-              },
-              "tables": [],
-              "min_rows": 0,
-              "max_rows": 100
-            },
-            "receipts[*]": {
-              "path": [
-                "receipts"
-              ],
-              "model": "expense_receipts",
-              "fields": {
-                "reference": {
-                  "type": "text",
-                  "kind": "text",
-                  "stored": true,
-                  "computed": false,
-                  "required": true,
-                  "scale": null,
-                  "minimum": null,
-                  "maximum": null,
-                  "default": null
-                },
-                "note": {
-                  "type": "text",
-                  "kind": "text",
-                  "stored": true,
-                  "computed": false,
-                  "required": false,
-                  "scale": null,
-                  "minimum": null,
-                  "maximum": null,
-                  "default": null
-                }
-              },
-              "tables": [],
-              "min_rows": 0,
-              "max_rows": 100
-            }
-          },
-          "fields": [
-            {
-              "target": "card_last4:visible_when",
-              "path": [],
-              "field": "card_last4",
-              "kind": "visible_when",
-              "result_type": "boolean",
-              "target_type": "text",
-              "scale": null,
-              "stored": true,
-              "rounding": null,
-              "expression": {
-                "$expr": "eq",
-                "args": [
-                  {
-                    "$expr": "ref",
-                    "scope": "self",
-                    "field": "payment"
-                  },
-                  {
-                    "$expr": "literal",
-                    "type": "text",
-                    "value": "card"
-                  }
-                ]
-              },
-              "reads": [
-                [
-                  "self",
-                  null,
-                  "payment"
-                ]
-              ]
-            },
-            {
-              "target": "splits:applies_when",
-              "path": [],
-              "field": "splits",
-              "kind": "applies_when",
-              "table": true,
-              "result_type": "boolean",
-              "target_type": "table",
-              "scale": null,
-              "stored": true,
-              "rounding": null,
-              "expression": {
-                "$expr": "eq",
-                "args": [
-                  {
-                    "$expr": "ref",
-                    "scope": "self",
-                    "field": "payment"
-                  },
-                  {
-                    "$expr": "literal",
-                    "type": "text",
-                    "value": "split"
-                  }
-                ]
-              },
-              "reads": [
-                [
-                  "self",
-                  null,
-                  "payment"
-                ]
-              ]
-            },
-            {
-              "target": "split_total",
-              "path": [],
-              "field": "split_total",
-              "result_type": "decimal",
-              "target_type": "currency",
-              "scale": 6,
-              "stored": true,
-              "rounding": "half_up",
-              "expression": {
-                "$expr": "aggregate",
-                "kind": "sum",
-                "table": "splits",
-                "field": "amount",
-                "where": null
-              },
-              "reads": [
-                [
-                  "membership",
-                  "splits",
-                  null
-                ],
-                [
-                  "member",
-                  "splits",
-                  "amount"
-                ]
-              ],
-              "currency": {
-                "code": "AED"
-              }
-            },
-            {
-              "target": "receipts:visible_when",
-              "path": [],
-              "field": "receipts",
-              "kind": "visible_when",
-              "table": true,
-              "result_type": "boolean",
-              "target_type": "table",
-              "scale": null,
-              "stored": true,
-              "rounding": null,
-              "expression": {
-                "$expr": "gt",
-                "args": [
-                  {
-                    "$expr": "ref",
-                    "scope": "self",
-                    "field": "amount"
-                  },
-                  {
-                    "$expr": "literal",
-                    "type": "decimal",
-                    "value": "100"
-                  }
-                ]
-              },
-              "reads": [
-                [
-                  "self",
-                  null,
-                  "amount"
-                ]
-              ]
-            },
-            {
-              "target": "receipts[*].note:visible_when",
-              "path": [
-                "receipts"
-              ],
-              "field": "note",
-              "kind": "visible_when",
-              "result_type": "boolean",
-              "target_type": "text",
-              "scale": null,
-              "stored": true,
-              "rounding": null,
-              "expression": {
-                "$expr": "gt",
-                "args": [
-                  {
-                    "$expr": "ref",
-                    "scope": "parent",
-                    "field": "amount"
-                  },
-                  {
-                    "$expr": "literal",
-                    "type": "decimal",
-                    "value": "500"
-                  }
-                ]
-              },
-              "reads": [
-                [
-                  "parent",
-                  null,
-                  "amount"
-                ]
-              ]
-            }
-          ],
-          "model_schema_hash": "sha256:7c24854899738fd3e7686f19d51ce54c2d60238ee42c28fb236cce4eecf6b85b",
-          "source_plan_hash": "sha256:0142cf595c19d92a103a3d9da7046024728eb2d94b2a8aa8d7a1dc7f165771c3"
-        }
-      }
+      "attachments": false
     },
     {
       "name": "quote",
@@ -11229,13 +9236,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "customer",
@@ -11259,13 +9260,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "valid_until",
@@ -11290,13 +9285,7 @@
             "lte",
             "between",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "discount_percent",
@@ -11326,13 +9315,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "net_total",
@@ -11348,6 +9331,7 @@
           "placeholder": "",
           "hidden": false,
           "read_only": true,
+          "calculated": true,
           "currency": "AED",
           "default_kind": "none",
           "stored": true,
@@ -11362,13 +9346,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "discount",
@@ -11384,6 +9362,7 @@
           "placeholder": "",
           "hidden": false,
           "read_only": true,
+          "calculated": true,
           "currency": "AED",
           "default_kind": "none",
           "stored": true,
@@ -11398,13 +9377,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "grand_total",
@@ -11420,6 +9393,7 @@
           "placeholder": "",
           "hidden": false,
           "read_only": true,
+          "calculated": true,
           "currency": "AED",
           "default_kind": "none",
           "stored": true,
@@ -11434,13 +9408,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "docstate",
@@ -11470,13 +9438,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "name",
@@ -11502,13 +9464,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         }
       ],
       "document_version": 1,
@@ -11555,7 +9511,10 @@
           "row_changes": true,
           "filterable": true,
           "min_rows": 0,
-          "max_rows": 100
+          "max_rows": 100,
+          "sums": [
+            "amount"
+          ]
         }
       ],
       "derives": [
@@ -11810,13 +9769,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "customer",
@@ -11840,13 +9793,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "currency",
@@ -11877,13 +9824,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "rate",
@@ -11914,12 +9855,6 @@
             "in",
             "nin"
           ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null,
           "currency_source": {
             "field": "currency"
           }
@@ -11951,13 +9886,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "valid_from",
@@ -11981,13 +9910,7 @@
             "lte",
             "between",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         }
       ],
       "permissions": {
@@ -12065,13 +9988,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "barcode_type",
@@ -12099,13 +10016,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         }
       ],
       "permissions": {
@@ -12183,13 +10094,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "level",
@@ -12217,13 +10122,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         }
       ],
       "permissions": {
@@ -12301,13 +10200,7 @@
             "in",
             "nin",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "skills",
@@ -12336,13 +10229,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         }
       ],
       "permissions": {
@@ -12419,13 +10306,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "amount",
@@ -12456,13 +10337,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         }
       ],
       "permissions": {
@@ -12540,13 +10415,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "note",
@@ -12572,37 +10441,9 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": {
-            "$expr": "gt",
-            "args": [
-              {
-                "$expr": "ref",
-                "scope": "parent",
-                "field": "amount"
-              },
-              {
-                "$expr": "literal",
-                "type": "decimal",
-                "value": "500"
-              }
-            ]
-          }
+          ]
         }
       ],
-      "document_version": 1,
-      "resource": "Expense.receipts",
-      "behavior": {
-        "reference": {},
-        "note": {}
-      },
-      "order": [],
-      "sources": {},
       "permissions": {
         "create": true,
         "update": true,
@@ -12681,13 +10522,7 @@
             "nicontains",
             "startswith",
             "isnull"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "qty",
@@ -12717,13 +10552,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "rate",
@@ -12754,13 +10583,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         },
         {
           "name": "amount",
@@ -12776,6 +10599,7 @@
           "placeholder": "",
           "hidden": false,
           "read_only": true,
+          "calculated": true,
           "currency": "AED",
           "default_kind": "none",
           "stored": true,
@@ -12790,13 +10614,7 @@
             "isnull",
             "in",
             "nin"
-          ],
-          "compute": null,
-          "initial": null,
-          "applies_when": null,
-          "required_when": null,
-          "locked_when": null,
-          "visible_when": null
+          ]
         }
       ],
       "permissions": {

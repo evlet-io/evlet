@@ -42,9 +42,8 @@ look the rest up when a guide calls for one:
 | `Report`, `Column` | A report in `reports/` and its columns ([Reports](../guides/reports.md)) |
 | `api`, `cron` | An HTTP endpoint or a scheduled function in `services/` ([Background jobs](../guides/jobs.md)) |
 
-Computed fields and conditions use `F` from `evlet.calc` ([Calculations](../concepts/calculations.md)).
-String formulas (`compute="qty * rate"`, `visible_if=`) are the older language and round differently
-([Two formula languages](../concepts/calculations.md#two-formula-languages)); do not start with them.
+Totals and other worked-out values are set in `derive(self)` ([Calculations](../concepts/calculations.md)). Conditions of
+moves and actions use `F` from `evlet.calc` ([Conditions](conditions.md)).
 Migration operations (`AddField`, `RenameField` and the rest) are written for you by
 `evlet makemigration`. Tests use `evlet.testing` ([Testing an app](../guides/testing-an-app.md)).
 

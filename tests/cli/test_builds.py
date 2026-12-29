@@ -181,7 +181,6 @@ def test_the_active_generation_pins_late_imports_and_rejects_a_replacement(flat)
 
 
 ABSTRACT = '''from evlet import Child, Decimal, Integer, Model, Rule, Table, Text
-from evlet.calc import F
 
 
 class TradeDocument(Model):
@@ -190,25 +189,26 @@ class TradeDocument(Model):
 
     class Meta:
         abstract = True
-        calculation_language = 'finite-v1'
 
     class Line(Child):
         qty = Decimal(scale=2, default=1)
         rate = Decimal(scale=2, default=0)
-        amount = Decimal(scale=2, compute=F('qty') * F('rate'))
+        amount = Decimal(scale=2, derived=True)
 
     party = Text()
     lines = Table(Line)
-    total = Decimal(scale=2, compute=lines.sum('amount'))
+    total = Decimal(scale=2, derived=True)
     line_count = Integer(derived=True)
 
     def derive(self):
+        for line in self.lines:
+            line.amount = line.qty * line.rate
+        self.total = sum(line.amount for line in self.lines)
         self.line_count = len(self.lines)
 
 
 class SalesOrder(TradeDocument):
-    class Meta:
-        calculation_language = 'finite-v1'
+    pass
 
 
 class PurchaseOrder(TradeDocument):
@@ -404,7 +404,7 @@ def test_the_reference_app_full_public_flow(amendment):
     assert saved['payment_days'] == 45 and edit({'payment_days': 10})[1]['valid_until'] == '2026-11-11'
     # The stage is a State: ordinary writes cannot set it, and the lost reason does not apply to a draft.
     assert edit({'docstate': 'sent'})[1]['fields'] == {'docstate': 'This changes only through its rules'}
-    assert edit({'lost_reason': 'Ignored', 'labels': ['gold']})[1]['lost_reason'] is None
+    assert edit({'labels': ['gold']})[1]['labels'] == ['gold']
     # Row changes: add one line at the top without resending the others.
     kept = [row['id'] for row in c('GET', url)[1]['children']['lines']]
     added = edit({'children': {'lines': {'create': [{'_key': 'c', 'qty': '1', 'rate': '10', 'taxable': False}], 'order': ['c', *kept]}}})[1]
@@ -468,8 +468,6 @@ def test_the_reference_app_full_public_flow(amendment):
     by_stage = c('GET', '/api/quote/aggregate?measures=quotes,total:sum:grand_total&group_by=docstate')[1]
     assert sorted((item['docstate'], item['quotes'], item['total']) for item in by_stage['items']) == [
         ('draft', 1, '0.00'), ('sent', 1, '10.50'), ('void', 1, '25.20'), ('won', 1, '135.00')]
-    calculation = quote_schema['calculation']
-    assert calculation['plan']['root_resource'] == 'amendment.Quote' and saved['_calculation']['model_schema_hash'] == calculation['model_schema_hash']
     manifest = app.business.build_manifest
     # One @cron calendar and the nightly stock check declared as a module-level Schedule.
     assert len(manifest['apis']) == 1 and len(manifest['schedules']) == 2 and 'amendment_stock_check' in app.business.jobs.tasks

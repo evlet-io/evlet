@@ -18,12 +18,9 @@ META = frozenset(('ledger', 'append_only', 'activity', 'timestamps', 'indexes', 
 LEDGER_ONLY = ('append_only', 'timestamps')
 TIMESTAMPS = (None, 'created', 'modified', 'both')
 TIMESTAMP_FIELDS = ('created_at', 'modified_at')
-# Field options a ledger field may not use: calculations, rules and options that only screens read.
+# Field options a ledger field may not use: worked out values and options that only screens read.
 REFUSED_OPTIONS = {
-    'compute': 'computed fields', 'query': 'query fields', 'fetch': 'fetched fields', 'initial': 'initial values',
-    'applies_when': 'field rules', 'required_when': 'field rules', 'locked_when': 'field rules',
-    'visible_when': 'screen rules',
-    'visible_if': 'screen rules', 'required_if': 'screen rules', 'read_only_if': 'screen rules',
+    'query': 'query fields', 'fetch': 'fetched fields',
     'help_text': 'screen text', 'tooltip': 'screen text', 'placeholder': 'screen text', 'suffix': 'screen text',
     'derived': 'derive()', 'look': 'screen looks',
 }

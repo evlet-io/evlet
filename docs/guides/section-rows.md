@@ -8,22 +8,21 @@ A section row has an id, a label and a place among the rows, and none of the row
 from evlet import Child, Decimal, Model, Table, Text
 
 class Quotation(Model):
-    class Meta:
-        calculation_language = "finite-v1"
-
     class Line(Child):
         item = Text(max_length=80, required=True)
         qty = Decimal(scale=2, default=1)
         amount = Decimal(scale=2, default=0)
 
-    lines = Table(Line, sections=True)
-    total_qty = Decimal(scale=2, compute=lines.sum("qty"))
-    total = Decimal(scale=2, compute=lines.sum("amount"))
+    lines = Table(Line, sections=True, sums=("qty", "amount"))
+    total = Decimal(scale=2, derived=True)
+
+    def derive(self):
+        self.total = sum(line.amount or 0 for line in self.lines)
 ```
 
 - **Python sees real lines.** Iterating `self.lines` in `derive()`, actions, hooks and
-  postings (`rows` methods) yields only real rows, so existing code, `len()`,
-  `lines.sum(...)` and every finite calculation stay correct without changes. Required checks,
+  postings (`rows` methods) yields only real rows, so existing code, `len()`
+  and every sum stay correct without changes. Required checks,
   field validation, defaults, fetches and `derive()` never see a section row.
 - **The grouping.** `self.lines.sections()` returns `(label, rows)` pairs in order. Rows above the
   first section come first with the label `None` (only when there are any), and a section with no
@@ -39,10 +38,10 @@ class Quotation(Model):
   rows that is still there, so `self.lines = [line for line in self.lines if line.qty]` does not
   lose them. Trusted `session.create` and `session.update` take section rows in `children=` the
   same way.
-- **Sums.** A section row shows, for its rows, the sums of the fields the Table's total line sums:
-  the parent's unfiltered finite sums over the Table (`total = lines.sum("amount")`). They are
+- **Sums.** A section row shows, for its rows, the sums of the columns the Table names in
+  `sums=`. They are
   computed for display (by the browser from the rows, and by print) and never stored.
-  `/api/schema` names them in `section_sums`.
+  `/api/schema` names them in `sums`.
 - **Storage.** Section rows live in the framework table `evlet_sections`, never in the row table,
   so row queries, reports, measures and ledger postings see only real rows. Tools, Eva, MCP and the
   Connector read and write records through the HTTP payload below, so they see section rows there. Turning
@@ -93,7 +92,7 @@ checks as rows:
 ## Section rows
 
 A `Table(..., sections=True)` may hold section rows, headings that group the rows below them. The schema's `children` entry carries
-`"sections": true` and `"section_sums"`: the row fields each section row sums over its rows, which
+`"sections": true` and `"sums"`: the row fields each section row sums over its rows, which
 are the fields the table's total line sums. The record's `children` list the section rows in place
 as `{"id", "section"}`; the browser computes the sums from the rows, and nothing is stored.
 

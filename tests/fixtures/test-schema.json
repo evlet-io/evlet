@@ -407,8 +407,8 @@
           "help_text": "",
           "placeholder": "",
           "hidden": false,
-          "read_only": true,
-          "stored": true,
+          "read_only": false,
+          "calculated": true,
           "default_kind": "none"
         },
         {
@@ -460,50 +460,7 @@
         "status": {},
         "tax_rate": {},
         "amount_paid": {},
-        "payment_status": {
-          "compute": {
-            "$expr": "choose",
-            "args": [
-              {
-                "$expr": "gte",
-                "args": [
-                  {
-                    "$expr": "ref",
-                    "args": [
-                      "amount_paid"
-                    ]
-                  },
-                  {
-                    "$expr": "ref",
-                    "args": [
-                      "total"
-                    ]
-                  }
-                ]
-              },
-              "paid",
-              {
-                "$expr": "choose",
-                "args": [
-                  {
-                    "$expr": "gt",
-                    "args": [
-                      {
-                        "$expr": "ref",
-                        "args": [
-                          "amount_paid"
-                        ]
-                      },
-                      0
-                    ]
-                  },
-                  "partly_paid",
-                  "unpaid"
-                ]
-              }
-            ]
-          }
-        },
+        "payment_status": {},
         "name": {},
         "title": {}
       },
@@ -5485,6 +5442,7 @@
           "placeholder": "",
           "hidden": false,
           "read_only": false,
+          "calculated": true,
           "default_kind": "none"
         },
         {
@@ -5566,7 +5524,7 @@
       ],
       "label": "Expense",
       "plural": "Expenses",
-      "description": "Expense claims: the form shows what the payment needs.",
+      "description": "Expense claims, checked against how they were paid.",
       "title_field": "title",
       "list_fields": [
         "id",
@@ -5682,8 +5640,8 @@
           "help_text": "",
           "placeholder": "",
           "hidden": false,
-          "read_only": true,
-          "stored": true,
+          "read_only": false,
+          "calculated": true,
           "currency": "AED",
           "default_kind": "none"
         },
@@ -5709,9 +5667,7 @@
         "amount": {},
         "payment": {},
         "card_last4": {},
-        "split_total": {
-          "finite": true
-        },
+        "split_total": {},
         "name": {}
       },
       "order": [
@@ -5867,6 +5823,7 @@
           "placeholder": "",
           "hidden": false,
           "read_only": false,
+          "calculated": true,
           "currency": "AED",
           "default_kind": "none"
         },
@@ -5884,6 +5841,7 @@
           "placeholder": "",
           "hidden": false,
           "read_only": false,
+          "calculated": true,
           "currency": "AED",
           "default_kind": "none"
         },
@@ -5901,6 +5859,7 @@
           "placeholder": "",
           "hidden": false,
           "read_only": false,
+          "calculated": true,
           "currency": "AED",
           "default_kind": "none"
         },
@@ -6697,17 +6656,7 @@
           "default_kind": "static",
           "default": 0
         }
-      ],
-      "document_version": 1,
-      "resource": "Expense.receipts",
-      "behavior": {
-        "reference": {},
-        "note": {},
-        "evlet_owner": {},
-        "evlet_position": {}
-      },
-      "order": [],
-      "sources": {}
+      ]
     },
     {
       "name": "quote_lines",
@@ -6816,6 +6765,7 @@
           "placeholder": "",
           "hidden": false,
           "read_only": false,
+          "calculated": true,
           "currency": "AED",
           "default_kind": "none"
         },

@@ -292,7 +292,7 @@ class Policy:
             if role == 'admin':
                 raise ValueError('Admin rules cannot be overridden')
             self.rules[role, model] = rule
-        # Rules are fixed per policy, so cached finite derivation checks cannot go stale.
+        # Rules are fixed per policy, so cached derivation checks cannot go stale.
         self.rules = MappingProxyType(self.rules)
         for (role, model), rule in self.rules.items():
             registry.name_for(model)
@@ -431,16 +431,16 @@ class Policy:
             return readable
         writable = readable & set(model.__declared_fields__ if rule.write_fields is None else rule.write_fields)
         locked = self.read_only.get(model, ())
-        # Fields derive() sets (derived=True) have one writer, like calculated ones.
+        # Fields derive() sets (derived=True) have one writer.
         derived = getattr(model, '__derives__', ())
         return {name for name in writable if not model.__declared_fields__[name].read_only and not name.startswith('evlet_') and name not in locked
                 and name not in derived
                 and not getattr(model.__declared_fields__[name], 'ledger_target', False)}
 
     def derivation_allowed(self, user, model, name, visiting=frozenset()):
-        """Whether this role may read a derived field: every path its formula or query reads is readable.
+        """Whether this role may read a derived field: every path its query reads is readable.
 
-        Memoised per policy, so each formula is walked once per role; chained formulas reuse stored answers.
+        Memoised per policy, so each query is walked once per role; chained queries reuse stored answers.
         """
         cache = self.__dict__.setdefault('_derivations', {})
         key = (user.role, is_administrator(user), getattr(user, 'access', None), CALLER.get(), model, name)
@@ -453,18 +453,10 @@ class Policy:
         return result
 
     def _derivation_allowed(self, user, model, name, visiting):
-        from .reactivity import plans, references
-        from .calc import is_finite
-        # Counted so a test can check that each formula is walked once per role (test_formula_and_record_values.py).
+        # Counted so a test can check that each query is walked once per role.
         self.__dict__['_derivation_walks'] = self.__dict__.get('_derivation_walks', 0) + 1
         field = model.__declared_fields__[name]
-        if is_finite(field) or getattr(field, 'initial', None) is not None:
-            # A finite result (or initial suggestion) is readable only when every input and whole collection
-            # it reads is, and every field on a Link path is readable on every record (no row scope on a
-            # looked-up model). Otherwise the value would reveal what the role cannot read.
-            return self.expression_allowed(user, model, name, None if is_finite(field) else 'initial')
         paths = set(getattr(field.query, '__depends__', ()))
-        paths |= references(plans(model)[name].get('compute'))
         if not paths: return True
         for path in paths:
             parts = path.replace('.*.', '.').split('.')
@@ -494,40 +486,16 @@ class Policy:
                 return False
         return True
 
-    def expression_allowed(self, user, model, name, kind=None):
-        """Whether this role may read every input of a field's finite calculation, initial or rule.
-
-        Cached: plans are acyclic and rules depend only on the role and whether a caller is served.
-        """
-        cache = self.__dict__.setdefault('_derived', {})
-        key = (user.role, is_administrator(user), getattr(user, 'access', None), CALLER.get(), model, name, kind)
-        if key not in cache:
-            cache[key] = self.reads_allowed(user, self.registry.finite_reads(model, name, kind))
-        return cache[key]
-
     def reads_allowed(self, user, reads):
-        """Whether this role may read every (scope, model, field) input of a finite expression.
+        """Whether this role may read every (scope, model, field) input of a condition.
 
         Collections and Link lookups must be complete for the role: a row scope on them hides rows.
         """
         return all(
             self.allows(user, target, 'read')
             and not (scope in ('member', 'membership', 'lookup') and self.rule(user, target).scope is not None)
-            and (read is None or read in self.presented(user, target) and self.derivation_allowed(user, target, read)
-                 or self.intermediate(user, target, read))
+            and (read is None or read in self.presented(user, target) and self.derivation_allowed(user, target, read))
             for scope, target, read in reads)
-
-    def intermediate(self, user, model, name):
-        """Whether a field is a hidden intermediate for this role: hidden=True, unstored, calculated, readable,
-        with every input readable. It stays out of records, lists and the schema; the browser computes it."""
-        from .calc import is_finite
-        field = model.__declared_fields__.get(name)
-        if field is None or not field.hidden or field.stored or not is_finite(field) or model not in self.governed:
-            return False
-        rule = self.rule(user, model)
-        if rule.read_fields is not None and name not in rule.read_fields:
-            return False
-        return self.expression_allowed(user, model, name)
 
     def scope(self, user, model):
         """The user's row scope on model as a query builder condition over the alias "record"."""
@@ -582,7 +550,7 @@ class Policy:
             rule = self.rule(user, model)
             writable |= {name for name in values if name in model.__declared_fields__ and model.__declared_fields__[name].read_only
                          and name in self.presented(user, model) and (rule.write_fields is None or name in rule.write_fields)
-                         and model.__declared_fields__[name].compute is None and name not in getattr(model, '__derives__', ())}
+                         and name not in getattr(model, '__derives__', ())}
         if set(values) - writable:
             refuse_fields(set(values) - writable, self.fields(user, model))
         for name, value in values.items():

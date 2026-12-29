@@ -163,7 +163,7 @@ def guards_of(owner, model):
 
 
 def conditions(model):
-    """Every finite condition of a model's rules, keyed "rule:<key>", "rule:<key>:remark" or "rule:<key>:level:<i>"."""
+    """Every condition of a model's rules, keyed "rule:<key>", "rule:<key>:remark" or "rule:<key>:level:<i>"."""
     field = model.__declared_fields__[model.__state__]
     result = {}
     for rule in field.rules:
@@ -531,60 +531,14 @@ def awaiting(context, model):
 
 # Values a move asks for
 
-class _StateOnly:
-    """An evaluation scope that knows only the State, for deciding rules per state without a record."""
-    def __init__(self, name, value):
-        self.name, self.value, self.document, self.lookups, self.misses, self.row, self.at = name, value, self, {}, set(), None, 'move'
-
-    def read(self, scope, field):
-        from .calc import pending, ready
-        return ready(self.value) if scope == 'self' and field == self.name else pending('COMPUTE_INPUT_MISSING', ['move'])
-
-    def today_result(self):
-        from .calc import pending
-        return pending('COMPUTE_INPUT_MISSING', ['move'])
-
-    def causes(self):
-        return ['move']
-
-
-def move_asks(business, model, rule):
-    """The fields a move may carry values for: `ask=`, and fields whose applies_when or required_when turns on
-    in the target state. Decided once per rule, in field order."""
-    cache = business.__dict__.setdefault('_move_asks', {})
-    key = (model, rule)
-    if key not in cache:
-        from .calc import Budget, CalcError, _Context, compile_expression, evaluate, lift
-        name = model.__state__
-        tables = {child.name: child.model for child in business.registry.children if child.parent is model}
-
-        def decided(ir, value):
-            try:
-                outcome = evaluate(ir, _StateOnly(name, value), Budget())
-            except (CalcError, AttributeError, TypeError):
-                return None
-            return outcome.value if outcome.state == 'ready' else None
-        asks = []
-        for field_name, field in model.__declared_fields__.items():
-            if field_name in rule.ask:
-                asks.append(field_name)
-                continue
-            for kind in ('applies_when', 'required_when'):
-                expression = getattr(field, kind, None)
-                if expression is None or field_name == name:
-                    continue
-                ir, _, reads = compile_expression(lift(expression), _Context(model, (), None, tables, registry=business.registry), f'{field_name}_{kind}')
-                if any(scope == 'self' and read == name for scope, _, read in reads) and decided(ir, rule.to) is not False \
-                        and any(decided(ir, source) is False for source in rule.sources):
-                    asks.append(field_name)
-                    break
-        cache[key] = tuple(asks)
-    return cache[key]
+def move_asks(model, rule):
+    """The fields a move may carry values for (`ask=`), in field order."""
+    return [name for name in model.__declared_fields__ if name in rule.ask]
 
 
 def writable_asks(business, user, model, rule):
     writable = business.policy.fields(user, model, write=True)
-    return [name for name in move_asks(business, model, rule) if name in writable]
+    return [name for name in move_asks(model, rule) if name in writable]
 
 
 def check_move_values(context, model, rule, values):
@@ -625,12 +579,12 @@ def state_schema(business, user, model):
     return {'field': name, 'default': field.default, 'show': field.show, 'steps': list(steps.values()), 'rules': rules}
 
 
-def moves_available(business, context, model, record, guards_now, updatable, locks):
+def moves_available(business, context, model, record, guards_now, updatable):
     """`_moves` and `_locked` for a detail: rules out of the current state, with a reason when one is blocked.
 
     Reasons over unreadable inputs are generic."""
     from . import periods
-    from .guards import blocked_reason, readable, saved_locks
+    from .guards import blocked_reason, readable
     policy, user = business.policy, context.user
     field = model.__declared_fields__[model.__state__]
     current = record._values.get(model.__state__)
@@ -665,11 +619,6 @@ def moves_available(business, context, model, record, guards_now, updatable, loc
         if reason is None:
             taken.add(rule.to)
         asks = writable_asks(business, user, model, rule)
-        # A field locked on this record cannot take a value, so the move does not ask for it.
-        if any(model.__declared_fields__[ask].locked_when is not None for ask in asks):
-            if not locks:
-                locks.append(saved_locks(context, model, guards_now.load))
-            asks = [ask for ask in asks if ask not in locks[0]]
         remark = None if rule.remark is None else {**rule.remark.public(), 'required': remark_required(context, guards_now, model, rule)}
         moves.append({'key': rule.key, 'to': rule.to, 'label': rule.label, 'allowed': reason is None, **({'primary': True} if rule.primary else {}),
                       **({'reason': reason} if reason else {}), **({'asks': asks} if asks else {}),
@@ -1024,12 +973,11 @@ def dependents(context, model, record_id):
 
 def restorable(model, data, current, registry):
     """(values, dropped): a release's values for a write, and its fields the model no longer has."""
-    from .calc import is_finite
     from .naming import standard
     values, dropped = {}, sorted(key for key in data if key not in ('id', 'children') and key not in model.__fields__)
     for name, field in model.__fields__.items():
-        if not field.versioned or name == model.__state__ or field.compute is not None or field.query is not None or field.fetch \
-                or is_finite(field) or field.kind == 'sequence' or standard(field) or name in getattr(model, '__internal_fields__', ()):
+        if not field.versioned or name == model.__state__ or field.query is not None or field.fetch \
+                or field.kind == 'sequence' or standard(field) or name in getattr(model, '__internal_fields__', ()):
             continue
         values[name] = data.get(name, None if field.default is MISSING or callable(field.default) else field.serialize(field.default))
     tables = {child.name: child.model for child in registry.children if child.parent is model}

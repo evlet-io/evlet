@@ -5,9 +5,9 @@ from datetime import date
 import pytest
 
 from evlet import (Child, Currency, Date, Decimal, Link, Main, Model, Outcome, Prompt, RecordId, Rule, State, Table, Text,
-                   ValidationError, action, qb, release, validate)
+                   ValidationError, action, depends, qb, release, validate)
 from evlet.auth import KeyAccess, User
-from evlet.calc import F, today
+from evlet.calc import F
 from evlet.prompts import opens_prompt
 from evlet.services import Endpoint
 from evlet.tools import ApprovalNeeded
@@ -42,12 +42,22 @@ class Quotation(Model):
         item = Text(required=True)
         qty = Decimal(scale=2, minimum=0, required=True)
         rate = Currency(currency='AED', required=True)
-        amount = Currency(currency='AED', compute=F('qty') * F('rate'))
+        amount = Currency(currency='AED', derived=True)
         confirmed_qty = Decimal(scale=2, default='0', read_only=True, versioned=False)
-        open_qty = Decimal(scale=2, compute=F('qty') - F('confirmed_qty'), stored=False)
+
+        @depends('qty', 'confirmed_qty')
+        def still_open(self):
+            return self.qty - self.confirmed_qty
+        open_qty = Decimal(scale=2, query=still_open, stored=False)
 
     lines = Table(Line, required=True)
-    total = Currency(currency='AED', compute=lines.sum('amount'))
+    total = Currency(currency='AED', derived=True)
+
+    def derive(self):
+        for line in self.lines:
+            line.amount = line.qty * line.rate
+        self.total = sum(line.amount for line in self.lines)
+
     docstate = State(
         State.Step('draft', 'Draft'), State.Step('revision', 'Revision'),
         State.Step('submitted', 'Submitted', release=True), State.Step('partial', 'Partially confirmed', release=True),
@@ -112,10 +122,16 @@ class CustomerOrder(Model):
         item = Text(required=True)
         qty = Decimal(scale=2, minimum=0, required=True)
         rate = Currency(currency='AED')
-        amount = Currency(currency='AED', compute=F('qty') * F('rate'))
+        amount = Currency(currency='AED', derived=True)
 
     lines = Table(Line, required=True)
-    total = Currency(currency='AED', compute=lines.sum('amount'))
+    total = Currency(currency='AED', derived=True)
+
+    def derive(self):
+        for line in self.lines:
+            line.amount = line.qty * line.rate
+        self.total = sum(line.amount for line in self.lines)
+
     note = action('Note')(note_on)
     docstate = State(State.Step('draft', 'Draft'), State.Step('submitted', 'Submitted', release=True),
                      State.Step('cancelled', 'Cancelled', final=True),
@@ -130,7 +146,7 @@ class CustomerOrder(Model):
 
 
 class ConfirmQuotation(Prompt):
-    order_date = Date(required=True, initial=today())
+    order_date = Date(required=True, default=date.today)
     customer_po = Text(max_length=60)
 
     class Line(Child):
@@ -139,7 +155,7 @@ class ConfirmQuotation(Prompt):
         open_qty = Decimal(scale=2, read_only=True)
         confirm_qty = Decimal(scale=2, minimum=0)
         rate = Currency(currency='AED', read_only=True)
-        amount = Currency(currency='AED', compute=F('confirm_qty') * F('rate'))
+        amount = Currency(currency='AED', derived=True)
 
         @validate
         def within_open(self):
@@ -147,7 +163,12 @@ class ConfirmQuotation(Prompt):
                 raise ValidationError({'confirm_qty': 'More than is still open'})
 
     lines = Table(Line)
-    total = Currency(currency='AED', compute=lines.sum('amount'))
+    total = Currency(currency='AED', derived=True)
+
+    def derive(self):
+        for line in self.lines:
+            line.amount = (line.confirm_qty or 0) * line.rate
+        self.total = sum(line.amount for line in self.lines)
 
     class Meta:
         title = 'Confirm quotation'
@@ -175,10 +196,10 @@ class QuickNote(Prompt):
 
 class Reschedule(Prompt):
     """Four dates that suggest today: load() sets one, the starting values another, code a third."""
-    from_load = Date(initial=today())
-    from_start = Date(initial=today())
-    from_code = Date(initial=today())
-    untouched = Date(initial=today())
+    from_load = Date(default=date.today)
+    from_start = Date(default=date.today)
+    from_code = Date(default=date.today)
+    untouched = Date(default=date.today)
 
     def load(self, quotation):
         self.from_load = quotation.quote_date
@@ -300,8 +321,8 @@ def test_an_action_returns_a_prompt_with_a_ticket_and_writes_nothing(app):
     assert [block['kind'] for block in model['record_layout']['blocks']] == ['section', 'table']
     # load() filled the lines, so the table takes no new rows: max_rows is the rows it has.
     assert model['children'][0]['max_rows'] == 2
-    # The finite plan ships, so the browser calculates as on a record.
-    assert model['calculation']['plan']['tables']['$root']['model'] == '_prompt.confirm_quotation'
+    # The browser asks the server for the totals, as on a record.
+    assert 'calculation' not in model and surface['values']['total'] == '50.00'
     assert read(app, Quotation, quotation_id)._detail == before._detail
     with app.database._connection() as connection:
         assert connection.execute('SELECT count(*) FROM evlet_prompt_tickets').fetchone()[0] == 1

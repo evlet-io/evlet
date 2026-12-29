@@ -8,8 +8,6 @@ from decimal import Decimal as D
 import pytest
 
 from evlet import Child, Currency, Decimal, Integer, Link, Model, Outcome, Rule, Table, Text, action
-from evlet.calc import F, coalesce
-from finite_fixtures import FiniteMeta
 from support import client
 from support_records import ADMIN, etag
 
@@ -29,12 +27,12 @@ class Item(Model):
 class QuotationLine(Child):
     item = Link(Item)
     # Fetched from the item when the line's item is set; a person may change it.
-    description = Text(initial=F('item.description'))
-    rate = Currency(currency='AED', initial=F('item.price'))
+    description = Text(fetch='item.description')
+    rate = Currency(currency='AED', fetch='item.price')
     qty = Decimal(scale=2)
     # Set by derive() from the item: the quantity control needs it.
     pack_steps = Decimal(scale=2, derived=True)
-    amount = Currency(currency='AED', compute=coalesce(F('qty'), 0) * coalesce(F('rate'), 0))
+    amount = Currency(currency='AED', derived=True)
 
 
 class ItemTotal(Child):
@@ -43,7 +41,6 @@ class ItemTotal(Child):
 
 
 class Quotation(Model):
-    Meta = FiniteMeta
     permissions = {**SALES, 'viewer': Rule(('read',)), 'editor': Rule(('read', 'create', 'update'), read_fields=(
         'title', 'line_count'), write_fields=('title',))}
     title = Text(default='')
@@ -56,6 +53,7 @@ class Quotation(Model):
     def derive(self):
         session = self.context.session
         for line in self.lines:
+            line.amount = (line.qty or 0) * (line.rate or 0)
             line.pack_steps = None if line.item is None else session.get(Item, line.item).pack_size
         self.line_count = len(self.lines)
         summed = {}
@@ -110,7 +108,7 @@ def test_an_outcome_new_carries_derived_fetched_and_calculated_values(app):
     values = new['calculated']
     assert values['title'] == 'From ENQ-1' and values['line_count'] == 2
     pen, pad = values['children']['lines']
-    # derive() set pack_steps; the description and rate were fetched from the item; amount is the formula's.
+    # derive() set pack_steps; the description and rate were fetched from the item; amount from what was fetched.
     assert pen['pack_steps'] == '12.00' and pen['description'] == 'Blue pen' and pen['rate'] == '2.50' and pen['amount'] == '60.00'
     # The quantity the action passed is kept, and so is a rate it passed instead of the item's price.
     assert pen['qty'] == '24.00' and pad['qty'] == '3.00'
@@ -147,7 +145,7 @@ def test_a_user_who_may_not_create_the_record_gets_the_values_as_given(app):
 
 
 def test_a_duplicate_draft_fetches_linked_values_again_and_keeps_the_typed_quantity(app):
-    """Duplicate leaves out derived fields and fields fetched from a link (initial=F('item.description')), as the
+    """Duplicate leaves out derived fields and fields fetched from a link (fetch='item.description'), as the
     browser copies (frontend/src/evlet/app/duplicate.ts), and sends the copy through /api/_draft once as it opens:
     derived values come back, fetched ones are read from the item as it is now, and the copied quantity stays."""
     c = client(app)

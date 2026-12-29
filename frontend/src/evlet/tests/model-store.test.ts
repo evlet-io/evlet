@@ -1,7 +1,6 @@
-// The record store over the recorded order backend: conflicts, failed loads and saves, late answers, lookups,
-// defaults, row keys, locks, nested errors; and hidden unstored intermediates and column=False (intermediate-fixture.json).
+// The record store over the recorded order backend: conflicts, failed loads and saves, late answers,
+// defaults, row keys, nested errors; and column=False.
 import { afterEach, describe, expect, it } from 'vitest';
-import fixture from './intermediate-fixture.json';
 import { ConflictError, createClient } from '../api';
 import { buildChanges } from '../model/changes';
 import { RecordStore } from '../model/record';
@@ -12,6 +11,7 @@ import { currencyFor, currencyIn } from '../ui/fields';
 import { ChildTable } from '../ui/childtable';
 import { cleanup, render } from './ui-helpers';
 import { copy, id, responses, server } from './server';
+import { previewOrder } from './preview';
 
 const schema = responses.schema.body as AppSchema;
 const stores: RecordStore[] = [];
@@ -28,7 +28,7 @@ function backend(overrides: Array<[string, RegExp, any]> = []) {
     ['PATCH', /\/api\/order\/0000000000001$/, () => { saved = true; return responses.update; }],
     ['POST', /\/api\/order\/0000000000001\/actions\/close$/, () => { saved = true; return responses.action; }],
   ]);
-  const store = new RecordStore({ api: createClient({ fetch: stub.fetch }), schema, model: 'order', today: () => '2026-11-01' });
+  const store = new RecordStore({ api: createClient({ fetch: stub.fetch }), schema, model: 'order', evaluate: previewOrder });
   stores.push(store);
   return { store, sent: stub.sent };
 }
@@ -85,26 +85,6 @@ describe('record store', () => {
     expect(store.field('title').value.peek()).toBe('Big order');
   });
 
-  it('retries a lookup that failed, and reads lookups again after reload', async () => {
-    let available = false;
-    const { store, sent } = backend([['GET', /\/api\/customer\/0000000000002$/, () => available
-      ? { status: 200, body: { ...responses.customer.body, id: id(2), credit_days: 10 }, etag: null }
-      : { status: 503, body: { error: 'busy' }, etag: null }]]);
-    await store.open(id(1));
-    await store.idle();
-    store.field('customer').set(id(2));
-    await store.idle();
-    expect(store.field('due').result.peek().state).toBe('pending');
-    available = true;
-    store.field('title').set('Again');
-    await store.idle();
-    expect(store.field('due').value.peek()).toBe('2026-11-11');
-    const before = sent.filter(item => item.url.endsWith('/api/customer/0000000000001')).length;
-    await store.reload();
-    await store.idle();
-    expect(sent.filter(item => item.url.endsWith('/api/customer/0000000000001')).length).toBe(before + 1);
-  });
-
   it('a response without a field does not clear it', async () => {
     const partial = copy(responses.update);
     delete partial.body.title;
@@ -129,22 +109,9 @@ describe('record store', () => {
     const keys = store.table('lines').rows.peek().map(row => row.key);
     expect(new Set(keys).size).toBe(keys.length);
     expect(added.key).not.toMatch(/^\d+$/);
+    await store.idle();
     expect(store.field('line_count').value.peek()).toBe(121);
     expect((buildChanges(store.root) as any).children.lines.create[0]._key).toBe(added.key);
-  });
-
-  it('refuses writes to fields that do not apply or are read only', async () => {
-    const { store } = backend();
-    await store.open(id(1));
-    expect(() => store.field('reason').set('why')).toThrow('does not apply');
-  });
-
-  it('after an action the saved lock applies', async () => {
-    const { store } = backend();
-    await store.open(id(1));
-    expect(await store.runAction('close')).toBe(true);
-    expect(store.field('remark').rules.peek().locked).toBe(true);
-    expect(() => store.field('remark').set('x')).toThrow('locked');
   });
 
   it('new rows nest full children and land errors by key at depth', async () => {
@@ -158,33 +125,25 @@ describe('record store', () => {
   });
 });
 
-const billSchema = { version: 1, ui_version: 1, ...(fixture as any) } as AppSchema;
+// A bill in one currency: its code is a text field that no list or Table shows unless asked (column=False).
+const field = (name: string, extra: object = {}) => ({ name, type: 'text', label: name[0].toUpperCase() + name.slice(1), required: false, read_only: false, ...extra });
+const code = field('code', { column: false, default: 'KWD', default_kind: 'static' }), money = { type: 'currency', scale: 6, currency_source: { field: 'code' } };
+const billSchema = { version: 1, ui_version: 1, models: [
+  { name: 'bill', label: 'Bill', plural: 'Bills', title_field: 'title', list_fields: [], fields: [field('title'), code, field('net_total', money)],
+    children: [{ name: 'items', model: 'bill_items', label: 'Items', link: 'evlet_owner', min_rows: 0, max_rows: 100, row_changes: true }] },
+  { name: 'bill_items', label: 'Item', plural: 'Items', title_field: 'id', list_fields: [], children: [],
+    fields: [field('qty', { type: 'decimal', scale: 4 }), field('price', { type: 'decimal', scale: 4 }), code, field('net', money)] },
+] } as unknown as AppSchema;
 const model = (name: string) => billSchema.models.find(item => item.name === name) as ModelSchema;
 const offline = (async () => { throw new Error('No requests expected'); }) as typeof globalThis.fetch;
 afterEach(cleanup);
 
 async function newBill() {
-  const store = new RecordStore({ api: createClient({ fetch: offline }), schema: billSchema, model: 'bill', today: () => '2026-11-11' });
+  const store = new RecordStore({ api: createClient({ fetch: offline }), schema: billSchema, model: 'bill' });
   stores.push(store);
   await store.create({});
   return store;
 }
-
-describe('hidden unstored intermediates', () => {
-  it('are not fields of the row, yet every formula on the row works out, those that read them too', async () => {
-    expect(model('bill_items').fields.map(field => field.name)).not.toContain('tax_exact');
-    const store = await newBill();
-    const row = store.table('items').add({ qty: '2', price: '10' });
-    expect(row.fields.has('tax_exact')).toBe(false);
-    expect(row.field('net').value.peek()).toBe('20.00');
-    expect(row.field('gross').value.peek()).toBe('21.00');
-    expect(store.field('tax_total').value.peek()).toBe('1.00');
-    row.field('qty').set('3');
-    expect(row.field('gross').value.peek()).toBe('31.50');
-    expect(store.field('tax_total').value.peek()).toBe('1.50');
-    expect(store.field('net_total').value.peek()).toBe('30.00');
-  });
-});
 
 describe('column=False', () => {
   it('keeps a currency source out of the default list and Table columns, and amounts still show in its currency', async () => {

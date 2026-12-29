@@ -247,9 +247,9 @@ def test_the_framework_step_lets_the_tool_log_record_cloud_and_keeps_rows_and_id
         with pytest.raises(sqlite3.IntegrityError):
             connection.execute("INSERT INTO evlet_tool_calls(at,user_id,origin,tool,kind,outcome) VALUES (9,1,'cloud','x','read','ok')")
     with sqlite3.connect(tmp_path / 'site.sqlite3') as connection:
-        connection.execute("DELETE FROM evlet_framework_migrations WHERE name IN ('0023_cloud_origin', '0024_key_expiry')")
+        connection.execute("DELETE FROM evlet_framework_migrations WHERE name IN ('0023_cloud_origin', '0024_key_expiry', '0025_no_calculation_versions')")
     database = Database(tmp_path / 'site.sqlite3', Registry())
-    assert framework.upgrade(database) == ['0023_cloud_origin', '0024_key_expiry']
+    assert framework.upgrade(database) == ['0023_cloud_origin', '0024_key_expiry', '0025_no_calculation_versions']
     database.close()
     with sqlite3.connect(logs) as connection:
         assert [row[0] for row in connection.execute('SELECT id FROM evlet_tool_calls ORDER BY id')] == [1, 2, 3, 4]

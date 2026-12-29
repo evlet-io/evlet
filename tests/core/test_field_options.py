@@ -4,12 +4,10 @@ import pytest
 
 from evlet import (AddField, Child, CreateModel, Currency, CurrentUser, Database, Date, Decimal, Email, Integer, Link, Migration,
                    Model, Registry, Rule, Select, Sequence, State, Table, Text, User)
-from evlet.calc import F
 from evlet.controls_export import field_line
 from evlet.fields import help_references
 from evlet.migrations import field_code, suggest
 from evlet.ui.metadata import field_schema, ui_schema
-from finite_fixtures import FiniteMeta
 from support import client
 from support_core import ALL, field_of, fields_of, patch, save, schema_of
 
@@ -196,11 +194,10 @@ class Expense(Model):
 
 
 class Bill(Model):
-    """A finite-v1 document: its initial= suggestion applies until the person has saved a value of their own."""
-    Meta = FiniteMeta
+    """Its default applies until the person has saved a value of their own."""
     permissions = {**FULL, 'editor': Rule(('read', 'create', 'update', 'delete'), write_fields=('due', 'terms', 'amount'))}
     supplier = Link(Supplier, remember=True)
-    terms = Integer(initial=F('amount') * 0 + 30, remember=True)
+    terms = Integer(default=30, remember=True)
     due = Date()
     amount = Currency(default=0)
 

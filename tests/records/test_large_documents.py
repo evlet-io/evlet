@@ -3,8 +3,6 @@
 import pytest
 
 from evlet import Activity, Child, Currency, Decimal, Integer, Link, Model, Registry, Rule, State, Table, Text, activity
-from evlet.calc import F, round
-from finite_fixtures import FiniteMeta
 from support import PASSWORD, client, copy_storage, http
 from support_records import Counting, build, counted, etag, patch
 
@@ -24,32 +22,44 @@ class Line(Child):
     product = Link(Product)
     qty = Decimal(default=1, minimum='0')
     rate = Currency(default=0)
-    amount = Currency(compute=round(qty * rate, 2))
+    amount = Currency(derived=True)
     parts = Table(Part, max_rows=9)
-    hours = Decimal(compute=parts.sum('hours'))
+    hours = Decimal(derived=True)
 
 
 class Order(Model):
-    Meta = FiniteMeta
     permissions = ALL
     title = Text(default='order')
     lines = Table(Line, min_rows=1, max_rows=1000)
-    total = Currency(compute=lines.sum('amount'))
-    line_count = Integer(compute=lines.count())
+    total = Currency(derived=True)
+    line_count = Integer(derived=True)
+
+    def derive(self):
+        for line in self.lines:
+            line.amount = line.qty * line.rate
+            line.hours = sum(part.hours for part in line.parts)
+        self.total = sum(line.amount for line in self.lines)
+        self.line_count = len(self.lines)
 
 
 class BigLine(Child):
     qty = Decimal(default=1)
     rate = Currency(default=0)
-    amount = Currency(compute=F('qty') * F('rate'))
+    amount = Currency(derived=True)
+
+
+def big_totals(document):
+    for line in document.lines:
+        line.amount = line.qty * line.rate
+    document.total = sum(line.amount for line in document.lines)
 
 
 def big_model(name, recorded):
-    meta = type('Meta', (FiniteMeta,), {'activity': Activity(tamper_evident=True) if recorded else None})
+    meta = type('Meta', (), {'activity': Activity(tamper_evident=True) if recorded else None})
     lines = Table(BigLine, max_rows=1000)
     return type(name, (Model,), {
         '__module__': __name__, 'Meta': meta, 'permissions': ALL, 'title': Text(default=''), 'lines': lines,
-        'total': Currency(compute=lines.sum('amount')),
+        'total': Currency(derived=True), 'derive': big_totals,
         'docstate': State(State.Step('draft'), State.Step('issued', lock=True),
                           rules=(State.Move('draft', 'issued', 'Issue', key='issued'),))})
 
