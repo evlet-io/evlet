@@ -52,9 +52,6 @@ out on the server, in plain Python ([Calculations](docs/concepts/calculations.md
 ### Added
 
 - **`Table(sums=("amount",))`** names the columns whose sum shows at the foot of the table and on its section rows.
-
-### Added
-
 - **A hosting service that edits a customer's website.** `hosted_site_read`, `hosted_site_write`, `hosted_site_publish` and
   `hosted_site_rollback` work on a production project's instance while its setting `sites.hosting` is on.
   `instance_provision` turns it on for the instances it makes; it is off everywhere else, and the instance's admin can
