@@ -8,7 +8,6 @@ import { uid } from '../ui/core';
 import { cell, derive, effect, onCleanup, runWithOwner, untrack, type Cell, type Readable } from '../reactive';
 import type { Route } from '../router';
 import { RecordStore, type Field, type Row, type Rules } from '../model/record';
-import { loadScript, ScriptHost, type ScriptPage } from '../model/script';
 import { can, type FieldSchema } from '../model/schema';
 import { tooltip } from '../ui/tooltip';
 import { Avatar, Button, Chip, EmptyState, Icon, IconButton, InfoNote, RecordMark, StateBanner, SummaryStrip, type StatProps } from '../ui/base';
@@ -32,7 +31,7 @@ import { CardRow, fieldsSummary, imageSource, MoreRow, RecordImage, rowsText, va
 import type { LayoutBlock } from '../model/schema';
 import { relatedPages, whenVisible, type RelatedPages } from './related-data';
 import { openRelated } from './related-dialog';
-import { confirmText, follow, openForm, takePrefill, type Outcome } from './prompts';
+import { follow, openForm, takePrefill, type Outcome } from './prompts';
 import { chunks, withChunk } from './chunks';
 import { KEPT, keepChanges, keepsUnsaved, keepWhenHidden, keepCreateAttempts, discardKeptChanges } from './unsaved';
 import { UnsavedBar } from './unsaved-bar';
@@ -236,21 +235,6 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
   /** The name or number shows in the form, so the header leaves it out of its subtitle. */
   const numberInForm = (field: string) => !isNew && numberNames.has(field) && has(field) && numberEditable(view(field));
   const has = (field: string) => store.root.fields.has(field);
-  // The model script (model/script.ts) and then extension scripts, in app install order. A failed load is only logged.
-  const scriptPage: ScriptPage = { api, locked: derive(() => !canWrite || locked.get()),
-    call: async (action, values) => { const ok = await store.runAction(action, values); if (ok) await followed(action); return ok; },
-    move: (key, remark) => store.move(key, remark === undefined ? {} : { remark }), save: () => save(), reload: () => store.reload(),
-    toast: text => { toast(text); }, confirm: text => confirmText(text), open: (target, id) => void router.go('record', { model: target, id }) };
-  const script = model.script ? new ScriptHost(store, scriptPage) : null;
-  const scripts = [...(script && model.script ? [{ entry: model.script, host: script }] : []),
-    ...(model.extensions ?? []).map(entry => ({ entry, host: new ScriptHost(store, scriptPage, entry) }))];
-  if (scripts.length) {
-    onCleanup(() => scripts.forEach(item => item.host.dispose()));
-    void Promise.allSettled(scripts.map(item => loadScript(item.entry.url))).then(results => results.forEach((result, at) => {
-      if (result.status === 'fulfilled') scripts[at].host.start(result.value, scripts[at].entry.on_open);
-      else console.error(`${name} script ${scripts[at].entry.url} could not load`, result.reason);
-    }));
-  }
   const stateValue = state ? () => String(store.field(state.field).value.get() ?? '') : () => '';
   // One view for the page and the side panel, responsive to its width (DocFrame).
 
@@ -767,8 +751,6 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
   // A #field address (/app/invoice/7#due) opens that field's section and focuses it.
   const fromHash = () => { let target = ''; try { target = decodeURIComponent(location.hash.slice(1)); } catch { /* not a field name */ } if (target && has(target)) revealField(frame, target); };
   if (!panel) { queueMicrotask(fromHash); window.addEventListener('hashchange', fromHash); onCleanup(() => window.removeEventListener('hashchange', fromHash)); }
-  /** A block the model script draws (Main(custom=...) or Section(..., custom=...)); empty without a script. */
-  const customBlock = (block: Extract<LayoutBlock, { kind: 'custom' }>) => html`<div class="ev-script-block" data-block=${block.name}>${script ? script.mount(block.custom, el => [el]) : null}</div>`;
   /** A group of the main zone: open, with a small heading when it has a title (Main(title=...)). */
   const mainGrid = (title: string | null, grid: Child) => html`${title ? html`<h3 class="ev-cmp-mh">${title}</h3>` : null}<div class="ev-cmp-grid">${grid}</div>`;
   const lockedText = () => model.fields.some(field => (field as any).versioned === false) ? `Locked. Lines can’t change while it is ${stepLabel(model, stateValue()).toLowerCase()}.` : 'Locked. Lines can’t change now.';
@@ -855,9 +837,8 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
     const grid = (fields: FieldLike[], flow?: 'rows' | 'columns') => isNew
       ? flowGrid(fields.map(field => ({ node: fieldFor({ field, links: ctx.links }), wide: Boolean(field.meta.wide ?? field.meta.type === 'longtext') })), flow)
       : FieldGrid(fields, { links: ctx.links, flow });
-    const mainParts = blocks.filter(block => (block.kind === 'section' || block.kind === 'table' || block.kind === 'custom') && block.main).map(block => block.kind === 'section'
+    const mainParts = blocks.filter(block => (block.kind === 'section' || block.kind === 'table') && block.main).map(block => block.kind === 'section'
       ? (section => mainGrid(section?.heading ? block.label : null, grid(fieldsOf(block.label), section?.flow)))(all.find(group => group.label === block.label))
-      : block.kind === 'custom' ? customBlock(block)
       : compactTable(tables.find(child => child.name === (block as { name: string }).name)!, true));
     const rows: Node[] = [];
     let index = 0;
@@ -912,10 +893,6 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
         }
         case 'chart':
           rows.push(MoreRow({ title: block.name ?? block.label ?? 'Chart', folds, start: false, summary: () => '', none: 'A chart', body: () => MeasureChart(ctx, block, blockRecord) }));
-          break;
-        case 'custom':
-          rows.push(MoreRow({ title: block.label, folds, eager: true, start: folds.start(block.collapsible === false ? false : block.collapsed === true, position, []),
-            summary: () => '', body: () => customBlock(block) }));
           break;
       }
     }

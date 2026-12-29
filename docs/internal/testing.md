@@ -34,7 +34,7 @@ table of cases is one parametrized test.
 | `states/` | Documents, the state manager, moves and locks, release hooks and postings, actions, derive() |
 | `records/` | Owned tables, nested documents, prompts, measures, activity and mentions, meaning, unsaved changes, images |
 | `access/` | Sign-in, sessions, API keys, OIDC, two-step, settings security, revocation, row and field permissions, tenancy, HTTP admission and hardening |
-| `web/` | The HTTP API, routing and hosts, the UI schema and static serving, layouts, model scripts, recorded UI contracts |
+| `web/` | The HTTP API, routing and hosts, the UI schema and static serving, layouts, app pages, recorded UI contracts |
 | `controls/` | Controls, customization, workspaces, search, filters, list tabs, CSV import, reports |
 | `ai/` | The Tool Engine, MCP and OAuth, Eva, connectors and mailboxes, discovery |
 | `ops/` | Jobs and events, background services, printing, sites, serverless and deployment files |

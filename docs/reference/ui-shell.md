@@ -100,7 +100,7 @@ project = Page('project', 'pages/project.js', 'Project', roles=('admin', 'pm'))
 
 - The desk serves it at `/app/_page/<app>.<name>`, and `/app/_page/<app>.<name>/<item>` passes `item` (a record id,
   say) to the page. `_page` can never be a model name, so the address never clashes with a list.
-- `script` is a `.js` file relative to the app package, served like model scripts (`/assets/scripts/<hash>/<path>`),
+- `script` is a `.js` file relative to the app package, served at `/assets/scripts/<hash>/<path>`,
   as an ES module that may import the app's other `.js` files. The server never runs it.
 - `roles` narrows who sees the page in the schema (`pages` in `/api/schema`); without it every desk role does. It
   hides nothing on the server: every call the page makes is checked as for any screen.

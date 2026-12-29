@@ -41,7 +41,7 @@ details.
 | Workspaces, their schema entry and override routes | [Workspaces](../guides/workspaces.md) |
 | Site collections, templates and site tools | [Instance sites](../guides/sites.md) |
 | Job progress, resumable tasks and a job's business context | [Background jobs](../guides/jobs.md) |
-| The model script API: `Js`, the field hooks, `Meta.script`, `Meta.on_open` and the browser `evlet` global | [Model scripts](../guides/model-scripts.md) |
+| `Extend` | [Extend a model from another app](../guides/extend-a-model.md) |
 | The browser client of hand-written pages: `/assets/evlet-client.js`, its exports and the calls its guide lists | [Custom pages](../guides/custom-pages.md) |
 | The stored `RichText` HTML subset | [Rich text](../internal/rich-text.md) |
 | `evlet.testing`: `TestApp`, `Client`, `TestResponse` | [Testing an app](../guides/testing-an-app.md) |
@@ -133,7 +133,7 @@ Apps must not depend on these. They can change in any release without a deprecat
 - Methods of exported classes that the guides do not document, such as `Policy.scope` or
   `Registry.plan_for`.
 - The stored layout of tables Evlet manages (`evlet_*`), and the browser framework in
-  `frontend/` beyond the model script API.
+  `frontend/` beyond the [browser client](../guides/custom-pages.md).
 
 HTTP routes and `/api/schema` are described on their own pages ([HTTP API](http-api.md)). Their
 changes are noted in `CHANGELOG.md`, but the snapshot test covers only the Python surface.

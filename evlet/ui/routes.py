@@ -33,7 +33,7 @@ def dispatch(application, scope):
             # Public like every bundled asset: browsers fetch the manifest without the session cookie.
             return manifest_response(application.name)
         if path.startswith('/assets/'):
-            # Model scripts (evlet/ui/scripts.py) load their own folder's files; Evlet's bundled ones are not theirs to import.
+            # App pages (evlet/ui/scripts.py) load their own folder's files; Evlet's bundled ones are not theirs to import.
             from .scripts import PREFIX, script_response
             if path.startswith(PREFIX):
                 response = script_response(application.registry, path)

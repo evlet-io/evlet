@@ -555,11 +555,10 @@ class Registry:
         from .ui.metadata import compile_layouts
         layouts, self.layout_warnings = compile_layouts(self)
         self.layouts = MappingProxyType(layouts)
-        # Model scripts (Meta.script and the hooks that name its methods, evlet/ui/scripts.py), checked at start-up.
-        from .ui.scripts import compile_extensions, compile_scripts
-        scripts, self.script_roots = compile_scripts(self)
-        self.scripts = MappingProxyType(scripts)
-        # Additions apps make to another app's models (evlet.Extend), in app install order.
+        # The folders of the app pages' scripts, {hash: folder} (evlet/ui/scripts.py); compile_pages fills it.
+        self.script_roots = {}
+        # Checks apps add to another app's models (evlet.Extend), in app install order.
+        from .declarations import compile_extensions
         self.extensions = MappingProxyType(compile_extensions(self, extensions))
         # What a released record's stored results read, which a move out of the released set may not change.
         self.posted_reads = MappingProxyType({model: STEPS.posted_reads(self, model, plans.get(model)) for model in models
@@ -647,7 +646,7 @@ class Registry:
         return model
 
     def script_url(self, folder, path):
-        """Serve a .js file of an app folder beside the model scripts and return its address
+        """Serve a .js file of an app folder and return its address
         (/assets/scripts/<hash>/<path>); app pages use it (evlet.workspaces.compile_pages)."""
         from .ui.scripts import PREFIX, fingerprint
         digest = fingerprint(folder)

@@ -242,7 +242,7 @@ def test_the_playground_manager_member_and_outsider_see_their_part_of_the_team(s
     blocks = entry['record_layout']['blocks']
     assert [(block['kind'], block['name'], block['main']) for block in blocks[:4]] == [
         ('section', 'Employee', True), ('section', 'Team', True), ('table', 'skills', True), ('table', 'skill_levels', False)]
-    assert [block['kind'] for block in blocks[4:]] == ['html', 'chart', 'chart', 'related', 'related', 'custom']
+    assert [block['kind'] for block in blocks[4:]] == ['html', 'chart', 'chart', 'related', 'related']
     assert next(group for group in entry['layout'] if group['label'] == 'Team').get('heading') is True
     assert 'side_blocks' not in entry
     reports, same = blocks[7], blocks[8]

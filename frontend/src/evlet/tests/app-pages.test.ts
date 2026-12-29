@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { recorded, screen, start, stopAll, until, requests, text, type Route } from './screens-helpers';
 import { copy, type Recorded } from './server';
-import { setScriptImporter } from '../model/script';
+import { setPageImporter } from '../app/app-page';
 
 const URL_ = '/assets/scripts/0123456789abcdef/pages/overview.js';
 
@@ -25,7 +25,7 @@ describe('app pages', () => {
   it('draws the page with its item, calls services through the desk client and cleans up on leaving', async () => {
     const seen: any[] = [];
     const cleanup = vi.fn();
-    setScriptImporter(async () => ({
+    setPageImporter(async () => ({
       default(el: HTMLElement, page: any) {
         seen.push(page);
         page.title('Project board');
@@ -47,7 +47,7 @@ describe('app pages', () => {
   });
 
   it('says so when the role cannot open the page, or its script has no default export', async () => {
-    setScriptImporter(async () => ({}));
+    setPageImporter(async () => ({}));
     const missing = start(routes([]), '/app/_page/atlas.overview');
     await until(() => expect(text(missing.host)).toContain('This page is not available'));
     stopAll();

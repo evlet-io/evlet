@@ -28,8 +28,7 @@ App test helpers are imported from `evlet.testing` instead ([testing an app](../
 | `Option` | What a record shows as a Link option. | [Search and Link options](../guides/search-and-link-options.md#what-each-option-shows) |
 | `Query` | A typed, permission-aware source for derived fields. | [Derived values](../guides/derived-values.md) |
 | `depends` | Declares what a derived value reads. | [Derived values](../guides/derived-values.md) |
-| `Extend` | Additions one app makes to another app's model. | [Model scripts](../guides/model-scripts.md#extending-a-model-from-another-app) |
-| `Js` | A value a model script works out in the browser. | [Model scripts](../guides/model-scripts.md) |
+| `Extend` | Checks one app adds to another app's model. | [Extend a model](../guides/extend-a-model.md) |
 
 ## Errors
 

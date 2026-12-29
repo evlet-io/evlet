@@ -540,7 +540,7 @@ def check_rules(field, rules):
 
 
 class Extend:
-    """Additions one app makes to a model of another (docs/guides/model-scripts.md#extending-a-model-from-another-app).
+    """@validate checks one app adds to a model of another (docs/guides/extend-a-model.md).
 
         class AcmeQuotation(Extend):
             @validate
@@ -548,42 +548,43 @@ class Extend:
 
             class Meta:
                 model = "quotation"
-                script = "acme_quotation.js"
-                on_change = {"customer": "check_blacklist"}
-                on_open = "opened"
 
-    Additive only: @validate checks after the model's own, on_change hooks on existing fields and its own script.
-    Register it with AppDefinition(extensions=(...))."""
-
-    OPTIONS = ('model', 'script', 'on_change', 'on_open')
+    They run after the model's own. Register it with AppDefinition(extensions=(...))."""
 
     def __init_subclass__(cls, **kwargs):
         super().__init_subclass__(**kwargs)
         meta = vars(cls).get('Meta')
         if meta is None or not isinstance(getattr(meta, 'model', None), str):
             raise ValueError(f'{cls.__name__}: name the model it extends, Meta.model = "quotation"')
-        unknown = sorted(key for key in vars(meta) if not key.startswith('_') and key not in Extend.OPTIONS)
+        unknown = sorted(key for key in vars(meta) if not key.startswith('_') and key != 'model')
         if unknown:
-            raise ValueError(f'{cls.__name__}.Meta supports {", ".join(Extend.OPTIONS)}, not {", ".join(unknown)}')
+            raise ValueError(f'{cls.__name__}.Meta supports model, not {", ".join(unknown)}')
         for name, value in vars(cls).items():
             if name.startswith('__') or name == 'Meta':
                 continue
             if not (inspect.isfunction(value) and any(kind == 'validate' for kind, _ in getattr(value, '__evlet_hook__', ()))):
-                raise ValueError(f'{cls.__name__}.{name}: an Extend adds only @validate checks and script hooks; it cannot add '
+                raise ValueError(f'{cls.__name__}.{name}: an Extend adds only @validate checks; it cannot add '
                                  'or change fields, formulas, states, actions or other methods')
-        on_change = getattr(meta, 'on_change', {})
-        if not isinstance(on_change, dict) or not all(isinstance(key, str) for key in on_change):
-            raise ValueError(f'{cls.__name__}.Meta.on_change maps field names to script methods, {{"customer": "check_blacklist"}}')
-        from .fields import script_method
-        for key, method in on_change.items():
-            script_method(method, f'{cls.__name__}.Meta.on_change[{key!r}]')
-        if getattr(meta, 'on_open', None) is not None:
-            script_method(meta.on_open, f'{cls.__name__}.Meta.on_open')
-        if (on_change or getattr(meta, 'on_open', None)) and getattr(meta, 'script', None) is None:
-            raise ValueError(f'{cls.__name__}: its hooks name methods of a script; declare Meta.script')
 
     @classmethod
     def checks(cls):
         """Its @validate methods, in declaration order."""
         return tuple(value for value in vars(cls).values()
                      if inspect.isfunction(value) and any(kind == 'validate' for kind, _ in getattr(value, '__evlet_hook__', ())))
+
+
+def compile_extensions(registry, extensions):
+    """{model: (Extend, ...)} in app install order; each model must be a document. Raises ValueError naming the extension."""
+    result = {}
+    for extension in extensions:
+        if not (isinstance(extension, type) and issubclass(extension, Extend)):
+            raise ValueError(f'Register Extend classes in extensions=, not {extension!r}')
+        name = extension.Meta.model
+        try:
+            model = registry.resolve(name)
+        except (KeyError, ValueError):
+            raise ValueError(f'{extension.__name__}.Meta.model: there is no model {name!r}') from None
+        if registry.root_of(model) is not model:
+            raise ValueError(f'{extension.__name__}.Meta.model: {model.__name__} is a Table row; extend its document')
+        result.setdefault(model, []).append(extension)
+    return {model: tuple(items) for model, items in result.items()}

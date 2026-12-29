@@ -2,10 +2,13 @@
 
 import pytest
 
-from evlet import AppDefinition, Page, Registry
+from evlet import AppDefinition, Database, Model, Page, Prompt, Registry, Text
 from evlet.auth import User
 from evlet.business import Business
+from evlet.ui.serving import CSP
 from evlet.workspaces import compile_pages
+from support import http
+from support_web import start
 
 
 def test_page_checks_its_name_script_title_and_roles():
@@ -33,7 +36,7 @@ def _app(tmp_path, files=('pages/overview.js',)):
     return root
 
 
-def test_compile_pages_serves_each_script_beside_the_model_scripts(tmp_path):
+def test_compile_pages_gives_each_script_an_address(tmp_path):
     root = _app(tmp_path)
     registry = Registry()
     pages = compile_pages(registry, [('atlas', AppDefinition(pages=(Page('overview', 'pages/overview.js', icon='house'),
@@ -85,3 +88,44 @@ def test_visible_pages_follow_the_page_roles_and_leave_out_portal_roles():
     assert keys('editor') == ['atlas.overview']
     assert keys('client') == [] and business.visible_pages(None) == []
     assert set(business.visible_pages(User(1, 'someone', 'pm'))[0]) == {'key', 'title', 'icon', 'url'}
+
+
+def test_page_scripts_are_served_hashed_with_the_usual_csp_and_nothing_else_is(tmp_path):
+    root = _app(tmp_path, ('pages/overview.js', 'trade.js', '.hidden/secret.js'))
+    (root / 'notes.txt').write_text('not a script\n')
+    outside = tmp_path / 'secret.js'
+    outside.write_text('export const secret = 1;\n')
+    (root / 'pages/linked.js').symlink_to(outside)
+    definitions = [('atlas', AppDefinition(pages=(Page('overview', 'pages/overview.js'),)))]
+    app = start(Database(tmp_path / 'db.sqlite3', Registry()))
+    try:
+        url = compile_pages(app.registry, definitions, {'atlas': root})['atlas.overview']['url']
+        status, body, headers = http(app, 'GET', url)
+        assert status == 200 and body.startswith(b'export default function draw')
+        assert headers[b'content-type'] == b'text/javascript; charset=utf-8'
+        assert headers[b'content-security-policy'] == CSP.encode() and "script-src 'self';" in CSP
+        # A page may import the app's other .js files; other files, dot-folders and links out of the app are not served.
+        base = url.removesuffix('pages/overview.js')
+        assert http(app, 'GET', base + 'trade.js')[0] == 200
+        for path in (base + 'notes.txt', base + '.hidden/secret.js', base + 'pages/linked.js', base + '../trade.js',
+                     '/assets/scripts/0000000000000000/pages/overview.js'):
+            assert http(app, 'GET', path)[0] == 404, path
+        # Changing any .js file of the app changes the address.
+        (root / 'trade.js').write_text('export const trade = 2;\n')
+        assert compile_pages(Registry(), definitions, {'atlas': root})['atlas.overview']['url'] != url
+    finally:
+        app.database.close()
+
+
+@pytest.mark.parametrize('option', ('script', 'on_open'))
+def test_a_model_or_prompt_with_a_script_is_refused(option):
+    for base in (Model, Prompt):
+        with pytest.raises(ValueError, match=f'Quote.Meta.{option} was removed: models have no scripts'):
+            type('Quote', (base,), {'__module__': __name__, 'title': Text(), 'Meta': type('Meta', (), {option: 'quote.js'}),
+                                    'submit': lambda self: None})
+
+
+@pytest.mark.parametrize('option', ('on_change', 'control'))
+def test_fields_have_no_script_hooks(option):
+    with pytest.raises(TypeError, match=option):
+        Text(**{option: 'changed'})

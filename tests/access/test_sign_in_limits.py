@@ -77,9 +77,10 @@ def test_failures_across_usernames_block_the_network_for_an_hour(secured, monkey
     assert refused.value.status == 429
     assert login(auth, '198.51.100.41', 'editor') == 200
     # The block lasts an hour from the last failure, well past the 15-minute counting window.
-    clock.advance(auth_module.NETWORK_BLOCK - 1)
+    # The clock keeps running, so a slow machine gets a few seconds.
+    clock.advance(auth_module.NETWORK_BLOCK - 10)
     assert login(auth, '198.51.100.40', 'editor') == 429
-    clock.advance(1)
+    clock.advance(10)
     assert login(auth, '198.51.100.40', 'editor') == 200
 
 

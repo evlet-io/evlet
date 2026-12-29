@@ -96,7 +96,6 @@ ALLOWED_TOP = {
     ('measures', 'ui.metadata'),
     ('mentions', 'ui.metadata'),
     ('prompts', 'ui.metadata'),
-    ('prompts', 'ui.scripts'),
     # web
     ('app', 'ui.routes'),
     ('business', 'ui.metadata'),

@@ -9,7 +9,6 @@ import { Button, Checkbox, Icon, IconButton, IconTile, Key } from './base';
 import { read, textOf, uid, type Prop, type Tint } from './core';
 import { BaseField, currencyFor, currencyPlaces, displayValue, FieldControl, fieldFor, helpTextOf, LinkGo, moneyMeta, writeValue, type Control, type FieldLike, type LinkSource } from './fields';
 import { moneyChild } from './money';
-import { lookOf, scriptControl, scriptTip } from '../model/script';
 import { kindOf } from './kinds';
 import { DialogFooter, openModal, openPopover, toast } from './layers';
 import { dragList } from './draglist';
@@ -400,13 +399,6 @@ export function ChildTable(props: ChildTableProps): HTMLElement {
     const row = untrack(() => rows.get()).find(item => item.key === spot.key);
     if (!row || !editable(row, spot.col)) return false;
     reveal(spot.key);
-    // A cell a model script draws is edited in its own control: the focus goes there.
-    const drawn = cellAt(spot)?.querySelector('.ev-script');
-    if (drawn) {
-      active.set(spot);
-      (drawn.shadowRoot?.querySelector<HTMLElement>('input, select, textarea, button, [tabindex]') ?? cellAt(spot))?.focus();
-      return true;
-    }
     before = untrack(() => row.field(spot.col).value.get());
     landed = null;
     batch(() => { active.set(spot); editing.set(spot); });
@@ -636,9 +628,7 @@ export function ChildTable(props: ChildTableProps): HTMLElement {
 
   const cellView = (row: Row, column: () => ChildColumn, rowEdit: () => string | null, rowActive: () => string | null, rowSpot: () => string | null) => {
     const key = column().key, field = row.field(key), meta = field.meta, kind = kindOf(meta.type);
-    // A model script may draw the cell's input (control=), its tooltip and its look (model/script.ts).
-    const drawn = scriptControl(field), tip = scriptTip(field), look = lookOf(field);
-    const canEdit = () => !drawn && !column().calculated && !readOnly.get() && field.editable.get();
+    const canEdit = () => !column().calculated && !readOnly.get() && field.editable.get();
     // A read-only Link cell opens its record; an editable one shows the ↗ arrow while hovered.
     const linkAt = () => {
       const value = displayValue(field, { links: props.links, empty: '' }), go = LinkGo(field, props.links ?? undefined, { tabbable: false });
@@ -656,7 +646,7 @@ export function ChildTable(props: ChildTableProps): HTMLElement {
     const td = html`<td role="gridcell" data-col=${key} class=${`num${column().align === 'right' ? ' r' : ''}`} class:ed=${canEdit} class:calc=${() => !canEdit()}
       class:stk=${isPinned(column)} class:s2=${isLastPin(column)} style:left=${pinStyle(column)} class:editing=${() => rowEdit() === key} class:active=${() => rowSpot() === key}
       class:invalid=${() => Boolean(field.error.get())} class:noted=${() => !field.error.get() && Boolean(field.note.get())} aria-invalid=${() => field.error.get() ? 'true' : null} aria-readonly=${() => canEdit() ? null : 'true'}
-      tabindex=${() => rowActive() === key ? '0' : '-1'} data-look=${look}>${drawn ?? when(() => rowEdit() === key, () => {
+      tabindex=${() => rowActive() === key ? '0' : '-1'} data-look=${meta.look ?? null}>${when(() => rowEdit() === key, () => {
         control = FieldControl(field, {
           commitOn: 'manual', links: props.links, label: `${meta.label}, row ${indexOf(row.key) + 1}`,
           // A choice commits the cell and returns the focus to it, ready for Tab or Enter.
@@ -664,7 +654,7 @@ export function ChildTable(props: ChildTableProps): HTMLElement {
         });
         return control.element;
       }, display)}</td>` as HTMLElement;
-    tooltip(td, () => field.error.get() ?? field.note.get() ?? tip?.() ?? null);
+    tooltip(td, () => field.error.get() ?? field.note.get() ?? null);
     return td;
   };
 
@@ -942,8 +932,6 @@ export function ChildTable(props: ChildTableProps): HTMLElement {
   // ---------- keyboard ----------
 
   grid.addEventListener('keydown', event => {
-    // Keys typed in an input a model script draws (control=) belong to it; the grid keeps Tab and Shift Tab only.
-    if ((event.target as Element).closest?.('.ev-script') && event.key !== 'Tab') return;
     // With rows selected, Enter (outside a cell being edited and the row editor) is Delete, which asks first.
     if (event.key === 'Enter' && !event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey && !editing.peek() && expanded.peek() === null
       && untrack(() => selection.get().size) > 0 && !readOnly.peek()) { event.preventDefault(); event.stopPropagation(); deleteSelected(); return; }
@@ -1045,8 +1033,6 @@ export function ChildTable(props: ChildTableProps): HTMLElement {
     const td = (event.target as Element).closest?.('td[data-col]') as HTMLElement | null;
     const tr = td?.closest('tr[data-key]') as HTMLElement | null;
     if (!td || !tr || td.classList.contains('editing')) return;
-    // A click in a control a model script draws stays in it.
-    if ((event.target as Element).closest?.('.ev-script')) return;
     // The ↗ arrow of a Link cell opens its record; it does not start editing the cell.
     if ((event.target as Element).closest?.('.link-go')) return;
     const spot = { key: tr.dataset.key!, col: td.dataset.col! };
