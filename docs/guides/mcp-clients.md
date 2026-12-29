@@ -279,6 +279,8 @@ On a [sub-host](hosts-and-realms.md) whose root is this frontend, Evlet then ser
   the same address and goes to the `redirect` in the answer. Show `returns_to`: anyone may register a client under any name.
 - **Changes** need `mcp.allow_writes` in Controls and the person's `allow_changes`. No call waits for an approval in Evlet, since
   portals have no page for it: mark only services a person may let an assistant call.
+- **A service that passes the work on** to another system, and changes nothing here, takes `readonly=True` with its `POST`: it stays a
+  changing tool, and holds no write lock while it waits.
 - **Who.** Everyone with a portal role; Allow MCP is for desk people. `mcp.enabled` turns both off.
 - `GET /api/_settings/me/ai` lists the person's assistants and `DELETE /api/_settings/me/ai/<id>` disconnects one.
 

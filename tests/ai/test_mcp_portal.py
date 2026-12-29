@@ -6,6 +6,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 import pytest
 
 from evlet import ApiScope, AppDefinition, Application, Frontend, Host, LocalAuth, Policy, Rule
+from evlet.auth import AccessError
 from evlet.models import ValidationError
 from evlet.routing import resolve_routes
 from evlet.services import Endpoint
@@ -28,7 +29,15 @@ def note_write(context, name: str, text: str = ''):
     return {'saved': name}
 
 
-ENDPOINTS = (Endpoint('shop.note_read', note_read, 'GET', (Customer, 'read'), tool='mcp'),
+def forward(context, name: str):
+    """Ask another system, during which this database stays free for others."""
+    with context._business.database.transaction(), pytest.raises(AccessError):
+        context.create(Customer, title=name)
+    return {'sent': name}
+
+
+ENDPOINTS = (Endpoint('shop.forward', forward, 'POST', (Customer, 'read'), tool='mcp', readonly=True),
+             Endpoint('shop.note_read', note_read, 'GET', (Customer, 'read'), tool='mcp'),
              Endpoint('shop.note_write', note_write, 'POST', (Customer, 'read'), tool='mcp'),
              Endpoint('shop.plain', note_read, 'GET', (Customer, 'read')),  # in the scope, not a tool
              Endpoint('shop.staff', note_read, 'GET', (Customer, 'read'), tool='mcp'))  # a tool, not in the scope
@@ -38,7 +47,7 @@ def make(secured, folder, **values):
     (folder / 'shop').mkdir(exist_ok=True)
     (folder / 'shop' / 'index.html').write_text('<!doctype html><title>Shop</title>')
     front = Frontend('front', kind='static', dist='shop', path='/shop', auth='portal', api=('shop.portal',), **values)
-    scope = ApiScope('portal', endpoints=('shop.note_read', 'shop.note_write', 'shop.plain'))
+    scope = ApiScope('portal', endpoints=('shop.forward', 'shop.note_read', 'shop.note_write', 'shop.plain'))
     routes = resolve_routes([('shop', AppDefinition(frontends=(front,), api_scopes=(scope,)))], None,
                             {'hosts': (Host('portal.localhost', root=front),)}, port=8000, roots={'shop': folder})
     auth = LocalAuth(secured.database, origins=routes.origins(), realms=routes.realms(), secure_cookies=False)
@@ -101,10 +110,11 @@ def test_the_tools_are_the_portals_own_services_by_name(shop):
     token = tokens['access_token']
     listed = call(shop, token, 'tools/list')[1]['result']['tools']
     assert [(item['name'], item['title'], item['annotations']['readOnlyHint']) for item in listed] == [
-        ('note_read', 'Note read', True), ('note_write', 'Note write', False)]
-    assert listed[1]['inputSchema']['required'] == ['name'] and listed[0]['description'] == 'Read a note.'
+        ('forward', 'Forward', False), ('note_read', 'Note read', True), ('note_write', 'Note write', False)]
+    assert listed[2]['inputSchema']['required'] == ['name'] and listed[1]['description'] == 'Read a note.'
     assert tool(shop, token, 'note_read', name='a')['result']['structuredContent'] == {'name': 'a', 'by': 'buyer'}
     assert tool(shop, token, 'note_write', name='a')['result']['structuredContent'] == {'saved': 'a'}  # no approval in Evlet
+    assert tool(shop, token, 'forward', name='a')['result']['structuredContent'] == {'sent': 'a'}
     refused = tool(shop, token, 'note_write', name='bad')['result']
     assert refused['isError'] and 'Choose another name' in refused['content'][0]['text']
     assert tool(shop, token, 'note_read')['result']['isError']  # name is missing
@@ -112,7 +122,7 @@ def test_the_tools_are_the_portals_own_services_by_name(shop):
         assert tool(shop, token, other, name='a')['error']['message'] == 'Unknown tool'
     # The person sees and ends the connection on the portal.
     client = buyer('GET', '/api/_settings/me/ai')[1]['clients'][0]
-    assert client['client_name'] == 'Claude' and client['calls'] == 4
+    assert client['client_name'] == 'Claude' and client['calls'] == 5
     assert buyer('DELETE', f"/api/_settings/me/ai/{client['id']}")[0] == 200
     assert call(shop, token, 'ping')[0] == 401
 
@@ -123,7 +133,7 @@ def test_changes_need_the_setting_and_the_persons_choice(shop):
     assert names(tokens['access_token']) == ['note_read']
     assert tool(shop, tokens['access_token'], 'note_write', name='a')['result']['isError']
     mcp_settings(shop, allow_writes=True)
-    assert names(tokens['access_token']) == ['note_read', 'note_write']
+    assert names(tokens['access_token']) == ['forward', 'note_read', 'note_write']
     _, reading, _ = join(shop, allow_changes=False)
     assert names(reading['access_token']) == ['note_read']
     assert tool(shop, reading['access_token'], 'note_write', name='a')['result']['isError']

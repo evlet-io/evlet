@@ -139,7 +139,7 @@
     "Year": "class(field)",
     "action": "def(function=None, *, label=None, roles=('admin', 'editor'), inputs=None, available_when=None)",
     "any_of": "def(*scopes)",
-    "api": "def(function=None, *, method='POST', permission=None, name=None, public=False, tool=False)",
+    "api": "def(function=None, *, method='POST', permission=None, name=None, public=False, tool=False, readonly=False)",
     "cron": "def(expression, *, name=None, role='editor', timezone=None)",
     "currency_decimals": "def(code, displays=None)",
     "currency_unit": "def(code, displays=None)",

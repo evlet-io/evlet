@@ -27,6 +27,8 @@ and the screens a business needs are pages of their own ([Custom pages](docs/gui
 - **Assistants on a portal.** `Frontend(assistants="/connect")` lets a portal's people connect an AI assistant on the portal's
   own host, with the services of its API scopes as named tools. See
   [Assistants on a portal](docs/guides/mcp-clients.md#assistants-on-a-portal).
+- **`@api(readonly=True)`** for a POST service that changes nothing in this instance but asks another system to. It holds no
+  write lock, so a slow answer never holds up a save.
 
 ## 0.6.1 (29-12-2026)
 
