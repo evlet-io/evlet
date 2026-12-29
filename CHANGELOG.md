@@ -4,14 +4,18 @@ Evlet is pre-1.0 and not production ready. From 0.3, a public name or argument t
 removed or changed keeps working with a `DeprecationWarning` for at least one minor release
 first ([API stability](docs/reference/api-stability.md)). The notes below say what to change.
 
-## 0.6.1 (unreleased)
+## 0.6.1 (29-12-2026)
+
+Evlet Cloud's changes: customers' instances in one operation, kept apart from each other. Apps need no change, except as
+noted for shared hosting below. Raise the pin to `evlet>=0.6.1,<0.7` only if you use what is added here.
 
 ### Added
 
 - **A customer's instance in one operation.** On a production project, `instance_provision` creates an instance with its
   public host, installs apps the server's owner put in `apps/`, starts it and publishes a first website, which
   may call the public endpoints those apps offer in an `ApiScope`;
-  `instance_signin_link` signs its owner in once to choose a password. A project that only signed requests can reach may
+  `instance_signin_link` signs its owner in once to choose a password. Its visitors are counted by their own address, not
+  the proxy's, for the limits on sign-in and public endpoints. A project that only signed requests can reach may
   switch to production without two-step sign-in. See [A customer's instance](docs/operations/project-endpoint.md#a-customers-instance).
 - **Customers kept apart in shared hosting.** On Linux 6.12 or later, the project endpoint runs each instance of a shared
   project in production inside a sandbox: it reaches only its own data, port and processes, and the outside only on web, mail
