@@ -18,6 +18,18 @@ and the screens a business needs are pages of their own ([Custom pages](docs/gui
 - **`Extend` adds only `@validate` checks** ([Extend a model](docs/guides/extend-a-model.md)); its `Meta` takes `model` alone.
 - App pages (`evlet.Page`) and their scripts are unchanged.
 
+### Added
+
+- **A hosting service that edits a customer's website.** `hosted_site_read`, `hosted_site_write`, `hosted_site_publish` and
+  `hosted_site_rollback` work on a production project's instance while its setting `sites.hosting` is on.
+  `instance_provision` turns it on for the instances it makes; it is off everywhere else, and the instance's admin can
+  turn it off. See [A customer's instance](docs/operations/project-endpoint.md#a-customers-instance).
+- **Assistants on a portal.** `Frontend(assistants="/connect")` lets a portal's people connect an AI assistant on the portal's
+  own host, with the services of its API scopes as named tools. See
+  [Assistants on a portal](docs/guides/mcp-clients.md#assistants-on-a-portal).
+- **`@api(readonly=True)`** for a POST service that changes nothing in this instance but asks another system to. It holds no
+  write lock, so a slow answer never holds up a save.
+
 ## 0.6.1 (29-12-2026)
 
 Evlet Cloud's changes: customers' instances in one operation, kept apart from each other. Apps need no change, except as

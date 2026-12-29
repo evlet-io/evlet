@@ -39,6 +39,9 @@ SETTINGS = MappingProxyType({
     'security.controls_two_step': True,
     'mcp.enabled': True, 'mcp.allow_writes': False, 'mcp.rate': 60, 'mcp.disabled_tools': [], 'mcp.hidden_models': [],
     'mail.personal': False,
+    # Whether the hosting service may change the instance's sites in production, for a customer who asks it to (evlet/manage.py).
+    # instance_provision turns it on; an admin can reset it.
+    'sites.hosting': False,
     # Images in rich text (evlet/richtext.py): separate from the general attachment limits.
     'files.image_max_kb': 2048, 'files.images_per_record': 50,
     # Eva (evlet.eva). Only used when config.py turns AI on; the switch here can only narrow that.
@@ -67,9 +70,9 @@ BOUNDED = {
 }
 # On/off settings and the value each takes when a stored one is unusable.
 SWITCHES = {'security.two_step': True, 'security.controls_two_step': True, 'mcp.enabled': False, 'mcp.allow_writes': False,
-            'mail.personal': False}
+            'mail.personal': False, 'sites.hosting': False}
 # Audit areas of setting overrides by key prefix; other settings are Security.
-SETTING_AREAS = {'mcp': 'MCP', 'mail': 'Email', 'eva': 'Eva', 'files': 'Files', 'unsaved': 'Records', 'display': 'Display'}
+SETTING_AREAS = {'mcp': 'MCP', 'mail': 'Email', 'sites': 'Sites', 'eva': 'Eva', 'files': 'Files', 'unsaved': 'Records', 'display': 'Display'}
 # Settings only an admin may change: what every page shows, not only what Controls openers manage.
 ADMIN_SETTINGS = ('display.currencies', 'security.controls_two_step')
 ADMIN_SETTING_REFUSALS = {'display.currencies': 'Only an admin can change how currencies are shown.',

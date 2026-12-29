@@ -87,6 +87,7 @@ class Frontend:
     csp: dict = field(default_factory=dict)
     routing: str = 'app'
     suggested_host: str | None = None
+    assistants: str | None = None
 
     def __post_init__(self):
         if not isinstance(self.name, str) or not NAME.fullmatch(self.name):
@@ -123,6 +124,11 @@ class Frontend:
                 raise ValueError(f'Frontend {self.name} suggested_host is one lowercase label such as "www": {self.suggested_host!r}')
             if self.kind == 'evlet':
                 raise ValueError(f'Frontend {self.name}: suggested_host is for static and server frontends, which sub-hosts serve')
+        if self.assistants is not None:
+            if not isinstance(self.assistants, str) or not PATH.fullmatch(self.assistants):
+                raise ValueError(f'Frontend {self.name} assistants is the one-segment path of its page that asks the person, such as "/connect"')
+            if self.kind != 'static' or self.auth != 'portal' or self.routing != 'app' or not self.api:
+                raise ValueError(f'Frontend {self.name}: assistants needs a static frontend with auth="portal", routing="app" and an API scope')
 
 
 @dataclass(frozen=True)
@@ -326,6 +332,11 @@ class RouteTable:
         """The API scopes a sub-host serves, or None on the primary host, which serves the whole API."""
         name = host_name(host)
         return self._scopes.get(name, ()) if name in self._subs else None
+
+    def assistants(self, host):
+        """The root frontend of a sub-host that connects its people's AI assistants (Frontend.assistants), or None."""
+        root = self._frontends.get(self._subs.get(host_name(host)))
+        return root if root is not None and root.assistants and self._known(host) else None
 
     def base(self, host, identity):
         """Where a frontend is mounted on a host, or None."""
