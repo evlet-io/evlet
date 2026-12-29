@@ -17,7 +17,7 @@ and state rules are methods.
 ```python
 from datetime import date
 
-from evlet import Child, Currency, Date, Decimal, Main, Model, Outcome, Prompt, Table, Text, ValidationError, action, validate
+from evlet import Child, Currency, Date, Decimal, Model, Outcome, Prompt, Table, Text, ValidationError, action, validate
 from evlet.calc import F
 
 class ConfirmQuotation(Prompt):
@@ -43,8 +43,6 @@ class ConfirmQuotation(Prompt):
     class Meta:
         title = 'Confirm quotation'
         primary = 'Create sales order'                                # the main button
-        layout = (Main(('order_date', 'customer_po', 'total')), Main('lines'))
-        focus = 'customer_po'
 
     def load(self, quotation):                                        # starting values; also self.source
         self.lines = [{'quotation_line': str(line.id), 'item': line.item, 'open_qty': line.qty - line.confirmed_qty,
@@ -68,9 +66,8 @@ class Quotation(Model):
 
 A prompt has what a model has, without a table, migrations or a place in the registry: every field type,
 `Child` Tables, `derive()` with `derived=True`, `fetch=`, query fields, Link filters (`Ref('source.company')` reads the source), and `@validate` on
-the prompt and its rows. `Meta` takes `title` (the class name by default), `primary` (`Submit`), `layout`
-(`Main`, `Section`, `TableSection`, as on a model; [The generated UI](../concepts/generated-ui.md)), and `focus`. A wrong layout or focus fails
-when the prompt is first shown. `load(self, source)` fills it before the person sees it; read-only fields are
+the prompt and its rows. `Meta` takes `title` (the class name by default) and `primary`
+(`Submit`). The form shows the fields in the order you declare them, then the Tables. `load(self, source)` fills it before the person sees it; read-only fields are
 filled there. A value `load()`, the starting values or code (`prompt.order_date = ...`) sets is the caller's. A Table that `load()` fills takes no new rows: the open response gives it `max_rows` at the rows it
 has, so the modal offers no Add row, Enter on its last cell adds none and Duplicate copies none.
 
@@ -153,7 +150,7 @@ Returning a prompt from an action answers the record as usual, with the prompt u
 {"id": "01kfs…", "...": "...", "_outcome": {"prompt": {
   "ticket": "6N0f…", "name": "_prompt.confirm_quotation", "title": "Confirm quotation", "primary": "Create sales order",
   "source": {"model": "quotation", "id": "01kfs…", "title": "Q-0001"},
-  "models": [{"name": "_prompt.confirm_quotation", "fields": [], "layout": [], "record_layout": {"blocks": []},
+  "models": [{"name": "_prompt.confirm_quotation", "fields": [],
               "children": [{"name": "lines", "model": "_prompt.confirm_quotation.lines"}]},
              {"name": "_prompt.confirm_quotation.lines", "fields": []}],
   "values": {"order_date": "2026-11-16", "children": {"lines": [{"_key": "3f9a…", "confirm_qty": "2.00"}]}},
@@ -184,7 +181,7 @@ cannot be checked (409); an expired one is 410; another user's or an unknown one
 ## In the browser
 
 `frontend/src/evlet/app/prompts.ts` opens a prompt as a modal built from the record engine: a `RecordStore`
-over the prompt's models, the layout's sections, the Table grid and the field controls. It calls the server to submit,
+over the prompt's models, the Table grid and the field controls. It calls the server to submit,
 and to check after each committed edit when the prompt has derived, fetched or query values. It then follows the outcome: a toast, a record to open, the new record screen filled for
 review, or the next prompt.
 

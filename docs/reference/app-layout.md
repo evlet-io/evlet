@@ -57,9 +57,8 @@ Some names look alike but belong to different things:
 - **`Rule` and `State.Move`.** `evlet.Rule` is a permission rule (who may read, create, update).
   `State.Move` (formerly `State.Rule`) is a move between two steps of a `State`, passed in its
   `rules=(...)`.
-- **`Table`, `ChildTable`, `TableSection`.** `Table(...)` is the field that holds a document's
+- **`Table`, `ChildTable`.** `Table(...)` is the field that holds a document's
   owned rows. `ChildTable` is its older, nested-layout equivalent; do not use it in new apps.
-  `TableSection` places a `Table` in a record layout.
 - **`Link`, `AnyLink`, `Ref`.** `Link('Customer')` points at a record of one model (a foreign
   key). `AnyLink()` (formerly `Reference`) points at a record of any model, without a foreign key.
   `Ref('customer.name')` is a path to a value, used in defaults and filters, not a field.

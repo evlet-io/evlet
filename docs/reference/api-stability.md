@@ -33,7 +33,6 @@ details.
 | States, moves, their routes and answers, and how a state shows | [States and moves](../guides/states-and-moves.md) |
 | Prompts, `Outcome` and bound records | [Prompts](../guides/prompts.md) |
 | The Activity, its routes and `evlet activity verify` | [Activity](../guides/activity.md) |
-| Record layouts and compact record pages, with their schema keys | [Record layouts](../guides/record-layouts.md) |
 | Section rows | [Section rows](../guides/section-rows.md) |
 | Measures, their trends and colours, and the aggregate routes | [Measures](../guides/measures.md) |
 | Image fields and their routes | [Attachments and images](../guides/attachments-and-images.md#image-fields) |
@@ -99,7 +98,7 @@ Names that look alike but were kept, because each one's page tells them apart:
 
 - `Rule` (permissions), used in every model's `permissions`.
 - `Application` and `AppDefinition`; `AppDefinition` belongs to the nested layout only.
-- `Table`, `ChildTable` and `TableSection`; `ChildTable` belongs to the nested layout only.
+- `Table` and `ChildTable`; `ChildTable` belongs to the nested layout only.
 - `Ref`, a path for defaults and filters.
 - `Query`; the module `evlet.query` is internal.
 

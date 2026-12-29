@@ -144,28 +144,6 @@
 .ctl-addon.wide{width:100%}
 .ctl-addon.wide .input{width:auto;flex:1}
 .ctl-grid.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
-.ctl-lwrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
-.ctl-lsec{border:1px solid var(--border);border-radius:var(--r-lg);background:var(--surface);padding:10px}
-.ctl-lsec-head{display:flex;align-items:center;gap:6px;margin-bottom:8px}
-.ctl-lsec-head .input{flex:1;height:30px}
-.ctl-lgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;min-height:40px}
-.ctl-lf{display:flex;align-items:center;gap:6px;padding:6px 8px;border:1px solid var(--border);border-radius:var(--r);background:var(--bg-subtle);cursor:grab;min-width:0}
-.ctl-lf.full{grid-column:1/-1}
-.ctl-lf.off{opacity:.6}
-.ctl-lf .grow{flex:1;display:flex;flex-direction:column;min-width:0}
-.ctl-lf strong{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-/* The field name and its side panel toggle share the second line, so the label keeps the chip's width. */
-.ctl-subrow{display:flex;align-items:center;gap:2px;min-width:0}
-.ctl-subrow .ctl-sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-.ctl-subrow .icon-btn.sm{width:20px;height:20px;flex:none}
-.ctl-grip{color:var(--fg-4)}
-.ctl-wbtn{font-size:11px;padding:2px 6px;border-radius:var(--r-sm);background:var(--bg-muted);color:var(--fg-2)}
-.ctl-lempty{grid-column:1/-1;padding:12px;text-align:center;color:var(--fg-3);border:1px dashed var(--border-strong);border-radius:var(--r);font-size:12.5px}
-.ctl-req{color:var(--t-rose)}
-.ctl-pvsec h3{font-size:13px;margin:0 0 8px}
-.ctl-pvsec+.ctl-pvsec{margin-top:16px}
-.ctl-mock{display:block;height:32px;color:var(--fg-3);font-size:12.5px;line-height:30px}
-.ctl-mock.ro{background:var(--bg-muted)}
 .ctl-code{background:var(--bg-subtle);border:1px solid var(--border);border-radius:var(--r-lg);padding:14px;font-family:var(--mono);font-size:12px;line-height:1.6;overflow-x:auto;white-space:pre}
 .ctl-code-ov{display:block;background:var(--t-amber-bg)}
 .ctl-code-add{display:block;background:var(--t-teal-bg)}
@@ -193,8 +171,7 @@
 .ctl-tokens .ctl-chip{height:24px;font-family:var(--mono);font-size:11.5px}
 .ctl-ta{height:auto;padding:8px 10px;resize:vertical}
 .ctl-linkbtn{color:var(--accent);font-size:11.5px}
-
-@media (max-width:1100px){.ctl-split,.ctl-lwrap{grid-template-columns:minmax(0,1fr)}.ctl-mlist{position:static;max-height:none}.ctl-grid.g3{grid-template-columns:repeat(2,minmax(0,1fr))}.ctl-grid.main{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:1100px){.ctl-split{grid-template-columns:minmax(0,1fr)}.ctl-mlist{position:static;max-height:none}.ctl-grid.g3{grid-template-columns:repeat(2,minmax(0,1fr))}.ctl-grid.main{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:760px){
   .ctl-page{padding:20px 16px 32px}
   .ctl-grid.g3{grid-template-columns:1fr}
@@ -247,13 +224,6 @@
 .ev-pd-preview-head{display:flex;gap:8px;align-items:baseline}
 .ev-pd-frame{width:100%;height:min(78vh,1000px);border:1px solid var(--border);border-radius:var(--r-lg);background:var(--surface)}
 @media (max-width:1100px){.ev-pd,.ev-pd-grid{grid-template-columns:1fr}}
-.ctl-lsec-fold{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
-.ctl-lsec-fold .ctl-select{min-width:160px}
-.ctl-lsec-head .ctl-grip,.ctl-lf .ctl-grip,.ctl-tabrow .ctl-grip{display:inline-flex;align-items:center;justify-content:center;width:24px;height:28px;border-radius:var(--r-sm);color:var(--fg-4);flex:none}
-.ctl-grip:focus-visible{color:var(--fg-2)}
-.ctl-tablist{list-style:none;margin:0 0 12px;padding:0;display:flex;flex-direction:column;gap:6px}
-.ctl-tabrow{display:flex;align-items:center;gap:6px;padding:4px 8px;border:1px solid var(--border);border-radius:var(--r);background:var(--bg-subtle)}
-.ctl-tabrow .grow{flex:1;font-size:13px}
 
 /* Jobs: the list of jobs with All on top, and the selected job's runs (controls/system.ts). */
 .ctl-jobs{grid-template-columns:220px minmax(0,1fr)}
@@ -274,8 +244,6 @@
   .ctl-jitem{flex:none;width:auto;max-width:200px;border:1px solid var(--border);border-radius:999px;padding:5px 12px}
   .ctl-jitem.on{border-color:transparent}
 }
-.ctl-partrow{display:flex;align-items:center;gap:6px;padding:4px 8px;border:1px solid var(--border);border-radius:var(--r);background:var(--bg-subtle)}
-.ctl-partrow .grow{flex:1;font-size:13px}
 
 /* Currencies (currencies.ts) */
 .ctl-cur{padding:14px 18px;border-bottom:1px solid var(--divider)}

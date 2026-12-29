@@ -1,18 +1,17 @@
 // Prompts (evlet.Prompt, docs/guides/prompts.md): a modal on the record engine, a RecordStore over the prompt's
 // schema. The server is asked only to check (when the browser cannot calculate) and to submit, by ticket.
 
-import { html, type Child } from '../dom';
-import { effect } from '../reactive';
+import { html } from '../dom';
 import { ApiError, ConflictError, ValidationError, type FieldErrors } from '../api';
 import { RecordStore, type Row } from '../model/record';
 import { SchemaIndex, type FieldSchema, type ModelSchema } from '../model/schema';
 import { autofocusForm, initialFocusField } from '../ui/autofocus';
 import { ChildTable } from '../ui/childtable';
 import { fieldFor } from '../ui/fields';
-import { flowGrid } from '../ui/fold';
+import { fieldsGrid } from '../ui/reveal';
 import { DialogFooter, openModal, toast } from '../ui/layers';
 import { commitTyped } from '../ui/shortcuts';
-import { sections, type ScreenModel } from './meta';
+import { formFields, type ScreenModel } from './meta';
 import type { AppContext } from './context';
 
 /** A prompt as an action, a submit or an endpoint answers it: its ticket, title, schema and starting values. */
@@ -101,7 +100,7 @@ export function openForm(ctx: AppContext, options: { title: string; primary?: st
   run: (values: Record<string, unknown>) => Promise<string | Record<string, string> | null> }): Promise<boolean> {
   const name = '_form';
   const fields = options.fields.map(meta => ({ ...meta, hidden: false }));
-  const model = { name, label: options.title, plural: options.title, title_field: 'id', list_fields: [], search_fields: [], fields, layout: [],
+  const model = { name, label: options.title, plural: options.title, title_field: 'id', list_fields: [], search_fields: [], fields,
     children: [], actions: [], permissions: { create: true, update: true, delete: false } } as unknown as ModelSchema;
   return sheet(ctx, { models: [model], name, title: options.title, primary: options.primary ?? options.title, narrow: true,
     values: Object.fromEntries(fields.filter(meta => meta.default !== undefined).map(meta => [meta.name, meta.default])),
@@ -140,22 +139,13 @@ async function sheet(ctx: AppContext, options: SheetOptions): Promise<boolean> {
     evaluate: record => options.check ? options.check(payload(record.root)) : Promise.resolve({ values: {} }) });
   await store.create(options.values);
   const model = index.model(options.name) as ScreenModel;
-  const groups = sections(model);
+  const fields = formFields(model);
   if (options.errors && Object.keys(options.errors).length) store.showErrors(options.errors);
 
-  const group = (found: (typeof groups)[number], titled: boolean): Child => {
-    const grid = flowGrid(found.fields.map(meta => ({ node: fieldFor({ field: store.field(meta.name), links: ctx.links }),
-      wide: Boolean(meta.wide ?? meta.type === 'longtext') })), found.flow);
-    return html`${titled && (found.heading || !found.main) ? html`<h3 class="prompt-group">${found.label}</h3>` : null}<div class="ev-cmp-grid">${grid}</div>`;
-  };
-  const table = (name: string): Child => {
-    const child = (model.children ?? []).find(item => item.name === name);
-    return child ? html`<div class="prompt-table">${ChildTable({ table: store.table(name), title: child.label, icon: 'rows-3', links: ctx.links })}</div>` : null;
-  };
-  const blocks = model.record_layout?.blocks;
-  const body = () => blocks ? blocks.map(block => block.kind === 'table' ? table(block.name)
-    : block.kind === 'section' ? (found => found ? group(found, true) : null)(groups.find(item => item.label === block.label)) : null)
-    : groups.map(found => group(found, false));
+  const body = () => [
+    fields.length ? html`<div class="ev-cmp-grid">${fieldsGrid(fields.map(meta => fieldFor({ field: store.field(meta.name), links: ctx.links })))}</div>` : null,
+    ...(model.children ?? []).map(child => html`<div class="prompt-table">${ChildTable({ table: store.table(child.name), title: child.label, icon: 'rows-3', links: ctx.links })}</div>`),
+  ];
 
   return new Promise(resolve => {
     let settled = false, busy = false;
@@ -188,9 +178,8 @@ async function sheet(ctx: AppContext, options: SheetOptions): Promise<boolean> {
       body: () => [body(), html`<p class="ev-error full" role="alert" hidden=${() => !store.formError.get()}>${() => store.formError.get() ?? ''}</p>`],
       footer: close => DialogFooter({ note: options.narrow ? '' : 'Nothing is saved until you submit this.', cancel: () => { if (confirmClose()) close(); },
         submit: { label: options.primary, onClick: () => void submit(close) } }) });
-    // The field Meta.focus names, else the first field that can be filled in, takes the focus.
+    // The first field that can be filled in, takes the focus.
     const opened = [...document.querySelectorAll<HTMLElement>('.modal.prompt')].pop();
-    if (opened) autofocusForm(opened, () => initialFocusField({ name: options.name, focus: (model as { focus?: string }).focus },
-      groups.map(item => ({ fields: item.fields.map(meta => store.field(meta.name)) }))));
+    if (opened) autofocusForm(opened, () => initialFocusField(fields.map(meta => store.field(meta.name))));
   });
 }

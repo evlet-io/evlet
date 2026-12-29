@@ -119,18 +119,11 @@ describe('the record status', () => {
       expect(host.querySelector('.stepper')!.getAttribute('aria-label')).toBe('Invoice status');
     });
 
-    it('puts the stage bar above the key cards and the white card, and a badge instead in a side panel', async () => {
+    it('puts the stage bar above the white card', async () => {
       const { host } = start(routes(schema(invoice.schema, { show: 'bar' })), `/app/invoice/${draft}`);
       await until(() => expect(host.querySelector('.stepper')).not.toBeNull());
       const stepper = host.querySelector('.stepper')!;
       expect(stepper.compareDocumentPosition(host.querySelector('.ev-cmp-card')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-      stopAll();
-      const panelSchema = schema(invoice.schema, { show: 'bar' });
-      panelSchema.body.models.find((item: any) => item.name === 'invoice').open_in = 'panel';
-      const inPanel = start([...routes(panelSchema), ['GET', /\/api\/invoice\?/, invoice.invoices], ['GET', /\/api\/invoice\/(measures|aggregate)/, invoice.invoice_measures]],
-        `/app/invoice?open=${draft}`);
-      await until(() => expect(inPanel.host.querySelector('.ev-panel .doc-head .ev-status')).not.toBeNull());
-      expect(inPanel.host.querySelector('.ev-panel .stepper')).toBeNull();
     });
 
     it('a guarded move that is not met leaves every step of the bar plain', async () => {
@@ -162,18 +155,6 @@ describe('the record status', () => {
       expect(badges(host)[1].className).toContain('b-rose');
     });
 
-    it('fits the badge in the side panel header', async () => {
-      const list: Route[] = [
-        ...routes(schema(invoice.schema, { show: null })),
-        ['GET', /\/api\/invoice\?/, invoice.invoices],
-        ['GET', /\/api\/invoice\/measures/, invoice.invoice_measures],
-        ['GET', /\/api\/invoice\/aggregate/, invoice.invoice_aggregate_by_status],
-      ];
-      const { host } = start(list, `/app/invoice?open=${draft}`);
-      await until(() => expect(host.querySelector('.doc-panel .doc-head .ev-status')).not.toBeNull());
-      expect(text(host.querySelector('.doc-panel .doc-head .ev-status'))).toBe('Draft');
-      expect(host.querySelector('.doc-panel .stepper')).toBeNull();
-    });
   });
 
   describe('list status display', () => {

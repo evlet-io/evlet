@@ -428,18 +428,14 @@ class Business:
             entry['fields'] = [self.currency_for(user, model, field, readable) for field in entry['fields']]
             entry['list_fields'] = [name for name in entry['list_fields'] if name == 'id' or name in readable]
             entry['search_fields'] = [name for name in entry['search_fields'] if name in readable]
-            entry['layout'] = [{**group, 'fields': [name for name in group['fields'] if name in readable]} for group in entry.get('layout', [])]
-            # Controls overrides: labels, rules, options, layout and list view on this instance.
+            # Controls overrides: labels, rules and options on this instance.
             self.controls.custom.merge(entry, model, readable, writable)
             # List tabs only for roles that can count by their field (evlet.measures.list_tabs).
             from .measures import tabs_visible
-            if 'list_tabs' in entry and not tabs_visible(self, user, model, entry['list_tabs']['field']):
-                del entry['list_tabs']
+            if model.__state__ and tabs_visible(self, user, model):
+                entry['list_tabs'] = {'field': model.__state__}
             if entry['title_field'] not in readable:
                 entry['title_field'] = 'id'
-            # Meta.focus is display only; like key_fields it is left out for a role that cannot read the field.
-            if 'focus' in entry and entry['focus'] not in readable:
-                del entry['focus']
             # The record's image field, likewise only for a role that can read it.
             if 'image' in entry and entry['image'] not in readable:
                 del entry['image']
@@ -476,8 +472,6 @@ class Business:
                                   **dict(zip(('min_rows', 'max_rows'), row_bounds(self, child))),
                                   # Table(copy=False): Duplicate leaves these rows out of the new record (display only).
                                   **({'copy': False} if getattr(getattr(model, '__tables__', {}).get(child.name), 'copy', True) is False else {}),
-                                  # Table(totals=...): the owner's fields shown under the table, in order (docs/concepts/generated-ui.md).
-                                  **({'totals': list(totals)} if (totals := getattr(getattr(model, '__tables__', {}).get(child.name), 'totals', ())) else {}),
                                   # Table(sections=True): rows may include section rows {"id", "section"}.
                                   **({'sections': True} if sections_enabled(model, child.name) else {}),
                                   # Table(sums=...): added up by the client in the total line and under each section row, never stored.
@@ -491,14 +485,6 @@ class Business:
                        if name.split('.')[0] in readable or any(child['name'] == name.split('.')[0] for child in entry['children'])]
             if derives:
                 entry['derives'] = derives
-            # Meta.panel keeps only what it names: a ChildTable given to the Application (not a Table field, so
-            # unknown when the model was defined) stays out of the side panel too.
-            panel = entry.get('panel')
-            if panel and 'order' in panel:
-                extra = [child['name'] for child in entry['children'] if child['name'] not in getattr(model, '__tables__', {})
-                         and child['name'] not in panel['order'] and child['name'] not in panel.get('tabs', ())]
-                if extra:
-                    entry['panel'] = {**panel, 'tabs': sorted({*panel.get('tabs', ()), *extra})}
             from .guards import action_schema
             from .statemanager import state_schema
             entry['actions'] = [{'name': action.name, 'label': action.label,
@@ -518,13 +504,6 @@ class Business:
             meaning = self.registry.meaning[model]
             if meaning.key_fields:
                 entry['key_fields'] = [name for name in meaning.key_fields if name in readable]
-            # Meta.cards, like key_fields, only what this role may read: a field it can read, or a per-record
-            # measure whose fields it can read.
-            cards = getattr(self.registry, 'cards', {}).get(model)
-            if cards:
-                from .measures import available
-                measured = {item.name for item in available(self, user, model, True)}
-                entry['cards'] = [name for name in cards if name in readable or name in measured]
             # The status badge (Meta.status), only for roles that can read its field.
             if meaning.status is not None and meaning.status in readable:
                 entry['status'] = meaning.status
@@ -532,10 +511,6 @@ class Business:
                          for relation in self.visible_relations(user, model)]
             if relations:
                 entry['relations'] = relations
-            # Meta.layout's blocks: Related and Chart blocks only over what this role may read.
-            if 'record_layout' in entry:
-                from .ui.metadata import layout_for_role
-                entry['record_layout'] = layout_for_role(self, user, model, entry['record_layout'], readable)
         # Named sidebars, after the models and reports above are filtered for this role (evlet.workspaces).
         if self.workspaces is not None:
             result['workspaces'] = self.workspaces.schema(user, result)
@@ -1535,7 +1510,7 @@ class Business:
         except (ValueError, RecursionError):
             raise ValidationError({'query': 'Invalid query parameters'})
         order = query['order_by']
-        order = (self.controls.custom.default_order(self.policy, user, model) if order is None else order).split(',')
+        order = ('-id' if order is None else order).split(',')
         children = self.children.values()
         self.policy.query_fields(user, model, filters, order, database=self.database, children=children)
         compiler = SqlQuery(self.registry, model, children=children)

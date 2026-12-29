@@ -2,20 +2,6 @@
   "models": [
     {
       "name": "order",
-      "layout": [
-        {
-          "label": "Details",
-          "fields": [
-            "title",
-            "status",
-            "total"
-          ],
-          "collapsible": false,
-          "collapsed": false,
-          "flow": "rows",
-          "main": true
-        }
-      ],
       "label": "Order",
       "plural": "Orders",
       "description": "",
@@ -31,23 +17,7 @@
         "status",
         "name"
       ],
-      "open_in": "page",
       "autosave": true,
-      "record_layout": {
-        "blocks": [
-          {
-            "kind": "section",
-            "name": "Details",
-            "label": "Details",
-            "main": true
-          },
-          {
-            "kind": "table",
-            "name": "items",
-            "main": true
-          }
-        ]
-      },
       "fields": [
         {
           "name": "title",
@@ -225,21 +195,6 @@
     },
     {
       "name": "order_items",
-      "layout": [
-        {
-          "label": "Details",
-          "fields": [
-            "qty",
-            "rate",
-            "amount",
-            "stock"
-          ],
-          "collapsible": false,
-          "collapsed": false,
-          "flow": "rows",
-          "main": true
-        }
-      ],
       "label": "Item",
       "plural": "Items",
       "description": "",
@@ -252,18 +207,7 @@
         "stock"
       ],
       "search_fields": [],
-      "open_in": "page",
       "autosave": true,
-      "record_layout": {
-        "blocks": [
-          {
-            "kind": "section",
-            "name": "Details",
-            "label": "Details",
-            "main": true
-          }
-        ]
-      },
       "fields": [
         {
           "name": "qty",

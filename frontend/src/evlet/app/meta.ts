@@ -45,8 +45,6 @@ export interface ScreenModel extends Omit<ModelSchema, 'state' | 'actions'> {
   permissions?: { create: boolean; update: boolean; delete: boolean };
   measures?: MeasureSchema[];
   key_fields?: string[];
-  /** Meta.cards: up to five derived values above the record, cut to what this role may read. Absent: the summary strip. */
-  cards?: string[];
   /** The image field shown left of the record's title; one this role cannot read shows nothing. */
   image?: string;
   relations?: RelationSchema[];
@@ -105,8 +103,8 @@ export function lockedColor(model: ScreenModel, value: unknown): Tint | null {
 /** A State step by key, and its label (a value that is no step reads humanized). */
 export const stepOf = (model: ScreenModel, value: string): StepSchema | undefined => model.state?.steps.find(step => step.key === value);
 export const stepLabel = (model: ScreenModel, value: string): string => stepOf(model, value)?.label ?? humanize(value);
-/** Query keys of a list's address: search, sort, page, view, saved view, filters, and the side panel's record and tab. */
-export const LIST_KEYS = ['q', 'sort', 'page', 'view', 'tab', 'f', 'open'];
+/** Query keys of a list's address: search, sort, page, view, saved view, tab and filters. */
+export const LIST_KEYS = ['q', 'sort', 'page', 'view', 'tab', 'f'];
 
 export const sequenceField = (model: ScreenModel): FieldSchema | undefined => model.fields.find(field => field.type === 'sequence');
 /** The document number the server assigns: a Sequence field, or the field a naming series fills. */
@@ -151,21 +149,8 @@ export function keyFields(model: ScreenModel): FieldSchema[] {
   return visible(model).filter(field => field.name !== model.title_field && field.type !== 'longtext' && field.type !== 'richtext' && field.type !== 'image').slice(0, 6);
 }
 
-/** Details sections: Meta.layout, or one section with every visible field. Unknown names (not readable) drop out. */
-export function sections(model: ScreenModel): Array<{ label: string; fields: FieldSchema[]; collapsible?: boolean; collapsed?: boolean | 'empty'; flow?: 'rows' | 'columns';
-  /** Section(description=...). */ description?: string; /** A group of the main zone. */ main?: boolean; /** Main(title=...). */ heading?: boolean }> {
-  const layout = model.layout?.length ? model.layout : [{ label: 'Details', fields: visible(model).map(field => field.name) }];
-  // A field in a Table's totals (Table(totals=...)) shows under that table, so it counts as placed.
-  const seen = new Set<string>((model.children ?? []).flatMap(child => child.totals ?? []));
-  const result = layout.map(section => ({ label: section.label, collapsible: section.collapsible, collapsed: section.collapsed, flow: section.flow,
-    description: 'description' in section ? section.description : undefined, main: 'main' in section ? section.main : undefined,
-    heading: 'heading' in section ? section.heading : undefined, fields: section.fields.map(name => fieldOf(model, name))
-    .filter((field): field is FieldSchema => Boolean(field && !field.hidden && !seen.has(field.name) && seen.add(field.name))) }));
-  // Readable fields the layout leaves out still show, last.
-  const rest = visible(model).filter(field => !seen.has(field.name));
-  if (rest.length) result.push({ label: 'Other', collapsible: false, collapsed: false, flow: 'rows', description: undefined, main: undefined, heading: undefined, fields: rest });
-  return result.filter(section => section.fields.length);
-}
+/** The fields a form shows, in the order the model declares them. */
+export const formFields = (model: ScreenModel): FieldSchema[] => visible(model);
 
 /** The record header's facts: the first three key fields that the title, name, State and status badge don't already show. */
 export function headerFacts(model: ScreenModel, has: (name: string) => boolean = () => true): FieldSchema[] {
@@ -174,7 +159,6 @@ export function headerFacts(model: ScreenModel, has: (name: string) => boolean =
 
 /** Summary strip stats: up to four calculated values the header doesn't show. */
 export function summaryFields(model: ScreenModel, shown: ReadonlySet<string> = new Set(headerFacts(model).map(meta => meta.name))): FieldSchema[] {
-  if (model.summary === false) return [];
   return model.fields.filter(field => field.calculated && !field.hidden && !shown.has(field.name) && field.type !== 'longtext' && field.type !== 'richtext' && field.type !== 'image').slice(0, 4);
 }
 
@@ -298,31 +282,6 @@ export function measureIcon(model: ScreenModel, measure: MeasureSchema): string 
 }
 
 export const measureLabel = (measure: MeasureSchema) => measure.name.replace(/_/g, ' ').replace(/^./, char => char.toUpperCase());
-
-/** What a record opened in a list's side panel shows; the full page ignores it. */
-export interface PanelView {
-  /** True when the panel leaves anything out: it then offers the full page. */
-  hides: boolean;
-  section(label: string): boolean;
-  field(name: string): boolean;
-  /** A part of the record (the schema's panel "tabs"): activity, details, related or a Table field. */
-  tab(name: string): boolean;
-  /** summary, key_fields, related, files or info. */
-  block(name: string): boolean;
-}
-
-export function panelView(model: ScreenModel): PanelView {
-  const panel = model.panel ?? {};
-  const hidden = (names?: string[]) => new Set(names ?? []);
-  const sections = hidden(panel.sections), fields = hidden(panel.fields), tabs = hidden(panel.tabs), blocks = hidden(panel.blocks);
-  return {
-    hides: Boolean(sections.size || fields.size || tabs.size || blocks.size),
-    section: label => !sections.has(label),
-    field: name => !fields.has(name),
-    tab: name => !tabs.has(name),
-    block: name => !blocks.has(name),
-  };
-}
 
 /** The report icon of the navigation map (app/nav-icons.ts). */
 export const REPORT_ICON = KIND_ICONS.report;

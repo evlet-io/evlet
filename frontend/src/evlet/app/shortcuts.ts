@@ -25,10 +25,6 @@ export interface ShortcutAction {
 export interface ShortcutScope {
   /** The screen's element: its shortcuts act while the focus is inside it. */
   root: HTMLElement;
-  /** A side panel inside another screen: it acts only while the focus is inside it, never by default. */
-  inner?: boolean;
-  /** Where the focus counts, when that is wider than root (the side panel around a record). */
-  area?: () => HTMLElement | null;
   /** The actions available now (read on each key press, so a lock or a permission change is followed). */
   actions: () => Partial<Record<ScreenAction, ShortcutAction | null>>;
   /** Other keys the screen answers itself, for the help sheet only: [combination, what it does]. */
@@ -49,8 +45,8 @@ export function useShortcuts(scope: ShortcutScope) {
 function chain(): ShortcutScope[] {
   const live = scopes.filter(scope => scope.root.isConnected);
   const active = document.activeElement;
-  const holding = live.filter(scope => active && (scope.area?.() ?? scope.root).contains(active)).reverse();
-  const page = live.filter(scope => !scope.inner && !holding.includes(scope)).reverse();
+  const holding = live.filter(scope => active && scope.root.contains(active)).reverse();
+  const page = live.filter(scope => !holding.includes(scope)).reverse();
   return [...holding, ...page];
 }
 

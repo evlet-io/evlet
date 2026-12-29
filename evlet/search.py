@@ -70,7 +70,7 @@ def route(business, scope, user, model):
                 searched = list(dict.fromkeys(name for name in (*view['search_fields'], *shown) if name in readable))
                 where.append(compiler.where({}, text, search_fields=searched))
                 where = [item for item in where if not qb.always(item)]
-            order = compiler.ordering(business.controls.custom.default_order(policy, user, model).split(','))
+            order = compiler.ordering(['-id'])
             found = [(row[0], None) for row in connection.run(qb.select(table, 'record.id').where(*where).order_by(*order).limit(limit)).all()]
         tx = Session(connection, business.registry)
         items = options(business, tx, user, model, title, option, found, values)

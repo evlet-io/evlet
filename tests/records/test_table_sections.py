@@ -7,7 +7,7 @@ import re
 
 import pytest
 
-from evlet import (Child, Database, Decimal, Integer, Model, PrintDesign, Prompt, Registry, Rule, Section, State, Table, Text,
+from evlet import (Child, Database, Decimal, Integer, Model, PrintDesign, Prompt, Registry, Rule, State, Table, Text,
                    action)
 from evlet.printing import Column, Table as PrintTable, document_context
 from evlet.sections import STORE
@@ -26,9 +26,7 @@ class Line(Child):
     amount = Decimal(scale=2, default=0)
     warehouse = Text(max_length=40)
 
-    class Meta:
-        layout = (Section('Item', ('item',), description='What is sold.'),
-                  Section('Stock', ('qty', 'amount', 'warehouse'), collapsed=True))
+
 
 
 class Quote(Model):
@@ -131,10 +129,6 @@ def test_the_schema_marks_the_table_and_names_the_summed_fields(app):
     lines = schema_entry(call, 'quote')['children'][0]
     assert lines['sections'] is True and lines['sums'] == ['qty', 'amount']
     assert 'sections' not in schema_entry(call, 'plain')['children'][0]
-    # A row model declares its own form layout with Section blocks for the row editor.
-    layout = schema_entry(call, 'quote_lines')['layout']
-    assert [(part['label'], part['fields'], part.get('description')) for part in layout] == [
-        ('Item', ['item'], 'What is sold.'), ('Stock', ['qty', 'amount', 'warehouse'], None)]
 
 
 def test_section_rows_take_their_places_and_python_sees_only_real_lines(app):

@@ -1,28 +1,59 @@
 # The record page
 
-How the record page behaves: where the cursor starts, the title row, duplicating, the side
-panel and unsaved changes. [Record layouts](../guides/record-layouts.md) shows how a model
-declares the page.
+The record page every model gets: what it shows, where the cursor starts, the title row, duplicating and unsaved
+changes. A model declares no layout. When people need another arrangement, write a page of your own
+([Custom pages](../guides/custom-pages.md)).
+
+## What the page shows
+
+From top to bottom: the title row, a banner when the record is locked or cancelled, the stage bar
+(`State(show="bar")`), the summary strip, one card with every visible field in the order the model declares them,
+then each `Table` in the same order, then the [related records](../concepts/model-meaning.md#relations). Attachments and
+Activity are in the side column. There are no sections, tabs or cards to arrange: change the order of the fields in
+the model to change the order here. Long text and rich text take the full width; the other fields sit side by side. A
+row's own form shows its fields in model order too.
 
 ## Where the cursor starts
 
-`Meta.focus` names the field a new record's form puts the cursor in:
+A new record and a prompt focus their first editable field when they open, so typing can start at once:
+read-only, derived, hidden and locked fields are skipped. The rules:
 
-```python
-class Invoice(Model):
-    class Meta:
-        focus = 'customer'
-```
+- An existing record never takes the focus on open, so keys and scrolling stay where they were.
+- Touch devices (no hover, or a coarse pointer) skip it, so the on-screen keyboard does not open.
+  Dialogs there focus the dialog itself rather than its first field, for the same reason.
+- A focus the person moved while the form loaded stays where it is.
+- Restoring an unsaved draft, or starting fresh, focuses the first field again; the values do not
+  change.
 
-It must be a visible field that people fill in: stored, not hidden, not read only, not worked out
-(`derived=True` or `query=`), not a `Table` and not a `Sequence`. Anything else fails when the
-registry is built with a `ValueError` that names the model and the field, such as
-`Invoice.Meta.focus: total is calculated; name a field people fill in`.
+A focused field shows a solid 1 px accent border, with no glow; a field with an error keeps its rose
+border when focused. Buttons and other controls show a solid 2 px accent outline.
 
-`/api/schema` carries it as `"focus": "customer"` on the model entry, only when it is set. Like
-`key_fields`, it is left out for a role that cannot read the field. It is display only and never a
-permission. Without it, or when this role cannot edit the field, the browser puts the cursor in the
-first editable field. Prompts take the same option as `Meta.focus` ([Prompts and bound records](../guides/prompts.md)).
+**Enter moves to the next field** (Settings, Appearance, off by default) makes Enter go to the next
+field of a form and Shift+Enter to the one before, skipping fields that can't change. It never
+applies in long text or rich text, on buttons, or while a picker or list is open, and Ctrl or Cmd
+Enter still saves. On a saved record, where each value saves on its own, Enter keeps saving the value.
+
+## Tab order
+
+The DOM order of a form is its visual order, and nothing uses a positive `tabindex`. Tab skips values that
+can't change (read only, locked or derived); a click still focuses them, and screen readers read them.
+
+A child table is one Tab stop. Tab from the field before it starts editing its first editable cell
+(Shift+Tab from the field after it, its last), past the table's bar, header and row controls; an
+empty table lands on Add row, where Enter adds a row. Inside, Tab and Shift+Tab move between
+editable cells, Tab past the last cell reaches Add row, and Shift+Tab before the first leaves the
+table. The other controls stay reachable from the cells: ← from a row's first cell focuses its
+checkbox (Tab then reaches its move and Edit buttons, → comes back), and ↑ from the first row
+focuses Select all, from where Shift+Tab reaches the table bar's Focus and Columns (↓ comes back). On a
+record page the Focus and Columns buttons by the table's title are for the mouse and take no Tab stop,
+as does a Link field's ↗ arrow; Tab goes from field to field.
+
+With rows selected, Enter in the table (not while a cell is being edited) is Delete. Delete, by key or
+by the button, asks first: the dialog's Delete has the focus, so a second Enter confirms, and the
+toast that follows has Undo.
+
+Search results (a Link's dropdown and the records in ⌘K search) mark the part the typed text matches
+with a light accent tint: the text itself, or else its characters in order, as the search ranks them.
 
 ## Record title row
 
@@ -32,29 +63,23 @@ right, centred on the row, are up to two outline buttons (the model's actions, t
 Eva), the main move as a solid split button, and More. The split button runs the first move this
 person may take now; its chevron lists the other moves, and with one move there is no chevron. A
 model without a State or lifecycle has no split button. Everything that does not fit, Print and the
-record's own items (Copy link, Duplicate, Delete) are in More. A muted subtitle under the title has the
-first two key fields with a value; a line under the row says when a name or number is still to be assigned. A new record's row has Cancel and Create instead. In a side panel the row keeps one outline
-button, and when the header is narrow (a side panel, a phone) the buttons wrap onto their own line
+record's own items (Copy link, Duplicate, Delete) are in More. A line under the row says when a name or number is still to be assigned. A new record's row has Cancel and Create instead. When the header is narrow (a small window, a phone) the buttons wrap onto their own line
 under the title. Records are edited in place, so there is no Edit button.
 
 ## Each fact once on the record page
 
-A record page shows each value once per view. The header has the title, the name, the State and, as its
-subtitle, the first two key fields the primary area does not show. The key cards (or, without them, the summary
-strip) have calculated values and per-record measures the header doesn't show; with nothing left, there is no strip.
-The form of a saved record leaves out what the header and the cards or strip show: the title, name and State, a
-record name or number this person cannot edit now, because it is read only or locked by its state (the breadcrumb,
-or in a side panel the subtitle, shows it; an editable one stays in the form and the header does not repeat it), and the cards' or
-strip's fields. While a side panel hides the cards or strip (`Meta.panel_summary = False`), the form keeps their
-fields. So a section left with only such fields, such as Other holding the number, does not show. A new record's
-form keeps everything. Related records are a section of their own below the record's card, under the
-same grey heading but with no frame or rules, and a little space above it so it does not read as part of the form. The section is always open and never folds: each relation is a badge with its name and a small count;
+A record page shows each value once. The header has the title, the name and the State; the summary strip has
+calculated values and per-record measures the header doesn't show, and with nothing left there is no strip. The form
+of a saved record leaves out what the header and the strip show, and a record name or number this person cannot edit
+now, because it is read only or locked by its state (the breadcrumb shows it; an editable one stays in the form). A
+new record's form keeps everything. Related records are a section of their own below the record's card, under the
+same grey heading but with no frame or rules, and a little space above it so it does not read as part of the form. Each relation is a badge with its name and a small count;
 the names come from the schema at once, and the counts show a placeholder until one read counts every relation
 (`GET /api/{model}/{id}/related`, [relations](../concepts/model-meaning.md#relations)), sent once the section first scrolls into view. A badge opens
 a dialog with that relation's records: a search box, twenty rows a page with a pager, rows that open their record,
 **Go to list** for the related list filtered to this record, and **New** (when the role can create) for a new
 record with the Link filled in from the address ([Lists](../guides/lists.md)). The record's own
-values always paint first: the per-record measures of the key cards or summary strip are asked for after that,
+values always paint first: the per-record measures of the summary strip are asked for after that,
 and each such card shows a pulsing placeholder until its number comes, as a card with a linked record does
 until its title comes. Counts and measures only read; a save asks for them again. A slim footer under the form has
 Created and Modified (who and when), the record ID with a copy button, and a Copy link button for the
@@ -63,15 +88,13 @@ record's address; More has Copy link and Copy record ID too, and More > Duplicat
 
 ## Duplicate
 
-The More menu of a saved record has **Duplicate** (Alt+Shift+D, ⌥⇧D on a Mac), on its page and in a
-side panel. It shows only when the role may create records of the model, as the list's New button
+The More menu of a saved record has **Duplicate** (Alt+Shift+D, ⌥⇧D on a Mac). It shows only when the role may create records of the model, as the list's New button
 does: not on a read-only model (`Meta.api = 'read'`) or for a role without create. Ledger models
 have no record page. When the server provides it, `"duplicate": false` on a model's schema entry
 turns Duplicate off for that model (no menu item, and Alt+Shift+D does nothing); without the key
 Duplicate is allowed.
 
-Duplicate opens a new, unsaved record of the same model where the source was: on the page, or in
-the side panel. Its form is filled in from the saved record, held in memory (never in the address),
+Duplicate opens a new, unsaved record of the same model on its new page. Its form is filled in from the saved record, held in memory (never in the address),
 with a banner "Copied from ... Nothing is saved until you select Create." Nothing is saved, and no
 number is used, until Create, which sends a create (POST) like any new record.
 
@@ -99,7 +122,7 @@ number is used, until Create, which sends a create (POST) like any new record.
   new record. An outcome's new record arrives calculated already
   ([Outcome](../guides/prompts.md#outcome)).
 - **Cursor and title.** Nothing is added to the title. The cursor starts where it does on any new
-  form: `Meta.focus`, or the first editable field.
+  form: the first editable field.
 - **Unsaved.** The copy has values, so it counts as unsaved from the start: leaving it keeps it as
   an unfinished new record or asks, as described in [Unsaved changes](#unsaved-changes). It does
   not automatically offer to restore an earlier unfinished draft; a review link opens that draft
@@ -110,8 +133,7 @@ page the side column stays in place too while the main column scrolls, and scrol
 it is taller than the window. In narrow windows and on a phone it sits under the main column and
 scrolls with it.
 
-A record page has no tabs: every record uses the [compact record page](../guides/record-layouts.md#compact-record-page).
-Its content comes first; Activity is in the side column, which a narrow window opens as a drawer.
+A record page has no tabs. Its content comes first; Activity is in the side column, which a narrow window opens as a drawer.
 The side column folds before the sidebar: at 1380 px and under it is a drawer, and the sidebar
 becomes one at 1220 px, so as the window narrows (or zooms in) the page gives up its right edge
 first, and the column stays folded once the sidebar has left. On a wide page a round button on
@@ -119,21 +141,6 @@ the side column's edge folds it away; folded, a button named after it ("Activity
 "Attachments") at the end of the breadcrumb row brings it back, the same button that opens the
 drawer in a narrow window. The choice is kept per user in the browser
 (`evlet.<username>.sideCollapsed`), like the sidebar's.
-
-Two options change this per model:
-
-```python
-class Project(Model):
-    class Meta:
-        summary = False                              # no summary strip
-        side_blocks = ('related', 'files')           # keep the automatic Related section and the attachments
-```
-
-`side_blocks` takes `key_fields`, `related`, `files` and `info`, each once. On the record page `files`
-keeps the attachments in the side column (without it they go), and `related` keeps the automatic Related
-row when the layout lists related records itself; `key_fields` and `info` are accepted and change nothing
-(key fields are the subtitle, record info is the footer). Anything else, or a `summary` that is not True
-or False, fails when the registry is built.
 
 ## How Duplicate copies
 
@@ -167,7 +174,7 @@ only: they never change storage, migrations or permissions.
 The State in the schema decides how a record's state is drawn, never the state's name:
 
 - **Cancelled**: a `final` step coloured `rose` (`State.Step("void", color="rose", lock=True, final=True)`).
-  In every list (the table, the narrow list beside a panel and the board) its
+  In every list (the table and the board) its
   first cell is struck through in grey after a ban icon and the row is muted a little; its status badge keeps its
   colour. On the record the title is struck through in grey, the State reads as red "Cancelled" text with a ban
   icon (no pill), and a soft red strip says "Cancelled on 09-11-2026 by sara. Reason: ...", from the newest move
@@ -177,7 +184,7 @@ The State in the schema decides how a record's state is drawn, never the state's
   its coloured pill, with a small lock in place of the dot, on the record, in the State column of lists and as the
   mark on board cards; a step without a colour shows a lock and the state's name in grey. A separate
   `Meta.status` badge after it stays a soft pill ("Paid").
-- In lists (the table, the narrow list beside a panel and board cards), a small muted icon before the first value
+- In lists (the table and board cards), a small muted icon before the first value
   says the same: a ban for cancelled, a lock for locked or final (on a board card, a locked step with a colour shows
   its small coloured pill with the lock), a pencil for a draft; only cancelled rows are
   struck through and greyed. A list of a model with a State keeps the icon's room on every row, so the first
@@ -188,70 +195,6 @@ The State in the schema decides how a record's state is drawn, never the state's
 
 Without the `cancelled` list a `final` state that is not red (or a model without colours) reads as Locked, since it
 may as well be a closed or won record.
-
-## What a side panel shows
-
-A list that opens records in a side panel (`Meta.open_in = 'panel'`, or the Controls list view)
-can show less of each record than the full page. Each app decides which parts:
-
-```python
-class Ticket(Model):
-    notes = LongText(panel=False)            # this field stays on the full page
-    lines = Table(Line, panel=False)         # so does this table
-
-    class Meta:
-        open_in = 'panel'
-        layout = (Section('Ticket', ('subject', 'owner')),
-                  Section('Internal', ('audit_note',), panel=False))   # and this section
-```
-
-`panel=False` works on a field, a `Section` and a `Table`. `Meta.panel_summary = False` leaves out the
-summary strip, or on a compact page the key cards (`Meta.cards`); the full page still shows them:
-
-```python
-class Meta:
-    cards = ('total', 'parcels')
-    panel_summary = False                   # key cards on the full page only
-```
-
-For a model where only a few parts
-matter in the panel, `Meta.panel` names what to keep, in order, and hides everything else:
-
-```python
-class Meta:
-    panel = ('Ticket', 'related', 'info')   # a section, the Related section and Record info
-```
-
-Names are section titles, field names, `Table` field names, the record's parts (`activity`,
-`details`, `related`, `postings`), `summary` (the summary strip) and the side blocks
-(`key_fields`, `files`, `info`). Naming a section keeps all its fields; naming a field keeps its
-section with only that field; `details` keeps every section. The schema sends the hidden parts and
-Table fields as the panel's `tabs`. A section or field of the same name wins over a part or block. When both
-are given, `Meta.panel` wins over the flags (it keeps the strip or cards only when it names `summary`). An unknown
-name, a name given twice or a flag that is not True or False fails when the registry is built.
-
-- **Display only.** Hiding is never a permission: the API, row, field and action checks are
-  unchanged, and the full page shows everything.
-- **A new record can always be saved.** A required field that is empty on a new record shows in
-  the panel even when it is hidden.
-- **The full page is one click away.** When the panel hides anything, a line under the record says
-  so with an Open full page link, as well as the panel's Expand button.
-- **One view.** The full page and the side panel draw the same record view (title row, banners, the compact
-  card, side column and footer); `Meta.panel` only filters it. The view is responsive to its own width, not the
-  window's: in a narrow frame (a side panel, a narrow window) there is no side column, and the drawer button at the
-  end of the breadcrumb row (in a panel, the title row, before Expand and Close) opens it. A layout change therefore
-  applies to both.
-- **The panel header.** The record image (when the model has one), the title, the status badge (also for a State
-  shown as a bar: the panel has no stage bar), a lock while the record can't be changed, then the drawer button,
-  Expand and Close. Under the title a muted line has the record's number and, on a compact view, its first two key
-  fields with a value ("Desert Rose Retail · 08-11-2026"). While the panel covers the list, a line above it has
-  the Back button instead of Expand and Close.
-- **A compact record in the panel is one white section**, like a document preview: the header, a thin line, the key
-  cards as plain label-over-value pairs, the Main fields two to a row and its tables, then more information. No
-  boxes inside it. It is the same view as the page, styled by the panel.
-- Controls, Models, Form layout can change it per instance with the panel button on each section,
-  field and part, and the Side panel card for the summary strip and blocks
-  ([Controls](../guides/controls.md)).
 
 ## Records and concurrency
 
@@ -272,7 +215,7 @@ An `Image` field ([Image fields](../guides/attachments-and-images.md#image-field
 Upload (Replace once set) and Remove. The browser shrinks a large image and checks its type before
 upload; the server checks both again. A new record's image is held until the record is saved.
 List cells read "Image". `Meta.image` puts the model's `image` key in `/api/schema`, which the record
-header (page and side panel) shows left of the title: a round avatar for a person, else a square
+header shows left of the title: a round avatar for a person, else a square
 thumbnail, served by the attachments route. The Playground's items have a Photo.
 A record's Activity, in the side column, writes notes with the same editor; typing `@` mentions a person, with a
 warning when they can't open the record. The bell in the top bar opens the notification centre,
@@ -286,7 +229,7 @@ Today the inbox holds mentions; other kinds show with a bell icon.
 ## Unsaved changes
 
 Leaving a record with unsaved edits never saves it. Only Save writes the record. Leaving means
-going to another page or record, closing the side panel, going back to the list, or hiding the
+going to another page or record, going back to the list, or hiding the
 tab. On a saved record the form keeps the edited fields (and the changed child rows) on the
 server, apart from the record, and shows "Unsaved changes kept, restore when you return". The
 next time the person opens that record a bar offers "Restore" or "Discard". Restore puts the

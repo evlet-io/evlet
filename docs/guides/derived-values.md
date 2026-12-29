@@ -100,8 +100,8 @@ or from the price list.
 ## Sums under a Table
 
 `Table(Line, sums=("amount",))` names the row columns whose sum shows at the foot of the table. The browser adds up the
-rows it shows; nothing is stored. A total the document needs is a derived field. To show those under the table, name them
-in `totals=` ([Record layouts](record-layouts.md)).
+rows it shows; nothing is stored. A total the document needs is a derived field of the
+record; it shows with the record's other values.
 
 ## Trusted session writes
 

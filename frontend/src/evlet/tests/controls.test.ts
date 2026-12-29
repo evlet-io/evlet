@@ -528,19 +528,6 @@ describe('drafts during a save', () => {
     });
   });
 
-  describe('layout change summaries', () => {
-    it('describes legacy sections and every hidden side-panel item in review and saved overrides', () => {
-      const sections = [{ title: 'Details', fields: [{ name: 'notes', width: 12 as const }] }];
-      const layout: OverrideItem = { kind: 'layout', key: 'Customer', file: sections,
-        value: { sections, panel: { fields: ['notes'], sections: ['Private'], tabs: ['activity'], blocks: ['summary'] } },
-        changed_by: 'admin', changed_at: 1 };
-      const review = describeChange({ id: 'layout:Customer', item: layout, from: null, to: layout.value }, {});
-      expect(review.from).toBe('Details (1) (file)');
-      for (const part of ['fields: notes', 'sections: Private', 'tabs: activity', 'blocks: summary']) expect(review.to).toContain(part);
-      expect(overrideText(layout, {}).value).toBe(review.to);
-      expect(overrideText({ ...layout, file: null }, {}).file).toBe('No longer defined in the app');
-    });
-  });
 });
 
 // Controls Print designs in jsdom: app designs are read only and copy into a stored design; blocks are added,

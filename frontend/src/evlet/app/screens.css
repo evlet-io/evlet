@@ -230,22 +230,14 @@ tr.ev-report-sub td{background:var(--bg-subtle);font-weight:550}
 .ev-rf-item time,.ev-rf-item button{color:var(--fg-2);font-size:inherit}
 .ev-rf-id .mono{color:var(--fg-2)}
 .ev-rec-foot .icon-btn.sm{margin:0 -2px}
-.doc-panel .ev-rec-foot{margin-top:16px}
 .ev-fact{display:inline-flex;align-items:center;gap:6px}
 .ev-savebar{position:sticky;bottom:0;z-index:5;display:flex;align-items:center;gap:8px;margin:20px -4px 0;padding:10px 12px;border:1px solid var(--border);border-radius:var(--r-lg);
   background:var(--surface);box-shadow:var(--shadow-md);padding-bottom:max(10px,env(safe-area-inset-bottom,0px))}
 .ev-savebar .grow{flex:1;display:inline-flex;align-items:center;gap:6px;color:var(--fg-2);font-size:13px}
 .ev-new-form .fs-g .fld{min-width:0}
-/* The table sits flush in the panel, which clips it to its rounded corners. An empty list is one line. */
-.ev-related{margin-bottom:16px;overflow:hidden}
-.ev-related .table-wrap{border:0;border-radius:0}
 .ev-related-empty{margin:0;padding:14px 16px 16px;color:var(--fg-3)}
-.ev-view-all{font-size:12px;font-weight:550;color:var(--accent)}
-.ev-view-all:hover{text-decoration:underline}
 .ev-pager{display:flex;align-items:center;justify-content:flex-end;gap:2px;padding:6px 10px;border-top:1px solid var(--divider);font-size:12px}
 .ev-pager .num{margin-right:6px}
-.ev-html{padding:12px 16px;border:1px solid var(--border);border-radius:var(--r-lg);background:var(--surface);font-size:13.5px;line-height:1.55}
-.ev-html .rt-view > :first-child{margin-top:0} .ev-html .rt-view > :last-child{margin-bottom:0}
 .ev-block-note{margin:0;padding:12px 16px}
 .ev-chart-stat .sum{margin:0;padding:12px 14px}
 .ev-files{display:grid;gap:10px}
@@ -277,8 +269,6 @@ tr.ev-report-sub td{background:var(--bg-subtle);font-weight:550}
 
 /* ---------- prompts (app/prompts.ts): the record's grids and Table in a modal ---------- */
 .modal.prompt { width: min(820px, 100%); }
-.prompt .prompt-group { margin: 10px 0 4px; font-size: 11.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--fg-3); }
-.prompt .prompt-group:first-child { margin-top: 0; }
 .prompt .prompt-table { margin-top: 12px; grid-column: 1 / -1; min-width: 0; }
 /* The fields block spans the dialog too, so a Table never pushes it into a sliver of the two-column grid. */
 .prompt .modal-b > .ev-cmp-grid { grid-column: 1 / -1; min-width: 0; }
@@ -333,29 +323,12 @@ tr.ev-report-sub td{background:var(--bg-subtle);font-weight:550}
   .ev-filtering > .ev-list.page{padding-right:max(12px,env(safe-area-inset-right,0px))}
   .fb-dock .fb-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 28px}
 }
-
-/* ---------- a list with a record in its side panel ---------- */
-.ev-list-split{position:absolute;inset:0}
-/* The record panel is its own card beside the list card (a 13 px gap: 8 px padding, 1 px divider, 4 px). */
-.ev-list-narrow{--ev-pad-top:12px}
-.ev-list-narrow.page{padding:var(--ev-pad-top) 8px 16px 18px}
-.ev-list-split > .split-side{margin:12px 16px 16px 4px;border:1px solid var(--border);border-radius:var(--r-lg);background:var(--surface)}
-.ev-list-split > .split-div::before{background:transparent}
-.ev-list-split.split-over > .split-side{margin:0;border:0;border-radius:0}
-.ev-panel-head{margin:-12px -18px 14px;padding:12px 18px 0;border-bottom:1px solid var(--divider)}
 /* Loading rows: placeholder lines while a list's first rows (or a tab's) are on their way. */
 .ev-list-loading{display:flex;flex-direction:column;gap:14px;padding:18px 16px 22px;max-width:760px}
 .ev-sk{display:block;height:12px;border-radius:var(--r-sm);background:var(--bg-muted);animation:ev-sk 1.2s ease-in-out infinite alternate}
 .ev-sk:nth-child(2n){width:82%}.ev-sk:nth-child(3n){width:64%}
 @keyframes ev-sk{from{opacity:1}to{opacity:.45}}
 @media (prefers-reduced-motion:reduce){.ev-sk{animation:none}}
-.ev-row-no{display:block;font-size:11.5px;color:var(--fg-4);line-height:1.2}
-.ev-panel{flex:1;min-height:0;overflow:auto;outline:none;background:var(--surface);display:flex;flex-direction:column}
-.ev-panel > .ev-record{flex:1 0 auto;display:flex;flex-direction:column}
-.ev-panel > .ev-record > .doc{flex:1 0 auto}
-.ev-panel > .ev-record > .page{padding:24px 18px}
-.ev-panel-bar{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:12px;color:var(--fg-3);min-height:30px}
-.ev-panel-bar .grow{flex:1}
 .ev-compact{border:1px solid var(--border);border-radius:var(--r-lg);background:var(--surface);overflow:hidden}
 .ev-crow{display:grid;gap:3px;padding:9px 12px;border-bottom:1px solid var(--divider);cursor:pointer;outline:none}
 .ev-crow:last-child{border-bottom:0}
@@ -364,10 +337,6 @@ tr.ev-report-sub td{background:var(--bg-subtle);font-weight:550}
 .ev-crow .l1,.ev-crow .l2{display:flex;justify-content:space-between;align-items:center;gap:10px;min-width:0}
 .ev-crow .l1 b{font-weight:550;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .ev-crow .l2{font-size:12px;color:var(--fg-4)}
-.ev-sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-/* The line under a side panel that leaves parts out: the full page shows them. */
-.ev-panel-more{margin:12px 0 0;font-size:12.5px}
-.ev-panel-more .link-q{margin-left:4px;background:none;border:0;padding:0;font:inherit;cursor:pointer}
 /* Record info: Created and Last modified. The time is a quiet button that switches relative and exact times. */
 .ev-record-time{padding:6px 0;display:flex;align-items:baseline;flex-wrap:wrap;min-width:0}
 .ev-time-toggle{background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;cursor:pointer;text-align:left;border-radius:4px}
@@ -478,21 +447,13 @@ tr.ev-report-sub td{background:var(--bg-subtle);font-weight:550}
 .ev-cmp-card>.inv-banner svg{color:var(--fg-3)}
 .ev-cmp-card>.inv-banner.b-rose{background:var(--t-rose-bg);color:var(--t-rose)}
 .ev-cmp-card>.inv-banner.b-rose svg{color:var(--t-rose)}
-/* Key cards: the list page's number cards (.sum, .stat-card), one row when wide. */
-.doc-compact .ev-cards{grid-template-columns:repeat(var(--cards,4),minmax(0,1fr));gap:var(--page-gap);margin:0 0 var(--page-gap)}
 /* Main fields and tables */
 .ev-cmp-main{padding:12px var(--cmp-pad) 14px}
 .ev-cmp-main:empty{display:none}
 .ev-cmp-grid .fs-g{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 14px}
-/* Main(title=...) heads its group with a small heading; groups after the first keep a gap above. */
-.ev-cmp-mh{margin:14px 0 6px;font-size:13.5px;font-weight:600}
-.ev-cmp-mh:first-child{margin-top:0}
 .ev-cmp-grid + .ev-cmp-grid,.ev-cmp-table + .ev-cmp-grid{margin-top:14px}
 /* The row editor's form: up to four columns, fewer when narrow. */
 .g-ed-body .ev-cmp-grid .fs-g{grid-template-columns:repeat(auto-fill,minmax(max(160px,calc(25% - 11px)),1fr))}
-.ev-more-body .fs-g{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 14px}
-.ev-more-body .fs-cols .fs-colrun{gap:10px 14px}
-.ev-more-body .fs-col{gap:10px}
 .doc-compact .ev-cmp-card .ff{padding:0;gap:2px}
 .doc-compact .ev-cmp-card .ff label{font-size:13.5px;font-weight:400;color:var(--fg-3)}
 .doc-compact .ev-cmp-card .ff .fval{min-height:26px;padding:1px 6px;margin-left:-6px;width:calc(100% + 6px);font-size:13.5px;color:var(--fg)}
@@ -500,7 +461,6 @@ tr.ev-report-sub td{background:var(--bg-subtle);font-weight:550}
 .doc-compact .ev-cmp-card .fval .muted{color:var(--fg-4)}
 .doc-compact .ev-cmp-card .ff-hint{font-size:12px}
 .ev-cmp-table{margin-top:14px}
-.ev-more-body .ev-cmp-table{margin-top:0}
 .ev-cmp-th{display:flex;align-items:baseline;gap:6px;margin-bottom:6px}
 .ev-cmp-th h3{margin:0;font-size:13.5px;font-weight:600}
 .ev-cmp-count{font-size:13.5px;color:var(--fg-3)}
@@ -517,7 +477,7 @@ tr.ev-report-sub td{background:var(--bg-subtle);font-weight:550}
 /* The table title's tools: Focus and Columns, subtle square icon buttons. */
 .ev-cmp-tools{display:inline-flex;gap:2px;margin-left:4px}
 .ev-cmp-th{align-items:center}
-.ev-cmp-table .g-under:not(:has(.g-sum)):not(:has(.g-totals)):not(:has(.g-lock)){display:none}
+.ev-cmp-table .g-under:not(:has(.g-sum)):not(:has(.g-lock)){display:none}
 .ev-cmp-table.is-empty>.grid{display:none}
 .ev-cmp-table .grid{box-shadow:none}
 .ev-cmp-table table.g{font-size:13.5px}
@@ -527,29 +487,6 @@ tr.ev-report-sub td{background:var(--bg-subtle);font-weight:550}
 /* More information */
 .ev-more{border-top:1px solid var(--border)}
 .ev-more-label{margin:0;padding:8px var(--cmp-pad);border-bottom:1px solid var(--border);font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--fg-3)}
-.ev-more-row{display:grid;grid-template-columns:25% minmax(0,1fr);gap:4px 14px;padding:11px var(--cmp-pad);border-top:1px solid var(--border)}
-.ev-more-label+.ev-more-row{border-top:0}
-.ev-more-l{min-width:0}
-.ev-more-toggle{display:flex;align-items:center;gap:8px;font:inherit;font-size:13.5px;font-weight:600;color:var(--fg);padding:0;min-height:24px;text-align:left}
-.ev-more-chev{color:var(--fg-3);transition:transform .15s;flex:none}
-.ev-more-row.closed .ev-more-chev{transform:rotate(-90deg)}
-.ev-more-desc{margin:2px 0 0 22px;font-size:12px;line-height:1.4;font-weight:400;color:var(--fg-3)}
-.ev-more-l .fs-err{margin:4px 0 0 22px;display:inline-block}
-.ev-more-l .fs-err[hidden]{display:none}
-.ev-more-r{min-width:0}
-.ev-more-row.ev-more-wide{grid-template-columns:minmax(0,1fr)}
-.ev-more-wide .ev-more-l{display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap}
-.ev-more-wide .ev-more-desc,.ev-more-wide .ev-more-l .fs-err{margin:0}
-.ev-more-wide .ev-more-sum-w{flex:1;min-width:0;text-align:right}
-.ev-more-wide .ev-more-tools{margin-left:auto;display:flex;gap:4px}
-.ev-more-wide .ev-more-tools[hidden],.ev-more-wide .ev-more-sum[hidden]{display:none}
-.ev-more-wide.closed .ev-more-r{display:none}
-.ev-more-sum{margin:0;min-height:24px;line-height:24px;font-size:13.5px;color:var(--fg-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:default}
-.ev-more-none{color:var(--fg-4)}
-.ev-more-body .ev-related{border:0;margin:0;box-shadow:none;background:var(--surface)}
-.ev-more-body .ev-related>.panel-h{padding:0 0 6px;border:0;justify-content:flex-end}
-.ev-more-body .ev-related>.panel-h:not(:has(.ev-view-all)){display:none}
-.ev-more-body .ev-related>.panel-h h3,.ev-more-body .ev-related>.panel-h .num{display:none}
 /* Related: chips with counts while closed, each relation's records while open. */
 .ev-rel-label{padding:0}
 /* Related sits under the record's card with no frame or rules, a little apart so it is not part of the form. */
@@ -576,7 +513,6 @@ tr.ev-report-sub td{background:var(--bg-subtle);font-weight:550}
 .ev-rel-dialog .ev-related-empty{padding:8px 0}
 .ev-rel-dialog .ev-pager{justify-content:flex-end}
 @media print{.ev-rel{display:none!important}}
-.ev-more-body .ev-report-chart{border:0;box-shadow:none;background:var(--surface)}
 /* Activity in the side column: the note box stays small until it is used. */
 .ev-cmp-activity .timeline{max-height:420px;overflow:auto}
 /* Activity in the side column reads at the page's primary text weight: names, field names and Save note are not bold. */
@@ -591,46 +527,15 @@ tr.ev-report-sub td{background:var(--bg-subtle);font-weight:550}
 .ev-cmp-activity .composer:not(:focus-within) .rt-surface{min-height:38px}
 /* The compact view steps down with its main column (doc-m, doc-s, doc-xs). */
 .doc.doc-m .ev-cmp-grid .fs-g{grid-template-columns:repeat(3,minmax(0,1fr))}
-.doc.doc-m .ev-more-body .fs-g{grid-template-columns:repeat(2,minmax(0,1fr))}
 .doc-compact.doc-s{--cmp-pad:10px}
-/* A narrower main column fits five cards as three over two. */
-.doc.doc-m .ev-cards[data-count="5"]{grid-template-columns:repeat(6,minmax(0,1fr))}
-.doc.doc-m .ev-cards[data-count="5"]>.stat-card{grid-column:span 2}
-.doc.doc-m .ev-cards[data-count="5"]>.stat-card:nth-child(n+4){grid-column:span 3}
-/* Narrow: two cards a row (three when there are three), an odd last card across the row; values keep one size. */
-.doc.doc-s .ev-cards,.doc.doc-s .ev-cards[data-count="5"]{grid-template-columns:repeat(2,minmax(0,1fr))}
-.doc.doc-s .ev-cards[data-count="5"]>.stat-card:nth-child(n){grid-column:auto}
-.doc.doc-s .ev-cards[data-count="3"]{grid-template-columns:repeat(3,minmax(0,1fr))}
-.doc.doc-s .ev-cards:is([data-count="1"],[data-count="5"])>.stat-card:last-child{grid-column:1/-1}
-.doc.doc-s .ev-cards>.stat-card>b{font-size:16px;white-space:normal;overflow-wrap:anywhere}
-.doc.doc-xs .ev-cards[data-count="3"]{grid-template-columns:repeat(2,minmax(0,1fr))}
-.doc.doc-xs .ev-cards[data-count="3"]>.stat-card:last-child{grid-column:1/-1}
-.doc.doc-s .ev-more-row{grid-template-columns:1fr}
-.doc.doc-s .ev-more-desc{display:none}
-.doc.doc-s .ev-cmp-grid .fs-g,.doc.doc-s .ev-more-body .fs-g{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.doc.doc-xs .ev-cmp-grid .fs-g,.doc.doc-xs .ev-more-body .fs-g{grid-template-columns:1fr}
-/* A compact record in a side panel (doc-panel) reads as one white section, with no boxes inside. */
-.doc-panel .ev-panel-bar{margin:0 0 6px}
-.doc-panel .doc-mark:not(:has(.doc-img-pic)):has(> .doc-tile){display:none}
-.doc-panel .doc-row:has(> .doc-mark > .doc-tile):not(:has(.doc-img-pic)) .ttl{grid-column:1/3}
-.doc-panel.doc-compact{--cmp-pad:18px}
-.doc-panel.doc-compact .doc-main{background:var(--surface)}
-.doc-panel.doc-compact .ev-panel-head{margin-bottom:0}
-.doc-panel.doc-compact .doc-head{margin-bottom:12px}
-.doc-panel .ev-cmp-card{margin:0 -18px;border:0;border-radius:0;background:none}
-.doc-panel .ev-cmp-card>.inv-banner:first-child{border-top:0}
-.doc-panel .ev-cards{margin:0 -18px;padding:12px 18px;gap:10px 14px;border-bottom:1px solid var(--border)}
-.doc-panel .ev-cards>.stat-card{padding:0;border:0;border-radius:0;background:none}
-.doc-panel .ev-cmp-grid .fs-g{grid-template-columns:repeat(2,minmax(0,1fr))}
-.doc-panel.doc-xs .ev-cmp-grid .fs-g{grid-template-columns:1fr}
-.doc-panel .ev-cmp-card+.ev-rec-foot,.doc-panel .ev-cmp-card~.ev-panel-more{border-top:1px solid var(--border);margin:0 -18px;padding:10px 18px}
+.doc.doc-s .ev-cmp-grid .fs-g{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.doc.doc-xs .ev-cmp-grid .fs-g{grid-template-columns:1fr}
 /* Phones (PHONE_LIST, app/list-page.ts): lists are stacked cards and records one column. */
 .ev-cards-list .ev-crow{padding-block:11px}
 .ev-crow .l3{display:flex;flex-wrap:wrap;gap:2px 14px;min-width:0;font-size:13px}
 .ev-card-kv{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
 @media (max-width:640px){
-  .doc[class] .ev-cmp-grid .fs-g,.doc[class] .ev-more-body .fs-g,.doc[class] .fs-g{grid-template-columns:minmax(0,1fr)}
-  .doc[class] .ev-more-row{grid-template-columns:minmax(0,1fr)}
+  .doc[class] .ev-cmp-grid .fs-g,.doc[class] .fs-g{grid-template-columns:minmax(0,1fr)}
 }
 /* The shell's outline while a signed-in cold load connects (app/login.ts Connecting(true)). */
 .ev-connecting.ev-boot{display:grid;grid-template-columns:240px minmax(0,1fr);place-content:stretch;justify-items:stretch;gap:0;height:100%}

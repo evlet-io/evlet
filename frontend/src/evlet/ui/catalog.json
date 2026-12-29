@@ -2564,35 +2564,6 @@
   },
   {
    "cat": "layout",
-   "id": "split-view",
-   "name": "SplitView",
-   "level": "Section",
-   "desc": "A main area and a side panel beside it, with a divider to drag or move with the arrow keys. The width is remembered. On narrow screens the panel covers the main area.",
-   "props": [
-    [
-     "open",
-     "cell",
-     "Whether the panel shows"
-    ],
-    [
-     "width",
-     "cell",
-     "Per user, per list"
-    ],
-    [
-     "breakpoint",
-     "pixels",
-     "900"
-    ]
-   ],
-   "from": [],
-   "used": [
-    "Lists with a record in a side panel"
-   ],
-   "variants": []
-  },
-  {
-   "cat": "layout",
    "id": "side-block",
    "name": "SideBlock",
    "level": "Composite",

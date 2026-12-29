@@ -19,7 +19,7 @@ its own theme so it reads as the control panel of the system (see [Layout and lo
 
 Needs attention (its own page; the Overview shows the first five) lists what is wrong now: an app waiting to be migrated or a server that still
 runs the old version, overrides that no longer apply (and what fails closed meanwhile), skipped
-naming series, connectors and email accounts whose last test failed, screen extensions that no longer fit a form layout, failed jobs, and roles that
+naming series, connectors and email accounts whose last test failed, failed jobs, and roles that
 must use two-step sign-in but can't because the `cryptography` package is
 missing or the secret key file is refused. An application without a secret key (not an instance)
 has no two-step sign-in, and nothing is listed for it.

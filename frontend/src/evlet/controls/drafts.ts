@@ -3,7 +3,7 @@
 
 import { ConflictError, ValidationError } from '../api';
 import { cell, derive } from '../reactive';
-import { layoutValue, type ControlsClient, type FieldOverride, type LayoutValue, type ListValue, type OverrideItem, type PermValue, type SeriesValue } from './client';
+import { type ControlsClient, type FieldOverride, type OverrideItem, type PermValue, type SeriesValue } from './client';
 
 export const idOf = (kind: string, key: string) => `${kind}:${key}`;
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
@@ -153,17 +153,6 @@ export function fieldSummary(value: FieldOverride | null) {
 function modelText(kind: string, value: unknown) {
   if (value === null || value === undefined) return 'No longer defined in the app';
   if (kind === 'field') return fieldSummary(value as FieldOverride | null);
-  if (kind === 'layout') {
-    const { sections, panel } = layoutValue(value as LayoutValue);
-    const hidden = Object.entries(panel ?? {}).filter(([, names]) => names.length)
-      .map(([kind, names]) => `Hidden panel ${kind}: ${names.join(', ')}`);
-    return [...sections.map(section => `${section.title} (${section.fields.length})`), ...hidden].join(' · ');
-  }
-  if (kind === 'list') {
-    const list = value as ListValue;
-    const tabs = list.list_tabs === undefined ? '' : list.list_tabs === null ? ' · no tabs' : ` · tabs by ${list.list_tabs}${list.list_tab && list.list_tab !== 'all' ? `, opens on ${list.list_tab}` : ''}`;
-    return `${list.columns.join(', ')} · ${list.page_size} rows · sorted by ${list.sort}${list.open_in === 'panel' ? ' · opens in a side panel' : ''}${tabs}`;
-  }
   if (kind === 'naming') return (value as SeriesValue[]).map(series => series.when ? `${series.format} when ${series.when}` : series.format).join(' · ');
   return JSON.stringify(value);
 }

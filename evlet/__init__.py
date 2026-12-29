@@ -10,7 +10,7 @@ models.STEPS = models.BuildSteps(
     ledger_declared=ledger.declared, ledger_class=ledger.class_options, statemanager=statemanager.configure,
     activity_declared=activity.declares_activity, meaning=meaning.meaning_for, guards=guards.compile_guards,
     sequences=sequences.compile_sequences, namings=sequences.compile_namings,
-    measures=measures.compile_declared, cards=meaning.cards_for,
+    measures=measures.compile_declared,
     activities=activity.compile_activities, api=permissions.compile_api, ledger_schema=ledger.schema)
 
 
@@ -71,9 +71,8 @@ __all__ += ["LambdaHTTP", "S3Storage"]
 
 __all__ += ["AI", "ConnectorError", "HTTPClient", "MCPServer"]
 
-from .ui.metadata import Html, Main, Section, TableSection
 
-__all__ += ["DevApp", "Html", "Main", "Section", "TableSection"]
+__all__ += ["DevApp"]
 
 from .auth import Security
 
@@ -191,9 +190,9 @@ def __getattr__(name):
         globals()[name] = value
         return value
     # Removed names say where to go instead of a bare "cannot import name".
-    if name == 'Tab':
-        raise ImportError('evlet.Tab was removed: record pages have no tabs. Use Main(fields) in '
-                          'Meta.layout and Section(...) after it')
+    if name in ('Html', 'Main', 'Section', 'Tab', 'TableSection'):
+        raise ImportError(f'evlet.{name} was removed: models have no layouts. Write a page of your own '
+                          '(docs/guides/custom-pages.md)')
     # See docs/operations/database-adapters.md.
     if name == 'PostgreSQLDatabase':
         from .database import POSTGRESQL_REMOVED

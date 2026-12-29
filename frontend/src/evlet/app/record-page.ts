@@ -1,21 +1,20 @@
-// The generated record view, on the full page and in a list's side panel (docs/reference/ui-record-page.md).
+// The generated record view (docs/reference/ui-record-page.md): the model's fields in the order they are declared, then its Tables.
 // New records use the same view with a Create button. Only what the schema and detail send is drawn.
 
 import { html, match, when, type Child } from '../dom';
 import { ApiError, type RecordData } from '../api';
 import { legacyRecordId, recordId } from '../ids';
 import { uid } from '../ui/core';
-import { cell, derive, effect, onCleanup, runWithOwner, untrack, type Cell, type Readable } from '../reactive';
-import type { Route } from '../router';
+import { cell, derive, effect, onCleanup, untrack, type Readable } from '../reactive';
 import { RecordStore, type Field, type Row, type Rules } from '../model/record';
 import { can, type FieldSchema } from '../model/schema';
 import { tooltip } from '../ui/tooltip';
 import { Avatar, Button, Chip, EmptyState, Icon, IconButton, InfoNote, RecordMark, StateBanner, SummaryStrip, type StatProps } from '../ui/base';
 import { ChildTable, type ChildTableControls } from '../ui/childtable';
 import { DocFrame, DocHeader, flowFromState, MoveButton, SideBlock, StatusBadge, StatusFlow, type BadgeLook } from '../ui/doc';
-import { currencyFor, currencyPlaces, enterMovesToNextField, fieldFor, localField, RichTextView, statusTint, type FieldLike } from '../ui/fields';
-import { autofocusForm, initialFocusField, layoutFocusOrder } from '../ui/autofocus';
-import { flowGrid, Folds, isEmpty, revealField, revealFirstError } from '../ui/fold';
+import { currencyFor, currencyPlaces, enterMovesToNextField, fieldFor, RichTextView, statusTint, type FieldLike } from '../ui/fields';
+import { autofocusForm, initialFocusField } from '../ui/autofocus';
+import { fieldsGrid, isEmpty, revealField, revealFirstError } from '../ui/reveal';
 import { NoteComposer } from './composer';
 import { FieldGrid } from '../ui/inline';
 import { humanize } from '../ui/kinds';
@@ -25,10 +24,8 @@ import { RelativeTime } from '../ui/time';
 import { formatDate, formatDateTime } from '../model/format';
 import type { AppContext } from './context';
 import type { ActivityEntry, ActivityPage, MeasureValues } from './client';
-import { displayOf, extrasOf, fieldOf, formatOf, headerFacts, identity, isStateField, measureLabel, measureView, numberField, screenModel, sections, sequenceField, summaryFields, titleOf, LIST_KEYS, lockedColor, panelView, stateLook, stepLabel, stepOf, type ActionMeta, type DetailExtras, type DetailMove, type ScreenModel } from './meta';
-import { blockFilters, declaresRelated, HtmlContent, MeasureChart, RelatedRecords, type BlockRecord } from './record-blocks';
-import { CardRow, fieldsSummary, imageSource, MoreRow, RecordImage, rowsText, valueText } from './record-compact';
-import type { LayoutBlock } from '../model/schema';
+import { displayOf, extrasOf, fieldOf, formatOf, headerFacts, identity, isStateField, measureLabel, measureView, numberField, screenModel, sequenceField, summaryFields, titleOf, formFields, lockedColor, stateLook, stepLabel, stepOf, type ActionMeta, type DetailExtras, type DetailMove, type ScreenModel } from './meta';
+import { imageSource, RecordImage } from './record-image';
 import { relatedPages, whenVisible, type RelatedPages } from './related-data';
 import { openRelated } from './related-dialog';
 import { follow, openForm, takePrefill, type Outcome } from './prompts';
@@ -96,32 +93,9 @@ async function rememberedValues(ctx: AppContext, model: ScreenModel): Promise<Re
   } catch { return {}; }
 }
 
-/** What a list gives a record it opens in its side panel; the address stays the list's, with `?open=`. */
-export interface PanelHost {
-  /** True while the panel covers the list (narrow screens): the header shows Back instead of Expand. */
-  overlay: Readable<boolean>;
-  /** Whether a navigation keeps this record open: only the list's search or filters change. */
-  stays(to: Route<any> | null): boolean;
-  close(): void;
-  /** Open another record of the model in the panel, the one just created, or 'new'. Resolves false when the navigation was refused. */
-  show(id: string): void | Promise<boolean>;
-  /** The record was deleted. */
-  removed(): void;
-}
-
-// A record expanded from a side panel keeps its store, so unsaved edits come along.
-type Handoff = { model: string; id: string; store: RecordStore; duplicate?: DuplicateCopy | null };
-let handoff: Handoff | null = null;
-const handedOff = new WeakSet<RecordStore>();
-// Expand transfers a pending save to the live view; a closed view must never navigate.
+// The view on screen follows a save; a closed one must never navigate.
 const saveViews = new WeakMap<RecordStore, (ok: boolean, created: boolean) => void>();
-function takeHandoff(model: string, id: string): Handoff | null {
-  const found = handoff && handoff.model === model && handoff.id === id ? handoff : null;
-  handoff = null;
-  return found;
-}
-
-export function RecordPage(ctx: AppContext, name: string, idText: string, panel?: PanelHost): HTMLElement {
+export function RecordPage(ctx: AppContext, name: string, idText: string): HTMLElement {
   const { api, router } = ctx;
   const model = screenModel(ctx.schema, name);
   const isNew = idText === 'new';
@@ -129,34 +103,27 @@ export function RecordPage(ctx: AppContext, name: string, idText: string, panel?
   const focusedAtOpen = isNew ? document.activeElement : null;
   // An older bookmark carries a decimal id (/app/invoice/42): open the same record under its text id.
   const legacy = isNew ? null : legacyRecordId(idText);
-  if (legacy && !panel) {
+  if (legacy) {
     const route = router.route.peek();
     queueMicrotask(() => void router.go(route?.name === 'view' ? 'view' : 'record', { model: name, id: legacy }, route?.query ?? {}, { replace: true }));
     return html`<div></div>` as HTMLElement;
   }
   const id = isNew ? null : recordId(legacy ?? idText);
-  if (!isNew && !id) return missing(ctx, model, panel);
-  const taken = panel ? null : takeHandoff(name, idText);
-  const handed = taken?.store ?? null;
-  // A panel's store lives outside the panel's scope so Expand can hand it to the record page.
-  const make = () => new RecordStore({ api, schema: ctx.schema, model: name, user: ctx.user });
-  const store = handed ?? (panel ? runWithOwner(null, make) : make());
+  if (!isNew && !id) return missing(ctx, model);
+  const store = new RecordStore({ api, schema: ctx.schema, model: name, user: ctx.user });
   let alive = true;
-  onCleanup(() => { alive = false; if (!handedOff.has(store) || !panel) store.dispose(); });
+  onCleanup(() => { alive = false; store.dispose(); });
   const status = cell<'loading' | 'ready' | 'missing' | 'error'>('loading', { name: `${name} page` });
   const failure = cell<string>('');
   const detail = isNew ? cell<RecordData | null>(null) : api.detail(name, id!);
   const extras = derive<DetailExtras>(() => extrasOf(detail.get()));
-  const route = router.route.peek()?.query ?? {};
-  // In a side panel the address is the list's: its own keys are not values for a new record.
-  const query = panel ? Object.fromEntries(Object.entries(route).filter(([key]) => !LIST_KEYS.includes(key))) : route;
+  const query = router.route.peek()?.query ?? {};
   // Values an outcome handed over for review (Outcome(new=...)): shown as a new record, not saved.
   const prefill = isNew ? takePrefill(name) : null;
   // A copy of a saved record (More > Duplicate), held in memory for this new record.
-  const duplicate = isNew ? taken?.duplicate ?? (handed ? null : takeDuplicate(name)) : null;
+  const duplicate = isNew ? takeDuplicate(name) : null;
 
   const load = async () => {
-    if (handed) { status.set('ready'); return; }
     status.set('loading');
     try {
       if (isNew) {
@@ -185,27 +152,26 @@ export function RecordPage(ctx: AppContext, name: string, idText: string, panel?
 
   const page = html`<div class="ev-record">${match(status, {
     loading: () => html`<div class="page"><p class="muted" role="status">Loading…</p></div>`,
-    missing: () => missing(ctx, model, panel),
+    missing: () => missing(ctx, model),
     error: () => html`<div class="page">${EmptyState({ icon: 'info', tint: 'rose', title: 'This record could not be opened', text: () => failure.get(), action: Button({ label: 'Try again', onClick: () => void load() }) })}</div>`,
-    ready: () => RecordView(ctx, model, store, { isNew, extras, detail, query, prefill: prefill?.from ?? null, duplicate, panel, focusedAtOpen }),
+    ready: () => RecordView(ctx, model, store, { isNew, extras, detail, query, prefill: prefill?.from ?? null, duplicate, focusedAtOpen }),
   })}</div>` as HTMLElement;
   return page;
 }
 
-function missing(ctx: AppContext, model: ScreenModel, panel?: PanelHost): HTMLElement {
-  if (!panel) ctx.crumbs.set([{ label: model.plural, href: ctx.router.href('list', { model: model.name }) }, { label: 'Not found' }]);
-  return html`<div class="page">${panel ? null : ctx.crumbBar?.()}${EmptyState({ icon: identity(model).icon, tint: identity(model).tint, title: `${model.label} not found`,
-    text: 'It may have been deleted, or your role cannot open it.', action: panel ? Button({ label: 'Close', onClick: () => panel.close() })
-      : Button({ label: `Open ${model.plural.toLowerCase()}`, onClick: () => void ctx.router.go('list', { model: model.name }) }) })}</div>` as HTMLElement;
+function missing(ctx: AppContext, model: ScreenModel): HTMLElement {
+  ctx.crumbs.set([{ label: model.plural, href: ctx.router.href('list', { model: model.name }) }, { label: 'Not found' }]);
+  return html`<div class="page">${ctx.crumbBar?.()}${EmptyState({ icon: identity(model).icon, tint: identity(model).tint, title: `${model.label} not found`,
+    text: 'It may have been deleted, or your role cannot open it.', action: Button({ label: `Open ${model.plural.toLowerCase()}`, onClick: () => void ctx.router.go('list', { model: model.name }) }) })}</div>` as HTMLElement;
 }
 
 interface ViewOptions { isNew: boolean; extras: Readable<DetailExtras>; detail: Readable<RecordData | null>; query: Record<string, string>; /** What filled this new record (an outcome's new=...). */ prefill?: string | null;
   /** The saved record this new one copies (Duplicate). */ duplicate?: DuplicateCopy | null;
-  /** Shown in a list's side panel: the narrow layout. */ panel?: PanelHost; /** A new record: what held the focus when it was asked for. */ focusedAtOpen?: Element | null }
+  /** A new record: what held the focus when it was asked for. */ focusedAtOpen?: Element | null }
 
 function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, options: ViewOptions): HTMLElement {
   const { api, router, prefs } = ctx;
-  const { isNew, extras, panel } = options;
+  const { isNew, extras } = options;
   const name = model.name, look = identity(model);
   const canUpdate = can(model, 'update');
   // The role may create records of this model: what the list's New button reads.
@@ -237,7 +203,6 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
   const numberInForm = (field: string) => !isNew && numberNames.has(field) && has(field) && numberEditable(view(field));
   const has = (field: string) => store.root.fields.has(field);
   const stateValue = state ? () => String(store.field(state.field).value.get() ?? '') : () => '';
-  // One view for the page and the side panel, responsive to its width (DocFrame).
 
   // ---------- title and crumbs ----------
 
@@ -253,7 +218,7 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
       : model.naming?.field === 'name' && has('name') ? store.field('name').value.get() : null;
     return isNew || !number ? titleText.get() : String(number);
   };
-  if (!panel) effect(() => ctx.crumbs.set([{ label: model.plural, href: router.href('list', { model: name }) }, { label: crumbText() }]));
+  effect(() => ctx.crumbs.set([{ label: model.plural, href: router.href('list', { model: name }) }, { label: crumbText() }]));
   if (!isNew) {
     const remember = () => {
       const entry = { model: name, id: store.id!, title: untrack(() => titleText.get()), at: Date.now() };
@@ -267,7 +232,6 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
   if (isNew) keepCreateAttempts(ctx, model, store);
   let leaving = false;
   const changedNew = () => [...store.root.fields.values()].some(field => field.touched) || [...store.root.tables.values()].some(table => table.rows.peek().length > 0);
-  // In a side panel, leaving the record (another row, Close, Back) asks; the list's own changes do not.
   const unsaved = () => !leaving && (isNew ? changedNew() : store.dirty.peek());
   // With autosave, leaving keeps the edits apart from the record instead (app/unsaved.ts); if they can't be kept, it asks.
   const leave = async () => {
@@ -277,7 +241,7 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
     toast(KEPT);
     return true;
   };
-  router.confirmLeave(unsaved, () => leave(), panel ? { stays: to => panel.stays(to) } : {});
+  router.confirmLeave(unsaved, () => leave());
   const draft = keepWhenHidden(ctx, model, store, isNew, unsaved);
   // Discard and Cancel mean the kept copy goes too.
   const forget = () => {
@@ -286,15 +250,6 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
     }
     else if (keepsUnsaved(ctx, model) && store.id) void discardKeptChanges(ctx, model, store).catch(() => toast('The kept copy changed elsewhere and was not discarded.', { tone: 'error' }));
   };
-  // Expand: the record page takes this store, unsaved edits included, so it does not ask.
-  const expand = () => {
-    handoff = { model: name, id: isNew ? 'new' : String(store.id), store, duplicate: options.duplicate };
-    handedOff.add(store);
-    leaving = true;
-    const going = isNew ? router.go('create', { model: name }) : router.go('record', { model: name, id: String(store.id) });
-    void going.then(done => { if (!done) { leaving = false; handoff = null; handedOff.delete(store); } });
-  };
-
   // One announcement for the whole form (the toast is role=alert) naming the fields to fix; their own errors are not alerts.
   const notSavedText = () => {
     const flagged = model.fields.filter(meta => has(meta.name) && store.field(meta.name).error.peek()).map(meta => meta.label);
@@ -313,8 +268,7 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
       // A retry opened the record its first attempt created: say the later edits were not applied, and where they are.
       if (store.createReplayed) toast(store.createReplayed, { icon: 'info', duration: 12000 });
       else toast(`${model.label} created`);
-      if (panel) panel.show(store.id!);
-      else void router.go('record', { model: name, id: String(store.id) }, {}, { replace: true });
+      void router.go('record', { model: name, id: String(store.id) }, {}, { replace: true });
     } else {
       // A keep may have finished while Save was pending: clear only the copy this view acknowledged.
       void discardKeptChanges(ctx, model, store).catch(() => undefined);
@@ -436,7 +390,7 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
         close(); leaving = true;
         prefs.recentRecords.set(prefs.recentRecords.peek().filter(item => !(item.model === name && item.id === store.id)));
         toast(`${model.label} deleted`, { icon: 'trash-2' });
-        if (panel) panel.removed(); else void router.go('list', { model: name });
+        void router.go('list', { model: name });
       } catch (error) { close(); toast(error instanceof ApiError ? error.message : 'Not deleted.', { tone: 'error' }); }
     } } }) });
 
@@ -444,7 +398,7 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
   const canDuplicate = () => !isNew && canCreate && duplicateAllowed(model);
   const duplicateNow = () => {
     holdDuplicate(name, duplicateOf(model, store.root, titleText.peek()));
-    const going = panel ? panel.show('new') : router.go('create', { model: name });
+    const going = router.go('create', { model: name });
     void Promise.resolve(going).then(done => { if (done === false) dropDuplicate(name); });
   };
   // A record that ever posted is kept (its entries name it), so the server refuses its delete.
@@ -454,7 +408,6 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
     if (!isNew) items.push({ label: 'Copy record ID', icon: 'copy', onSelect: () => void copyText(String(store.id), 'the record ID') },
       { label: 'Reload', icon: 'rotate-ccw', onSelect: () => void store.reload().catch(() => {}) });
     if (canDuplicate()) items.push({ label: 'Duplicate', icon: 'copy', hint: formatKeys(SCREEN_KEYS.duplicate), onSelect: duplicateNow });
-    if (foldable) items.push({ label: 'Reset layout', icon: 'layout-grid', disabled: !folds.changed, onSelect: () => folds.reset() });
     if (canDelete()) items.push('separator', { label: 'Delete', icon: 'trash-2', danger: true, hint: formatKeys(SCREEN_KEYS.remove), onSelect: remove });
     return items;
   };
@@ -467,18 +420,17 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
     ...actions().map(action => ({ label: action.label, icon: actionIcon(action), allowed: true, blocked: () => actionBlocked(action), run: () => runAction(action) })),
   ];
   const askEvaNow = () => withChunk(chunks.eva, ({ openEvaPanel }) => openEvaPanel(ctx, ctx.eva, { name, label: model.label }, store.id!, titleText.peek()));
-  /** Outline buttons in the title row: two on the page, one in a side panel; the rest join More. */
-  const OUTLINE_BUTTONS = panel ? 1 : 2;
-  // A new record's title row carries Cancel and Create; in a side panel only the sticky create bar does.
+  /** Outline buttons in the title row; the rest join More. */
+  const OUTLINE_BUTTONS = 2;
   const newActions = (): Child => [Button({ label: 'Cancel', onClick: () => void discardNew() }),
     canWrite ? withSaveKeys(Button({ label: () => store.saving.get() ? 'Creating…' : `Create ${model.label.toLowerCase()}`, variant: 'primary', icon: 'check',
       disabled: () => store.saving.get() || !store.ready.get(), onClick: () => void save(), tip: withShortcut(`Create ${model.label.toLowerCase()}`, SCREEN_KEYS.save) })) : null];
   const headerActions = (): Child => {
-    if (isNew) return panel ? null : newActions();
+    if (isNew) return newActions();
     const moves = moveEntries();
     // Ask Eva, when Eva is on for this person: a chat about this record, in a side panel.
     const eva: HeaderEntry | null = ctx.eva.get() ? { label: 'Ask Eva', icon: 'sparkles', allowed: true, blocked: () => null, run: askEvaNow } : null;
-    const outline = [...outlineEntries(), ...(eva && !panel ? [eva] : [])];
+    const outline = [...outlineEntries(), ...(eva ? [eva] : [])];
     const shown = outline.slice(0, OUTLINE_BUTTONS), rest = outline.slice(OUTLINE_BUTTONS);
     const buttons = shown.map(entry => entry === eva ? Button({ label: 'Ask Eva', icon: 'sparkles', iconTint: 'violet', hideLabelOnPhone: true, onClick: askEvaNow })
       : MoveButton({ label: entry.label, icon: entry.icon, blocked: entry.blocked, onMove: entry.run }));
@@ -489,8 +441,6 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
     const items = (): MenuItem[] => {
       const first: MenuItem[] = rest.map(moveMenuEntry);
       if (designs.length) first.push({ label: 'Print', icon: 'printer', onSelect: printNow });
-      if (panel && eva) first.push(moveMenuEntry(eva));
-      if (panel) first.push({ label: 'Open full page', icon: 'maximize-2', onSelect: () => expand() });
       return [...first, ...(first.length ? ['separator' as const] : []), ...moreItems()];
     };
     return [...buttons, split, MenuButton({ icon: 'ellipsis', tip: 'More actions', ariaLabel: 'More actions', items, menuLabel: 'More actions' })];
@@ -508,14 +458,13 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
   const statusMeta = model.status ? fieldOf(model, model.status) : undefined;
   const takeable = () => canUpdate ? (extras.get()._moves ?? []).filter(move => move.allowed) : [];
   const lookNow = () => stateLook(model, stateValue());
-  // show="bar" draws the stage bar on the page and the badge in a side panel; show="none" draws neither unless
+  // show="bar" draws the stage bar, not the badge; show="none" draws neither unless
   // Meta.status names the State.
-  const stateBadge = state && !isNew && (show === 'badge' || (panel && show === 'bar') || statusMeta?.name === state.field) ? StatusBadge({
+  const stateBadge = state && !isNew && (show === 'badge' || statusMeta?.name === state.field) ? StatusBadge({
     value: stateValue, ...stateBadgeLook(model),
     moves: () => takeable().map(move => ({ to: move.to, label: move.label })), blocked: to => untrack(() => blockedMove(to)), onMove: to => void runMove(to) }) : null;
   const statusBadge = statusMeta && statusMeta.name !== state?.field && has(statusMeta.name) && !isNew ? StatusBadge({
     value: () => store.field(statusMeta.name).value.get() as string | null, tint: value => statusTint(statusMeta, value), name: statusMeta.label }) : null;
-  // Key fields: the first two with a value make the subtitle (the form shows them all).
   const factFields = headerFacts(model, has);
   const numberFact = sequence && has(sequence.name) && !isNew ? when(() => !store.field(sequence.name).value.get(),
     () => html`<span class="muted">${(sequence as any).sequence?.assign_on && (sequence as any).sequence.assign_on !== 'create' ? `Number assigned on ${humanize((sequence as any).sequence.assign_on).toLowerCase()}` : 'Number assigned on save'}</span>`) : null;
@@ -525,24 +474,16 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
     const value = store.field('name').value.get();
     // A title that falls back to the name already shows it as the heading.
     if (value && String(value) === titleText.get()) return null;
-    // Shown once: in the page's breadcrumb, or the side panel's top line.
+    // Shown once: in the page's breadcrumb.
     const numberIsName = Boolean(numbered && numbered.name === 'name');
-    if (value && (panel ? numberIsName && numbered!.name !== model.title_field : numberIsName || !(numbered && has(numbered.name)))) return null;
+    if (value && (numberIsName || !(numbered && has(numbered.name)))) return null;
     if (value && numberInForm('name')) return null;
     return value ? html`<span class="ev-fact mono" title="Name">${String(value)}</span>`
       : naming.placeholder ? html`<span class="muted">${naming.placeholder}</span>` : null;
   }) : null;
   // A cancelled record's title is struck through in grey (screens.css .doc-head.is-cancelled).
   const strikeTitle = (head: HTMLElement) => effect(() => { head.classList.toggle('is-cancelled', !isNew && lookNow() === 'cancelled'); });
-  // The panel's number goes on the subtitle line (the page's breadcrumb ends with it).
   const numberText = numbered && numbered.name !== model.title_field && has(numbered.name) ? () => String(store.field(numbered.name).value.get() ?? '') : null;
-  // The muted subtitle, such as "Desert Rose Retail · 08-11-2026", leaving out values the primary area shows.
-  const primaryFields = new Set((() => { const all = sections(model); const main = all.find(section => section.main) ?? all[0]; return main ? main.fields.map(meta => meta.name) : []; })());
-  const subtitleFacts = factFields.filter(meta => !primaryFields.has(meta.name)).slice(0, 2);
-  // A title that is the number itself (no other title source: the title falls back to the name) shows it already.
-  const panelNumber = () => { const text = panel && numberText && !numberInForm(numbered!.name) ? numberText() : ''; return text && text !== titleText.get() ? text : ''; };
-  const subtitle = (panel && numberText) || subtitleFacts.length
-    ? () => [panelNumber(), ...subtitleFacts.map(meta => valueText(view(meta.name), ctx.links))].filter(Boolean).join(' · ') : undefined;
   // Meta.image replaces the icon tile. Its value is an attachment id (docs/guides/attachments-and-images.md#image-fields).
   const imageMeta = !isNew && model.image ? fieldOf(model, model.image) : undefined;
   const imageUrl = (field: string) => {
@@ -559,10 +500,8 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
   // A lock after the badges while nothing can change, unless the State already shows one.
   const readOnly = () => !isNew && (locked.get() || !canWrite) && !['locked', 'cancelled'].includes(lookNow() ?? '');
   const lockMark = when(readOnly, () => html`<span class="doc-lock" role="img" aria-label="Read only" title="Read only">${Icon('lock', { size: 'xs' })}</span>`);
-  // Filled in below: the side column's drawer button, and in a side panel Expand and Close.
-  const headTools = html`<span class="ev-head-tools"></span>` as HTMLElement;
   const header = DocHeader({
-    type: model.label, icon: look.icon, tint: look.tint, mark, subtitle, image, tools: [headTools],
+    type: model.label, icon: look.icon, tint: look.tint, mark, image,
     title: titleProp,
     mono: () => Boolean(numbered && model.title_field === numbered.name && has(numbered.name) && store.field(numbered.name).value.get())
       // A title that is the record's name (no other title source) reads as a document number too.
@@ -573,13 +512,6 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
     actions: [live(headerActions)],
   });
   strikeTitle(header);
-  // A side panel's header ends with the drawer button, Expand and Close; covering the list, it shows Back instead.
-  const panelTools = (toggle: Node | null): Child[] => panel ? [toggle, when(() => !panel.overlay.get(), () => [
-    IconButton({ icon: 'maximize-2', tip: 'Open full page', onClick: () => expand() }),
-    IconButton({ icon: 'x', tip: 'Close (Esc)', onClick: () => panel.close() })])] : [];
-  const panelBar = () => panel ? when(panel.overlay, () => html`<div class="ev-panel-bar">
-    ${Button({ label: model.plural, icon: 'chevron-left', variant: 'ghost', size: 'small', onClick: () => panel.close() })}</div>`) : null;
-
   // ---------- banners ----------
 
   // When, by whom and why a cancelled record was cancelled: the newest move into its state in its activity.
@@ -627,7 +559,7 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
   const formEditable = (meta: FieldSchema) => !meta.read_only && !meta.calculated && meta.type !== 'sequence';
   const titleInHeader = typeof titleProp === 'object' && titleProp !== null && 'meta' in titleProp && titleProp.meta.type !== 'sequence';
   // The record's name or number when this person cannot edit it now (read only, or locked by its state or a rule): the
-  // title, the breadcrumb or in a side panel the subtitle shows it.
+  // title or the breadcrumb shows it.
   const numberShown = (field: string) => has(field) && numberNames.has(field) && !untrack(() => numberEditable(view(field)));
   const inHeader = new Set<string>(isNew ? [] : [
     ...(has(model.title_field) && (titleInHeader || !formEditable(fieldOf(model, model.title_field)!) || numberShown(model.title_field)) ? [model.title_field] : []),
@@ -635,34 +567,21 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
     ...(state && (show === 'badge' || show === 'bar' || statusMeta?.name === state.field) ? [state.field] : []),
     ...(numbered && numbered.name !== model.title_field && numberShown(numbered.name) ? [numbered.name] : []),
   ]);
-  /** Values the key cards or summary strip show, so the form leaves them out. */
-  const shownAbove = () => !summaryShown ? new Set<string>()
-    : new Set(cardNames ? cardStats.length ? cardNames.filter(card => fieldOf(model, card)) : [] : stats.length ? summaryFields(model, new Set(factFields.map(meta => meta.name))).map(meta => meta.name) : []);
-  // ---------- what a side panel shows ----------
-
-  // model.panel applies only here. An empty required field of a new record always shows, so it can be saved.
-  const shows = panel ? panelView(model) : null;
-  const mustShow = new Set(isNew ? model.fields.filter(meta => meta.required && has(meta.name) && isEmpty(store.field(meta.name).value.peek())).map(meta => meta.name) : []);
-  const fieldShown = (section: string, name: string) => !shows || mustShow.has(name) || (shows.section(section) && shows.field(name));
-  const panelSections = () => { const above = isNew ? new Set<string>() : shownAbove(); return sections(model).map(section => ({ ...section, fields: section.fields.filter(meta => has(meta.name) && !inHeader.has(meta.name) && !above.has(meta.name) && fieldShown(section.label, meta.name)) }))
-    .filter(section => section.fields.length); };
-  /** Meta.panel keeps this part of the record (Activity, a "more information" row) in the panel. */
-  const tabShown = (id: string) => !shows || shows.tab(id);
-  const fullPageNote = shows?.hides ? html`<p class="ev-panel-more muted">Some parts of this ${model.label.toLowerCase()} show only on the full page.
-    <button type="button" class="link-q" on:click=${() => expand()}>Open full page</button></p>` : null;
+  /** Values the summary strip shows, so the form leaves them out. */
+  const shownAbove = new Set(isNew ? [] : summaryFields(model, new Set(factFields.map(meta => meta.name))).map(meta => meta.name));
+  /** The form's fields: every visible one the header and the strip do not show; a new record's, those it can fill in. */
+  const shownFields = () => formFields(model).filter(meta => has(meta.name) && !inHeader.has(meta.name) && !shownAbove.has(meta.name)
+    && (!isNew || ((!meta.read_only || meta.name === model.naming?.field) && !meta.calculated && !isStateField(model, meta))));
   // ---------- flow and summary ----------
 
-  // The stage bar (show="bar"), on the full page only: the states this person can move to now are buttons.
-  const flow = state && !isNew && show === 'bar' && !panel ? StageBar(model, { current: stateValue, canMove: to => takeable().some(move => move.to === to),
+  // The stage bar (show="bar"): the states this person can move to now are buttons.
+  const flow = state && !isNew && show === 'bar' ? StageBar(model, { current: stateValue, canMove: to => takeable().some(move => move.to === to),
     blocked: to => untrack(() => blockedMove(to)), onMove: to => void runMove(to) }) : null;
 
   const perRecord = (model.measures ?? []).filter(measure => measure.per_record);
   const recordMeasures = cell<MeasureValues | null>(null);
-  // Meta.cards replace the summary strip (an empty tuple shows no cards).
-  const cardNames = model.cards;
-  const measuredCards = perRecord.some(measure => cardNames?.includes(measure.name));
-  if (perRecord.length && !isNew && (cardNames ? measuredCards : model.summary !== false)) effect(() => {
-    // The record's own values paint first; the cards' derived numbers are asked for after, and read only.
+  if (perRecord.length && !isNew) effect(() => {
+    // The record's own values paint first; the measures are asked for after, and read only.
     options.detail.get();
     afterPaint(() => void api.recordMeasures(name, store.id!).then(values => recordMeasures.set(values), () => recordMeasures.set(null)));
   });
@@ -675,132 +594,55 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
     empty: 'Not set',
     note: view(meta.name).calculated ? 'Calculated' : undefined,
   }));
-  if (model.summary !== false) for (const measure of perRecord) if (stats.length < 4) stats.push({ label: measureLabel(measure), value: () => recordMeasures.get() ? measureView(ctx.schema, model, measure, recordMeasures.get()!.values[measure.name], recordMeasures.get()!.currencies) : Pending() });
-  const cardStats = (cardNames ?? []).flatMap((card): StatProps[] => {
-    const measure = perRecord.find(item => item.name === card);
-    if (measure) return [{ label: measureLabel(measure), value: () => recordMeasures.get() ? measureView(ctx.schema, model, measure, recordMeasures.get()!.values[measure.name], recordMeasures.get()!.currencies) : Pending() }];
-    const meta = fieldOf(model, card);
-    if (!meta || !has(card)) return [];
-    return [{ label: meta.label, empty: 'Not set', value: () => {
-      const value = view(card).value.get();
-      if (meta.type === 'link' && meta.target && value) return ctx.links.title(meta.target, String(value)).get() ?? Pending();
-      return meta.type === 'currency' ? displayOf(meta, value, currencyFor(view(card), ctx.links)(), currencyPlaces(view(card), ctx.links)()) : formatOf(meta, value);
-    } }];
-  });
-  const summaryShown = !isNew && (!shows || shows.block('summary'));
-  const summary = cardNames ? (cardStats.length && summaryShown ? CardRow(cardStats) : null)
-    : stats.length && summaryShown ? SummaryStrip(stats) : null;
+  for (const measure of perRecord) if (stats.length < 4) stats.push({ label: measureLabel(measure), value: () => recordMeasures.get() ? measureView(ctx.schema, model, measure, recordMeasures.get()!.values[measure.name], recordMeasures.get()!.currencies) : Pending() });
+  const summary = stats.length && !isNew ? SummaryStrip(stats) : null;
 
-  // ---------- blocks ----------
+  // ---------- the form ----------
 
   const tables = (model.children ?? []).filter(child => store.root.tables.has(child.name));
   const activity = Boolean(model.activity) && !isNew;
   const relations = !isNew ? (model.relations ?? []).filter(relation => ctx.schema.schema.models.some(item => item.name === relation.model)) : [];
-  // A declared layout (record-blocks.ts) that lists related records turns the automatic Related row off,
-  // unless Meta.side_blocks names 'related'.
-  const layout = model.record_layout ?? null;
-  const ownRelated = declaresRelated(layout ?? undefined);
-  const relatedShown = !ownRelated || (model.side_blocks ?? []).includes('related');
   // Nothing is asked for until a Related row shows (related-data.ts).
   const related = relatedPages(relations, (relation, page) => ctx.api.related(model.name, store.id!, relation, page), store.etag,
     error => error instanceof ApiError ? error.message : 'Not loaded.', () => ctx.api.relatedCounts(model.name, store.id!));
 
-  // What a block reads of this record: saved values for filters, shown values for Html, and the etag to reload on.
-  const blockRecord: BlockRecord = {
-    id: String(store.id), version: store.etag,
-    saved: field => (options.detail.get() as Record<string, unknown> | null)?.[field] ?? null,
-    current: field => has(field) ? view(field).value.get() : (options.detail.get() as Record<string, unknown> | null)?.[field] ?? null,
-  };
-  /**
-   * The page's blocks in order: the declared layout's (else every section), then sections it does not place.
-   * The primary area is Main, else the first section; every Table no block places joins it.
-   */
-  function compactBlocks(): LayoutBlock[] {
-    const all = sections(model);
-    const declared = layout?.blocks ?? all.map((section): LayoutBlock => ({ kind: 'section', label: section.label }));
-    const named = new Set(declared.flatMap(block => block.kind === 'section' ? [block.label] : []));
-    const blocks = [...declared, ...all.filter(section => !named.has(section.label)).map((section): LayoutBlock => ({ kind: 'section', label: section.label }))];
-    if (!blocks.some(block => (block.kind === 'section' || block.kind === 'table') && block.main)) {
-      const marked = all.find(section => section.main)?.label;
-      const at = blocks.findIndex(block => block.kind === 'section' && (marked === undefined || block.label === marked));
-      if (at >= 0) blocks[at] = { ...(blocks[at] as { kind: 'section'; label: string }), main: true };
-    }
-    const placed = new Set(blocks.flatMap(block => block.kind === 'table' ? [block.name] : []));
-    return [...blocks, ...tables.filter(child => !placed.has(child.name)).map((child): LayoutBlock => ({ kind: 'table', name: child.name, main: true }))];
-  }
-  // Related records and charts need a saved record; a Table shows unless the side panel hides it.
-  function blockShown(block: LayoutBlock) {
-    return block.kind === 'related' || block.kind === 'chart' ? !isNew
-      : block.kind === 'table' ? tables.some(child => child.name === block.name) && (!shows || shows.tab(block.name)) : true;
-  }
-  function sectionShown(label: string) { return panelSections().some(section => section.label === label); }
-  /** The blocks this record and this view show. */
-  const shownBlocks = () => compactBlocks().filter(block => block.kind === 'section' ? sectionShown(block.label) : blockShown(block));
-
-  // Open and closed sections, remembered per user and model by title. In a side panel every section can close.
-  const folds = new Folds(prefs.formSections(name), isNew);
-  const foldOf = (section: { collapsible?: boolean; collapsed?: boolean | 'empty' }, index: number) =>
-    ({ collapsible: Boolean(section.collapsible || panel), collapsed: section.collapsible ? section.collapsed ?? false : false, index });
-  // "More information" rows open and close, so the layout can always be reset.
-  const foldable = true;
-  // A refused save: open the sections with errors, then scroll to and focus the first one.
+  // A refused save: scroll to and focus the first field with an error.
   const showErrors = () => {
-    const fields = sections(model).flatMap(section => section.fields).filter(meta => has(meta.name)).map(meta => view(meta.name));
+    const fields = formFields(model).filter(meta => has(meta.name)).map(meta => view(meta.name));
     if (!fields.some(field => field.error.peek())) return;
     revealFirstError(frame, fields);
   };
-  // A #field address (/app/invoice/7#due) opens that field's section and focuses it.
+  // A #field address (/app/invoice/7#due) scrolls to that field and focuses it.
   const fromHash = () => { let target = ''; try { target = decodeURIComponent(location.hash.slice(1)); } catch { /* not a field name */ } if (target && has(target)) revealField(frame, target); };
-  if (!panel) { queueMicrotask(fromHash); window.addEventListener('hashchange', fromHash); onCleanup(() => window.removeEventListener('hashchange', fromHash)); }
-  /** A group of the main zone: open, with a small heading when it has a title (Main(title=...)). */
-  const mainGrid = (title: string | null, grid: Child) => html`${title ? html`<h3 class="ev-cmp-mh">${title}</h3>` : null}<div class="ev-cmp-grid">${grid}</div>`;
+  queueMicrotask(fromHash);
+  window.addEventListener('hashchange', fromHash);
+  onCleanup(() => window.removeEventListener('hashchange', fromHash));
   const lockedText = () => model.fields.some(field => (field as any).versioned === false) ? `Locked. Lines can’t change while it is ${stepLabel(model, stateValue()).toLowerCase()}.` : 'Locked. Lines can’t change now.';
-  /** A Table's row editor form, laid out like a record; a row is saved with its record. */
-  const rowForm = (child: { name: string; model?: string }) => {
-    let groups: ReturnType<typeof sections> = [];
-    try { groups = child.model ? sections(screenModel(ctx.schema, child.model)) : []; } catch { groups = []; }
-    const rowFolds = new Folds(prefs.formSections(child.model ?? child.name), isNew);
-    return (row: Row, field: (name: string) => FieldLike): Child => {
-      const shown = groups.map(group => ({ ...group, fields: group.fields.filter(meta => row.fields.has(meta.name)) })).filter(group => group.fields.length);
-      const gridOf = (names: string[], flow?: 'rows' | 'columns') => flowGrid(names.map(name => field(name))
-        .map(item => ({ node: fieldFor({ field: item, links: ctx.links }), wide: Boolean(item.meta.wide ?? item.meta.type === 'longtext') })), flow);
-      if (shown.length < 2) return html`<div class="ev-row-form">${gridOf([...row.fields.keys()].filter(name => !row.field(name).meta.hidden))}</div>`;
-      const mains = shown.some(group => group.main) ? shown.filter(group => group.main) : shown.slice(0, 1);
-      const rest = shown.filter(group => !mains.includes(group));
-      return html`<div class="ev-row-form">${mains.map(group => mainGrid(group.heading ? group.label : null, gridOf(group.fields.map(meta => meta.name), group.flow)))}
-        <div class="ev-more">${rest.map((section, position) => {
-          const fields = section.fields.map(meta => field(meta.name));
-          return MoreRow({ title: section.label, description: section.description, folds: rowFolds, eager: true, fields,
-            start: rowFolds.start(section.collapsible ? section.collapsed ?? false : false, position + 1, fields),
-            summary: () => fieldsSummary(fields, ctx.links), body: () => gridOf(section.fields.map(meta => meta.name), section.flow) });
-        })}</div></div>`;
-    };
-  };
+  /** A Table's row editor form: the row's fields in order. */
+  const rowForm = (row: Row, field: (name: string) => FieldLike): Child => html`<div class="ev-row-form">${fieldsGrid([...row.fields.keys()].map(name => field(name))
+    .filter(item => !item.meta.hidden).map(item => fieldFor({ field: item, links: ctx.links })))}</div>`;
   const tableControls = new Map<string, ChildTableControls>();
   // A Table the record fills itself (derived=True) is read only here, whatever the state.
   const derivedText = () => 'Filled in by the record when it is saved.';
   const tableLocked = (child: { read_only?: boolean }) => () => Boolean(child.read_only) || locked.get() || !canWrite;
   const tableText = (child: { read_only?: boolean }) => child.read_only ? derivedText : lockedText;
-  // A derived table drops its editing controls; in a "more information" row its note sits in the row's heading instead.
-  const tablePanel = (child: { name: string; label: string; model?: string; read_only?: boolean }, note = true) => ChildTable({ table: store.table(child.name), title: child.label, icon: 'rows-3', tint: look.tint,
-    rowForm: rowForm(child), controls: controls => tableControls.set(child.name, controls), derived: Boolean(child.read_only),
-    locked: tableLocked(child), lockedText: child.read_only && !note ? '' : tableText(child), links: ctx.links, crumb: () => titleText.get(),
+  // A derived table drops its editing controls.
+  const tablePanel = (child: { name: string; label: string; model?: string; read_only?: boolean }) => ChildTable({ table: store.table(child.name), title: child.label, icon: 'rows-3', tint: look.tint,
+    rowForm, controls: controls => tableControls.set(child.name, controls), derived: Boolean(child.read_only),
+    locked: tableLocked(child), lockedText: tableText(child), links: ctx.links, crumb: () => titleText.get(),
     heading: { type: model.label, icon: look.icon, title: () => titleText.get(),
       number: numberText ?? (naming ? () => { const value = store.field('name').value.get(); return value && String(value) !== titleText.get() ? String(value) : ''; } : null),
       mark: () => look.person ? Avatar({ name: markName, size: 'sm' }) : RecordMark({ name: markName, size: 'sm', tint: look.tint }), footer: () => saveBarView() },
     prefs: prefs.cell(`grid.${name}.${child.name}`, gridPrefs(store.table(child.name).model.fields)) });
 
-  // ---------- a compact record page ----------
-
-  /** A Table on a compact page. withTitle: it heads the primary area; otherwise it sits in a "more information" row,
-   * whose heading takes the tools (toolsOut). */
-  const compactTable = (child: { name: string; label: string; model?: string; read_only?: boolean }, withTitle: boolean, toolsOut?: Cell<Child>) => {
+  /** A Table under its title, with its tools on the title line. */
+  const compactTable = (child: { name: string; label: string; model?: string; read_only?: boolean }) => {
     const table = store.table(child.name);
     const count = () => table.rows.get().length;
     const canAdd = () => canWrite && !locked.get() && !child.read_only;
     // An empty table that can take rows shows its Add row placeholder; one that can't shows "No … yet".
     const empty = () => count() === 0 && table.sections.get().length === 0 && !canAdd();
-    const grid = tablePanel(child, withTitle), controls = tableControls.get(child.name);
+    const grid = tablePanel(child), controls = tableControls.get(child.name);
     // The selection bar, on the title line while rows are selected (not on a locked record).
     const selectionBar = () => controls ? when(() => controls.selected.get() > 0 && controls.editable.get(), () => html`<span class="ev-cmp-sel" role="status">${() => `${controls.selected.get()} selected`}</span>
       ${Button({ label: 'Duplicate', size: 'small', onClick: () => controls.duplicateSelected() })}
@@ -820,86 +662,17 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
       return button;
     })()}</span>` : null;
     return html`<div class="ev-cmp-table" class:is-empty=${empty} data-table-block=${child.name}>
-      ${withTitle ? html`<div class="ev-cmp-th"><h3>${child.label}</h3><span class="muted num ev-cmp-count">${() => String(count())}</span>${selectionBar()}<span class="grow"></span>${tools}</div>`
-        : toolsOut ? (toolsOut.set([selectionBar(), tools]), null) : html`<div class="ev-cmp-th ev-cmp-th-tools">${selectionBar()}<span class="grow"></span>${tools}</div>`}
+      <div class="ev-cmp-th"><h3>${child.label}</h3><span class="muted num ev-cmp-count">${() => String(count())}</span>${selectionBar()}<span class="grow"></span>${tools}</div>
       ${when(empty, () => html`<div class="ev-cmp-empty"><span>${`No ${child.label.toLowerCase()} yet.`}</span></div>`)}
       ${grid}</div>` as HTMLElement;
   };
-  const compactContent = () => {
-    const blocks = shownBlocks();
-    const groups = panelSections(), all = sections(model);
-    const fieldsOf = (label: string) => {
-      const section = groups.find(group => group.label === label);
-      if (!section) return [];
-      const metas = isNew ? section.fields.filter(meta => (!meta.read_only || meta.name === model.naming?.field) && !meta.calculated && !isStateField(model, meta)) : section.fields;
-      return metas.map(meta => view(meta.name));
-    };
-    const grid = (fields: FieldLike[], flow?: 'rows' | 'columns') => isNew
-      ? flowGrid(fields.map(field => ({ node: fieldFor({ field, links: ctx.links }), wide: Boolean(field.meta.wide ?? field.meta.type === 'longtext') })), flow)
-      : FieldGrid(fields, { links: ctx.links, flow });
-    const mainParts = blocks.filter(block => (block.kind === 'section' || block.kind === 'table') && block.main).map(block => block.kind === 'section'
-      ? (section => mainGrid(section?.heading ? block.label : null, grid(fieldsOf(block.label), section?.flow)))(all.find(group => group.label === block.label))
-      : compactTable(tables.find(child => child.name === (block as { name: string }).name)!, true));
-    const rows: Node[] = [];
-    let index = 0;
-    for (const block of blocks.filter(item => !('main' in item && item.main))) {
-      const position = ++index;
-      switch (block.kind) {
-        case 'section': {
-          const section = all.find(group => group.label === block.label);
-          const fields = fieldsOf(block.label);
-          if (!fields.length) continue;
-          rows.push(MoreRow({ title: block.label, description: section?.description, folds, eager: true, fields,
-            start: folds.start(section?.collapsible ? section.collapsed ?? false : false, position, fields),
-            summary: () => fieldsSummary(fields, ctx.links), body: () => grid(fields, section?.flow) }));
-          break;
-        }
-        case 'table': {
-          const child = tables.find(item => item.name === block.name)!;
-          const table = store.table(child.name);
-          const tools = cell<Child>(null);
-          // A TableSection starts closed unless it says otherwise; 'empty' is closed while the table has no rows.
-          const collapsed = block.collapsible === false ? false : block.collapsed ?? true;
-          const start = folds.start(collapsed === 'empty' ? untrack(() => table.rows.get().length) === 0 : collapsed, position, []);
-          // Drawn while closed too, so print shows its rows.
-          const more = MoreRow({ title: child.label, folds, start, wide: true, eager: true,
-            description: child.read_only ? derivedText() : undefined, tools: () => tools.get(),
-            summary: () => rowsText(table.rows.get().length), none: 'No rows', body: () => compactTable(child, false, tools) });
-          rows.push(more);
-          break;
-        }
-        case 'related': {
-          // The count for the closed row: one row asked for, with the block's filters, once the row shows.
-          const total = cell<number | null>(null);
-          const target = ctx.schema.schema.models.find(item => item.name === block.model);
-          const count = () => {
-            const filters = blockFilters(block, blockRecord);
-            if (!filters || !target) { total.set(0); return; }
-            void api.list(block.model, { limit: 1, offset: 0, filters }).then(page => total.set((page as { total?: number }).total ?? page.items.length), () => total.set(null));
-          };
-          const row = MoreRow({ title: block.name ?? block.label, folds, start: false, none: 'Loading…',
-            summary: () => total.get() === null ? '' : `${target ? (target as { plural?: string }).plural ?? block.label : block.label}: ${total.get()}`,
-            body: () => RelatedRecords(ctx, block, blockRecord) as Child });
-          whenVisible(row, count);
-          rows.push(row);
-          break;
-        }
-        case 'html': {
-          const text = block.html.replace(/<[^>]*>/g, ' ').replace(/\{[a-z_][a-z0-9_]*\}/g, '…').replace(/\s+/g, ' ').trim();
-          rows.push(MoreRow({ title: block.name ?? 'Notes', folds, start: false, eager: true, summary: () => text, body: () => HtmlContent(ctx, model, block, blockRecord) }));
-          break;
-        }
-        case 'chart':
-          rows.push(MoreRow({ title: block.name ?? block.label ?? 'Chart', folds, start: false, summary: () => '', none: 'A chart', body: () => MeasureChart(ctx, block, blockRecord) }));
-          break;
-      }
-    }
-    // Related records the layout does not list: a section of its own after the record's card, unframed and a
-    // little apart from it, so it does not read as part of the form.
-    const relatedGroup = relations.length && relatedShown && tabShown('related') ? RelatedSection(ctx, model, store.id!, relations, related) : null;
+  const content = () => {
+    const fields = shownFields().map(meta => view(meta.name));
+    const grid = isNew ? fieldsGrid(fields.map(field => fieldFor({ field, links: ctx.links }))) : FieldGrid(fields, { links: ctx.links });
+    // Related records: a section of its own after the record's card, so it does not read as part of the form.
     return [flow, summary, html`<div class="ev-cmp-card">${lifecycle ? live(lifecycle) : null}
-      <section class="ev-cmp-main" aria-label=${model.label}>${mainParts}</section>
-      ${rows.length ? html`<div class="ev-more" role="group" aria-labelledby=${`ev-more-${name}`}><h2 class="ev-more-label" id=${`ev-more-${name}`}>More information</h2>${rows}</div>` : null}</div>`, relatedGroup];
+      <section class="ev-cmp-main" aria-label=${model.label}><div class="ev-cmp-grid">${grid}</div>${tables.map(child => compactTable(child))}</section></div>`,
+      relations.length ? RelatedSection(ctx, model, store.id!, relations, related) : null];
   };
 
   // ---------- save bar ----------
@@ -919,23 +692,17 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
 
   // ---------- side column ----------
 
-  // The side column, less what Meta.panel hides. A narrow frame puts it behind the drawer button.
-  const files = (!shows || shows.block('files')) && (model.side_blocks ?? ['files']).includes('files');
-  const side = isNew ? undefined : CompactSide(ctx, model, store, activity && tabShown('activity'), files);
+  // A narrow frame puts the side column behind the drawer button.
+  const side = isNew ? undefined : CompactSide(ctx, model, store, activity);
 
   // A new record focuses its first editable field, and again once its draft is restored or set aside.
-  const shownSections = () => { const shown = shownBlocks(); return [...shown.filter(block => 'main' in block && block.main), ...shown.filter(block => !('main' in block && block.main))].flatMap(block => block.kind === 'section' ? [block.label] : []); };
-  const focusFirst = (before?: Element | null) => onCleanup(autofocusForm(frame, () => initialFocusField(model, layoutFocusOrder(panelSections(), shownSections()).map(section => {
-    const index = sections(model).findIndex(group => group.label === section.label);
-    const fields = section.fields.filter(meta => !isStateField(model, meta)).map(meta => view(meta.name)), fold = foldOf(section, index);
-    return { fields, open: !fold.collapsible || untrack(() => folds.open(section.label, folds.start(fold.collapsed, index, fields)).get()) };
-  })), before));
+  const focusFirst = (before?: Element | null) => onCleanup(autofocusForm(frame, () => initialFocusField(shownFields().map(meta => view(meta.name))), before));
   // In a narrow frame a button opens the side column as a drawer; Esc, a click outside or the button closes it.
   const sideOpen = cell(false, { name: `${name} side drawer` });
   const sideId = uid('ev-side');
-  const sideWhat = [model.attachments && files ? 'attachments' : null, activity && tabShown('activity') ? 'activity' : null].filter(Boolean).join(' and ') || 'side panel';
-  // On a page the button names what it opens ("Activity"); a side panel's top line has room for the icon only.
-  const sideName = activity && tabShown('activity') ? 'Activity' : model.attachments && files ? 'Attachments' : 'Details';
+  const sideWhat = [model.attachments ? 'attachments' : null, activity ? 'activity' : null].filter(Boolean).join(' and ') || 'side panel';
+  // The button names what it opens ("Activity").
+  const sideName = activity ? 'Activity' : model.attachments ? 'Attachments' : 'Details';
   const sideTip = () => `${sideOpen.get() ? 'Hide' : 'Show'} ${sideWhat}`;
   // A narrow frame opens the column as a drawer; a wide one whose column was folded unfolds it.
   const toggleSide = () => {
@@ -943,23 +710,20 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
     else sideOpen.set(!sideOpen.peek());
   };
   const sideButton = (): HTMLElement => {
-    if (panel) return IconButton({ icon: 'panel-right', tip: sideTip, active: sideOpen, onClick: toggleSide });
     const button = Button({ icon: 'panel-right', label: sideName, variant: 'ghost', size: 'small', tip: sideTip, onClick: toggleSide });
     effect(() => { button.setAttribute('aria-pressed', String(sideOpen.get())); button.classList.toggle('on', sideOpen.get()); });
     return button;
   };
   const sideToggle = side ? html`<span class="ev-side-toggle">${sideButton()}</span>` as HTMLElement : null;
   sideToggle?.firstElementChild?.setAttribute('aria-controls', sideId);
-  const crumbRow = panel ? null : html`<div class="ev-crumb-row">${ctx.crumbBar?.() ?? null}${sideToggle}</div>`;
-  if (panel) headTools.append(html`${panelTools(sideToggle)}`);
-  // The footer under the form; a side panel shows it when its Record info block is on.
-  const footer = isNew || (shows && !shows.block('info')) ? null : RecordFooter(ctx, model, String(store.id));
-  const frame = DocFrame({ tint: look.tint, density: prefs.density, sidePosition: 'right', variant: panel ? 'panel' : 'page', narrowWhen: panel ? undefined : SIDE_DRAWER,
-    main: [panel ? html`<div class="ev-panel-head">${panelBar()}${header}</div>` : [crumbRow, header], UnsavedBar(ctx, model, store, { isNew, draft: !options.duplicate, onSettled: () => focusFirst() }),
+  const crumbRow = html`<div class="ev-crumb-row">${ctx.crumbBar?.() ?? null}${sideToggle}</div>`;
+  const footer = isNew ? null : RecordFooter(ctx, model, String(store.id));
+  const frame = DocFrame({ tint: look.tint, density: prefs.density, sidePosition: 'right', narrowWhen: SIDE_DRAWER,
+    main: [crumbRow, header, UnsavedBar(ctx, model, store, { isNew, draft: !options.duplicate, onSettled: () => focusFirst() }),
     options.prefill ? StateBanner({ tone: 'info', title: `Filled in from ${options.prefill}.`, text: `Nothing is saved until you select Create.` }) : null,
     options.duplicate ? StateBanner({ tone: 'info', icon: 'copy', title: `Copied from ${options.duplicate.from}.`, text: ['Nothing is saved until you select Create.',
       options.duplicate.unique.length ? html` <span class="ev-dup-unique">Unique fields were left empty: ${options.duplicate.unique.join(', ')}.</span>` : null] }) : null, live(problems),
-    compactContent(), fullPageNote, footer, draftStatus(), saveBar], side: side ?? undefined });
+    content(), footer, draftStatus(), saveBar], side: side ?? undefined });
   frame.classList.add('doc-compact');
   draft.watch(frame);
   if (side) {
@@ -979,8 +743,6 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
       if (event.key !== 'Escape' || !sideOpen.peek() || document.querySelector('.modal-wrap.show,.drawer.show,.pop.show:not([hidden]):not(.rt-mentions)')) return;
       event.preventDefault(); sideOpen.set(false); (sideToggle?.firstElementChild as HTMLElement | null)?.focus();
     };
-    // On the frame first, so in a side panel Escape closes the drawer before the list closes the panel.
-    frame.addEventListener('keydown', escape);
     document.addEventListener('keydown', escape);
     onCleanup(() => document.removeEventListener('keydown', escape));
   }
@@ -993,19 +755,19 @@ function RecordView(ctx: AppContext, model: ScreenModel, store: RecordStore, opt
       if (!event.repeat) void save();
     }
   });
-  // Keyboard shortcuts (docs/reference/ui-shell.md#keyboard-shortcuts). In a side panel they act while the focus is inside it.
+  // Keyboard shortcuts (docs/reference/ui-shell.md#keyboard-shortcuts).
   const noun = model.label.toLowerCase();
   // A new record's Cancel (and Mod+Shift+D): asks when something was typed, then leaves and forgets the kept draft.
   const discardNew = async () => {
     if (changedNew() && !(await confirmDiscard())) return;
     leaving = true;
     forget();
-    if (panel) panel.close(); else void router.go('list', { model: name });
+    void router.go('list', { model: name });
   };
-  useShortcuts({ root: frame, inner: Boolean(panel), area: panel ? () => frame.parentElement?.closest<HTMLElement>('[role="region"]') ?? frame : undefined, actions: () => ({
+  useShortcuts({ root: frame, actions: () => ({
     save: canWrite ? { label: isNew ? `Create the ${noun}` : 'Save changes', run: () => void save() } : null,
     remove: isNew ? { label: `Discard the new ${noun}`, run: () => void discardNew() } : canDelete() ? { label: `Delete this ${noun}`, run: remove } : null,
-    create: !panel && canCreate && !isNew ? { label: `New ${noun}`, run: () => void router.go('create', { model: name }) } : null,
+    create: canCreate && !isNew ? { label: `New ${noun}`, run: () => void router.go('create', { model: name }) } : null,
     duplicate: canDuplicate() ? { label: `Duplicate this ${noun}`, run: duplicateNow } : null,
   }) });
   return frame;
@@ -1115,10 +877,10 @@ function actionInputs(action: ActionMeta): FieldSchema[] {
 // ---------- side column ----------
 
 /** A compact page's side column: Attachments and Activity (with the slim note editor). */
-function CompactSide(ctx: AppContext, model: ScreenModel, store: RecordStore, activity: boolean, files: boolean): Child[] | null {
-  if (!(model.attachments && files) && !activity) return null;
+function CompactSide(ctx: AppContext, model: ScreenModel, store: RecordStore, activity: boolean): Child[] | null {
+  if (!model.attachments && !activity) return null;
   return [
-    model.attachments && files ? SideBlock({ title: 'Attachments', body: Files(ctx, model, store) }) : null,
+    model.attachments ? SideBlock({ title: 'Attachments', body: Files(ctx, model, store) }) : null,
     activity ? SideBlock({ title: 'Activity', body: html`<div class="ev-cmp-activity">${Activity(ctx, model, store, 'compact')}</div>` }) : null,
   ];
 }

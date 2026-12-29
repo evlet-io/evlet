@@ -7,7 +7,6 @@ import { currencyDecimals, formatMoney, moneyWire, setCurrencyDecimals, setCurre
 import { RecordStore } from '../model/record';
 import { type AppSchema, type FieldSchema } from '../model/schema';
 import { displayValue, FieldControl, localField, moneyMeta } from '../ui/fields';
-import { valueText } from '../app/record-compact';
 import { KINDS } from '../ui/kinds';
 import { moneyChild } from '../ui/money';
 import { displayOf } from '../app/meta';
@@ -130,14 +129,6 @@ describe('typing money', () => {
     expect(input.value).toBe('1,250');
   });
 
-  it('shows a record currency’s places in one-line summaries (side panel subtitle, more information rows)', async () => {
-    const store = await dealStore({ currency: 'KWD', amount: '1.5' });
-    const amount = store.field('amount');
-    expect(valueText(amount, null)).toBe('KWD 1.500');
-    expect(moneyMeta(amount, null)().currency).toBe('KWD');
-    store.field('currency').set('JPY');
-    expect(valueText(amount, null)).toBe('JPY 2');
-  });
 });
 
 describe('formatting money with the site display', () => {

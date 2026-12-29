@@ -58,7 +58,7 @@ class Invoice(Model):
   (`Invoice.status is a State: name the State field docstate (rename it with a migration;
   docs/guides/states-and-moves.md)`), and so does a field named `docstate` that is not a State. Every
   document reads it the same way: `F("docstate")`, `self.docstate`, `Meta.board = "docstate"`,
-  `Meta.list_tabs = "docstate"`, `{"docstate": "issued"}` in filters and `docstate` in API records.
+  `{"docstate": "issued"}` in filters and `docstate` in API records.
   An app that named it otherwise renames it with `RenameField("invoice", "status", "docstate")`
   in an app migration ([Migrations](../reference/migrations.md)); there is no alias.
 * Its label is "Status" unless it declares one: `State(..., label="Stage")`.
@@ -68,7 +68,7 @@ class Invoice(Model):
   final.
 * A model has at most one State, and only root documents have one (not `Table` rows).
 * It also takes `label`, `help_text`, `tooltip`, `placeholder`, `hidden`, `index`,
-  `max_length`, `panel`, `copy` and `column`. It cannot be derived and takes no validator.
+  `max_length`, `copy` and `column`. It cannot be derived and takes no validator.
 * `show` is how the record page draws it: `"badge"`, `"bar"` or `"none"`
   ([below](#how-a-state-and-a-status-show)).
 

@@ -1,8 +1,9 @@
 # Model Meta options
 
 `class Meta` inside a model holds its options. Every option is optional, and an unknown option
-fails when the registry is built. Options shape screens, lists and storage; presentation options
-do not change the stored schema or need a migration.
+fails when the registry is built. Options say what a model is, how its lists read and how it is
+stored; those about lists do not change the stored schema or need a migration. None of them arranges a screen: that is
+the work of a page ([Custom pages](../guides/custom-pages.md)).
 
 | Option | What it sets | Page |
 | --- | --- | --- |
@@ -13,7 +14,6 @@ do not change the stored schema or need a migration.
 | `list_fields` | The default list columns, at most eight. | [model meta](model-meta.md#labels-lists-and-search) |
 | `search_fields` | The fields list search matches, at most eight. | [search and link options](../guides/search-and-link-options.md) |
 | `option` | What each Link option shows for this model. | [search and link options](../guides/search-and-link-options.md#what-each-option-shows) |
-| `layout` | Sections, `Main` blocks and Tables of the record page. | [record layouts](../guides/record-layouts.md) |
 | `measures` | Declared aggregates shown as stat cards and served over HTTP. | [measures](../guides/measures.md#declared-measures) |
 | `key_fields` | The fields that identify a record, in its header. | [model meaning](../concepts/model-meaning.md#key-fields) |
 | `relations` | Related records of other models. | [model meaning](../concepts/model-meaning.md#relations) |
@@ -22,25 +22,16 @@ do not change the stored schema or need a migration.
 | `naming` | `Naming(...)`: how the record `name` is assigned. | [sequences](../guides/sequences.md#naming-series) |
 | `mail` | `Mail(match=..., kind=...)`: the Email fields a personal mailbox matches. | [connectors and mailboxes](../guides/connectors-and-mailboxes.md) |
 | `title` | A title template with fields in braces, such as `"{first_name} {last_name}"`. | [models](models.md#name-and-title) |
-| `open_in` | `"page"` or `"panel"`: where a record opens from the list. | [ui record page](../reference/ui-record-page.md#what-a-side-panel-shows) |
 | `api` | `"full"`, `"read"` or `None`: how much of the model callers reach. | [http api](http-api.md#how-much-of-a-model-callers-reach) |
 | `period` | The Date field that closed periods lock. | [closed periods](../guides/closed-periods.md) |
 | `period_scope` | The field a period lock is kept per. | [closed periods](../guides/closed-periods.md) |
 | `autosave` | Whether unsaved edits are kept when a person leaves a record. | [ui record page](ui-record-page.md#unsaved-changes) |
 | `status` | The Select or State shown as the status badge. | [states and moves](../guides/states-and-moves.md#metastatus) |
 | `board` | The State a board view groups records by. | [lists](../guides/lists.md) |
-| `list_tabs` | The field whose values make the list's tabs. | [lists](../guides/lists.md#list-tabs) |
-| `list_tab` | The tab a list opens on. | [lists](../guides/lists.md#list-tabs) |
-| `summary` | `False` leaves out the summary strip under the record header. | [ui framework](ui-framework.md#what-the-model-decides) |
-| `side_blocks` | What the side column of a record page holds. | [ui framework](ui-framework.md#what-the-model-decides) |
-| `panel` | What a side panel shows. | [ui record page](ui-record-page.md#what-a-side-panel-shows) |
-| `panel_summary` | Whether a side panel shows the summary strip. | [ui record page](ui-record-page.md#what-a-side-panel-shows) |
 | `ledger` | Store the model as a lean ledger table. | [ledger models](../concepts/ledger-models.md) |
 | `append_only` | The database refuses updates and deletes. | [ledger](../guides/ledger.md#options) |
 | `timestamps` | Ledger models: `None`, `"created"`, `"modified"` or `"both"`. | [ledger](../guides/ledger.md#options) |
 | `indexes` | Composite and unique indexes. | [models](models.md#composite-and-unique-indexes) |
-| `focus` | The field a new form puts the cursor in. | [ui record page](ui-record-page.md#where-the-cursor-starts) |
-| `cards` | Zero to five derived fields or measures shown as cards. | [record layouts](../guides/record-layouts.md#compact-record-page) |
 | `duplicate` | Whether More > Duplicate is offered. | [ui record page](ui-record-page.md#duplicate) |
 | `image` | The Image field shown as the record picture. | [attachments and images](../guides/attachments-and-images.md#image-fields) |
 | `abstract` | A base class that is not a model of its own. | [models](models.md#abstract-models) |

@@ -237,112 +237,6 @@ describe('the list page', () => {
     });
   });
 
-  describe('list tabs by a chosen field, opening on the model default (Meta.list_tabs, Meta.list_tab)', () => {
-    const customerId = invoice.invoice_customer.body.id;
-    const withTabs = (tabs: Record<string, string>) => {
-      const schema = copy(invoice.schema);
-      schema.body.models.find((model: { name: string }) => model.name === 'invoice').list_tabs = tabs;
-      return schema;
-    };
-    const routes = (schema: unknown, extra: any[] = []) => [
-      ['GET', /\/api\/auth\/session$/, invoice.session],
-      ['GET', /\/api\/schema$/, schema],
-      ...extra,
-      ['GET', /\/api\/invoice\?/, (sent: Sent) => query(sent).q ? { status: 200, etag: null, body: { items: [], total: 0, limit: 50, offset: 0 } } : copy(invoice.invoices)],
-      ['GET', /\/api\/invoice\/measures/, invoice.invoice_measures],
-      ['GET', /\/api\/invoice\/aggregate/, invoice.invoice_aggregate_by_status],
-      ['GET', /\/api\/invoice\/list_tabs/, invoice.invoice_list_tabs],
-      ['GET', new RegExp(`/api/customer/${customerId}$`), invoice.invoice_customer],
-    ] as any[];
-    const tabNames = (host: HTMLElement) => [...host.querySelectorAll('.ev-list [role="tab"]')].map(text);
-    const selected = (host: HTMLElement) => text(host.querySelector('.ev-list [role="tab"][aria-selected="true"]'));
-    const filtersOf = (call: Record<string, string>) => call.filters === undefined ? undefined : JSON.parse(call.filters);
-
-    it('opens on the default tab with nothing in the address, and puts All there when chosen', async () => {
-      const { host, sent } = start(routes(withTabs({ field: 'docstate', kind: 'state', default: 'issued' })), '/app/invoice');
-      await until(() => expect(selected(host)).toBe('Issued1'));
-      expect(listCalls(sent, 'invoice').map(filtersOf)).toEqual([{ docstate: 'issued' }]);
-      expect(location.search).toBe('');
-      click(byText(host, '.ev-list [role="tab"]', /^All invoices/));
-      await until(() => expect(location.search).toBe('?tab=all'));
-      expect(filtersOf(listCalls(sent, 'invoice').pop()!)).toBeUndefined();
-      // Back on the default tab, the address drops it again.
-      click(byText(host, '.ev-list [role="tab"]', /^Issued/));
-      await until(() => expect(location.search).toBe(''));
-    });
-
-    it('keeps a tab the address names on arrival, the default one too, until another is chosen', async () => {
-      const { host } = start(routes(withTabs({ field: 'docstate', kind: 'state', default: 'issued' })), '/app/invoice?tab=issued');
-      await until(() => expect(selected(host)).toBe('Issued1'));
-      await flush();
-      expect(location.search).toBe('?tab=issued');
-      click(byText(host, '.ev-list [role="tab"]', /^All invoices/));
-      await until(() => expect(location.search).toBe('?tab=all'));
-      click(byText(host, '.ev-list [role="tab"]', /^Issued/));
-      await until(() => expect(location.search).toBe(''));
-    });
-
-    it('keeps the tab from the address over the default, and Clear filters goes back to the default', async () => {
-      const { host, sent } = start(routes(withTabs({ field: 'docstate', kind: 'state', default: 'issued' })), '/app/invoice?tab=all&q=zzz');
-      await until(() => expect(byText(host, 'button', 'Clear filters')).toBeTruthy());
-      expect(selected(host)).toMatch(/^All invoices/);
-      expect(listCalls(sent, 'invoice')[0]).toMatchObject({ q: 'zzz' });
-      expect(filtersOf(listCalls(sent, 'invoice')[0])).toBeUndefined();
-      click(byText(host, 'button', 'Clear filters'));
-      await until(() => expect(filtersOf(listCalls(sent, 'invoice').pop()!)).toEqual({ docstate: 'issued' }));
-      await until(() => expect(location.search).toBe(''));
-      expect(selected(host)).toMatch(/^Issued/);
-    });
-
-    it('offers All when the list is empty only because of its tab', async () => {
-      const empty = { status: 200, etag: null, body: { items: [], total: 0, limit: 50, offset: 0 } };
-      const { host, sent } = start(routes(withTabs({ field: 'docstate', kind: 'state', default: 'paid' }),
-        [['GET', /\/api\/invoice\?.*filters=/, empty]]), '/app/invoice');
-      await until(() => expect(byText(host, 'button', 'Show all invoices')).toBeTruthy());
-      expect(text(host.querySelector('.dt-empty h3, .dt-empty .empty-t, .dt-empty'))).toContain('No invoices in this tab');
-      click(byText(host, 'button', 'Show all invoices'));
-      await until(() => expect(location.search).toBe('?tab=all'));
-      expect(filtersOf(listCalls(sent, 'invoice').pop()!)).toBeUndefined();
-    });
-
-    it('shows no tabs without list_tabs, even for a model with a State', async () => {
-      const schema = copy(invoice.schema);
-      delete schema.body.models.find((model: { name: string }) => model.name === 'invoice').list_tabs;
-      const { host, sent } = start(routes(schema), '/app/invoice?tab=issued');
-      await until(() => expect(rowTitles(host).length + host.querySelectorAll('tbody tr[data-key]').length).toBeGreaterThan(0));
-      expect(tabNames(host)).toEqual([]);
-      expect(filtersOf(listCalls(sent, 'invoice')[0])).toBeUndefined();
-      expect(requests(sent, 'GET', /list_tabs/)).toHaveLength(0);
-    });
-
-    it('makes tabs of a Link field’s most used values, labelled by title, and finds the default by its title', async () => {
-      const tabs = { status: 200, etag: null, body: { field: 'customer', total: 3, items: [{ value: customerId, count: 3 }], more: false } };
-      const found = { status: 200, etag: null, body: { items: [invoice.invoice_customer.body], total: 1, limit: 1, offset: 0 } };
-      const { host, sent } = start(routes(withTabs({ field: 'customer', kind: 'link', default: 'Al Sahra Trading' }), [
-        ['GET', /\/api\/invoice\/list_tabs/, tabs],
-        ['GET', /\/api\/customer\?/, found],
-      ]), '/app/invoice');
-      await until(() => expect(tabNames(host)).toEqual(['All invoices3', 'Al Sahra Trading3']));
-      // The default is looked up by the title first, so the list loads once, on that customer.
-      expect(JSON.parse(query(requests(sent, 'GET', /\/api\/customer\?/)[0]).filters)).toEqual({ title: 'Al Sahra Trading' });
-      expect(listCalls(sent, 'invoice').map(filtersOf)).toEqual([{ customer: customerId }]);
-      expect(selected(host)).toBe('Al Sahra Trading3');
-      expect(location.search).toBe('');
-      click(byText(host, '.ev-list [role="tab"]', /^All invoices/));
-      await until(() => expect(location.search).toBe('?tab=all'));
-    });
-
-    it('opens on All when a Link default names no record this person can read', async () => {
-      const empty = { status: 200, etag: null, body: { items: [], total: 0, limit: 1, offset: 0 } };
-      const { host, sent } = start(routes(withTabs({ field: 'customer', kind: 'link', default: 'Nobody' }), [
-        ['GET', /\/api\/invoice\/list_tabs/, { status: 200, etag: null, body: { field: 'customer', total: 3, items: [{ value: customerId, count: 3 }], more: false } }],
-        ['GET', /\/api\/customer\?/, empty],
-      ]), '/app/invoice');
-      await until(() => expect(selected(host)).toMatch(/^All invoices/));
-      expect(listCalls(sent, 'invoice').map(filtersOf)).toEqual([undefined]);
-      expect(location.search).toBe('');
-    });
-  });
 });
 
 describe('bulk changes and board totals', () => {
@@ -493,7 +387,6 @@ describe('the list card', () => {
   const three = String(invoice.invoice_draft.body.id);
   function schema(): Recorded {
     const body = copy(invoice.schema).body;
-    body.models.find((model: { name: string }) => model.name === 'invoice').open_in = 'panel';
     return { ...invoice.schema, body };
   }
   const routes = (): Route[] => [
@@ -590,35 +483,6 @@ describe('the list card', () => {
       expect(rule(SCREENS, '.ev-list-row > .ev-list')).toMatch(/overflow-x:hidden/);
       // The table's header row stays put inside the card.
       expect(rule(STYLES, '.dt th')).toMatch(/position:sticky;top:0/);
-    });
-  });
-
-  describe('the record beside the list', () => {
-    it('opens as its own card beside the list card, with a gap, its own border and the card radius', async () => {
-      const { host } = start(routes(), `/app/invoice?open=${three}`);
-      await until(() => expect(text(host.querySelector('.ev-panel .doc-head h1'))).toBe('Draft invoice'));
-      const split = host.querySelector<HTMLElement>('.ev-list-split')!;
-      const side = split.querySelector<HTMLElement>(':scope > .split-side')!;
-      expect(side.querySelector(':scope > .ev-panel')).not.toBeNull();
-      // Its header (the title and status, then Expand and Close on the title row) is at the top of the card.
-      const head = side.querySelector<HTMLElement>('.doc-main > .ev-panel-head')!;
-      expect(head.querySelector('.doc-head h1')).not.toBeNull();
-      expect(head.querySelector('.doc-head .doc-tools button[aria-label="Open full page"]')).not.toBeNull();
-      expect(head.parentElement!.firstElementChild).toBe(head);
-      // No breadcrumb in the panel: the list page has the one.
-      expect(side.querySelector('.page-crumbs')).toBeNull();
-      expect(host.querySelectorAll('.page-crumbs')).toHaveLength(1);
-
-      const card = rule(SCREENS, '.ev-list-split > .split-side');
-      expect(card).toMatch(/border:1px solid var\(--border\)/);
-      expect(card).toMatch(/border-radius:var\(--r-lg\)/);
-      expect(card).toMatch(/background:var\(--surface\)/);
-      // The gap: the list's 8 px right padding, the 1 px divider and the panel's 4 px left margin.
-      expect(card).toMatch(/margin:12px 16px 16px 4px/);
-      expect(rule(SCREENS, '.ev-list-narrow.page')).toMatch(/padding:var\(--ev-pad-top\) 8px 16px 18px/);
-      // Covering the list (narrow windows, phones), it is full size as before.
-      expect(rule(SCREENS, '.ev-list-split.split-over > .split-side')).toMatch(/margin:0;border:0;border-radius:0/);
-      expect(rule(SCREENS, '.ev-panel')).toMatch(/overflow:auto/);
     });
   });
 
@@ -725,7 +589,7 @@ describe('loading rows', () => {
   };
   const withTabs = () => {
     const schema = copy(invoice.schema);
-    schema.body.models.find((model: { name: string }) => model.name === 'invoice').list_tabs = { field: 'docstate', kind: 'state', default: 'issued' };
+    schema.body.models.find((model: { name: string }) => model.name === 'invoice').list_tabs = { field: 'docstate' };
     return schema;
   };
   const empty = { status: 200, etag: null, body: { items: [], total: 0, limit: 50, offset: 0 } };
@@ -740,7 +604,7 @@ describe('loading rows', () => {
 
   it('shows loading lines, not "No invoices in this tab", until the first load finishes', async () => {
     const gate = held();
-    const { host } = start(routes(gate.reply(empty), withTabs()), '/app/invoice');
+    const { host } = start(routes(gate.reply(empty), withTabs()), '/app/invoice?tab=issued');
     await until(() => expect(host.querySelector('.ev-list .ev-list-loading')).not.toBeNull());
     const loading = host.querySelector('.ev-list .ev-list-loading')!;
     expect(loading.getAttribute('role')).toBe('status');
@@ -756,7 +620,7 @@ describe('loading rows', () => {
   it('shows loading lines while another tab loads after an empty one', async () => {
     const gate = held();
     let first = true;
-    const { host } = start(routes(sent => first ? (first = false, copy(empty)) : gate.reply(invoice.invoices)(), withTabs()), '/app/invoice');
+    const { host } = start(routes(sent => first ? (first = false, copy(empty)) : gate.reply(invoice.invoices)(), withTabs()), '/app/invoice?tab=issued');
     await until(() => expect(text(host.querySelector('.ev-list .dt-empty'))).toContain('No invoices in this tab'));
     click(byText(host, '.ev-list [role="tab"]', /^Draft/));
     await until(() => expect(host.querySelector('.ev-list .ev-list-loading')).not.toBeNull());

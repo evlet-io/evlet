@@ -185,7 +185,7 @@ Every field except a `State` takes `standard_filter=` (default `False`). `standa
 small input for the field in the bar above the model's list, so people filter by it without opening
 the filter panel; a date is a from–to range ([Standard filters](../guides/lists.md#standard-filters)). It must be
 `True` or `False`, on a visible field the list can filter on (a `ValueError` otherwise); a `State` is
-filtered by `Meta.list_tabs` instead. It is display metadata only, like `copy=`.
+filtered by the list's tabs instead. It is display metadata only, like `copy=`.
 
 ```python
 class Project(Model):

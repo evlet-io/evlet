@@ -237,25 +237,15 @@ def test_the_playground_manager_member_and_outsider_see_their_part_of_the_team(s
     # The member's manager is outside their scope, so the link reads as empty.
     assert member('GET', f"/api/employee/{accounts['member']}")[1]['reports_to'] is None
     assert manager('GET', f"/api/employee/{accounts['member']}")[1]['reports_to'] == str(accounts['manager'])
-    # Related blocks and charts on the record page read through the same routes, so the scope applies to them too.
-    entry = next(item for item in manager('GET', '/api/schema')[1]['models'] if item['name'] == 'employee')
-    blocks = entry['record_layout']['blocks']
-    assert [(block['kind'], block['name'], block['main']) for block in blocks[:4]] == [
-        ('section', 'Employee', True), ('section', 'Team', True), ('table', 'skills', True), ('table', 'skill_levels', False)]
-    assert [block['kind'] for block in blocks[4:]] == ['html', 'chart', 'chart', 'related', 'related']
-    assert next(group for group in entry['layout'] if group['label'] == 'Team').get('heading') is True
-    assert 'side_blocks' not in entry
-    reports, same = blocks[7], blocks[8]
-
-    def related(c, block, record, department=None):
-        filters = [[block['link'], 'eq', record]] + [[field, op, department] for field, op, _ in block['filters']]
-        return c('GET', f"/api/employee?order_by={','.join(block['order'])}&filters=" + quote(json.dumps(filters)))
-    status, page, _ = related(manager, reports, accounts['manager'])
+    # Lists and counts of the people under someone, as a page of your own reads them, keep to the same scope.
+    def reports(c, *more):
+        return c('GET', '/api/employee?order_by=full_name&filters=' + quote(json.dumps([['reports_to', 'eq', accounts['manager']], *more])))
+    status, page, _ = reports(manager)
     assert status == 200 and [item['full_name'] for item in page['items']] == ['Omar Khalil', 'Ravi Menon']
-    assert [item['full_name'] for item in related(manager, same, accounts['manager'], 'operations')[1]['items']] == ['Omar Khalil']
+    assert [item['full_name'] for item in reports(manager, ['department', 'eq', 'operations'])[1]['items']] == ['Omar Khalil']
     chart = '/api/employee/aggregate?measures=people&group_by=department&filters=' + quote(json.dumps([['reports_to', 'eq', accounts['manager']]]))
     assert manager('GET', chart)[1]['items'] == [{'department': 'finance', 'people': 1}, {'department': 'operations', 'people': 1}]
-    assert related(outsider, reports, accounts['manager'])[0] == 403 and outsider('GET', chart)[0] == 403
+    assert reports(outsider)[0] == 403 and outsider('GET', chart)[0] == 403
 
 
 def test_playground_team_changes_are_on_record(secured):
@@ -313,7 +303,6 @@ def test_playground_skill_levels_are_derived_and_delete_waits_for_reports(secure
     assert [(row['level'], row['skills']) for row in body['children']['skill_levels']] == [('learning', 1), ('expert', 2)]
     schema = editor('GET', '/api/schema')[1]
     employee = next(model for model in schema['models'] if model['name'] == 'employee')
-    assert employee['cards'] == ['skill_count']
     assert {child['name']: child.get('read_only', False) for child in employee['children']} == {'skills': False, 'skill_levels': True}
     assert next(child for child in employee['children'] if child['name'] == 'skills')['sections'] is True
     # Nobody writes the derived values.

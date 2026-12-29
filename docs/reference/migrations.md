@@ -126,8 +126,7 @@ moved anywhere: add a `RunData` step when they belong in new fields.
 model, field and property that differs.
 
 `RenameField` also renames the field in the Controls settings stored for its model: the field's own
-override, a list view's columns, sort and tabs, a layout's fields and side panel, a role's readable
-and writable fields, and the filters of workspace shortcuts to the model. Text that names the field
+override, a role's readable and writable fields, and the filters of workspace shortcuts to the model. Text that names the field
 inside a condition or template (a naming series, an approval rule override, a custom field's rule,
 a print design) is not rewritten; Controls lists such an override under Needs attention until it is
 saved again.

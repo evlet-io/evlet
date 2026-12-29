@@ -116,8 +116,6 @@ def test_related_can_hide_a_discovered_relation():
     ({'relations': (Related('note', 'owner', order='missing'),)}, 'stored fields'),
     ({'attachments': (1, 2)}, 'Attachments'),
     ({'unknown': 1}, 'Owner.Meta.unknown is not a Meta option'),
-    ({'open_ins': 'page'}, 'did you mean open_in?'),
-    ({'open_in': 'drawer'}, 'Owner.Meta.open_in must be "page" or "panel", not'),
 ])
 def test_meaning_metadata_is_validated_at_registration(meta, message):
     row = type('Row', (Child,), {'text': Text(default='')})
@@ -145,10 +143,7 @@ def test_attachment_limits_stay_within_the_framework_maximums(arguments):
         Attachments(**arguments)
 
 
-def test_open_in_says_how_a_list_opens_records():
-    ticket = type('Ticket', (Model,), {'title': Text(default=''), 'Meta': type('Meta', (), {'open_in': 'panel'})})
-    assert view_for(ticket)['open_in'] == 'panel'
-    assert view_for(type('Plain', (Model,), {'title': Text(default='')}))['open_in'] == 'page'
+
 
 
 def test_table_rows_cannot_declare_meaning():

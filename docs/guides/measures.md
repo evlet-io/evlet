@@ -392,8 +392,7 @@ one in the default currency. Each such measure costs one more statement.
 * Filters follow the list rules (`Policy.query_fields`). They are checked even when no
   declared measure is available to the caller. As on lists, an `eq` or `in` filter on a Link to a
   model the caller reads under a row scope is allowed when every id is a record the caller can
-  read, such as the record a page shows; any other id is refused with 403. Record layout charts
-  ([Record layouts](record-layouts.md)) filter this way.
+  read, such as the record a page shows; any other id is refused with 403.
 
 ## Schema
 

@@ -27,8 +27,8 @@ routes, so a model-only application needs no frontend code.
   beside a grey main area whose cards are white.
   Each page's breadcrumb is a small line above its title ([Breadcrumb](../reference/ui-shell.md#breadcrumb)). New records start from the New button
   on a model's list page or from the search palette.
-- Generated model screens: lists, boards for models that name their State in `Meta.board` (`board = "docstate"`), record views (on their own
-  page or in a side panel beside the list, `Meta.open_in`), new records, actions, moves (with their remarks), child tables, measures, related records and
+- Generated model screens: lists, boards for models that name their State in `Meta.board` (`board = "docstate"`), record views (fields in model
+  order, then Tables, then related records), new records, actions, moves (with their remarks), child tables, measures, related records and
   files.
 - Reports ([Reports](../guides/reports.md)): filters, typed rows, totals, a chart, Export and Print at
   `/reports/<name>`, listed in the sidebar and in the Explorer. A text column that reads a Select field (its
@@ -60,9 +60,10 @@ is read only on the record page, in focus view and in the row editor, whatever t
 only too, and it has no editing controls: no selection checkboxes, drag handles or Edit, only the row
 number (ChildTable `derived`).
 
-Model `Meta` options shape these screens: `list_fields`, `title_field`, `search_fields`,
-`layout` (sections and blocks, see [record layouts](../guides/record-layouts.md)), `key_fields`, `cards`, `relations`, `measures`, `open_in`, `list_tabs`,
-`list_tab`, `autosave`, `status`, `board`, `summary`, `side_blocks`, `panel`, `panel_summary`, `focus` and `duplicate`. See "What the model decides" in [UI framework](../reference/ui-framework.md).
+Model `Meta` options say what these screens show, not how they are arranged: `list_fields`, `title_field`,
+`search_fields`, `key_fields`, `relations`, `measures`, `status`, `board`, `image`, `autosave` and `duplicate`. See
+"What the model decides" in [UI framework](../reference/ui-framework.md). For another arrangement, write a
+[custom page](../guides/custom-pages.md).
 
 ## Links and details
 

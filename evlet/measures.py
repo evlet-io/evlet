@@ -735,44 +735,19 @@ def scoped_aggregate(business, tx, user, model, measures, group_by=(), filters=N
     return execute(tx.connection, registry, model, compiled, groups, where, zone)
 
 
-# The list page's tabs (Meta.list_tabs): record counts per value of one State, Select or Link field.
-# A Link shows its most used values, at most TAB_LINKS; the list's filter finds the rest.
-TAB_LINKS = 8
-
-
-def list_tabs_of(business, model):
-    """The model's list tabs on this instance ({field, kind, default}), or None: the Controls list view, else Meta."""
-    from .ui.metadata import view_for
-    custom = getattr(getattr(business, 'controls', None), 'custom', None)
-    saved = getattr(custom, 'lists', {}).get(model, {}) if custom is not None else {}
-    if 'list_tabs' in saved:
-        try:
-            return custom.list_tabs(model, saved)
-        except ValueError:
-            pass
-    return view_for(model).get('list_tabs')
-
-
-def tabs_visible(business, user, model, name):
-    """Whether this role may see list tabs by `name`: it can group by the field (measures.visible) and,
-    for a Link, read the linked records whose titles label the tabs."""
-    policy = business.policy
-    if not visible(policy, user, model, name, policy.fields(user, model)):
-        return False
-    field = model.__declared_fields__.get(name)
-    return not isinstance(field, Link) or policy.allows(user, field.target, 'read')
+# The list page's tabs: record counts per step of the model's State.
+def tabs_visible(business, user, model):
+    """Whether this role may see the list tabs: it can group by the State (measures.visible)."""
+    return visible(business.policy, user, model, model.__state__, business.policy.fields(user, model))
 
 
 def list_tabs(business, tx, user, model, filters=None, search=''):
-    """Counts for the list tabs: {field, total, items: [{value, count}], more}, over the records the list shows.
-
-    Items leave out empty values; total counts them. A Link gives its TAB_LINKS most used values."""
+    """Counts for the list tabs: {field, total, items: [{value, count}]}, over the records the list shows."""
     policy, registry = business.policy, business.registry
     policy.require(user, model, 'read')
-    tabs = list_tabs_of(business, model)
-    if tabs is None or not tabs_visible(business, user, model, tabs['field']):
+    name = model.__state__
+    if not name or not tabs_visible(business, user, model):
         raise AccessError(403, 'List tabs are unavailable')
-    name, link = tabs['field'], tabs['kind'] == 'link'
     field = model.__declared_fields__[name]
     children = getattr(business, 'children', {}).values()
     policy.query_fields(user, model, filters, (), database=tx.connection, children=children)
@@ -780,11 +755,10 @@ def list_tabs(business, tx, user, model, filters=None, search=''):
     where = combine(SqlQuery(registry, model, children=children).where(filters, text, search_fields=fields), policy.scope(user, model))
     table, column = qb.table(registry.name_for(model), 'record'), qb.col(f'record.{name}')
     total = tx.connection.run(qb.select(table, qb.count()).where(*where)).value()
-    limit = TAB_LINKS + 1 if link else MAX_GROUPS
     rows = tx.connection.run(qb.select(table, qb.named(column, 'c0'), qb.named(qb.count(), 'c1')).where(*where, qb.not_null(column))
-                             .group_by(column).order_by(qb.desc(qb.count()), qb.asc(column)).limit(limit)).all()
-    items = [{'value': field.serialize(field.from_storage(row[0])), 'count': int(row[1])} for row in rows[:limit - 1 if link else limit]]
-    return {'field': name, 'total': int(total or 0), 'items': items, 'more': link and len(rows) > TAB_LINKS}
+                             .group_by(column).order_by(qb.desc(qb.count()), qb.asc(column)).limit(MAX_GROUPS)).all()
+    items = [{'value': field.serialize(field.from_storage(row[0])), 'count': int(row[1])} for row in rows]
+    return {'field': name, 'total': int(total or 0), 'items': items}
 
 
 def available(business, user, model, per_record):

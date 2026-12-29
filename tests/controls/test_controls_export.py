@@ -13,11 +13,6 @@ from support_controls import DESK, build, models, on_host, overrides, save
 
 PUBLIC = {name: getattr(evlet, name) for name in evlet.__all__}
 FOLDER = 'support_controls'
-SECTIONS = [{'title': 'Main', 'fields': [{'name': 'title', 'width': 6}, {'name': 'source', 'width': 6}], 'flow': 'columns'},
-            {'title': 'More', 'fields': [{'name': 'value', 'width': 6}, {'name': 'customer', 'width': 6}, {'name': 'notes', 'width': 12}],
-             'collapsible': True, 'collapsed': 'empty'}]
-
-
 def exported(call, query=''):
     status, blocks, _ = call('GET', '/api/_controls/overrides/export' + query)
     assert status == 200, blocks
@@ -30,13 +25,12 @@ def test_export_compiles_and_loading_it_gives_the_same_effective_values(tmp_path
     series = [{'id': 'large', 'label': 'Large', 'format': 'LG-{YYYY}-{####}', 'when': 'total >= 1000'},
               {'id': 'default', 'label': 'Invoices', 'format': 'INV-{YYYY}-{####}', 'when': ''}]
     perm = {'ops': ['read', 'update'], 'read': None, 'write': ['title', 'value'], 'scope': None}
-    listing = {'columns': ['title', 'value'], 'page_size': 25, 'sort': 'title', 'open_in': 'panel', 'list_tabs': 'source', 'list_tab': 'web'}
     assert admin('POST', '/api/_controls/fields/Lead', {'name': 'lpo', 'type': 'Text', 'label': 'LPO number'})[0] == 201
     status, payload, _ = save(admin, ('perm', 'editor|Lead', perm), ('perm', 'viewer|Customer', {'ops': [], 'read': None, 'write': None, 'scope': None}),
                               ('field', 'Lead.value', {'required': True, 'label': 'Expected value'}),
                               ('field', 'Lead.source', {'options_add': ['exhibition'], 'default': 'web'}),
                               ('field', 'Lead.x_lpo', {'help_text': 'From the purchase order', 'tooltip': 'Ask the customer if it is missing'}),
-                              ('layout', 'Lead', SECTIONS), ('list', 'Lead', listing), ('naming', 'Invoice', series),
+                              ('naming', 'Invoice', series),
                               ('setting', 'security.controls_ips', ['127.0.0.0/8']), ('setting', 'security.lockout', 4))
     assert status == 200, payload
     files = exported(admin)
@@ -61,54 +55,18 @@ def test_export_compiles_and_loading_it_gives_the_same_effective_values(tmp_path
     assert (type(lead['lpo']).__name__, lead['lpo'].label, lead['lpo'].help_text) == ('Text', 'LPO number', 'From the purchase order')
     assert lead['lpo'].tooltip == 'Ask the customer if it is missing'
     assert list(invoice.Meta.naming.series) == series and invoice.Meta.naming.date_field == 'posting_date'
-    # A section that can't collapse keeps the default collapsed, which does not apply to it.
-    meta = lead['Meta']
-    assert [(item.title, item.fields, item.collapsible, item.collapsed, item.flow) for item in meta.layout] == [
-        ('Main', ('title', 'source'), False, True, 'columns'), ('More', ('value', 'customer', 'notes'), True, 'empty', 'rows')]
-    assert (meta.list_fields, meta.open_in, meta.list_tabs, meta.list_tab) == (('title', 'value'), 'panel', 'source', 'web')
-    assert not hasattr(meta, 'tabs') and not hasattr(meta, 'default_tab')
 
     routes = {}
     exec(files['instances/<name>/routes.py'], names, routes)
     assert routes['controls'].allow_ips == ('127.0.0.0/8',)
     assert 'security = Security(lockout=4)' in files['instances/<name>/config.py']
 
-    assert exported(admin, '?kind=list&key=Lead') == {f'{FOLDER}.py': (
-        "class Lead(Model):\n    class Meta:\n        list_fields = ('title', 'value')\n        open_in = 'panel'\n"
-        "        list_tabs = 'source'\n        list_tab = 'web'\n"
-        "        # Page size 25 and sort 'title' have no Meta option; they stay instance overrides.\n")}
+    assert list(exported(admin, '?kind=naming&key=Invoice')) == [f'{FOLDER}.py']
     custom = next(item for item in overrides(admin).values() if item['kind'] == 'custom')
     assert custom['key'] == 'Lead' and custom['value'][0]['name'] == 'x_lpo' and custom['changed_by'] == 'admin'
     assert admin('GET', '/api/_controls/overrides/export?kind=perm')[0] == 200
     assert admin('GET', '/api/_controls/overrides/export?other=1')[0] == 422
     app.database.close()
-
-
-def test_exported_layout_and_list_pasted_into_the_model_give_the_same_screens(tmp_path):
-    app = build(tmp_path, *models())
-    admin = client(app)
-    listing = {'columns': ['title', 'source', 'value'], 'page_size': 25, 'sort': 'title', 'open_in': 'panel', 'list_tabs': 'source', 'list_tab': 'referral'}
-    assert save(admin, ('layout', 'Lead', SECTIONS), ('list', 'Lead', listing))[0] == 200
-    keys = ('layout', 'list_fields', 'open_in', 'list_tabs')
-
-    def lead(call):
-        entry = next(entry for entry in call('GET', '/api/schema')[1]['models'] if entry['name'] == 'lead')
-        return {key: entry.get(key) for key in keys}
-    overridden = lead(admin)
-    code = admin('GET', '/api/_controls/overrides/export?kind=layout&key=Lead')[1][0]['code']
-    code += admin('GET', '/api/_controls/overrides/export?kind=list&key=Lead')[1][0]['code'].split('class Meta:\n', 1)[1]
-    assert '# Page size 25 and sort' in code
-    pasted = {}
-    exec(code, dict(PUBLIC), pasted)
-    fresh = build(tmp_path, *models(lead_meta=pasted['Lead'].Meta), name='pasted.sqlite3')
-    # The fresh app has no layout or list overrides: the pasted Meta alone shapes its screens.
-    assert not [item for item in overrides(client(fresh)).values() if item['kind'] in ('layout', 'list') and item['value'] is not None]
-    # Widths have no Meta form; these are the defaults the browser derives (LongText is full width).
-    assert [group.pop('wide') for group in overridden['layout']] == [[], ['notes']]
-    assert lead(client(fresh)) == overridden
-    assert overridden['list_tabs']['default'] == 'referral' and [group['label'] for group in overridden['layout']] == ['Main', 'More']
-    app.database.close()
-    fresh.database.close()
 
 
 class Gadget(Model):

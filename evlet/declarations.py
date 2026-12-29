@@ -7,7 +7,7 @@ import functools
 import inspect
 import re
 
-from .fields import COLORS, MISSING, Select
+from .fields import COLORS, MISSING, Select, refuse_removed
 
 
 @dataclass(frozen=True)
@@ -58,13 +58,12 @@ class Table:
     """Owned rows. `min_rows` is checked on save (`required=True` means at least one); `max_rows` (default 100,
     at most 1,000) bounds the rows. `sections=True` allows section rows (evlet/sections.py).
 
-    `totals` names fields of the owning model shown under the table, and `sums` the row fields a section's
+    `sums` names the row fields a section's
     subtotal and the table's total line add up."""
     def __init__(self, child, *, required=False, min_rows=None, max_rows=DEFAULT_TABLE_ROWS, label=None,
-                 storage_name=None, owner_field='evlet_owner', panel=True, copy=True, sections=False, derived=False,
-                 totals=(), sums=(), append_when_released=False, **removed):
-        from .fields import refuse_formulas
-        refuse_formulas(removed, 'Table')
+                 storage_name=None, owner_field='evlet_owner', copy=True, sections=False, derived=False,
+                 sums=(), append_when_released=False, **removed):
+        refuse_removed(removed, 'Table')
         for name, value in (('min_rows', min_rows), ('max_rows', max_rows)):
             if value is not None and (type(value) is not int or value < 0):
                 raise ValueError(f'Table {name} must be a nonnegative integer')
@@ -80,10 +79,6 @@ class Table:
         self.required = min_rows > 0
         self.name = ''
         self.storage_name, self.owner_field = storage_name, owner_field
-        # Whether its tab shows when a list opens the record in its side panel (display only).
-        if type(panel) is not bool:
-            raise ValueError('Table panel must be True or False')
-        self.panel = panel
         # Whether the browser's Duplicate copies its rows into the new record (display only).
         if type(copy) is not bool:
             raise ValueError('Table copy must be True or False')
@@ -101,9 +96,6 @@ class Table:
         if type(append_when_released) is not bool:
             raise ValueError('Table append_when_released must be True or False')
         self.append_when_released = append_when_released
-        if not isinstance(totals, (tuple, list)) or not all(type(name) is str for name in totals):
-            raise ValueError('Table totals must be a tuple of field names of the owning model')
-        self.totals = tuple(totals)
         if not isinstance(sums, (tuple, list)) or not all(type(name) is str for name in sums):
             raise ValueError('Table sums must be a tuple of number field names of its rows')
         self.sums = tuple(sums)
@@ -480,10 +472,11 @@ class State(Select):
 
     `show` is how the record page draws it: "badge" (the default), "bar" (the stage bar) or "none"."""
     Step = Step
-    OPTIONS = ('label', 'help_text', 'tooltip', 'placeholder', 'hidden', 'index', 'max_length', 'panel', 'copy', 'column')
+    OPTIONS = ('label', 'help_text', 'tooltip', 'placeholder', 'hidden', 'index', 'max_length', 'copy', 'column')
     SHOW = ('badge', 'bar', 'none')
 
     def __init__(self, *steps, rules=(), default=MISSING, show='badge', **kwargs):
+        refuse_removed({name: kwargs[name] for name in kwargs if name == 'panel'}, 'State')
         if set(kwargs) - set(self.OPTIONS):
             raise ValueError('State takes its steps, rules, default, show and ' + ', '.join(self.OPTIONS))
         if not steps or any(not isinstance(step, Step) for step in steps):

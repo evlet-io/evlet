@@ -21,8 +21,7 @@ above each page's title ([Breadcrumb](#breadcrumb)).
   under, the sidebar and the switcher leave the page: a menu button at the top bar's left opens them as a
   drawer over the page, with the brand at its top (the same lockup and size as the top bar), the
   switcher, then the navigation. Esc, a click outside or opening a page closes it. The collapsed rail
-  is for wider windows only. A record whose own frame is under 960 px wide (about a 960 px window, or
-  any side panel of default width) has no side column: a button at the end of the breadcrumb row (the
+  is for wider windows only. A record whose own frame is under 960 px wide (about a 960 px window) has no side column: a button at the end of the breadcrumb row (the
   `panel-right` icon) opens it as a drawer on the right. This step follows the record's width, not the window's.
 - **Phones** (under 760 px): the menu button, then on the right the search icon, history and
   notifications. The page never scrolls sideways.
@@ -53,8 +52,7 @@ above each page's title ([Breadcrumb](#breadcrumb)).
 The breadcrumb is a small muted line (12.5 px) in the main area, directly above the page's title and
 aligned with it: "Sales / Invoices", the crumbs joined by slashes, the page itself last. List pages,
 record pages, reports and the Reports page, Docs, the Explorer, Settings and Eva's scheduled tasks
-place it there (`ctx.crumbBar()`); a record in a list's side panel has none, the list above it has
-the one. It scrolls away with the title.
+place it there (`ctx.crumbBar()`). It scrolls away with the title.
 
 - The first crumb names the workspace the page belongs to (the first declared one holding it).
   Clicking it shows that workspace in the sidebar, the page staying open. When the page's next crumb
@@ -149,7 +147,7 @@ does (⌘S and ⇧⌘D on a Mac, Ctrl+S and Ctrl+Shift+D elsewhere).
 | Mod+Shift+D | Saved record | Delete: opens the usual confirmation. Only where the record's More menu has Delete (the role may delete, the record is not locked or posted) |
 | Mod+Shift+D | New record | Discard it and go back to the list, asking first when something was typed |
 | Mod+Shift+D | Dialog | Cancel, as Esc does |
-| Alt+N (⌥N) | List and record page | A new record of the model, on its page or in the side panel as the list's New does |
+| Alt+N (⌥N) | List and record page | A new record of the model, as the list's New does |
 | Alt+Shift+D (⌥⇧D) | Saved record | [Duplicate](ui-record-page.md#duplicate): a new, unsaved copy of the record, where the record is. Only where the More menu has Duplicate; nothing on a new record |
 | C | List | A new record (kept from before) |
 | / | List | Focus the list's search |
@@ -168,9 +166,7 @@ does (⌘S and ⇧⌘D on a Mac, Ctrl+S and Ctrl+Shift+D elsewhere).
   the focus stays in the field. On any other control (a select, tags, an image, a link picker) a
   stale error from the server does not stop it: the save runs, as with the Save button, and the
   server answers again.
-- **One screen at a time.** A shortcut acts on the screen that holds the focus. With a record open in a
-  side panel, the keys act on that record while the focus is inside the panel, and on the list
-  otherwise (Alt+N from the panel opens the new record in the panel). Nothing on the screen fires while
+- **One screen at a time.** A shortcut acts on the screen that holds the focus. Nothing on the screen fires while
   a dialog is open: the dialog answers Mod+S and Mod+Shift+D itself.
 - **A held key acts once.** Key repeat never saves, deletes, duplicates or opens a second record.
 - **Dialogs.** A dialog without a field (a confirm, the unsaved-changes prompt) focuses its main

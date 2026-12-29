@@ -39,13 +39,8 @@ routes are in [accounts and sessions](../concepts/accounts-and-sessions.md#http-
 `GET /api/schema` is version 1, with the UI contract described in
 [the generated UI](../concepts/generated-ui.md#metadata-contract).
 
-**Record layout, for MCP, Eva and other clients.** Every model entry of `/api/schema` has
-`record_layout`: `{"blocks": [...]}`, every block of the record page in drawing order, each with
-its `kind` (`section`, `table`, `related`, `html`, `chart`), its stable `name` and `"main": true`
-or `false`. Several blocks may be main, and they come first; the rest are "more information" rows.
-A section's fields are in the entry's `layout` under the same name (`label`). A client that ignores
-`name` and `main` still gets a usable order. The layout is display only: permissions, writes and
-the tool schemas never read it ([Record layouts](../guides/record-layouts.md)).
+The schema has no layout: a model entry lists its `fields` in the order the model declares them and its Tables under
+`children`. Arranging them is the page's job.
 
 ## How much of a model callers reach
 

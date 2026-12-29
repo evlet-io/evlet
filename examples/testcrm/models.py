@@ -11,7 +11,7 @@ from decimal import Decimal as Whole, ROUND_HALF_UP
 from zoneinfo import ZoneInfo
 
 from evlet import (Attachments, Boolean, Child, Count, Currency, CurrentUser, Date, Decimal, Duration, Email,
-                   Integer, Activity, Link, LongText, Mail, Main, Model, Percent, Phone, AnyLink, Related, Rule,
+                   Integer, Activity, Link, LongText, Mail, Model, Percent, Phone, AnyLink, Related, Rule,
                    Select, Sequence, State, Sum, Table, Tags, Text, Time, URL, ValidationError, action, depends, release, state, validate)
 from evlet.calc import F, has_value, is_empty, month_start
 
@@ -44,8 +44,6 @@ class Organization(Model):
         list_fields = ('title', 'industry', 'emirate', 'status', 'customer_since', 'phone')
         search_fields = ('title', 'trn')
         key_fields = ('status', 'emirate', 'industry', 'payment_days')
-        layout = (('Company', ('title', 'industry', 'emirate', 'website', 'phone', 'trn')),
-                  ('Account', ('status', 'customer_since', 'payment_days', 'tags')))
         relations = (Related('deal', 'organization', label='Deals', limit=10, order=('-id',)),
                      Related('contact', 'organization', label='People', limit=10, order=('full_name',)))
         measures = {
@@ -227,11 +225,6 @@ class Deal(Model):
         board = 'docstate'
         search_fields = ('title', 'number')
         key_fields = ('organization', 'contact', 'total', 'expected_close', 'owner')
-        layout = (Main(('number', 'title', 'organization', 'contact', 'owner', 'lead_source', 'tags'), title='Deal'), Main('lines'),
-                  ('Forecast', ('docstate', 'probability', 'expected_close', 'days_to_close', 'weighted', 'lost_reason')),
-                  ('Amounts', ('subtotal', 'vat_total', 'total', 'recurring_total', 'line_count')),
-                  ('Terms', ('payment_days', 'vat_rate', 'next_step', 'follow_up_on', 'won_on', 'payment_expected')),
-                  ('Internal', ('internal_notes',)))
         relations = (Related('task', 'deal', label='Tasks', limit=10, order=('due_on',)),)
         measures = {
             'pipeline': Sum('total', where=(F('docstate') != 'won') & (F('docstate') != 'lost') & (F('docstate') != 'void')),

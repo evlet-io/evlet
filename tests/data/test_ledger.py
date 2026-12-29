@@ -201,7 +201,6 @@ def test_the_old_name_of_anylink_is_refused_the_same_way():
     ({'run': action(lambda self: None)}, {}, 'no actions, hooks or reactions'),
     ({}, {'api': 'read'}, 'no public surface; Meta.api is None'),
     ({}, {'api': 'full'}, 'no public surface'),
-    ({}, {'layout': (('Details', ('amount',)),)}, 'Meta.layout is not available'),
     ({}, {'status': 'amount'}, 'Meta.status is not available'),
     ({}, {'revisable': True}, 'Meta.revisable is not available'),
     ({}, {'timestamps': 'always'}, 'Meta.timestamps is None, "created", "modified" or "both"'),

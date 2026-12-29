@@ -1,4 +1,4 @@
-"""Controls model customization: field, layout, list and naming overrides, instance fields and counters.
+"""Controls model customization: field and naming overrides, instance fields and counters.
 
 Overrides are checked when saved and on every rebuild; one that no longer validates fails closed. Instance
 fields (x_) live in evlet_custom_fields and the database's Layer; app model classes are never changed.
@@ -14,7 +14,6 @@ from types import MappingProxyType, SimpleNamespace
 from . import model_keyed
 from . import qb
 from .auth import AccessError
-from .naming import form_hidden
 from .declarations import Ref
 from .fields import (ACTIVE, check_help_references, help_references, MISSING, Boolean, Currency, CurrentUser, Date, Decimal, Integer, Layer, Link, LongText, Select,
                      Text, active_layer)
@@ -22,7 +21,7 @@ from .adapter import Column, DatabaseError, TableDefinition
 from .statemanager import State
 from .database import ConflictError
 from .models import ValidationError
-from .ui.metadata import FLOWS, OPEN_IN, PANEL_BLOCKS, PANEL_KINDS, label_for, list_tabs_for, starts_valid, view_for
+from .ui.metadata import label_for
 
 PROPS = ('label', 'help_text', 'tooltip', 'placeholder', 'hidden', 'required', 'read_only', 'default', 'options_add', 'options_hidden')
 DISPLAY = ('label', 'help_text', 'tooltip', 'placeholder', 'hidden')
@@ -30,7 +29,6 @@ OPTION = re.compile(r'[a-z][a-z0-9_]{0,39}')
 FIELD_NAME = re.compile(r'x_[a-z0-9_]{1,38}')
 FRAMEWORK_COLUMNS = ('id', 'created_by', 'created_at', 'modified_by', 'modified_at', 'tenant', 'revision')
 TYPES = ('Text', 'LongText', 'Integer', 'Decimal', 'Currency', 'Date', 'Boolean', 'Select', 'Link')
-PAGE_SIZES = (25, 50, 100)
 REQUIRED_HIDDEN = "A required field can't be hidden. People couldn't fill it in."
 RETIRED = 'This option is no longer offered. Choose another one.'
 
@@ -122,32 +120,6 @@ def file_field(field, name):
             'default': shown_default(field), 'options': list(field.choices) if isinstance(field, Select) else None}
 
 
-def fold(section):
-    """collapsible and collapsed of a layout section, kept only when it can collapse, and flow only when it is
-    columns, so a plain section stays plain."""
-    return {**({'collapsible': True, 'collapsed': section.get('collapsed', False)} if section.get('collapsible') else {}),
-            **({'flow': 'columns'} if section.get('flow') == 'columns' else {})}
-
-
-def sections_of(value):
-    """The sections of a layout value: the list itself, or its "sections" when it also sets the side panel."""
-    return value['sections'] if isinstance(value, dict) else value
-
-
-def panel_of(value):
-    """What a layout value hides in a list's side panel ({} shows everything), or None when it leaves that to the app."""
-    return value.get('panel') if isinstance(value, dict) else None
-
-
-def hidden_of(panel):
-    """The hidden names of a schema "panel" entry, without its order."""
-    return {kind: list(panel[kind]) for kind in PANEL_KINDS if panel and panel.get(kind)}
-
-
-def width(field):
-    return 12 if isinstance(field, LongText) else 6
-
-
 class Customization:
     """The model side of Controls, for one Business."""
 
@@ -155,7 +127,7 @@ class Customization:
         self.controls, self.business = controls, controls.business
         self.registry = controls.registry
         self.effective, self.defaults, self.choices = {}, {}, {}
-        self.layouts, self.lists, self.read_only, self.panels = {}, {}, {}, {}
+        self.read_only = {}
         self.file_naming = dict(self.registry.naming)
         self.naming = MappingProxyType(self.file_naming)
         self.drop = None
@@ -180,18 +152,6 @@ class Customization:
     def file_value(self, kind, model, name=None):
         if kind == 'field':
             return file_field(model.__declared_fields__[name], name)
-        if kind == 'layout':
-            fields, view = model.__declared_fields__, view_for(model)
-            sections = [{'title': group['label'], 'fields': [{'name': key, 'width': width(fields[key])} for key in group['fields']], **fold(group)}
-                        for group in view['layout']]
-            # What the app hides in a list's side panel (panel=False flags or Meta.panel), for the Controls toggles.
-            panel = hidden_of(view.get('panel'))
-            return {'sections': sections, 'panel': panel} if panel else sections
-        if kind == 'list':
-            view = view_for(model)
-            tabs = view.get('list_tabs')
-            return {'columns': [key for key in view['list_fields'] if key != 'id'], 'page_size': 50, 'sort': '-id', 'open_in': view['open_in'],
-                    'list_tabs': tabs['field'] if tabs else None, 'list_tab': tabs['default'] if tabs else 'all'}
         return [dict(item) for item in getattr(model.Meta, 'naming').series]
 
     def items(self):
@@ -199,8 +159,6 @@ class Customization:
         for name, model in self.controls.models().items():
             for field_name in self.fields(model):
                 yield 'field', f'{name}.{field_name}', self.file_value('field', model, field_name)
-            yield 'layout', name, self.file_value('layout', model)
-            yield 'list', name, self.file_value('list', model)
             if model in self.file_naming:
                 yield 'naming', name, self.file_value('naming', model)
 
@@ -220,20 +178,14 @@ class Customization:
             raise ValueError(f'{key} has no naming series in models.py.')
         return model, None
 
-    def check(self, kind, key, value, saved=False, ignored=None):
+    def check(self, kind, key, value, saved=False):
         """A checked value, or None when it equals the file value. Raises ValueError.
 
-        `saved` checks a stored override on start: a series naming a missing field is skipped, not refused. With
-        `ignored`, a layout's wrong items are left out and their reasons added there; the rest applies."""
+        `saved` checks a stored override on start: a series naming a missing field is skipped, not refused."""
         model, name = self.target(kind, key)
         if value is None:
             return None
-        if kind == 'naming':
-            checked = self.check_naming(model, name, value, saved)
-        elif kind == 'layout':
-            checked = self.check_layout(model, name, value, saved, ignored)
-        else:
-            checked = {'field': self.check_field, 'layout': self.check_layout, 'list': self.check_list}[kind](model, name, value)
+        checked = self.check_naming(model, name, value, saved) if kind == 'naming' else self.check_field(model, name, value)
         file = self.file_value(kind, model, name)
         if kind == 'field':
             return checked or None
@@ -316,132 +268,6 @@ class Customization:
         return {prop: item for prop, item in out.items() if item != file.get(prop, False if prop in ('hidden', 'required', 'read_only') else [])
                 and not (prop in ('options_add', 'options_hidden') and not item)}
 
-    def tab_names(self, model):
-        """The record's parts the side panel can hide, as the schema's panel "tabs" names them."""
-        tables = [child.name for child in self.registry.children if child.parent is model]
-        return ['activity', 'details', *tables, 'related']
-
-    def check_layout(self, model, _, value, saved=False, ignored=None):
-        panel = None
-        if isinstance(value, dict):
-            # The side panel's hidden names ride along with the sections; a plain list has none. An old record tab
-            # order (tabs, default_tab) is ignored.
-            old = {'tabs', 'default_tab'} & set(value)
-            if old and not saved:
-                raise ValueError('Record pages have no tabs: send the layout as a list of sections, or as sections and panel.')
-            if not {'sections'} <= set(value) - old <= {'sections', 'panel'}:
-                raise ValueError('Send the layout as a list of sections, or as sections and panel.')
-            panel = value.get('panel')
-            value = value['sections']
-        sections = self.check_sections(model, value, ignored)
-        if panel is not None:
-            panel = self.check_panel(model, sections, panel, ignored)
-        return sections if panel is None else {'sections': sections, 'panel': panel}
-
-    def check_panel(self, model, sections, value, ignored=None):
-        """What a list's side panel hides, by kind. An empty object shows everything, overriding the app. Display only."""
-        if not isinstance(value, dict) or not set(value) <= set(PANEL_KINDS):
-            raise ValueError(f'Send what the side panel hides as {", ".join(PANEL_KINDS)}, each a list of names.')
-        known = {'sections': {section['title'] for section in sections},
-                 'fields': {item['name'] for section in sections for item in section['fields']} | {name for name, field in self.fields(model).items() if not field.hidden},
-                 'tabs': set(self.tab_names(model)) - {'details'},
-                 'blocks': set(PANEL_BLOCKS) - {'related'}}
-        out = {}
-        for kind, names in value.items():
-            if not isinstance(names, list) or len(set(map(str, names))) != len(names) or any(type(name) is not str or name not in known[kind] for name in names):
-                if ignored is None or not isinstance(names, list):
-                    raise ValueError(f'Hide {kind} of {model.__name__} in the side panel once each, from {", ".join(sorted(known[kind]))}.')
-                ignored.extend(f'The side panel hides {name!r}, which is not one of the {kind} of {model.__name__}; it is ignored.'
-                               for name in names if type(name) is not str or name not in known[kind])
-                names = list(dict.fromkeys(name for name in names if type(name) is str and name in known[kind]))
-            if names:
-                out[kind] = sorted(names)
-        return out
-
-    def check_sections(self, model, value, ignored=None):
-        """The sections of a layout. A wrong item raises ValueError, or with `ignored` is left out and listed there."""
-        def wrong(text):
-            if ignored is None:
-                raise ValueError(text)
-            ignored.append(text.rstrip('.') + '; it is ignored.')
-        fields = self.fields(model)
-        placeable = {name for name, field in fields.items() if not field.hidden}
-        if not isinstance(value, list) or not value:
-            raise ValueError('Keep between 1 and 12 sections.')
-        if len(value) > 12:
-            wrong('Keep between 1 and 12 sections.')
-            value = value[:12]
-        seen, out = set(), []
-        for section in value:
-            # collapsible and collapsed are optional; without them a section always shows.
-            if not isinstance(section, dict) or not {'title', 'fields'} <= set(section) or not isinstance(section['fields'], list):
-                wrong('Send each section as a title and a list of fields, and optionally collapsible, collapsed and flow.')
-                continue
-            if set(section) - {'title', 'fields', 'collapsible', 'collapsed', 'flow'}:
-                wrong('Send each section as a title and a list of fields, and optionally collapsible, collapsed and flow.')
-            title = section['title']
-            if not isinstance(title, str) or not title.strip() or len(title) > 60:
-                wrong('Give every section a title of at most 60 characters.')
-                continue
-            collapsible, collapsed, flow = section.get('collapsible', False), section.get('collapsed', False), section.get('flow', 'rows')
-            if type(collapsible) is not bool:
-                collapsible = wrong(f'Section {title.strip()}: use true or false for Can collapse.') or False
-            if not starts_valid(collapsed):
-                collapsed = wrong(f'Section {title.strip()}: Starts must be open (false), closed (true) or closed when empty ("empty").') or False
-            if not collapsible and collapsed is not False:
-                collapsed = wrong(f"Section {title.strip()} can't collapse, so it starts open. Turn on Can collapse first.") or False
-            if flow not in FLOWS:
-                flow = wrong(f'Section {title.strip()}: fill fields in rows ("rows") or down each column ("columns").') or 'rows'
-            items = []
-            for item in section['fields']:
-                if not isinstance(item, dict) or set(item) != {'name', 'width'} or item['name'] not in placeable or item['width'] not in (6, 12):
-                    wrong(f'Place fields of {model.__name__} by name, with a width of 6 or 12' + (f' ({item["name"]} is not one)' if isinstance(item, dict) and isinstance(item.get('name'), str) else '') + '.')
-                elif item['name'] in seen:
-                    wrong(f'{item["name"]} is placed twice. Put each field in one place.')
-                else:
-                    seen.add(item['name'])
-                    items.append({'name': item['name'], 'width': item['width']})
-            if not items:
-                wrong('Every section needs at least one field, so section ids stay in place.')
-                continue
-            out.append({'title': title.strip(), 'fields': items, **fold({'collapsible': collapsible, 'collapsed': collapsed, 'flow': flow})})
-        if not out:
-            raise ValueError('Keep between 1 and 12 sections.')
-        return out
-
-    def check_list(self, model, _, value):
-        stored = {name for name, field in self.fields(model).items() if field.stored and field.kind != 'reference'}
-        # open_in, list_tabs and list_tab are optional; without them the app's choice holds.
-        optional = {'open_in', 'list_tabs', 'list_tab'}
-        if not isinstance(value, dict) or not {'columns', 'page_size', 'sort'} <= set(value) <= {'columns', 'page_size', 'sort', *optional}:
-            raise ValueError('Send columns, page_size and sort, and optionally open_in, list_tabs and list_tab.')
-        columns = value['columns']
-        if not isinstance(columns, list) or not 1 <= len(columns) <= 8 or any(name not in stored for name in columns) or len(set(columns)) != len(columns):
-            raise ValueError(f'Choose 1 to 8 columns of {model.__name__}, each once.')
-        if value['page_size'] not in PAGE_SIZES or type(value['page_size']) is not int:
-            raise ValueError('Show 25, 50 or 100 rows per page.')
-        sort = value['sort']
-        if not isinstance(sort, str) or sort.removeprefix('-') not in {'id', *stored}:
-            raise ValueError('Sort by a field of the model, or -id for newest first.')
-        if 'open_in' in value and value['open_in'] not in OPEN_IN:
-            raise ValueError('Open records in the full page or a side panel.')
-        if 'list_tab' in value and 'list_tabs' not in value:
-            raise ValueError('Send list_tabs with list_tab: the tab the list opens on is one of its values.')
-        if 'list_tabs' in value:
-            # The same rules as Meta.list_tabs and Meta.list_tab, over this instance's fields.
-            self.list_tabs(model, value)
-        return {'columns': list(columns), 'page_size': value['page_size'], 'sort': sort,
-                **{key: value[key] for key in ('open_in', 'list_tabs', 'list_tab') if key in value}}
-
-    def list_tabs(self, model, value):
-        """The list tabs a saved list view sets, as list_tabs_for gives them; ValueError when they can't work."""
-        class Options:
-            list_tabs, list_tab = value['list_tabs'], value.get('list_tab', 'all')
-        try:
-            return list_tabs_for(model, Options, self.fields(model))
-        except ValueError as exc:
-            raise ValueError(str(exc).replace(f'{model.__name__}.Meta.', 'The list view ')) from None
-
     def check_naming(self, model, _, value, saved=False):
         from .sequences import SERIES_ID, check_order
         if not isinstance(value, list) or not 1 <= len(value) <= 20:
@@ -474,8 +300,8 @@ class Customization:
     # ---------- runtime ----------
 
     def apply(self, stored, problems):
-        """Build the effective field, layout, list and naming values from saved overrides."""
-        effective, defaults, choices, read_only, layouts, lists, panels = {}, {}, {}, {}, {}, {}, {}
+        """Build the effective field and naming values from saved overrides."""
+        effective, defaults, choices, read_only = {}, {}, {}, {}
         naming = dict(self.file_naming)
         models = self.controls.models()
         for model in models.values():
@@ -485,12 +311,9 @@ class Customization:
                     effective.setdefault(model, {})[name] = {'required': True}
         for row in stored:
             kind, key = row['kind'], row['key']
-            ignored = []
             try:
                 value = json.loads(row['value'])
-                checked = self.check(kind, key, value, saved=True, ignored=ignored)
-                # The wrong items of a layout are left out and listed; the rest of it applies.
-                problems.extend({'kind': kind, 'key': key, 'error': text, 'ignored': True} for text in ignored)
+                checked = self.check(kind, key, value, saved=True)
             except (ValueError, KeyError, TypeError) as exc:
                 problems.append({'kind': kind, 'key': key, 'error': str(exc)})
                 if kind == 'field':
@@ -513,12 +336,6 @@ class Customization:
                     choices[field] = tuple(props['options_add'])
                 if props.get('default') is not None:
                     defaults.setdefault(model, {})[name] = props['default']
-            elif kind == 'layout':
-                layouts[model] = sections_of(checked)
-                if panel_of(checked) is not None:
-                    panels[model] = panel_of(checked)
-            elif kind == 'list':
-                lists[model] = checked
             else:
                 rules = self.compile_naming(model, checked)
                 for skipped in rules.skipped:
@@ -528,27 +345,10 @@ class Customization:
             for model, values in defaults.items():
                 defaults[model] = {name: model.__declared_fields__[name].validate(value) for name, value in values.items()}
         self.effective, self.defaults, self.choices, self.read_only = effective, defaults, MappingProxyType(choices), read_only
-        self.layouts, self.lists, self.naming, self.panels = layouts, lists, MappingProxyType(naming), panels
-
-    def layout(self, model):
-        """The effective layout. Fields placed nowhere go to an Other section that starts closed."""
-        override = self.layouts.get(model)
-        sections = override or sections_of(self.file_value('layout', model))
-        fields = self.fields(model)
-        # The standard title and a name no naming fills are not form fields (evlet/naming.py).
-        placeable = [name for name, field in fields.items() if not field.hidden and not form_hidden(field)]
-        placed = {item['name'] for section in sections for item in section['fields']}
-        result = [{'title': section['title'], 'fields': [item for item in section['fields'] if item['name'] in placeable],
-                   **fold(section)} for section in sections]
-        rest = [{'name': name, 'width': width(fields[name])} for name in placeable if name not in placed]
-        declared = getattr(getattr(model, 'Meta', None), 'layout', None) is not None
-        if rest and (override or declared) and result[-1]['title'] != 'Other':
-            result.append({'title': 'Other', 'fields': [], 'collapsible': True, 'collapsed': True})
-        result[-1]['fields'] += rest
-        return result
+        self.naming = MappingProxyType(naming)
 
     def merge(self, entry, model, readable, writable):
-        """Merged field, layout and list values for one model entry of /api/schema."""
+        """Merged field values for one model entry of /api/schema."""
         from .ui.metadata import field_schema, help_schema
         for name, field in model.__declared_fields__.items():
             if getattr(field, 'instance', None) and name in readable:
@@ -571,52 +371,6 @@ class Customization:
                 retired = changed.get('options_hidden', [])
                 field['choices'] = [item for item in field['choices'] if item not in retired] + changed.get('options_add', [])
                 field['retired_choices'] = list(retired)
-        if model in self.layouts or any(getattr(field, 'instance', None) for field in model.__declared_fields__.values()):
-            # Sections with nothing this role can read are left out, titles included. A section keeps the app's Main
-            # mark and description by its title.
-            declared = {group['label']: {key: group[key] for key in ('main', 'heading', 'description') if key in group} for group in entry.get('layout', [])}
-            entry['layout'] = [{'label': section['title'], 'fields': [item['name'] for item in section['fields'] if item['name'] in readable],
-                                'wide': [item['name'] for item in section['fields'] if item['width'] == 12 and item['name'] in readable],
-                                'collapsible': section.get('collapsible', False), 'collapsed': section.get('collapsed', False),
-                                'flow': section.get('flow', 'rows'), **declared.get(section['title'], {})}
-                               for section in self.layout(model) if any(item['name'] in readable for item in section['fields'])]
-            if entry['layout'] and not any(section.get('main') for section in entry['layout']):
-                # As in Meta.layout: without a main group the first section is the main zone.
-                entry['layout'][0].update(collapsible=False, collapsed=False, main=True)
-            wide = {name for section in entry['layout'] for name in section['wide']}
-            for field in entry['fields']:
-                field['wide'] = field['name'] in wide
-        # What a list's side panel hides: the Controls choice when there is one, else the app's. The app's order stays.
-        panel = {**self.panels[model], **({'order': entry['panel']['order']} if 'order' in entry.get('panel', {}) else {})} \
-            if model in self.panels else entry.get('panel')
-        panel = {kind: [name for name in names if name in readable] if kind == 'fields' else names for kind, names in (panel or {}).items()}
-        panel = {kind: names for kind, names in panel.items() if names}
-        if panel:
-            entry['panel'] = panel
-        else:
-            entry.pop('panel', None)
-        if model in self.lists:
-            value = self.lists[model]
-            entry['list_fields'] = ['id', *(name for name in value['columns'] if name in readable)]
-            entry['page_size'] = value['page_size']
-            if 'open_in' in value:
-                entry['open_in'] = value['open_in']
-            if 'list_tabs' in value:
-                # A saved choice that no longer fits (its field is gone) keeps the app's tabs.
-                try:
-                    tabs = self.list_tabs(model, value)
-                except ValueError:
-                    tabs = entry.get('list_tabs')
-                entry.pop('list_tabs', None)
-                if tabs:
-                    entry['list_tabs'] = tabs
-            if value['sort'].removeprefix('-') in readable or value['sort'] in ('id', '-id'):
-                entry['order_by'] = value['sort']
-
-    def default_order(self, policy, user, model):
-        """The list's order when the client sends none: the list view's sort when this role can read it."""
-        sort = self.lists.get(model, {}).get('sort', '-id')
-        return sort if sort.removeprefix('-') in {'id', *policy.fields(user, model)} else '-id'
 
     def prepare(self, model, values):
         """Values for a new record: defaults set on this instance for fields the caller left out."""
@@ -815,32 +569,13 @@ class Customization:
 
         rows = connection.run(qb.select('evlet_overrides', 'kind', 'key', 'value').where(qb.or_(
             qb.and_(qb.eq('kind', 'field'), qb.eq('key', f'{model_name}.{name}')),
-            qb.and_(qb.in_('kind', ('layout', 'list', 'naming')), qb.eq('key', model_name)),
+            qb.and_(qb.eq('kind', 'naming'), qb.eq('key', model_name)),
             qb.and_(qb.eq('kind', 'perm'), qb.ends_with('key', '|' + model_name))))).all()
         fields = {key: field for key, field in model.__declared_fields__.items() if key != name}
         for kind, key, raw in ((row[0], row[1], row[2]) for row in rows):
             value = json.loads(raw)
             if kind == 'field':
                 write(kind, key, None)
-            elif kind == 'layout' and (any(item['name'] == name for section in sections_of(value) for item in section['fields'])
-                                       or name in (panel_of(value) or {}).get('fields', ())):
-                # Sections left empty go, so the rest keep their places; with none left the layout goes back to the file.
-                kept = [{**section, 'fields': [item for item in section['fields'] if item['name'] != name]} for section in sections_of(value)]
-                kept = [section for section in kept if section['fields']]
-                panel = panel_of(value)
-                if panel is not None:
-                    # The side panel stops naming the field and any section that went with it.
-                    titles = {section['title'] for section in kept}
-                    panel = {kind_: names for kind_, names in {**panel, 'fields': [item for item in panel.get('fields', []) if item != name],
-                             'sections': [item for item in panel.get('sections', []) if item in titles]}.items() if names}
-                    value = {**value, 'panel': panel}
-                if isinstance(value, dict):
-                    # An old record tab order is dropped on the way.
-                    value = {key_: item for key_, item in value.items() if key_ not in ('tabs', 'default_tab')}
-                write(kind, key, ({**value, 'sections': kept} if isinstance(value, dict) else kept) if kept else None)
-            elif kind == 'list' and (name in value['columns'] or value['sort'].removeprefix('-') == name):
-                columns = [item for item in value['columns'] if item != name]
-                write(kind, key, {**value, 'columns': columns, 'sort': '-id' if value['sort'].removeprefix('-') == name else value['sort']} if columns else None)
             elif kind == 'perm' and any(name in (value.get(part) or ()) for part in ('read', 'write')):
                 read = None if value['read'] is None else [item for item in value['read'] if item != name]
                 write_fields = None if value['write'] is None else [item for item in value['write'] if item != name]
@@ -992,16 +727,12 @@ class Customization:
         fields = []
         for name, field in self.fields(model).items():
             fields.append({'name': name, 'type': field.kind, 'custom': bool(getattr(field, 'instance', None)), 'editable': self.editable(model, name, field),
-                           'stored': field.stored, 'unique': field.unique, 'target': self.registry.name_for(field.target) if isinstance(field, Link) else None,
-                           'width': width(field)})
+                           'stored': field.stored, 'unique': field.unique, 'target': self.registry.name_for(field.target) if isinstance(field, Link) else None})
         table = self.registry.name_for(model)
         with self.business.database._connection() as connection:
             count = connection.run(qb.select(table, qb.count())).value()
         rules = self.naming.get(model)
-        # The record's parts the side panel can hide: its own, then each child table with its label.
-        labels = {child.name: child.label for child in self.registry.children if child.parent is model}
-        tabs = [{'name': name, 'label': labels.get(name, name.capitalize())} for name in self.tab_names(model)]
-        return {'table': table, 'records': count, 'fields_detail': fields, 'tabs': tabs,
+        return {'table': table, 'records': count, 'fields_detail': fields,
                 'naming': None if rules is None else {'field': rules.field, 'date_field': rules.date_field}}
 
 

@@ -44,13 +44,12 @@ mark only.
 | `fields.ts`, `kinds.ts` | BaseField and one component per field type (RichTextField and RichTextView for rich text), `FieldControl`, `displayValue`, `localField`, Link search, the Select control, `currencyFor` and `currencyIn` |
 | `pickers.ts` | Dropdown, ChoiceList, Calendar, Stepper, TimeSteppers, DatePanel, DateTimePanel, TimePanel, DurationPanel, DateRangePanel, `rangePresets`, `rangeText` |
 | `inline.ts` | InlineValue, KeyValueList, FormSection |
-| `autofocus.ts` | `initialFocusField`, `layoutFocusOrder`, `autofocusForm` ([focus on new forms](../guides/record-layouts.md#focus-on-new-forms)) |
-| `fold.ts` | FoldSection, Folds, `foldSummary`, `revealField`, `revealFirstError` ([collapsible sections](../guides/record-layouts.md#collapsible-sections)), `flowGrid` (rows or columns) |
+| `autofocus.ts` | `initialFocusField`, `autofocusForm` ([where the cursor starts](ui-record-page.md#where-the-cursor-starts)) |
+| `reveal.ts` | `fieldsGrid` (fields across, then down), `isWide`, `isEmpty`, `revealField`, `revealFirstError` |
 | `draglist.ts` | `dragList(root, { kind, move, label, zoneLabel })`: reorder by mouse, touch or keyboard, with announcements |
 | `table.ts` | DataTable and the column, resize and virtual-window helpers |
 | `childtable.ts` | ChildTable over a record store `Table` |
-| `split.ts` | SplitView: a main area and a resizable side panel |
-| `doc.ts` | DocFrame (page or panel variant, responsive to its own width: DOC_NARROW, docWidthClasses; `narrowWhen` adds a media query under which it is narrow anyway), DocHeader, MoveButton, StatusBadge, StatusFlow, Tabs, TabPanel, SideBlock, LockBanner |
+| `doc.ts` | DocFrame (responsive to its own width: DOC_NARROW, docWidthClasses; `narrowWhen` adds a media query under which it is narrow anyway), DocHeader, MoveButton, StatusBadge, StatusFlow, Tabs, TabPanel, SideBlock, LockBanner |
 | `list.ts` | PageHeader, Toolbar, Filters, ListSummary, BulkBar, Board, BoardCard |
 | `theme.ts` | `applyTheme`, `resolveTheme`, `systemScheme`, `currentTheme`, `THEMES`, `isTheme` ([Themes](#themes)) |
 | `time.ts` | `RelativeTime`, `relativeTime`, `exactTime`, `zoneLabel`, `RELATIVE_STEPS`, `minuteClock` ([Relative times](#relative-times)) |
@@ -456,7 +455,7 @@ mount(document.querySelector('#app')!, () => DocFrame({
   title shows or hides its lines, with the editor open or not; a double click (or F2) renames it. `rowForm(row, field)` draws the
   form instead of the default grid of fields, and `controls(api)` hands the caller the table's
   `focused`, `toggleFocus()`, `columns(anchor)`, `sectioned`, `addSection()`, `add()`, `selected`, `editable`,
-  `duplicateSelected()` and `deleteSelected()` for buttons of its own (the compact record page puts the selection
+  `duplicateSelected()` and `deleteSelected()` for buttons of its own (the record page puts the selection
   on the table's title line: "Items 4", "2 selected", Duplicate, Delete).
   A Table whose schema has `"sections": true` takes **section rows** (`{"id", "section": "<label>"}`
   among its rows in a payload, `Table.sections` in the store): each is a full-width heading with a
@@ -480,9 +479,7 @@ mount(document.querySelector('#app')!, () => DocFrame({
   the header is one line. Esc or Back to form returns to the form. Under 480 px the control column
   and the first column get narrower; the control column drops the row number but keeps a narrow drag
   handle, so rows and sections still reorder by touch. The total line at the foot adds up the columns the schema entry
-  names in `sums` (`Table(sums=...)`). A table whose schema entry has `totals` (`Table(totals=...)`) shows those fields
-  of the parent under it, as a stack (`.g-totals`, one `.g-tl[data-field]` line each, the last `.gt`): each is a
-  read-only value or, while `field.editable` holds, its `FieldControl` with its error. Only rows in view are in the DOM.
+  names in `sums` (`Table(sums=...)`). Only rows in view are in the DOM.
 - **DataTable** sorts (exact for decimals), resizes (double click resets), reorders columns
   (drag a header, or Alt and an arrow, within the pinned or the scrolling range), pins columns on
   the left (`pinned`, default 1, or the saved range), selects rows, moves with the arrow keys and
@@ -498,20 +495,6 @@ mount(document.querySelector('#app')!, () => DocFrame({
   Every pinned column is sticky, with its own left offset, in the header, cells and totals. The
   dragging is `dragList` (`ui/draglist.ts`), with the divider as one more item in the list. When the frame is wider than the columns, the last column
   takes the spare width, so the header and row rules reach the edge; the child table does the same.
-  `current` marks the row open beside the table (`aria-current`) and keeps it in view; `onMove`
-  reports the row the arrow keys move to, so a side panel can follow.
-- **SplitView** puts a side panel beside a main area. The divider is a `separator`: drag it, move
-  it with Left and Right (Home and End for the widest and narrowest), double click to reset. The
-  width is a cell the caller keeps; the panel takes at least `minSide` (380 px) and at most 70
-  percent, leaving `minMain` (320 px). Below `breakpoint` (900 px) the panel covers the main area
-  and `overlay` says so.
-- **FormSection** with `fold` is a **FoldSection**: a heading button with `aria-expanded`, `aria-controls` and a chevron, a summary and an error
-  count while closed, and `hidden` on the closed body so Tab skips it. A `Folds` holds one form's state: the
-  person's choices (a preferences cell of title to open) over each section's start (open on a new record when it holds a
-  required field that applies, then `collapsed`, the phone rule, `'empty'`). A number still at a zero default (0, 0.00 that nobody typed) counts as empty for the summary and
-  for `'empty'` (`isBlank(field)`); `reveal(title)` opens one for now and `reset()` forgets the choices. `revealField(root, name)`
-  opens the section holding a field and focuses it. `flowGrid(cells, flow)` lays a section's fields out
-  across then down, or down each column with full-width fields as breaks, in DOM order.
 - **dragList** reorders items in one or more lists. Mark items `data-drag-item="<kind>"` with
   `data-drag-id`, the lists they may sit in `data-drop-zone="<kind>"` with `data-zone`, and give each item a
   handle button `data-drag-handle="<kind>"`. Pointer (mouse, pen, touch): press a handle and move past
@@ -520,15 +503,13 @@ mount(document.querySelector('#app')!, () => DocFrame({
   live region. Listeners sit on `root`, so the lists may be redrawn after each `move`.
 - **enterMovesToNextField(root, on)** makes Enter and Shift+Enter move between the `[data-field]` blocks
   under `root` while `on()` is true.
-- **initialFocusField(model, layout)** names the field a new form focuses first: `model.focus`
-  (`Meta.focus` on a model or a prompt) when that field is in an open section of `layout` and can be
-  edited, else the first field of an open section that shows and can be edited (not read only,
-  calculated, hidden or locked). **autofocusForm(root, choose,
-  before)** focuses that field's control once `root` is on the page, except on a touch device
-  (`keyboardFirst()` in `core.ts`) or when the focus moved away from `before` while the form loaded.
-  **layoutFocusOrder(sections, shown)** puts a form's sections in the order the record page shows them
-  (`shown` is their labels, the primary area first).
-  The record page uses all three for new records and prompts use the first two on open ([focus on new forms](../guides/record-layouts.md#focus-on-new-forms)).
+- **initialFocusField(fields)** names the field a new form focuses first: the first that shows and can be edited (not
+  read only, calculated, hidden or locked). **autofocusForm(root, choose, before)** focuses that field's control once
+  `root` is on the page, except on a touch device (`keyboardFirst()` in `core.ts`) or when the focus moved away from
+  `before` while the form loaded. New records and prompts use both
+  ([where the cursor starts](ui-record-page.md#where-the-cursor-starts)).
+- **revealField(root, name)** scrolls to a field and focuses it; **revealFirstError(root, fields)** does so for the
+  first field with an error after a refused save.
 - Popovers anchor to their button and close on Esc or an outside click. `openPopover(anchor, render,
   { align: 'side' })` places the panel beside the anchor on its right, top edges level (the Workspace
   card), and below it when there is no room; `'left'` lines up the left edges and `'auto'` (the

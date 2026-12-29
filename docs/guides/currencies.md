@@ -115,13 +115,6 @@ an instance does it on startup, like its other framework steps, or in `database.
 app migration runs. Applied migration checksums do not change: a
 Currency field's scale belongs to the framework and checksums as 2.
 
-`Table(Line, totals=("net_total", "discount_percent", "discount_amount", "tax_total", "grand_total"))`
-names fields of the model that owns the table, in display order, to show as a stack under it: a
-document's Net total, Discount, Tax and Grand total ([Record layouts](record-layouts.md)). They are
-ordinary fields: nothing new is stored. Defining the model fails, naming
-the model, the table and the field, when a name is not a field of that model, is a Table, is
-`hidden=True`, is listed twice, or is already in the totals of another Table.
-
 `Percent` and `Duration` work as numbers in [conditions](../reference/conditions.md); `Phone` works as text.
 `Time`, `Tags` and references cannot be used in them.
 
