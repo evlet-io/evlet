@@ -1,27 +1,23 @@
-// Models: field overrides, form layout and list view are drafts behind the change bar. Instance
+// Models: field overrides are drafts behind the change bar. Instance
 // fields (x_) save at once, because adding or removing one changes the table after a backup.
 
 import { html, when } from '../dom';
 import { ValidationError } from '../api';
 import { cell, derive, type Cell } from '../reactive';
-import { Button, Checkbox, Icon, IconButton, Switch } from '../ui/base';
+import { Button, Icon, IconButton, Switch } from '../ui/base';
 import { DialogFooter, openDrawer, openModal, toast } from '../ui/layers';
 import { Callout, Head, plural, type ControlsContext } from './app';
-import type { FieldInfo, FieldOverride, FieldProps, LayoutSection, LayoutValue, ListValue, ModelInfo, PanelHidden } from './client';
-import { layoutValue } from './client';
-import { dragList } from '../ui/draglist';
-import { flowGrid } from '../ui/fold';
+import type { FieldInfo, FieldOverride, FieldProps, ModelInfo } from './client';
 import { idOf } from './drafts';
 import { field, message, Select } from './people';
 
-type Tab = 'fields' | 'layout' | 'list' | 'source';
+type Tab = 'fields' | 'source';
 const TYPES = ['Text', 'LongText', 'Integer', 'Decimal', 'Currency', 'Date', 'Boolean', 'Select', 'Link'];
 const PY: Record<string, string> = { text: 'Text', longtext: 'LongText', integer: 'Integer', decimal: 'Decimal', currency: 'Currency', date: 'Date',
   datetime: 'DateTime', boolean: 'Boolean', select: 'Select', link: 'Link', email: 'Email', phone: 'Phone', url: 'URL', percent: 'Percent',
   sequence: 'Sequence', tags: 'Tags', time: 'Time', duration: 'Duration', reference: 'Reference' };
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 export const slug = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').replace(/^(\d)/, 'f_$1').slice(0, 38);
-const sectionId = (index: number) => index === 0 ? 'main_details' : `section_${index + 1}`;
 
 // ---------- field values ----------
 
@@ -63,7 +59,7 @@ export function ModelsPage(ctx: ControlsContext): HTMLElement {
   const query = router.route.peek()?.query ?? {};
   const models = () => state.get().models;
   const selected = cell(models().some(item => item.name === query.model) ? query.model! : models()[0]?.name ?? '', { name: 'models.model' });
-  const tab = cell<Tab>((['fields', 'layout', 'list', 'source'] as Tab[]).includes(query.tab as Tab) ? query.tab as Tab : 'fields');
+  const tab = cell<Tab>((['fields', 'source'] as Tab[]).includes(query.tab as Tab) ? query.tab as Tab : 'fields');
   const filter = cell('');
   const model = derive(() => models().find(item => item.name === selected.get()));
   const go = (name: string, next: Tab = tab.peek()) => {
@@ -72,7 +68,7 @@ export function ModelsPage(ctx: ControlsContext): HTMLElement {
   };
   const changed = (name: string) => {
     const saved = drafts.saved.get();
-    return [...saved.keys()].some(id => (id.startsWith(`field:${name}.`) || id === `layout:${name}` || id === `list:${name}`) && drafts.overridden(id));
+    return [...saved.keys()].some(id => id.startsWith(`field:${name}.`) && drafts.overridden(id));
   };
   const list = () => {
     const shown = models().filter(item => !filter.get() || item.name.toLowerCase().includes(filter.get().toLowerCase()));
@@ -83,20 +79,17 @@ export function ModelsPage(ctx: ControlsContext): HTMLElement {
         <span class="ctl-n">${item.fields_detail.length}</span></button>`)]);
   };
   const tabs: Array<[Tab, string, () => number | null]> = [
-    ['fields', 'Fields', () => model.get()?.fields_detail.length ?? 0], ['layout', 'Form layout', () => layoutOf(ctx, model.get()!).length],
-    ['list', 'List view', () => null], ['source', 'Source', () => null]];
+    ['fields', 'Fields', () => model.get()?.fields_detail.length ?? 0], ['source', 'Source', () => null]];
   const body = () => {
     const current = model.get();
     if (!current) return html`<div class="ctl-empty">No models are installed.</div>`;
     switch (tab.get()) {
-      case 'layout': return LayoutTab(ctx, current);
-      case 'list': return ListTab(ctx, current);
       case 'source': return SourceTab(ctx, current);
       default: return FieldsTab(ctx, current);
     }
   };
   return html`<div>
-    ${Head('Models', 'Every model from every installed app. Change fields, form layout and list views for this instance. App files stay as they are.')}
+    ${Head('Models', 'Every model from every installed app. Change fields for this instance. App files stay as they are.')}
     <div class="ctl-split">
       <nav class="ctl-card ctl-mlist" aria-label="Models"><div class="ctl-pad"><label class="search-field">${Icon('search', { size: 'sm' })}
         <input class="input" placeholder="Find a model…" aria-label="Find a model" prop:value=${filter} on:input=${(event: Event) => filter.set((event.target as HTMLInputElement).value)}></label></div>
@@ -281,253 +274,6 @@ function addField(ctx: ControlsContext, model: ModelInfo) {
     </div>`,
     footer: close => DialogFooter({ cancel: close, submit: { label: () => busy.get() ? 'Adding…' : 'Add field', icon: 'plus', disabled: busy, onClick: () => void submit(close) } }),
   });
-}
-
-// ---------- form layout ----------
-
-/** A layout value as sections plus what a list's side panel hides; panel is null when left to the app.
- * A saved record tab order is ignored and not saved again. */
-export { layoutValue } from './client';
-
-/** The value to save: a plain list unless it sets the side panel, so other layouts keep their old shape. */
-export function layoutToSave(sections: LayoutSection[], panel: PanelHidden | null = null): LayoutValue {
-  return panel === null ? sections : { sections, panel };
-}
-
-type PanelKind = keyof PanelHidden;
-/** Whether a section, field, tab or block shows when a list opens the record in its side panel. */
-export const inPanel = (panel: PanelHidden | null, kind: PanelKind, name: string) => !(panel?.[kind] ?? []).includes(name);
-/** The panel value with one element shown or hidden; kinds left empty are dropped. */
-export function togglePanel(panel: PanelHidden | null, kind: PanelKind, name: string): PanelHidden {
-  const names = panel?.[kind] ?? [];
-  const next: PanelHidden = { ...(panel ?? {}), [kind]: names.includes(name) ? names.filter(item => item !== name) : [...names, name].sort() };
-  if (!next[kind]!.length) delete next[kind];
-  return next;
-}
-/** The record parts besides sections, fields and tabs that a side panel can leave out. */
-export const PANEL_BLOCKS: Array<[string, string]> = [['summary', 'Summary strip'], ['files', 'Files'], ['info', 'Record info']];
-
-/** The layout people see: the override (or file) with fields placed nowhere added to the last section. */
-export function layoutOf(ctx: ControlsContext, model: ModelInfo): LayoutSection[] {
-  const found = structuredClone(layoutValue(ctx.drafts.value<LayoutValue>(idOf('layout', model.name))).sections);
-  const sections = found.length ? found : [{ title: 'Details', fields: [] }];
-  const placeable = model.fields_detail.filter(info => !(ctx.drafts.item(idOf('field', `${model.name}.${info.name}`))?.file as FieldProps)?.hidden);
-  const placed = new Set(sections.flatMap(section => section.fields.map(item => item.name)));
-  for (const section of sections) section.fields = section.fields.filter(item => placeable.some(info => info.name === item.name));
-  sections[sections.length - 1].fields.push(...placeable.filter(info => !placed.has(info.name)).map(info => ({ name: info.name, width: info.width })));
-  return sections;
-}
-
-/** Move a field before another one (or to the end of a section). */
-export function moveField(sections: LayoutSection[], name: string, to: number, before: string | null) {
-  let moved: LayoutSection['fields'][number] | undefined;
-  for (const section of sections) {
-    const index = section.fields.findIndex(item => item.name === name);
-    if (index >= 0) moved = section.fields.splice(index, 1)[0];
-  }
-  if (!moved) return sections;
-  const target = sections[to].fields, at = before ? target.findIndex(item => item.name === before) : -1;
-  target.splice(at < 0 ? target.length : at, 0, moved);
-  return sections;
-}
-
-/** Move an item of a list before another one (or to the end). */
-export function moveBefore<T>(list: T[], item: T, before: T | null): T[] {
-  const rest = list.filter(entry => entry !== item), at = before === null ? -1 : rest.indexOf(before);
-  rest.splice(at < 0 ? rest.length : at, 0, item);
-  return rest;
-}
-
-/** Move a field one place earlier or later, across section edges. */
-export function nudge(sections: LayoutSection[], name: string, step: -1 | 1) {
-  const at = sections.findIndex(section => section.fields.some(item => item.name === name));
-  const fields = sections[at].fields, index = fields.findIndex(item => item.name === name);
-  if (index + step >= 0 && index + step < fields.length) [fields[index], fields[index + step]] = [fields[index + step], fields[index]];
-  else if (sections[at + step]) {
-    const [moved] = fields.splice(index, 1);
-    if (step < 0) sections[at - 1].fields.push(moved); else sections[at + 1].fields.unshift(moved);
-  }
-  return sections;
-}
-
-/** Where a section starts in the form: open, closed, or closed when every field in it is empty. */
-export const STARTS: Array<[string, string]> = [['open', 'Open'], ['closed', 'Closed'], ['empty', 'Closed when empty']];
-export const startsOf = (section: LayoutSection) => !section.collapsible ? 'open' : section.collapsed === true ? 'closed' : section.collapsed === 'empty' ? 'empty' : 'open';
-/** How a section orders its fields, on screen and for Tab. */
-export const FLOWS: Array<[string, string]> = [['rows', 'Across, then down'], ['columns', 'Down each column']];
-
-/** Can collapse, how the section starts, and how its fields flow; absent options read as always shown, across. */
-function sectionOptions(section: LayoutSection, index: number, change: (fn: (draft: LayoutSection[]) => void) => void): HTMLElement {
-  const starts = `ctl-ls-starts-${index}`, flow = `ctl-ls-flow-${index}`;
-  return html`<div class="ctl-lsec-fold">${Switch({ on: Boolean(section.collapsible), label: 'Can collapse',
-    onChange: next => change(draft => {
-      // A section that always shows carries neither option.
-      if (next) { draft[index].collapsible = true; draft[index].collapsed = draft[index].collapsed ?? false; }
-      else { delete draft[index].collapsible; delete draft[index].collapsed; }
-    }) })}
-    <label class="muted ctl-small" for=${starts}>Starts</label>${Select({ id: starts, label: 'Starts', value: () => startsOf(section), options: () => STARTS, disabled: !section.collapsible,
-      onChange: next => change(draft => { draft[index].collapsed = next === 'closed' ? true : next === 'empty' ? 'empty' : false; }) })}
-    <label class="muted ctl-small" for=${flow}>Fields go</label>${Select({ id: flow, label: 'Fields go', value: () => section.flow ?? 'rows', options: () => FLOWS,
-      onChange: next => change(draft => { if (next === 'columns') draft[index].flow = 'columns'; else delete draft[index].flow; }) })}</div>` as HTMLElement;
-}
-
-/** A stable key per section for dragging: its title, numbered when titles repeat. */
-const sectionKeys = (sections: LayoutSection[]) => {
-  const seen = new Map<string, number>();
-  return sections.map(section => { const count = (seen.get(section.title) ?? 0) + 1; seen.set(section.title, count); return count > 1 ? `${section.title}#${count}` : section.title; });
-};
-
-function LayoutTab(ctx: ControlsContext, model: ModelInfo): HTMLElement {
-  const id = idOf('layout', model.name);
-  const sections = () => layoutOf(ctx, model);
-  const value = () => layoutValue(ctx.drafts.value<LayoutValue>(id));
-  const save = (next: LayoutSection[]) => {
-    // A renamed or removed section keeps its side panel choice under its new title, or drops it.
-    const panel = value().panel, before = sections();
-    const renamed = panel?.sections ? { ...panel, sections: panel.sections.map(title => {
-      const at = before.findIndex(section => section.title === title);
-      return at >= 0 && next[at] && next.length === before.length ? next[at].title : title;
-    }).filter(title => next.some(section => section.title === title)) } : panel;
-    if (renamed?.sections && !renamed.sections.length) delete renamed.sections;
-    ctx.drafts.set(id, layoutToSave(next, renamed));
-  };
-  const panelOf = () => value().panel;
-  const setPanel = (kind: PanelKind, name: string) => ctx.drafts.set(id, layoutToSave(sections(), togglePanel(panelOf(), kind, name)));
-  const panelToggle = (kind: PanelKind, name: string, what: string) => IconButton({ icon: 'panel-right', size: 'small',
-    tip: `Show ${what} in the side panel`, active: () => inPanel(panelOf(), kind, name), onClick: () => setPanel(kind, name) });
-  const change = (fn: (draft: LayoutSection[]) => void) => { const draft = sections(); fn(draft); save(draft); };
-  const label = (name: string) => effective(ctx, model.name, name).label;
-  const chip = (item: LayoutSection['fields'][number], index: number, position: number, count: number, total: number) => html`<div class="ctl-lf" class:full=${item.width === 12}
-    class:off=${() => effective(ctx, model.name, item.name).hidden} data-field=${item.name} data-drag-item="field" data-drag-id=${item.name}>
-    <button type="button" class="ctl-grip" data-drag-handle="field" aria-label=${`Move ${label(item.name)}`}
-      aria-roledescription="draggable field" aria-describedby="ctl-drag-help">${Icon('grip-vertical', { size: 'xs' })}</button>
-    <span class="grow"><strong>${() => label(item.name)}${() => effective(ctx, model.name, item.name).required ? html` <span class="ctl-req">*</span>` : null}</strong>
-      <span class="ctl-subrow"><span class="ctl-sub mono">${item.name}${() => effective(ctx, model.name, item.name).hidden ? ' · hidden' : ''}</span>${panelToggle('fields', item.name, label(item.name))}</span></span>
-    <button type="button" class="ctl-wbtn" title="Width" on:click=${() => change(draft => { draft[index].fields[position].width = item.width === 12 ? 6 : 12; })}>${item.width === 12 ? 'Full' : 'Half'}</button>
-    ${IconButton({ icon: 'arrow-up', tip: 'Move earlier', size: 'small', disabled: index === 0 && position === 0, onClick: () => change(draft => nudge(draft, item.name, -1)) })}
-    ${IconButton({ icon: 'arrow-down', tip: 'Move later', size: 'small', disabled: index === total - 1 && position === count - 1, onClick: () => change(draft => nudge(draft, item.name, 1)) })}</div>`;
-  const editor = () => { const all = sections(), keys = sectionKeys(all); return all.map((section, index) => html`<section class="ctl-lsec" data-drag-item="section" data-drag-id=${keys[index]}>
-    <div class="ctl-lsec-head"><button type="button" class="ctl-grip" data-drag-handle="section" aria-label=${`Move section ${section.title}`}
-      aria-roledescription="draggable section" aria-describedby="ctl-drag-help">${Icon('grip-vertical', { size: 'xs' })}</button><span class="mono muted ctl-small">${sectionId(index)}</span>
-      <input class="input" aria-label="Section title" prop:value=${section.title} on:change=${(event: Event) => {
-        const input = event.target as HTMLInputElement, title = input.value.trim();
-        if (!title) { toast('A section needs a title', { tone: 'info' }); input.value = section.title; return; }
-        change(draft => { draft[index].title = title; });
-      }}>
-      ${panelToggle('sections', section.title, `section ${section.title}`)}
-      ${IconButton({ icon: 'arrow-up', tip: 'Move section up', size: 'small', disabled: index === 0, onClick: () => change(draft => { [draft[index - 1], draft[index]] = [draft[index], draft[index - 1]]; }) })}
-      ${IconButton({ icon: 'arrow-down', tip: 'Move section down', size: 'small', disabled: index === all.length - 1, onClick: () => change(draft => { [draft[index + 1], draft[index]] = [draft[index], draft[index + 1]]; }) })}
-      ${IconButton({ icon: 'trash-2', tip: 'Remove section', size: 'small', disabled: all.length === 1, onClick: () => {
-        change(draft => { const target = index > 0 ? index - 1 : 1; draft[target].fields.push(...draft[index].fields); draft.splice(index, 1); });
-        toast(`Section removed. Its fields moved to ${sections()[Math.max(index - 1, 0)].title}.`);
-      } })}</div>
-    ${sectionOptions(section, index, change)}
-    <div class="ctl-lgrid" data-drop-zone="field" data-zone=${String(index)}>${section.fields.length ? section.fields.map((item, position) => chip(item, index, position, section.fields.length, all.length))
-      : html`<div class="ctl-lempty">Drop fields here</div>`}</div></section>`); };
-  const preview = () => {
-    const shown = sections().map(section => ({ ...section, fields: section.fields.filter(item => !effective(ctx, model.name, item.name).hidden) }));
-    const hidden = sections().flatMap(section => section.fields).filter(item => effective(ctx, model.name, item.name).hidden).length;
-    return [shown.filter(section => section.fields.length).map(section => html`<div class="ctl-pvsec"><h3>${section.title}${section.collapsible
-      ? html` <span class="muted ctl-small">· ${STARTS.find(([key]) => key === startsOf(section))![1].toLowerCase()}</span>` : null}</h3>${flowGrid(section.fields.map(item => {
-      const value = effective(ctx, model.name, item.name);
-      return { wide: item.width === 12, node: html`<div class="ctl-field" class:full=${item.width === 12}><span class="lbl">${value.label}${value.required ? html` <span class="ctl-req">*</span>` : null}</span>
-        <span class="input ctl-mock" class:ro=${value.read_only}>${value.placeholder || ''}</span>${value.help_text ? html`<span class="ctl-hint">${value.help_text}</span>` : null}</div>` as Node };
-    }), section.flow ?? 'rows')}</div>`), hidden ? html`<p class="muted ctl-small">${plural(hidden, 'hidden field')} not shown.</p>` : null];
-  };
-  const element = html`<div>
-    <div class="toolbar"><span class="muted ctl-small" id="ctl-drag-help">Drag fields and sections by their grip, or press Space on a grip, move with the arrow keys and press Space again. The preview updates as you go.</span><span class="grow"></span>
-      ${() => ctx.drafts.overridden(id) ? Button({ label: 'Reset to file', icon: 'rotate-ccw', size: 'small', variant: 'ghost', onClick: () => ctx.drafts.reset(id) }) : null}
-      ${Button({ label: 'Add section', icon: 'plus', size: 'small', onClick: () => change(draft => { draft.push({ title: `Section ${draft.length + 1}`, fields: [] }); }) })}</div>
-    ${when(() => ctx.drafts.errors.get().has(id), () => Callout('err', 'info', () => ctx.drafts.errors.get().get(id)))}
-    <div class="ctl-lwrap"><div class="ctl-stack"><div class="ctl-stack" data-drop-zone="section" data-zone="sections">${editor}</div>${() => PartsCard(model, panelToggle)}${() => PanelCard(panelToggle)}</div>
-      <section class="ctl-card"><div class="ctl-card-head"><div><h2>Preview</h2><p>${`New ${model.name.toLowerCase()} form, as people will see it`}</p></div>
-        <span class="chip">${() => ctx.drafts.overridden(id) ? 'Changed here' : 'From the app'}</span></div><div class="ctl-pad">${preview}</div></section></div>
-  </div>` as HTMLElement;
-  // One drag helper per kind: fields between sections, and the sections themselves.
-  dragList(element, { kind: 'field', label, zoneLabel: zone => sections()[Number(zone)]?.title ?? zone,
-    move: (name, zone, before) => change(draft => moveField(draft, name, Number(zone), before)) });
-  dragList(element, { kind: 'section', label: key => `Section ${key}`,
-    move: (key, _zone, before) => change(draft => {
-      const keys = sectionKeys(draft), moved = draft[keys.indexOf(key)], next = before === null ? null : draft[keys.indexOf(before)] ?? null;
-      draft.splice(0, draft.length, ...moveBefore(draft, moved, next));
-    }) });
-  return element;
-}
-
-/** The record parts a list's side panel can leave out besides sections, fields and parts: the summary strip and blocks. */
-function PanelCard(toggle: (kind: PanelKind, name: string, what: string) => HTMLElement): HTMLElement {
-  return html`<section class="ctl-card ctl-panel-parts"><div class="ctl-card-head"><div><h2>Side panel</h2>
-      <p>What a record shows when a list opens it in a side panel. Use the panel button on each section, field and part, and here for the rest. The full page always shows everything, and hiding is not a permission.</p></div></div>
-    <div class="ctl-pad"><ul class="ctl-tablist ctl-partlist">${PANEL_BLOCKS.map(([name, label]) => html`<li class="ctl-partrow"><span class="grow">${label}</span>${toggle('blocks', name, label)}</li>`)}</ul></div></section>` as HTMLElement;
-}
-
-type PanelToggle = (kind: PanelKind, name: string, what: string) => HTMLElement;
-/** The record's parts besides its sections, each with its side panel button. */
-function PartsCard(model: ModelInfo, toggle: PanelToggle): HTMLElement | null {
-  const known = (model.tabs ?? []).filter(part => part.name !== 'details');
-  if (!known.length) return null;
-  return html`<section class="ctl-card ctl-parts"><div class="ctl-card-head"><div><h2>Record parts</h2>
-      <p>The parts of a record besides its sections. A record shows only the parts it has.</p></div></div>
-    <div class="ctl-pad"><ul class="ctl-tablist">${known.map(part => html`<li class="ctl-tabrow"><span class="grow">${part.label}</span>${toggle('tabs', part.name, part.label)}</li>`)}</ul></div></section>` as HTMLElement;
-}
-
-// ---------- list view ----------
-
-function ListTab(ctx: ControlsContext, model: ModelInfo): HTMLElement {
-  const id = idOf('list', model.name);
-  const value = () => ctx.drafts.value<ListValue>(id);
-  const set = (next: Partial<ListValue>) => ctx.drafts.set(id, { ...value(), ...next });
-  const columns = model.fields_detail.filter(info => info.stored && info.type !== 'reference').map(info => info.name);
-  const order = () => [...value().columns, ...columns.filter(name => !value().columns.includes(name))];
-  const label = (name: string) => effective(ctx, model.name, name).label;
-  const toggle = (name: string) => {
-    const current = value().columns;
-    if (current.includes(name)) { if (current.length > 1) set({ columns: current.filter(item => item !== name) }); }
-    else if (current.length >= 8) toast('Show at most 8 columns', { tone: 'info' });
-    else set({ columns: [...current, name] });
-  };
-  const move = (name: string, step: number) => {
-    const next = [...value().columns], at = next.indexOf(name);
-    [next[at], next[at + step]] = [next[at + step], next[at]];
-    set({ columns: next });
-  };
-  // The list's tabs: a State, Select or Link field's values, and the tab the list opens on.
-  const tabFields = model.fields_detail.filter(info => info.stored && (info.type === 'select' || info.type === 'link')).map(info => info.name);
-  const tabInfo = () => model.fields_detail.find(info => info.name === value().list_tabs);
-  const tabChoices = (): Array<[string, string]> => {
-    const info = tabInfo();
-    return info && info.type === 'select' ? options(effective(ctx, model.name, info.name)).filter(item => !item.hidden).map(item => [item.value, item.value]) : [];
-  };
-  const sorts = () => [...columns.flatMap(name => [[name, `${label(name)} ↑`], [`-${name}`, `${label(name)} ↓`]] as Array<[string, string]>), ['-id', 'Newest first'] as [string, string]];
-  return html`<div class="ctl-grid g2">
-    <section class="ctl-card"><div class="ctl-card-head"><div><h2>Columns</h2><p>Shown in the list, in this order</p></div>
-      ${() => ctx.drafts.overridden(id) ? Button({ label: 'Reset', icon: 'rotate-ccw', size: 'small', variant: 'ghost', onClick: () => ctx.drafts.reset(id) }) : null}</div>
-      ${() => order().map(name => {
-        const on = value().columns.includes(name), at = value().columns.indexOf(name);
-        return html`<div class="ctl-optrow">${Checkbox({ checked: on, ariaLabel: `Show ${name}`, disabled: on && value().columns.length === 1, onChange: () => toggle(name) })}
-          <span class="grow"><strong>${label(name)}</strong><span class="ctl-sub mono">${name}</span></span>
-          ${on ? [IconButton({ icon: 'arrow-up', tip: 'Move up', size: 'small', disabled: at === 0, onClick: () => move(name, -1) }),
-            IconButton({ icon: 'arrow-down', tip: 'Move down', size: 'small', disabled: at === value().columns.length - 1, onClick: () => move(name, 1) })] : null}</div>`;
-      })}</section>
-    <div class="ctl-stack">
-      <section class="ctl-card ctl-pad"><div class="ctl-form">
-        ${field('Rows per page', 'ctl-l-size', Select({ id: 'ctl-l-size', value: () => String(value().page_size), options: () => [['25', '25'], ['50', '50'], ['100', '100']],
-          onChange: next => set({ page_size: Number(next) }) }))}
-        ${field('Default sort', 'ctl-l-sort', Select({ id: 'ctl-l-sort', value: () => value().sort, options: sorts, onChange: next => set({ sort: next }) }))}
-        ${field('Open records in', 'ctl-l-open', Select({ id: 'ctl-l-open', value: () => value().open_in ?? 'page', options: () => [['page', 'Full page'], ['panel', 'Side panel beside the list']],
-          onChange: next => set({ open_in: next as 'page' | 'panel' }) }))}
-        ${field('Tabs by', 'ctl-l-tabs', Select({ id: 'ctl-l-tabs', value: () => value().list_tabs ?? '', options: () => [['', 'No tabs'], ...tabFields.map(name => [name, label(name)] as [string, string])],
-          onChange: next => set({ list_tabs: next || null, list_tab: 'all' }) }))}
-        ${when(() => Boolean(value().list_tabs), () => tabInfo()?.type === 'link'
-          ? field('Opens on', 'ctl-l-home', html`<input class="input" id="ctl-l-home" placeholder="All, or the title of a linked record" prop:value=${() => value().list_tab === 'all' ? '' : value().list_tab ?? ''}
-              on:change=${(event: Event) => set({ list_tab: (event.target as HTMLInputElement).value.trim() || 'all' })}>`)
-          : field('Opens on', 'ctl-l-home', Select({ id: 'ctl-l-home', value: () => value().list_tab ?? 'all', options: () => [['all', 'All'], ...tabChoices()],
-              onChange: next => set({ list_tab: next }) })))}
-        ${when(() => ctx.drafts.errors.get().has(id), () => html`<span class="ctl-err">${() => ctx.drafts.errors.get().get(id)}</span>`)}</div></section>
-      <section class="ctl-card"><div class="ctl-card-head"><div><h2>Preview</h2><p>${() => ctx.drafts.overridden(id) ? 'Changed on this instance' : 'Same as the app'}</p></div></div>
-        <div class="table-wrap"><table class="dt ctl-table"><thead><tr>${() => value().columns.map(name => html`<th>${label(name)}</th>`)}</tr></thead>
-          <tbody><tr>${() => value().columns.map(() => html`<td class="muted">…</td>`)}</tr></tbody></table></div>
-        <p class="muted ctl-small ctl-pad">People only see the columns their role can read.</p></section></div></div>` as HTMLElement;
 }
 
 // ---------- source ----------

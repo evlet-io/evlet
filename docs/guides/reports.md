@@ -79,9 +79,7 @@ as you type; editing a filter never runs a report that is not `autorun`.
 | `report`, `filters` | A drill down: each cell links to the report named `report`, its filters set by `filters`, `{'<that report's filter>': '<this row's column, or this report's filter>'}` ([below](#drill-down)) |
 
 `Chart(type, x, y, label=None)`: `type` is `bar` or `line`, `x` a column for the labels and `y`
-one to four number columns. It draws the rows on the current page. The same class with `model=`
-is a record layout block over related records' measures ([Record layouts](record-layouts.md)); a
-report chart takes no `model`, `link` or `filters`, and no `'stat'` type.
+one to four number columns. It draws the rows on the current page.
 
 ## Running
 

@@ -39,19 +39,16 @@ class Attachments:
 class Related:
     """Records of `model` whose Link `link` points to this model.
 
-    In Meta.relations it names, orders, limits or hides one discovered relation. In Meta.layout it is a block
-    that lists those records on the record page, optionally narrowed by `filters` and shown with `fields`."""
+    In Meta.relations it names, orders, limits or hides one discovered relation."""
     model: object
-    link: str = None
+    link: str = ''
     label: str = None
     limit: int = None
     order: object = '-id'
     hidden: bool = False
-    filters: object = None
-    fields: tuple = ()
 
     def __post_init__(self):
-        if not isinstance(self.model, (type, str)) or self.link is not None and (not isinstance(self.link, str) or not self.link):
+        if not isinstance(self.model, (type, str)) or not isinstance(self.link, str) or not self.link:
             raise ValueError('Related needs a model and the name of its Link field')
         if self.label is not None and (not isinstance(self.label, str) or not self.label):
             raise ValueError('Related label must be nonempty text')
@@ -63,13 +60,7 @@ class Related:
             raise ValueError('Related order is one to three field names, each optionally prefixed with -')
         if type(self.hidden) is not bool:
             raise ValueError('Related hidden is True or False')
-        fields = (self.fields,) if isinstance(self.fields, str) else self.fields
-        if not isinstance(fields, (tuple, list)) or any(not isinstance(name, str) or not name for name in fields) or len(set(fields)) != len(fields):
-            raise ValueError('Related fields are distinct field names of the related model')
-        if self.filters is not None and not isinstance(self.filters, (dict, list, tuple)):
-            raise ValueError('Related filters use the list filter syntax: a dict such as {"status__ne": "done"} or a list of conditions')
         object.__setattr__(self, 'order', tuple(order))
-        object.__setattr__(self, 'fields', tuple(fields))
 
 
 @dataclass(frozen=True)
@@ -132,46 +123,6 @@ def key_fields(model, names):
     return tuple(names)
 
 
-def cards_for(registry, models, children):
-    """{model: names} for every model with Meta.cards, checked once its measures are compiled.
-
-    A card is a derived field or a per-record measure; a model-level measure is not a card."""
-    result = {}
-    for model in models:
-        names = getattr(getattr(model, 'Meta', None), 'cards', None)
-        if names is None:
-            continue
-        where = f'{model.__name__}.Meta.cards'
-        if model in children:
-            raise ValueError(f'{where}: cards are for root models, not Table rows')
-        if (not isinstance(names, (tuple, list)) or any(type(name) is not str or not name for name in names)
-                or len(names) > CARDS):
-            raise ValueError(f'{where}: name up to {CARDS} derived fields or per-record measures, such as ("total", "paid")')
-        repeated = [name for index, name in enumerate(names) if name in names[:index]]
-        if repeated:
-            raise ValueError(f'{where}: {", ".join(dict.fromkeys(repeated))} is named more than once')
-        measures = getattr(registry, 'measures', {}).get(model, {})
-        for name in names:
-            field = model.__declared_fields__.get(name)
-            measure = measures.get(name)
-            if field is not None and measure is not None:
-                raise ValueError(f'{where}: {name} is both a field and a measure; rename the measure')
-            if field is not None:
-                if field.hidden:
-                    raise ValueError(f'{where}: {name} is hidden')
-                if field.fetch is None and field.query is None and name not in getattr(model, '__derives__', ()):
-                    raise ValueError(f'{where}: {name} is not derived; a card shows a field with fetch= or '
-                                     'query=, a field derive() sets (derived=True), or a per-record measure')
-            elif measure is not None:
-                if measure.link is None:
-                    raise ValueError(f'{where}: {name} is a model-level measure; a card shows a per-record measure '
-                                     '(Meta.measures with model= and link=)')
-            else:
-                raise ValueError(f'{where}: {model.__name__} has no field or measure {name!r}')
-        result[model] = tuple(names)
-    return result
-
-
 def status(model, name):
     """The field Meta.status names: a visible Select or State of the model, shown as its status badge."""
     if name is None:
@@ -191,9 +142,6 @@ def relations(registry, model, declared, discovered, *, inherited=False):
         counts[source] = counts.get(source, 0) + 1
     settings = {}
     for item in declared:
-        if item.link is None or item.filters is not None or item.fields:
-            raise ValueError(f'{model.__name__}: Meta.relations entries name their Link field and take no filters or fields; '
-                             'put a Related block with filters in Meta.layout instead')
         source = registry.resolve(item.model)
         field = source.__declared_fields__.get(item.link)
         if (source, item.link) not in discovered:

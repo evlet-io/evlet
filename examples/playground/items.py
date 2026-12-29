@@ -104,16 +104,10 @@ def market_fields(markets):
 
 class Meta:
     description = 'Items with about 200 fields, prices and barcodes: a list to try filters on.'
-    # The item's photo is its avatar in the record header and side panel.
+    # The item's photo is its avatar in the record header.
     image = 'photo'
     list_fields = ('item_code', 'item_name', 'item_group', 'standard_rate', 'disabled')
     search_fields = ('item_code', 'item_name')
-    layout = (('Item', ('photo', *ITEM_FIELDS)),
-              ('Details', tuple(name for name in core_fields() if name not in ITEM_FIELDS)),
-              ('GCC markets', market_fields(MARKETS[:6])), ('Other markets', market_fields(MARKETS[6:])),
-              ('Warehouses', tuple(f'{key}_{suffix}' for key, _ in WAREHOUSES
-                                   for suffix in ('reorder_level', 'reorder_qty', 'bin', 'stocked', 'counted_on', 'safety_stock'))),
-              ('Specifications', tuple(name.replace(' ', '_') for name in SPECIFICATIONS)))
 
 
 Item = type('Item', (Model,), {'__module__': __name__, '__doc__': 'An item and its selling, stock and specification fields.',

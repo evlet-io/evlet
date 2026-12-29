@@ -208,7 +208,7 @@ class EmployeeSkill(Model):
     level = Select(['learning', 'practised', 'expert'], required=True, default='practised')
 
 
-# An employee's department and skills, shown by the declared record layout (Employee.Meta.layout).
+# An employee's department and skills.
 migrations.append(Migration('0016_employee_profile',
     AddField('employee', 'department', Select(['sales', 'finance', 'operations', 'people'])),
     CreateModel(EmployeeSkill),

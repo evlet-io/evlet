@@ -51,13 +51,12 @@ App test helpers are imported from `evlet.testing` instead ([testing an app](../
 | `Prompt`, `Outcome` | The form an action opens, and what it answers. | [Prompts](../guides/prompts.md) |
 | `Activity` | `Meta.activity`: a record's history. | [Activity](../guides/activity.md) |
 
-## Layout, reports and measures
+## Reports and measures
 
 | Name | What it is | Page |
 | --- | --- | --- |
-| `Section`, `Main`, `TableSection`, `Html` | Parts of a record layout. | [Record layouts](../guides/record-layouts.md) |
 | `Related`, `Attachments` | Related records and private files of a model. | [Model meaning](../concepts/model-meaning.md) |
-| `Chart` | A chart in a report or a record layout. | [Reports](../guides/reports.md) |
+| `Chart` | A chart in a report. | [Reports](../guides/reports.md) |
 | `Report`, `Column` | A report and its columns. | [Reports](../guides/reports.md) |
 | `Count`, `CountDistinct`, `Sum`, `Min`, `Max` | Aggregate measures. | [Measures](../guides/measures.md) |
 | `Day`, `Month`, `Year` | Date grains for grouping measures. | [Measures](../guides/measures.md) |

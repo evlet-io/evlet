@@ -35,14 +35,6 @@ are listed under `children` in the schema.
 The schema entry has `key_fields` only when the model declares them, and lists only
 the fields the caller may read.
 
-## Cards
-
-`Meta.cards` names up to five derived values shown as cards at the top of a compact record
-page: fields `derive()` sets (`derived=True`), fields with `fetch=` or `query=`,
-and per-record measures. Like key fields,
-the schema lists only the cards the caller may read. See
-[Compact record page](../guides/record-layouts.md#compact-record-page).
-
 ## Status
 
 `Meta.status` names a visible Select or State of the model shown as its status badge in the
@@ -85,12 +77,7 @@ changes one discovered relation:
   leading `-` for descending order. Reference fields cannot be used.
 - `hidden=True` removes the relation from the schema and the related route.
 
-In `Meta.relations`, `Related` names its Link and takes no `filters` or `fields`. The same class
-is also a record layout block in `Meta.layout`, where `link` may be left out and `filters`, `fields`
-and `limit` shape one list on the record page; see [Record layouts](../guides/record-layouts.md). A model whose
-layout declares a `Related` block no longer shows the automatic Related section unless
-`Meta.side_blocks` names `related`; the relations stay in the schema and the related
-route.
+In `Meta.relations`, `Related` names its Link and takes no `filters` or `fields`.
 
 Declared relations come first, in the order of `Meta.relations`; the others follow
 by name. Registration fails when a `Related` names something that is not a Link

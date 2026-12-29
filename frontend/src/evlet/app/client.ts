@@ -14,11 +14,11 @@ const READ = new RegExp(`^/api/[A-Za-z][A-Za-z0-9_]*/${ID}$`);
 const NAME = /^[A-Za-z][A-Za-z0-9_.]*$/;
 
 export interface Attachment { id: number; name: string; size: number }
-/** GET /api/{model}/list_tabs: counts per tab value (records without one count in total only); more: a Link has other values. */
+/** GET /api/{model}/list_tabs: counts per tab value (records without one count in total only). */
 /** Declared measure values by name, and the currency code of each money result that has one. */
 export interface MeasureValues { values: Record<string, unknown>; currencies: Record<string, string> }
 
-export interface ListTabCounts { field: string; total: number; items: Array<{ value: string; count: number }>; more: boolean }
+export interface ListTabCounts { field: string; total: number; items: Array<{ value: string; count: number }> }
 
 export class AppClient extends ApiClient {
   private readonly details = new CellCache<RecordData | null>(null);

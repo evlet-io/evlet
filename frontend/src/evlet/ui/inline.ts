@@ -5,7 +5,7 @@ import { html, when, type Child } from '../dom';
 import { batch, cell, onCleanup, untrack } from '../reactive';
 import { Button, Icon, Switch } from './base';
 import { uid } from './core';
-import { flowGrid, FoldSection, type Flow, type Folds, type FoldStart } from './fold';
+import { fieldsGrid, isWide } from './reveal';
 import { displayValue, FieldControl, FieldHints, LinkGo, recordOf, writeValue, type Control, type FieldLike, type LinkSource } from './fields';
 import { kindOf } from './kinds';
 import { toast } from './layers';
@@ -220,29 +220,19 @@ export function KeyValueList(items: Array<FieldLike | { label: string; field: Fi
 }
 
 /** Fields as labelled InlineValues in a grid (two columns, or as many as the grid's CSS gives); long text spans the row. */
-export function FieldGrid(fields: FieldLike[], options: { save?: Save; links?: LinkSource | null; flow?: Flow } = {}): HTMLElement | null {
-  const wide = (field: FieldLike) => Boolean(field.meta.wide ?? field.meta.type === 'longtext');
-  const cells = fields.map(field => {
+export function FieldGrid(fields: FieldLike[], options: { save?: Save; links?: LinkSource | null } = {}): HTMLElement | null {
+  return fieldsGrid(fields.map(field => {
     const id = uid('ff');
     const value = html`<div class="ff-v">${InlineValue({ field, save: options.save, labelledBy: id, links: options.links })}</div>` as HTMLElement;
-    return html`<div class="ff" class:full=${field.meta.wide ?? (field.meta.type === 'longtext' || field.meta.type === 'richtext')} hidden=${() => !field.rules.get().visible} data-field=${field.meta.name}
+    return html`<div class="ff" class:full=${isWide(field.meta)} hidden=${() => !field.rules.get().visible} data-field=${field.meta.name}
       data-look=${field.meta.look ?? null}><label id=${id}>${field.meta.label}${when(() => field.rules.get().required && !field.calculated, () => html`<span class="req" aria-hidden="true">*</span>`)}${FieldHints(field)}</label>
       ${value}</div>` as Node;
-  });
-  return flowGrid(cells.map((node, index) => ({ node, wide: wide(fields[index]) })), options.flow);
+  }));
 }
 
 /** A titled group of fields in two columns; long text spans both. */
-export function FormSection(props: { title: string; note?: string; fields: FieldLike[]; save?: Save; links?: LinkSource | null; extra?: Child;
-  /** rows (default): across then down; columns: down the left column, then the right. */
-  flow?: Flow;
-  /** A collapsible form section (FoldSection): its form's Folds, how it starts and its place in the form. */
-  fold?: { folds: Folds; collapsible: boolean; collapsed: FoldStart; index: number } }): HTMLElement {
+export function FormSection(props: { title: string; note?: string; fields: FieldLike[]; save?: Save; links?: LinkSource | null; extra?: Child }): HTMLElement {
   const grid = FieldGrid(props.fields, props);
-  if (props.fold) {
-    return FoldSection({ title: props.title, note: props.note, fields: props.fields, folds: props.fold.folds, collapsible: props.fold.collapsible,
-      collapsed: props.fold.collapsed, index: props.fold.index, body: [grid, props.extra ?? null] });
-  }
   return html`<section class="fs" aria-label=${props.title}><div class="fs-h"><h3>${props.title}</h3>${props.note ? html`<p>${props.note}</p>` : null}</div>
     ${grid}${props.extra ?? null}</section>` as HTMLElement;
 }

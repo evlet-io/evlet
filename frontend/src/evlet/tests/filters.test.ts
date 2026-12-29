@@ -241,7 +241,6 @@ describe('the filter panel on a list', () => {
     // A side panel in the page beside the list: no overlay, backdrop or dialog.
     const dock = host.querySelector<HTMLElement>('.ev-list-row > .ev-filter-dock > .fb-dock')!;
     expect(dock.parentElement!.previousElementSibling!.classList.contains('ev-list')).toBe(true);
-    expect(dock.closest('.split-main')).not.toBeNull();
     expect(layers()).toEqual(before);
     expect(button.getAttribute('aria-controls')).toBe(dock.parentElement!.id);
     expect([...dock.querySelectorAll(':scope > section')].map(section => section.getAttribute('aria-label'))).toEqual(['Filter rows', 'Saved filters']);

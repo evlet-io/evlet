@@ -226,15 +226,13 @@ the workspace's section titles, parents and children. The Evlet brand is in the 
 **Where the sidebar comes from.** `workspaceNav()` in `app/workspaces.ts` maps the schema's
 `workspaces` (Workspaces): each group is a section (with its icon, `layers` without
 one) and each item a shortcut. A model item opens its list, with `view=board` for a board and its
-filters in the list address: an equality on the field of the list tabs (`Meta.list_tabs`) opens that
+filters in the list address: an equality on the model's State opens that
 tab, and the rest go in `?f=` in the form the list's filter rows write back (a Boolean equality is
 "is yes" or "is no", a Select equality is "in"). A report item opens its page, an endpoint item opens the
 prompt it returns over the page (`openService`), and a URL item opens its address (an http(s) address in a new tab).
-A shortcut opens exactly what it names. A model item without a tab of its own, on a list whose default
-tab (`Meta.list_tab`) is not All, says `?tab=all`, so clicking "Projects" opens the plain list on All,
-not on the default tab. Only a shortcut that declares `view` or `filters` applies them. The list keeps
+A shortcut opens exactly what it names. Only a shortcut that declares `view` or `filters` applies them. The list keeps
 no saved per-person view or filter to restore, so nothing else applies. Reached any other way (search,
-a link, the start page, the breadcrumb), the list has no `?tab=` and opens on its default tab. Clicking
+a link, the start page, the breadcrumb), the list has no `?tab=` and opens on All. Clicking
 a shortcut to the list already on screen opens what the shortcut names there too.
 Workspaces added in Controls (`source` custom) show like the others. The remembered open sections and
 the chosen workspace use the workspace and group keys.
@@ -242,12 +240,8 @@ the chosen workspace use the workspace and group keys.
 **The active shortcut** follows the address, by exact match. On a list, the path and the view, tab and
 filters must be exactly the shortcut's, none more and none fewer; search, sort, page and the order
 of the parts don't count. So `/app/task?f=[["done","no",null]]` marks "Open tasks" and
-`/app/task` marks "Tasks", while another filter or tab marks neither. A tab the address names on
-arrival stays in it, the default one too, until another tab is chosen, so a shortcut to the default
-tab stays marked after its click. The list reached without `?tab=` (search, a link) shows its default
-tab and marks no shortcut, nor its section. A record page (a record, a new record, a record's view)
-marks none either, nor its section, and so does a record open in the list's side panel (`?open=`,
-a new one included); closing the panel marks the list's shortcut again. On a tie, the shortcut of the workspace on screen wins, so a list two workspaces share
+`/app/task` marks "Tasks", while another filter or tab marks neither. A record page (a record, a new record, a record's view)
+marks none either, nor its section. On a tie, the shortcut of the workspace on screen wins, so a list two workspaces share
 keeps the sidebar as it is. A URL shortcut is marked only on its own address, every query part
 included: "All reports" at `/?explorer=reports` is not marked on another Explorer view or on the root.
 

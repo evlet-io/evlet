@@ -2,7 +2,7 @@
 
 from datetime import date
 
-from evlet import Child, Currency, Date, Decimal, Link, Main, Outcome, Percent, Prompt, Select, Table, Text, ValidationError, validate
+from evlet import Child, Currency, Date, Decimal, Link, Outcome, Percent, Prompt, Select, Table, Text, ValidationError, validate
 
 from .items import UNITS
 from .models import Customer, Invoice, Item
@@ -15,8 +15,6 @@ class PlanProject(Prompt):
     class Meta:
         title = 'Plan a project'
         primary = 'Plan project'
-        layout = (Main(('starts_on', 'hourly_rate', 'hours', 'budget')), Main('tasks'))
-        focus = 'starts_on'
 
     starts_on = Date(required=True)
     hourly_rate = Currency(currency='AED', minimum='0', default='350.00', required=True)
@@ -70,9 +68,7 @@ class QuickInvoice(Prompt):
         rate = Currency(currency='AED', minimum='0', default='0.00', help_text='per {uom}')
         amount = Currency(currency='AED', derived=True)
 
-    # totals= puts these fields under the lines, in this order: the discount is typed in its line and the
-    # lines below it follow at once. The last line reads as the grand total.
-    lines = Table(Line, required=True, sums=('amount',), totals=('total', 'discount_percent', 'discount', 'grand_total'))
+    lines = Table(Line, required=True, sums=('amount',))
     # The same help text template works on a form field: it follows the customer picked above.
     total = Currency(currency='AED', derived=True, label='Net total', help_text='Invoiced to {customer}')
     discount_percent = Percent(default='0', label='Discount %')

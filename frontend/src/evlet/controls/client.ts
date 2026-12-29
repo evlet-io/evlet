@@ -6,7 +6,7 @@ import { ApiClient, ApiError, type ApiResponse, type ClientOptions, type Request
 export const OPS = ['read', 'create', 'update', 'delete'] as const;
 
 export interface PermValue { ops: string[]; read: string[] | null; write: string[] | null; scope: string | null }
-export type Kind = 'perm' | 'setting' | 'field' | 'custom' | 'layout' | 'list' | 'naming' | 'state' | 'rule';
+export type Kind = 'perm' | 'setting' | 'field' | 'custom' | 'naming' | 'state' | 'rule';
 export interface OverrideItem {
   kind: Kind; key: string; file: any; value: any;
   changed_by: string | null; changed_at: number | null; source?: 'app' | 'framework';
@@ -49,22 +49,6 @@ export interface FieldOverride {
   label?: string; help_text?: string; tooltip?: string; placeholder?: string; hidden?: boolean; required?: boolean; read_only?: boolean;
   default?: unknown; options_add?: string[]; options_hidden?: string[];
 }
-export interface LayoutSection { title: string; fields: Array<{ name: string; width: 6 | 12 }>;
-  /** Whether people can open and close the section, and how it starts. */
-  collapsible?: boolean; collapsed?: boolean | 'empty';
-  /** columns: fields go down the left column, then the right (absent: rows). */ flow?: 'columns' }
-/** What a list's side panel hides, by kind (an empty object shows everything). Display only. */
-/** A saved form layout: its sections, or its sections with the record tab order and default tab. */
-export interface PanelHidden { sections?: string[]; fields?: string[]; tabs?: string[]; blocks?: string[] }
-export type LayoutValue = LayoutSection[] | { sections: LayoutSection[]; panel?: PanelHidden }
-/** A layout as a plain section list, or with side-panel visibility. */
-export function layoutValue(value: LayoutValue | null | undefined): { sections: LayoutSection[]; panel: PanelHidden | null } {
-  if (Array.isArray(value)) return { sections: value, panel: null };
-  return { sections: value?.sections ?? [], panel: value?.panel ?? null };
-}
-export interface ListValue { columns: string[]; page_size: number; sort: string; /** How the list opens a record. */ open_in?: 'page' | 'panel';
-  /** The field whose values are the list's tabs (a State, Select or Link field), or null for none; absent keeps the app's. */ list_tabs?: string | null;
-  /** The tab the list opens on: "all", a value, or a linked record's title. */ list_tab?: string }
 export interface SeriesValue { id: string; label: string; format: string; when: string }
 export interface FieldInfo {
   name: string; type: string; custom: boolean; editable: boolean; stored: boolean; unique: boolean; target: string | null; width: 6 | 12;
@@ -72,7 +56,7 @@ export interface FieldInfo {
 export interface ModelInfo {
   name: string; label: string; app: string | null; fields: Array<{ name: string; label: string; read_only: boolean }>; scopes: Array<string | null>;
   table: string; records: number; fields_detail: FieldInfo[];
-  /** Record page tabs the form layout can order. */ tabs?: Array<{ name: string; label: string }>; naming: { field: string; date_field: string | null } | null;
+  naming: { field: string; date_field: string | null } | null;
 }
 export interface Counter {
   prefix: string; value: number; last_name: string | null; how: 'issued' | 'set' | null; note: string | null;

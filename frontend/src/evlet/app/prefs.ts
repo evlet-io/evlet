@@ -55,19 +55,6 @@ export class Prefs {
     });
   }
 
-  /** Open and closed form sections of a model by title (true is open). `panel.<model>.closed` carries over once. */
-  formSections(model: string): Cell<Record<string, boolean>> {
-    const name = `form.${model}.open`, fresh = !this.cells.has(name);
-    const value = this.cell<Record<string, boolean>>(name, {});
-    const old = fresh ? this.read<unknown>(`panel.${model}.closed`, null) : null;
-    if (Array.isArray(old)) {
-      const carried = Object.fromEntries(old.filter((title): title is string => typeof title === 'string').map(title => [title, false]));
-      value.set({ ...carried, ...value.peek() });
-      try { this.storage?.removeItem(this.key(`panel.${model}.closed`)); } catch { /* blocked */ }
-    }
-    return value;
-  }
-
   get collapsed() { return this.cell('collapsed', false); }
   /** The record's side column (attachments and activity) folded to its edge on a wide page. */
   get sideCollapsed() { return this.cell('sideCollapsed', false); }

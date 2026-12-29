@@ -306,51 +306,6 @@ describe('list shortcuts', () => {
   });
 });
 
-describe('side panel shortcuts', () => {
-  const [three] = [String(invoice.invoice_draft.body.id)];
-  function routes(): Route[] {
-    const body = copy(invoice.schema).body;
-    const model = body.models.find((item: { name: string }) => item.name === 'invoice');
-    Object.assign(model, { open_in: 'panel', permissions: { ...model.permissions, delete: true } });
-    return [
-      ['GET', /\/api\/auth\/session$/, invoice.session],
-      ['GET', /\/api\/schema$/, { ...invoice.schema, body }],
-      ['GET', /\/api\/invoice\?/, invoice.invoices],
-      ['GET', /\/api\/invoice\/measures/, invoice.invoice_measures],
-      ['GET', /\/api\/invoice\/aggregate/, invoice.invoice_aggregate_by_status],
-      ['GET', /\/api\/invoice\/\w+\/measures$/, invoice.invoice_record_measures],
-      ['GET', /\/api\/invoice\/\w+\/related\/payment\.invoice/, invoice.invoice_related_payments],
-      ['GET', /\/api\/invoice\/\w+\/activity/, invoice.invoice_activity],
-      ['GET', /\/api\/invoice\/\w+\/attachments$/, invoice.invoice_attachments],
-      ['GET', /\/api\/invoice\/\w{13}$/, invoice.invoice_draft],
-      ['GET', new RegExp(`/api/customer/${invoice.invoice_customer.body.id}$`), invoice.invoice_customer],
-    ];
-  }
-  const panel = (host: Element) => host.querySelector<HTMLElement>('.ev-panel');
-
-  it('acts on the panel record while the focus is inside the panel, otherwise on the list', async () => {
-    const { host } = start(routes(), '/app/invoice');
-    await until(() => expect(host.querySelector(`.ev-list tbody tr[data-key="${three}"]`)).not.toBeNull());
-    click(host.querySelector(`.ev-list tbody tr[data-key="${three}"]`));
-    await until(() => expect(text(panel(host)?.querySelector('.doc-head h1'))).toBe('Draft invoice'));
-    // Focus in the list: the list has no delete, so nothing opens.
-    host.querySelector<HTMLElement>(`.ev-list tbody tr[data-key="${three}"]`)!.focus();
-    expect(key(document.activeElement!, 'D', { ctrlKey: true, shiftKey: true }).defaultPrevented).toBe(false);
-    expect(dialog()).toBeNull();
-    // Focus in the panel: Mod+Shift+D asks to delete the panel's record.
-    panel(host)!.focus();
-    key(document.activeElement!, 'D', { ctrlKey: true, shiftKey: true });
-    expect(dialogTitle()).toBe('Delete Draft invoice?');
-    expect(text(document.activeElement)).toBe('Delete');
-    key(document.activeElement!, 'Escape');
-    expect(dialog()).toBeNull();
-    // Alt+N from the panel opens a new record in the panel, as the list's New does.
-    panel(host)!.focus();
-    key(document.activeElement!, 'n', { code: 'KeyN', altKey: true });
-    await until(() => expect(location.search).toBe('?open=new'));
-  });
-});
-
 describe('dialog keys', () => {
   it('focuses the main action of a confirm, moves between actions with the arrows (wrapping) and answers Mod+S and Mod+Shift+D', () => {
     platform('MacIntel');

@@ -2,12 +2,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mount } from '../dom';
 import { Controls, controlsRouter } from '../controls/app';
-import { ControlsClient, type LayoutSection, type ControlsState } from '../controls/client';
+import { ControlsClient, type ControlsState } from '../controls/client';
 import { server, type Sent } from './server';
 import { byText, click, lastToast, requests, stopAll, text, typeInto, until } from './screens-helpers';
 import { choose, choiceValues } from './ui-helpers';
 import { progressText } from '../controls/system';
-import { moveField, nudge, slug } from '../controls/models';
+import { slug } from '../controls/models';
 
 // Controls Apps, Routing, Jobs, Overrides and Audit log in jsdom, against a stub of the /api/_controls routes.
 describe('system pages', () => {
@@ -459,17 +459,6 @@ describe('models', () => {
   }
   const bar = () => document.querySelector('.ctl-changebar');
 
-  describe('layout helpers', () => {
-    const layout = (): LayoutSection[] => [{ title: 'A', fields: [{ name: 'a', width: 6 }, { name: 'b', width: 6 }] }, { title: 'B', fields: [{ name: 'c', width: 12 }] }];
-    it('move fields between sections and across section edges', () => {
-      expect(moveField(layout(), 'c', 0, 'b')[0].fields.map(item => item.name)).toEqual(['a', 'c', 'b']);
-      expect(moveField(layout(), 'a', 1, null)[1].fields.map(item => item.name)).toEqual(['c', 'a']);
-      expect(nudge(layout(), 'b', 1).map(section => section.fields.map(item => item.name))).toEqual([['a'], ['b', 'c']]);
-      expect(nudge(layout(), 'c', -1).map(section => section.fields.map(item => item.name))).toEqual([['a', 'b', 'c'], []]);
-      expect(slug('LPO number')).toBe('lpo_number');
-    });
-  });
-
   describe('Models', () => {
     it('turns a field toggle into a field override draft and saves it', async () => {
       const { host, sent } = open('/controls/models?model=Lead');
@@ -483,6 +472,10 @@ describe('models', () => {
       click(byText(document.body, '.modal button', 'Save changes'));
       await until(() => expect(bar()).toBeNull());
       expect(sent.filter(entry => entry.method === 'POST')[0].body).toEqual({ changes: [{ kind: 'field', key: 'Lead.value', value: { required: true } }] });
+    });
+
+    it('names an instance field from its label', () => {
+      expect(slug('LPO number')).toBe('lpo_number');
     });
 
     it('hides an option in the field drawer and keeps one shown', async () => {
@@ -509,153 +502,6 @@ describe('models', () => {
         .toEqual({ name: 'lpo_number', type: 'Text', label: 'LPO number', help_text: '', required: false });
     });
 
-    it('moves a field in the layout editor', async () => {
-      const { host, sent } = open('/controls/models?model=Lead&tab=layout');
-      await until(() => expect(host.querySelector('.ctl-lf[data-field="value"]')).toBeTruthy());
-      click(host.querySelector('.ctl-lf[data-field="value"] [aria-label="Move earlier"]'));
-      await until(() => expect(text(bar())).toContain('1 unsaved change'));
-      click(byText(bar()!, 'button', 'Save changes'));
-      await until(() => expect(bar()).toBeNull());
-      const posted = sent.filter(entry => entry.method === 'POST')[0].body.changes[0];
-      expect(posted.kind).toBe('layout');
-      expect(posted.value[0].fields.map((entry: { name: string }) => entry.name)).toEqual(['title', 'value', 'source', 'notes']);
-    });
-  });
-
-  describe('list view tabs', () => {
-    it('sets the field the list tabs come from and the tab it opens on', async () => {
-      const { host, sent } = open('/controls/models?model=Lead&tab=list');
-      await until(() => expect(host.querySelector('#ctl-l-tabs')).toBeTruthy());
-      expect(text(host.querySelector('#ctl-l-tabs'))).toBe('No tabs');
-      expect(host.querySelector('#ctl-l-home')).toBeNull();
-      click(host.querySelector('#ctl-l-tabs'));
-      // Only Select (State included) and Link fields can be tabs.
-      expect([...document.querySelectorAll('[role="option"]')].map(text)).toEqual(['No tabs', 'Source']);
-      click(byText(document.body, '[role="option"]', 'Source'));
-      await until(() => expect(host.querySelector('#ctl-l-home')).toBeTruthy());
-      click(host.querySelector('#ctl-l-home'));
-      expect([...document.querySelectorAll('[role="option"]')].map(text)).toEqual(['All', 'web', 'walk_in']);
-      click(byText(document.body, '[role="option"]', 'web'));
-      await until(() => expect(text(host.querySelector('#ctl-l-home'))).toBe('web'));
-      click(byText(bar()!, 'button', 'Save changes'));
-      await until(() => expect(bar()).toBeNull());
-      const posted = sent.filter(entry => entry.method === 'POST')[0].body.changes[0];
-      expect(posted).toEqual({ kind: 'list', key: 'Lead', value: { columns: ['title', 'source'], page_size: 50, sort: '-id', list_tabs: 'source', list_tab: 'web' } });
-    });
-  });
-
-  describe('collapsible sections in the layout editor', () => {
-    it('sets Can collapse and Starts per section, and turning collapse off drops both', async () => {
-      const { host, sent } = open('/controls/models?model=Lead&tab=layout');
-      await until(() => expect(host.querySelector('.ctl-lsec-fold')).toBeTruthy());
-      const starts = () => host.querySelector<HTMLButtonElement>('#ctl-ls-starts-0')!;
-      expect(starts().disabled).toBe(true);
-      const fold = () => byText(host, '.ctl-lsec-fold [role="switch"]', 'Can collapse');
-      click(fold());
-      await until(() => expect(starts().disabled).toBe(false));
-      click(starts());
-      click(byText(document.body, '[role="option"]', 'Closed'));
-      await until(() => expect(text(starts())).toBe('Closed'));
-      // Turning collapse off drops both options, so it starts open again when turned back on.
-      click(fold());
-      await until(() => expect(starts().disabled).toBe(true));
-      expect(text(starts())).toBe('Open');
-      click(fold());
-      await until(() => expect(starts().disabled).toBe(false));
-      expect(text(starts())).toBe('Open');
-      click(starts());
-      click(byText(document.body, '[role="option"]', 'Closed when empty'));
-      await until(() => expect(text(starts())).toBe('Closed when empty'));
-      expect(text(host.querySelector('.ctl-pvsec h3'))).toContain('closed when empty');
-      click(byText(bar()!, 'button', 'Save changes'));
-      await until(() => expect(bar()).toBeNull());
-      const posted = sent.filter(entry => entry.method === 'POST')[0].body.changes[0];
-      expect(posted.value[0]).toMatchObject({ title: 'Details', collapsible: true, collapsed: 'empty' });
-    });
-  });
-
-  describe('order in the layout editor', () => {
-    const key = (target: Element, name: string) => target.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }));
-    const grip = (host: Element, selector: string) => host.querySelector<HTMLElement>(`${selector} [data-drag-handle]`)!;
-
-    it('loads a layout saved as a plain list as rows, and saves flow, field and section order as a plain list', async () => {
-      const { host, sent } = open('/controls/models?model=Lead&tab=layout');
-      await until(() => expect(host.querySelector('.ctl-lsec-fold')).toBeTruthy());
-      expect(text(host.querySelector('#ctl-ls-flow-0'))).toBe('Across, then down');
-      click(host.querySelector('#ctl-ls-flow-0'));
-      click(byText(document.body, '[role="option"]', 'Down each column'));
-      await until(() => expect(host.querySelector('.ctl-pvsec .fs-cols')).not.toBeNull());
-
-      // Keyboard: lift notes, move it up past value, drop.
-      grip(host, '[data-drag-id="notes"]').focus();
-      key(grip(host, '[data-drag-id="notes"]'), ' ');
-      key(grip(host, '[data-drag-id="notes"]'), 'ArrowUp');
-      key(grip(host, '[data-drag-id="notes"]'), ' ');
-      await until(() => expect([...host.querySelectorAll<HTMLElement>('.ctl-lf')].map(item => item.dataset.field)).toEqual(['title', 'source', 'notes', 'value']));
-      expect(text(host.querySelector('[data-drag-live="field"]'))).toContain('Notes dropped');
-
-      // A second section, then move it above the first by keyboard.
-      click(byText(host, 'button', 'Add section'));
-      await until(() => expect(host.querySelectorAll('.ctl-lsec')).toHaveLength(2));
-      const second = () => grip(host, '.ctl-lsec[data-drag-id="Section 2"]');
-      second().focus();
-      key(second(), ' ');
-      key(second(), 'ArrowUp');
-      key(second(), ' ');
-      await until(() => expect([...host.querySelectorAll<HTMLInputElement>('.ctl-lsec-head input')].map(input => input.value)).toEqual(['Section 2', 'Details']));
-
-      // Record pages have no tabs: the parts are listed for the side panel only, with nothing to order.
-      expect([...host.querySelectorAll('.ctl-tabrow')].map(text)).toEqual(['Activity', 'Revisions', 'Lines', 'Related']);
-      expect(host.querySelector('#ctl-tabs-home')).toBeNull();
-      expect(host.querySelector('.ctl-tabrow [data-drag-handle]')).toBeNull();
-
-      click(byText(bar()!, 'button', 'Save changes'));
-      await until(() => expect(bar()).toBeNull());
-      const posted = sent.filter(entry => entry.method === 'POST')[0].body.changes[0].value;
-      expect(Array.isArray(posted)).toBe(true);
-      expect(posted.map((section: { title: string }) => section.title)).toEqual(['Section 2', 'Details']);
-      expect(posted[1]).toMatchObject({ flow: 'columns', fields: [{ name: 'title', width: 6 }, { name: 'source', width: 6 }, { name: 'notes', width: 12 }, { name: 'value', width: 6 }] });
-    });
-  });
-
-  describe('the side panel toggles', () => {
-    const key = (target: Element, name: string) => target.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }));
-    const grip = (host: Element, selector: string) => host.querySelector<HTMLElement>(`${selector} [data-drag-handle]`)!;
-    it('hides a section, a field, a tab and a block in the side panel, keeps the choice when the section is renamed, and saves it', async () => {
-      const { host, sent } = open('/controls/models?model=Lead&tab=layout');
-      await until(() => expect(host.querySelector('.ctl-lsec-fold')).toBeTruthy());
-      const toggle = (label: string) => host.querySelector<HTMLButtonElement>(`button[aria-label="Show ${label} in the side panel"]`)!;
-      expect(toggle('section Details').getAttribute('aria-pressed')).toBe('true');
-      click(toggle('Value'));
-      click(toggle('Activity'));
-      click(toggle('Summary strip'));
-      await until(() => expect(toggle('Value').getAttribute('aria-pressed')).toBe('false'));
-      // Details has no toggle: it shows while anything in it does.
-      expect(toggle('Details')).toBeNull();
-      click(byText(host, 'button', 'Add section'));
-      await until(() => expect(host.querySelectorAll('.ctl-lsec')).toHaveLength(2));
-      click(toggle('section Section 2'));
-      await until(() => expect(toggle('section Section 2').getAttribute('aria-pressed')).toBe('false'));
-      const title = host.querySelectorAll<HTMLInputElement>('.ctl-lsec-head input')[1];
-      title.value = 'Internal';
-      title.dispatchEvent(new Event('change'));
-      await until(() => expect(toggle('section Internal').getAttribute('aria-pressed')).toBe('false'));
-      // A section needs a field to save: move notes into it.
-      grip(host, '[data-drag-id="notes"]').focus();
-      key(grip(host, '[data-drag-id="notes"]'), ' ');
-      key(grip(host, '[data-drag-id="notes"]'), 'ArrowDown');
-      key(grip(host, '[data-drag-id="notes"]'), ' ');
-      await until(() => expect(host.querySelectorAll('.ctl-lsec')[1].querySelector('[data-field="notes"]')).not.toBeNull());
-      click(byText(bar()!, 'button', 'Review'));
-      await until(() => expect(text(document.querySelector('.modal'))).toContain('Hidden panel blocks: summary'));
-      for (const part of ['Hidden panel fields: value', 'Hidden panel tabs: activity', 'Hidden panel sections: Internal'])
-        expect(text(document.querySelector('.modal'))).toContain(part);
-      click(byText(document.body, '.modal button', 'Cancel'));
-      click(byText(bar()!, 'button', 'Save changes'));
-      await until(() => expect(bar()).toBeNull());
-      const posted = sent.filter(entry => entry.method === 'POST')[0].body.changes[0].value;
-      expect(posted.panel).toEqual({ fields: ['value'], tabs: ['activity'], blocks: ['summary'], sections: ['Internal'] });
-    });
   });
 
   describe('Naming', () => {

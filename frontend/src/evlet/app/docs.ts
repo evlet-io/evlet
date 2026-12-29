@@ -6,7 +6,7 @@ import { StatusBadge } from '../ui/doc';
 import { copyText, toast } from '../ui/layers';
 import { PageHeader } from '../ui/list';
 import type { AppContext } from './context';
-import { identity, rootModels, stepLabel, type DetailMove, type ScreenModel } from './meta';
+import { identity, rootModels, type DetailMove, type ScreenModel } from './meta';
 import { openForm } from './prompts';
 import { LockBanner, moveIcon, moveInputs, MovesButton, StageBar, stateBadgeLook, type MoveEntry } from './record-page';
 import type { FieldSchema } from '../model/schema';
@@ -43,9 +43,7 @@ class Invoice(Model):
         self.total = sum(line.amount or 0 for line in self.lines)
 
     class Meta:
-        list_fields = ("customer", "due_on", "docstate", "total")
-        layout = [{"label": "Invoice", "fields": ["customer", "due_on", "docstate"]},
-                  {"label": "Amounts", "fields": ["total"]}]`;
+        list_fields = ("customer", "due_on", "docstate", "total")`;
 
 const rulesCode = `from evlet import Currency, Select, Text, ValidationError, action, validate
 from evlet.calc import F
@@ -351,14 +349,14 @@ const TOPICS: Topic[] = [
     ${section('2. Shape the model', p('The app lives in myproject/apps/notes. A model is a Python class; evlet dev reloads Python changes while you work. See docs/reference/app-layout.md for where models, reports and migrations go.'), code(startCode))}
     ${section('The same steps one at a time', terminal('evlet setup myproject\ncd myproject\nevlet app notes\nevlet instance acme\nevlet install notes --instance acme\nevlet serve acme'),
       p('evlet serve tells you to set the administrator password with evlet users set-password acme admin; then open http://127.0.0.1:8000 and sign in. Sign-in opens the first list; Docs stays in the sidebar. Each site has its own SQLite database, accounts and files.'))}
-    ${section('3. Shape the screens from the model', p('Every model gets a list, a board when it has a State, and a record view. Meta options choose the columns, sections, key fields and related records. See How screens are built.'))}
+    ${section('3. Shape the screens from the model', p('Every model gets a list, a board when it has a State, and a record view. Meta options choose the columns, key fields and related records. See How screens are built.'))}
     ${section('4. Keep control of the details', p('Use Application with your existing database, registry, policy, actions and storage when you need explicit configuration. The screens use the same query and mutation endpoints.'))}
   </article>` },
   { id: 'screens', title: 'Screens and routes', render: () => html`<article class="ev-doc-article">
     ${section('The application shell', p('The sidebar lists your models, grouped into documents and records. The top bar shows where you are, your recent records (the clock button left of search), search (Ctrl K or Cmd K), notifications and shortcuts. New records start from the New button on a list or from search. Only the view scrolls.'),
       table([['Sidebar', 'Workspace, app bar, models, and your account at the bottom.'], ['Top bar', 'Workspace switcher, search, recent records, notifications and shortcuts. The breadcrumb sits above each page title.'],
         ['View', 'The page: a list, a board, a record or these docs.'], ['Layers', 'Menus, dialogs, drawers, toasts and the search palette.']]))}
-    ${section('From a model to its screens', p('Lists show Meta.list_fields (up to eight), with the title pinned. A model with a State also gets a board and saved views per state. A record shows the title, the State as steps with its moves, a summary strip, a Details tab built from Meta.layout, one tab per Table and the side panel.'), code(screensCode))}
+    ${section('From a model to its screens', p('Lists show Meta.list_fields (up to eight), with the title pinned. A model with a State also gets a board and saved views per state. A record shows the title, the State as steps with its moves, a summary strip, its fields in the order the model declares them, then its Tables and related records, with attachments and activity beside it.'), code(screensCode))}
     ${section('Routes', p('Every model has /app/model, /app/model/new and /app/model/123. Lists keep their search, sort, page and view in the address, so a link opens the same list. A record keeps its tab: /app/invoice/42?tab=lines.'),
       p('Reports run at /reports/name, with the filters they ran with, the sort and the page in the address.'))}
   </article>` },
@@ -370,7 +368,7 @@ const TOPICS: Topic[] = [
   </article>` },
   { id: 'states', title: 'State display', render: StateDisplay },
   { id: 'extensions', title: 'Customization', render: ctx => html`<article class="ev-doc-article">
-    ${section('Change a screen through the model', table([['Meta.list_fields', 'List columns, up to eight.'], ['Meta.layout', 'Sections of the Details tab.'],
+    ${section('Change a screen through the model', table([['Meta.list_fields', 'List columns, up to eight.'], 
       ['Meta.title_field', 'The record title and the pinned list column.'], ['Meta.search_fields', 'What search looks at.'],
       ['Meta.key_fields', 'The Key fields block and the summary strip.'], ['Meta.relations', 'The Related tab.'], ['Meta.measures', 'Totals in lists, boards and records.']]))}
     ${section('Per user', p('Column widths and order, the sidebar and quick access are saved for each user; appearance and region are in Settings. Recent records and searches last until you sign out.'))}

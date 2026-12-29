@@ -2,8 +2,8 @@
 
 from datetime import date
 
-from evlet import (Boolean, Chart, Child, Count, Currency, Date, DateTime, Decimal, Hierarchy, Html, Integer, Link, LongText, Main, Model, Naming,
-                   Activity, Option, Ref, Registry, Related, RichText, Rule, Section, Select, Series, State, Sum, Table, TableSection, Text,
+from evlet import (Boolean, Child, Count, Currency, Date, DateTime, Decimal, Hierarchy, Integer, Link, LongText, Model, Naming,
+                   Activity, Option, Ref, Registry, RichText, Rule, Select, Series, State, Sum, Table, Text,
                    ValidationError, action, state, validate)
 from evlet.calc import F
 
@@ -23,10 +23,6 @@ class Customer(Model):
         search_fields = ('customer_name', 'email')
         # Every customer option shows the email below the name (a Link's own option= replaces it).
         option = Option(subtext=F('email'))
-        # flow='columns': down the left column (name, email, active), then the right (currency); the Tab key goes
-        # the same way, and notes, full width, sits below both columns. A layout of sections only: the first one is
-        # the record page's primary area.
-        layout = (Section('Details', ('customer_name', 'email', 'active', 'currency', 'notes'), collapsible=False, flow='columns'),)
         # The list offers Import (CSV): map columns to fields, check every row, then create them all at once.
         importable = True
 
@@ -67,15 +63,11 @@ class Invoice(Model):
         # source the title is the name.
         # label names the standard name field for invoices on the form, list columns, filters and search.
         naming = Naming(Series('INV-{YYYY}-{#####}', label='Invoices'), date_field='posting_date', label='Invoice number')
-        # The list opens an invoice in a side panel beside it. People can switch back to the full page.
-        open_in = 'panel'
         # The posting date places an invoice in a period. Once Controls, Periods locks that period, nobody
         # adds, changes or deletes invoices dated in it, app code included.
         period = 'posting_date'
         # The header shows the payment status as a badge; it is calculated, so nobody edits it.
         status = 'payment_status'
-        # A new invoice's form starts with the cursor in Customer, the field people fill in first.
-        focus = 'customer'
 
     customer = Link(Customer, required=True)
     # Only projects of the invoice's customer. Changing the customer clears a project of another one,
@@ -96,10 +88,9 @@ class Invoice(Model):
     posting_date = Date()
     status = Select(["draft", "sent"], required=True, default="draft", standard_filter=True)
     # suffix='%' puts a % box after the input, as Percent fields have.
-    # panel=False: the list's side panel leaves the tax rate out; the full page shows it.
     # display_scale=2: stored with 4 places, read as 5% or 7.25% (at most 2 places, no trailing zeros).
     tax_rate = Decimal(scale=4, display_scale=2, minimum="0", maximum="100", default="0.0000", label="Tax rate", suffix="%",
-                       help_text="Recorded separately; this does not calculate the total.", panel=False)
+                       help_text="Recorded separately; this does not calculate the total.")
     amount_paid = Currency(minimum="0", default="0.00", currency='customer.currency', label='Amount paid')
     # Set by derive() from the amount paid against the total, never set by hand. colors picks each badge colour:
     # unpaid is neutral, since every new draft starts unpaid and is not overdue yet.
@@ -164,28 +155,6 @@ class Project(Model):
     class Meta:
         description = "Track a small project and its customer."
         list_fields = ('title', 'customer', 'docstate', 'budget')
-        # A compact record page: Main is the main zone, with no heading; every Section is "more information",
-        # which a person can open and close. Sections start closed: Budget says collapsed=False to start open,
-        # and Notes starts closed only when it is empty.
-        layout = (Main(('title', 'customer', 'docstate')),
-                  Section('Budget', ('budget', 'progress'), collapsed=False, description='What the project may spend and how far the work has come.'),
-                  Section('Schedule', ('starts_on',), collapsed=True, description='When the work starts.'),
-                  Section('Notes', ('brief', 'notes'), collapsed='empty', description='Goals, scope and anything else worth keeping.'))
-        # Cards at the top of the record page, up to five: derived values only. Here they are per-record
-        # measures (below): what the project's invoices total and have been paid, and its tasks. A field
-        # with fetch= or query= can be a card too.
-        cards = ('invoiced', 'paid', 'tasks', 'open_tasks')
-        # The full page's side column: related tasks first, then the record's times, then key fields.
-        side_blocks = ('related', 'info', 'key_fields')
-        open_in = 'panel'
-        # What the list's side panel shows, in this order: the Main fields (named by the model's label,
-        # Project) and Budget, then the Related tab and Record info. Schedule, Notes, Activity and the
-        # summary stay on the full page, one click away (Open full page). Controls, Models, Form layout
-        # can change it per instance.
-        panel = ('Project', 'Budget', 'related', 'info')
-        # The list's tabs: All, Planned, Active and Done, with counts. It opens on Active.
-        list_tabs = 'docstate'
-        list_tab = 'active'
         # Totals over the listed projects. trend= lets the browser chart the budget by start month (the last
         # 6 months), read from GET /api/project/aggregate with the list's filters; color= picks its colour.
         # Per record (model= and link=): the project's invoices, its tasks and those not done yet.
@@ -273,27 +242,8 @@ class Employee(Model):
         title_field = 'full_name'
         list_fields = ('full_name', 'email', 'department', 'reports_to')
         search_fields = ('full_name', 'email')
-        # The record page, declared block by block (docs/concepts/generated-ui.md, Record layouts). The main zone, always open: the
-        # person, a Team group under its own heading and the Skills table. Then "more information", closed until
-        # opened: the Skill levels table (a TableSection), text from the app, charts over the measure below, and two
-        # lists of direct reports, one narrowed to this employee's department. Listing related records here turns
-        # the automatic Related rows off for employees.
-        layout = (
-            Main(('full_name', 'email', 'skill_count')),
-            Main(('department', 'reports_to'), title='Team'),
-            Main('skills'),
-            TableSection('skill_levels', collapsed='empty'),
-            Html('<p>Skills of <strong>{full_name}</strong> are kept with the record. Their team is listed below.</p>'),
-            Chart('stat', y='people', model='employee', link='reports_to', label='Direct reports'),
-            Chart('bar', x='department', y='people', model='employee', link='reports_to', label='Direct reports by department'),
-            Related('employee', 'reports_to', label='Direct reports', fields=('full_name', 'email', 'department'), order='full_name'),
-            Related('employee', 'reports_to', label='Reports in the same department', filters={'department': Ref('department')},
-                    fields=('full_name', 'email')),
-        )
-        # People counted by the charts above; the list shows the count too.
+        # The list shows how many people match.
         measures = {'people': Count()}
-        # A key card may show a value derive() sets, like a formula's result.
-        cards = ('skill_count',)
         # Each save keeps who changed what, in a hash-chained activity.
         activity = Activity(tamper_evident=True)
 
@@ -402,7 +352,6 @@ class Expense(Model):
     class Meta:
         description = 'Expense claims, checked against how they were paid.'
         list_fields = ('title', 'payment', 'amount')
-        layout = (Main(('title', 'amount', 'payment', 'card_last4', 'split_total')), Main('splits'), Main('receipts'))
         # Import (CSV) with rows: a key column groups lines into one claim, and children.splits.person fills its splits.
         importable = True
 

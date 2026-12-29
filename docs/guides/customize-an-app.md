@@ -32,10 +32,7 @@ class NotesItem(Model):
 Evlet uses these fields for the database, validation, API and generated forms.
 `list_fields` selects the default list columns. A user's column selection is
 saved only after they change it, and resets when the default columns change.
-`open_in = 'panel'` opens a record from the list in a side panel beside it
-instead of on its own page; see "Side panel" in [UI framework](../reference/ui-framework.md).
-`list_tabs = 'docstate'` makes the list's tabs from that State (or a Select or Link field) and
-`list_tab = 'active'` opens the list on that tab; see [List tabs](lists.md#list-tabs).
+A model with a State gets a tab per state above its list; see [List tabs](lists.md#list-tabs).
 See [models](../concepts/models.md) for fields, validators and query rules.
 More models go in more files under `models/`; each is discovered.
 
@@ -73,9 +70,9 @@ site. A changed label, page or permission rule needs no migration file, but
 
 ## Screens
 
-The list, board and record screens come from the model. Set `Meta.layout` with
-`Main(...)` and `Section(...)`, `Meta.list_fields` and `Meta.open_in` to shape them, and
-use `evlet dev --instance acme` to see changes. [The generated UI](../concepts/generated-ui.md) lists every option.
+The list, board and record screens come from the model. A form shows the
+fields in the order the model declares them, and `Meta.list_fields` picks the list columns. Use `evlet dev --instance acme` to see changes. [The generated UI](../concepts/generated-ui.md) lists every option.
+For a screen with its own arrangement, write a [custom page](custom-pages.md).
 Model permissions still apply to every record request.
 
 ## Actions

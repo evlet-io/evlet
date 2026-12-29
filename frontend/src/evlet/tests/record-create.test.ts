@@ -427,17 +427,15 @@ describe('one create per request', () => {
 describe('the life of a new record', () => {
   afterEach(() => { stopAll(); localStorage.clear(); });
   const created: Recorded = { status: 201, etag: '"1"', body: { id: '0000000000001', title: 'Late create', email: null, phone: null, notes: null } };
-  function deferredCreate(panel = false) {
+  function deferredCreate() {
     let resolve!: (reply: Recorded) => void;
-    const schema = copy(screen.schema);
-    schema.body.models.find((model: any) => model.name === 'contact').open_in = panel ? 'panel' : 'page';
     const routes: Route[] = [
-      ['GET', /\/api\/auth\/session$/, recorded.session], ['GET', /\/api\/schema$/, schema],
+      ['GET', /\/api\/auth\/session$/, recorded.session], ['GET', /\/api\/schema$/, screen.schema],
       ['POST', /\/api\/contact$/, () => new Promise(done => { resolve = done; })],
       ['GET', /\/api\/contact\?/, { status: 200, etag: null, body: { items: [], total: 0, limit: 50, offset: 0 } }],
       ['GET', /\/api\/contact\/0000000000001$/, created],
     ];
-    const app = start(routes, panel ? '/app/contact?open=new' : '/app/contact/new', { storage: localStorage });
+    const app = start(routes, '/app/contact/new', { storage: localStorage });
     return { ...app, resolve: (reply = created) => resolve(copy(reply)) };
   }
   async function submit(host: Element, sent: ReturnType<typeof start>['sent']) {
@@ -471,16 +469,6 @@ describe('the life of a new record', () => {
     expect(location.pathname).toBe('/docs');
   });
 
-  it('hands a pending panel create to its live full-page view', async () => {
-    const { host, sent, resolve } = deferredCreate(true);
-    await submit(host, sent);
-    click(host.querySelector('.doc-tools button[aria-label="Open full page"]'));
-    await until(() => expect(location.pathname).toBe('/app/contact/new'));
-    await until(() => expect(host.querySelector('.ev-panel')).toBeNull());
-    resolve();
-    await until(() => expect(location.pathname).toBe('/app/contact/0000000000001'));
-    expect(requests(sent, 'POST', /contact$/)).toHaveLength(1);
-  });
 });
 
 describe('recovery choices', () => {

@@ -17,7 +17,7 @@ from tempfile import TemporaryDirectory
 from evlet import (Application, Database, LocalAuth, Registry, Model, Child, Table, Decimal, Currency, Integer, Text,
                    Date, Link, Rule, ValidationError, Select, action, Email, LongText, Attachments, Boolean, Count,
                    MultiSelect, Naming, Percent, AnyLink, Related, Sequence, Series, State, Sum, AppSettings, UserPreferences, Prompt, Outcome,
-                   Report, Column, Chart, Count, Html, Main, Ref, Section, TableSection, release, state, validate)
+                   Report, Column, Chart, release, state, validate)
 from evlet.calc import D, F
 from evlet.identity import sequential_ids
 from evlet.audit import fixed_times
@@ -143,7 +143,6 @@ class InvoiceMeta:
     list_fields = ('id', 'number', 'customer', 'posting_date', 'docstate', 'total', 'outstanding')
     search_fields = ('number',)
     # The fields and the lines in the main zone; a Table no block names would be a closed row of more information.
-    layout = (Main(('number', 'customer', 'posting_date', 'due_on', 'docstate')), Main('lines'), ('Amounts', ('total', 'outstanding', 'remarks')))
 
 
 class Invoice(Model):
@@ -523,7 +522,6 @@ class PlanVisit(Prompt):
     class Meta:
         title = 'Plan a visit'
         primary = 'Plan visit'
-        layout = (Main(('account', 'visit_on', 'kind', 'rate', 'hours')), Main('stops'))
     account = Link(Account, read_only=True)
     visit_on = Date(required=True)
     kind = Select(['survey', 'install'], default='survey')
@@ -655,85 +653,14 @@ def record_reports(folder):
     return out
 
 
-class Site(Model):
-    """For the screens: a record layout with Main and a Table in it, Related, Html and Chart blocks."""
-    permissions = ALL
-    title = Text(required=True, label='Site name')
-    region = Select(('north', 'south'), default='north')
-    notes = LongText()
-
-    class Visit(Child):
-        note = Text(default='')
-        hours = Decimal(default=0, minimum='0')
-
-    visits = Table(Visit)
-
-    class Meta:
-        layout = (
-            Main(('title', 'region'), 'visits'),
-            Html('<p>Work at <strong>{title}</strong> in {region}. Write {{braces}} as they are.</p>'),
-            Chart('stat', y=('hours', 'jobs'), model='job', label='Totals'),
-            Chart('bar', x='status', y='hours', model='job', label='Hours by status'),
-            Related('job', label='Open jobs', filters={'status__ne': 'done'}, fields=('title', 'status', 'hours'), limit=2, order='-hours'),
-            Related('job', label='Same region', filters={'region': Ref('region')}),
-        )
-
-
-class Job(Model):
-    permissions = ALL
-    site = Link(Site, required=True)
-    title = Text(required=True)
-    status = Select(('open', 'done'), default='open')
-    region = Select(('north', 'south'), default='north')
-    hours = Decimal(default=0, minimum='0')
-
-    class Meta:
-        measures = {'hours': Sum('hours'), 'jobs': Count()}
-
-
-def record_layouts(folder):
-    """Responses a declared record layout reads: the schema, a record whose title holds markup, its related
-    jobs through the list route and its charts through the aggregate route."""
-    database = Database(folder / 'layouts.sqlite3', Registry(Site, Job))
-    auth = LocalAuth(database, origins=('http://127.0.0.1:8000',), secure_cookies=False, allow_setup=True)
-    app = Application(database, auth=auth)
-    app.initialize()
-    http(app, 'POST', '/api/auth/setup', {'username': 'owner', 'password': PASSWORD})
-    status, data, headers = http(app, 'POST', '/api/auth/login', {'username': 'owner', 'password': PASSWORD})
-    cookie, csrf = headers[b'set-cookie'].decode().split(';')[0], data['csrf']
-    admin = lambda method, path, body=None: http(app, method, path, body, cookie=cookie, csrf=csrf)  # noqa: E731
-    out = {}
-
-    def keep(name, response):
-        status, payload, headers = response
-        out[name] = {'status': status, 'body': payload, 'etag': headers.get(b'etag', b'').decode() or None}
-        return payload
-
-    keep('layout_schema', admin('GET', '/api/schema'))
-    site = keep('layout_site', admin('POST', '/api/site', {'title': 'Dock <script>alert(1)</script> & Co', 'region': 'north',
-                                                           'children': {'visits': [{'_key': 'visit-1', 'note': 'Survey', 'hours': '2'}]}}))
-    keep('layout_site_detail', admin('GET', f"/api/site/{site['id']}"))
-    for title, status, region, hours in (('Survey', 'open', 'north', '3.5'), ('Design', 'open', 'south', '8'),
-                                         ('Build', 'done', 'north', '12'), ('Review', 'open', 'north', '1.5')):
-        assert admin('POST', '/api/job', {'site': site['id'], 'title': title, 'status': status, 'region': region, 'hours': hours})[0] == 201
-    query = lambda filters: quote(json.dumps(filters))  # noqa: E731
-    keep('layout_open_jobs', admin('GET', f"/api/job?limit=2&offset=0&order_by=-hours&filters={query([['site', 'eq', site['id']], ['status', 'ne', 'done']])}"))
-    keep('layout_same_region', admin('GET', f"/api/job?limit=5&offset=0&filters={query([['site', 'eq', site['id']], ['region', 'eq', 'north']])}"))
-    keep('layout_totals', admin('GET', f"/api/job/aggregate?measures=hours,jobs&filters={query([['site', 'eq', site['id']]])}"))
-    keep('layout_by_status', admin('GET', f"/api/job/aggregate?measures=hours&group_by=status&filters={query([['site', 'eq', site['id']]])}"))
-    database.close()
-    return out
-
-
 class Shipment(Model):
-    """For the screens: a compact record page (Main, Sections with descriptions, Meta.cards)."""
+    """For the screens: a record page with fields, a Table, per-record measures and related records."""
     permissions = ALL
     title = Text(required=True, label='Shipment')
     carrier = Text(default='')
     status = Select(('booked', 'sent'), default='booked')
     declared = Decimal(default=0, minimum='0', label='Declared value')
     fee = Decimal(default=0, minimum='0')
-    # A derived field: a card may show it.
     total = Decimal(derived=True, label='Total')
     notes = LongText()
 
@@ -749,13 +676,7 @@ class Shipment(Model):
         status = 'status'
         key_fields = ('carrier', 'status')
         measures = {'parcels': Count('parcel', link='shipment'), 'weight': Sum('weight', model='parcel', link='shipment')}
-        cards = ('total', 'parcels', 'weight')
-        layout = (
-            Main(('title', 'carrier', 'status'), 'stops'),
-            Section('Charges', ('declared', 'fee', 'total'), description='What the shipment is worth and what it costs.'),
-            Section('Notes', ('notes',), collapsed='empty'),
-            Related('parcel', label='Parcels', fields=('label', 'weight')),
-        )
+        relations = (Related('parcel', link='shipment', label='Parcels'),)
 
 
 class Parcel(Model):
@@ -765,9 +686,9 @@ class Parcel(Model):
     weight = Decimal(default=0, minimum='0')
 
 
-def record_compact(folder):
-    """Responses a compact record page reads: the schema, a record, its per-record measures and related parcels."""
-    database = Database(folder / 'compact.sqlite3', Registry(Shipment, Parcel))
+def record_page(folder):
+    """Responses a record page reads: the schema, a record, its per-record measures and related parcels."""
+    database = Database(folder / 'page.sqlite3', Registry(Shipment, Parcel))
     auth = LocalAuth(database, origins=('http://127.0.0.1:8000',), secure_cookies=False, allow_setup=True)
     app = Application(database, auth=auth)
     app.initialize()
@@ -782,79 +703,14 @@ def record_compact(folder):
         out[name] = {'status': status, 'body': payload, 'etag': headers.get(b'etag', b'').decode() or None}
         return payload
 
-    keep('compact_schema', admin('GET', '/api/schema'))
+    keep('page_schema', admin('GET', '/api/schema'))
     shipment = admin('POST', '/api/shipment', {'title': 'Spring order', 'carrier': 'Falcon Freight', 'declared': '1200', 'fee': '35.5',
                                                'children': {'stops': [{'_key': 'stop-1', 'place': 'Jebel Ali'}]}})[1]
     for label, weight in (('Box A', '4.5'), ('Box B', '7')):
         assert admin('POST', '/api/parcel', {'shipment': shipment['id'], 'label': label, 'weight': weight})[0] == 201
-    keep('compact_shipment_detail', admin('GET', f"/api/shipment/{shipment['id']}"))
-    keep('compact_measures', admin('GET', f"/api/shipment/{shipment['id']}/measures"))
-    keep('compact_parcels', admin('GET', f"/api/parcel?limit=5&offset=0&filters={quote(json.dumps([['shipment', 'eq', shipment['id']]]))}"))
-    database.close()
-    return out
-
-
-class Crew(Model):
-    """For the screens: the two zones of a record layout. Four mains (fields, a table, a titled group, fields), two
-    sections, a TableSection and a Related block; the row model lays out its row editor the same way."""
-    permissions = ALL
-    title = Text(required=True)
-    site = Text(default='')
-    lead = Text(default='')
-    starts = Text(default='')
-    ends = Text(default='')
-    cost = Integer(default=0)
-    permit = Text(required=True)
-    notes = LongText()
-
-    class Hand(Child):
-        person = Text(default='')
-        role = Text(default='')
-        note = Text(default='')
-
-        class Meta:
-            layout = (Main(('person',)), Section('More', ('role', 'note')))
-
-    class Tool(Child):
-        tool = Text(default='')
-
-    hands = Table(Hand)
-    tools = Table(Tool)
-
-    class Meta:
-        layout = (
-            Main(('title', 'site')),
-            Main('hands'),
-            Main(('lead',), title='People'),
-            Main(('starts', 'ends')),
-            Section('Costs', ('cost',)),
-            Section('Permit', ('permit',), description='Needed before work starts.'),
-            TableSection('tools', collapsed='empty'),
-            Related('crewvisit', label='Visits'),
-        )
-
-
-class CrewVisit(Model):
-    permissions = ALL
-    crew = Link(Crew, required=True)
-    note = Text(default='')
-
-
-def record_zones(folder):
-    """Responses the two-zone record layout reads: the schema and a crew with one hand and no tools."""
-    database = Database(folder / 'zones.sqlite3', Registry(Crew, CrewVisit))
-    auth = LocalAuth(database, origins=('http://127.0.0.1:8000',), secure_cookies=False, allow_setup=True)
-    app = Application(database, auth=auth)
-    app.initialize()
-    http(app, 'POST', '/api/auth/setup', {'username': 'owner', 'password': PASSWORD})
-    status, data, headers = http(app, 'POST', '/api/auth/login', {'username': 'owner', 'password': PASSWORD})
-    cookie, csrf = headers[b'set-cookie'].decode().split(';')[0], data['csrf']
-    admin = lambda method, path, body=None: http(app, method, path, body, cookie=cookie, csrf=csrf)  # noqa: E731
-    out = {'zones_schema': dict(zip(('status', 'body'), admin('GET', '/api/schema')[:2]), etag=None)}
-    crew = admin('POST', '/api/crew', {'title': 'Night shift', 'site': 'Dock 4', 'permit': 'P-17',
-                                       'children': {'hands': [{'_key': 'hand-1', 'person': 'Lina', 'role': 'Rigger'}]}})[1]
-    status, payload, headers = admin('GET', f"/api/crew/{crew['id']}")
-    out['zones_crew_detail'] = {'status': status, 'body': payload, 'etag': headers.get(b'etag', b'').decode() or None}
+    keep('page_shipment_detail', admin('GET', f"/api/shipment/{shipment['id']}"))
+    keep('page_measures', admin('GET', f"/api/shipment/{shipment['id']}/measures"))
+    keep('page_parcels', admin('GET', f"/api/parcel?limit=5&offset=0&filters={quote(json.dumps([['shipment', 'eq', shipment['id']]]))}"))
     database.close()
     return out
 
@@ -867,10 +723,10 @@ class BillLine(Child):
 
 
 class Bill(Model):
-    """Declared totals under a table, with a typed discount between them."""
+    """Totals worked out in derive(), with a typed discount between them."""
     permissions = ALL
     title = Text(default='bill')
-    lines = Table(BillLine, sums=('amount',), totals=('net_total', 'discount_percent', 'discount', 'freight', 'grand_total'))
+    lines = Table(BillLine, sums=('amount',))
     net_total = Currency(derived=True, label='Net total')
     discount_percent = Percent(default='0', label='Discount %')
     discount = Currency(derived=True)
@@ -897,7 +753,7 @@ class QuickLine(Child):
 class QuickBill(Prompt):
     class Meta:
         title = 'Quick bill'
-    lines = Table(QuickLine, sums=('amount',), totals=('net_total', 'discount_percent', 'grand_total'))
+    lines = Table(QuickLine, sums=('amount',))
     net_total = Currency(derived=True, label='Net total')
     discount_percent = Percent(default='0', label='Discount %')
     grand_total = Currency(derived=True, label='Grand total')
@@ -911,7 +767,7 @@ class QuickBill(Prompt):
 
 
 def record_totals(folder):
-    """Table(totals=...): the schema, a bill with two lines, and the prompt its action opens."""
+    """Totals and a prompt with a Table: the schema, a bill with two lines, and the prompt its action opens."""
     database = Database(folder / 'totals.sqlite3', Registry(Bill))
     auth = LocalAuth(database, origins=('http://127.0.0.1:8000',), secure_cookies=False, allow_setup=True)
     app = Application(database, auth=auth)
@@ -945,8 +801,7 @@ def generate():
     """Both fixtures, recorded from fresh databases. Ids count up per table so the recording is stable."""
     with TemporaryDirectory() as directory, sequential_ids(), fixed_times():
         return {OUTPUT.name: record_api(Path(directory)), SCREENS.name: {**record_screens(Path(directory)), **record_prompts(Path(directory)), **record_reports(Path(directory)),
-                                                                          **record_layouts(Path(directory)), **record_compact(Path(directory)),
-                                                                          **record_zones(Path(directory)), **record_totals(Path(directory))}}
+                                                                          **record_page(Path(directory)), **record_totals(Path(directory))}}
 
 
 def main():

@@ -37,8 +37,6 @@ def test_adding_and_removing_a_field_takes_backups_and_cleans_overrides(custom):
     series = [{'id': 'dubai', 'label': 'Dubai', 'format': 'DXB-{####}', 'when': 'x_branch == "dxb"'},
               {'id': 'default', 'label': 'Invoices', 'format': 'INV-{YYYY}-{####}', 'when': ''}]
     assert save(admin, ('field', 'Invoice.x_branch', {'label': 'Branch code'}),
-                ('list', 'Invoice', {'columns': ['reference', 'x_branch'], 'page_size': 50, 'sort': '-x_branch'}),
-                ('layout', 'Invoice', [{'title': 'Main', 'fields': [{'name': 'customer', 'width': 6}, {'name': 'x_branch', 'width': 6}]}]),
                 ('perm', 'editor|Invoice', {'ops': ['read'], 'read': ['reference', 'x_branch'], 'write': None, 'scope': None}),
                 ('naming', 'Invoice', series))[0] == 200
     assert admin('POST', '/api/invoice', {'customer': 'Noor', 'x_branch': 'dxb'})[1]['reference'] == 'DXB-0001'
@@ -47,15 +45,13 @@ def test_adding_and_removing_a_field_takes_backups_and_cleans_overrides(custom):
     assert 'x_branch' not in columns(custom, 'invoice') and 'x_branch' not in custom.registry.models['invoice'].__declared_fields__
     values = {key: item['value'] for key, item in overrides(admin).items()}
     assert ('field', 'Invoice.x_branch') not in values
-    assert values['list', 'Invoice'] == {'columns': ['reference'], 'page_size': 50, 'sort': '-id'}
-    assert values['layout', 'Invoice'] == [{'title': 'Main', 'fields': [{'name': 'customer', 'width': 6}]}]
     assert values['perm', 'editor|Invoice']['read'] == ['reference']
     assert values['naming', 'Invoice'] == [series[1]]
     assert admin('GET', '/api/_controls/state')[1]['attention'] == []
     assert admin('POST', '/api/invoice', {'customer': 'Blue Dune'})[0] == 201
     with custom.database._connection() as db:
         details = [row[0] for row in db.execute("SELECT detail FROM evlet_audit WHERE area='Models' ORDER BY id")]
-    assert details[0].startswith('Field added (Text)') and details[-1].startswith('Field removed with 5 overrides cleaned')
+    assert details[0].startswith('Field added (Text)') and details[-1].startswith('Field removed with 3 overrides cleaned')
 
 
 @pytest.mark.parametrize('body, field, message', [

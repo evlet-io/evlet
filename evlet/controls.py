@@ -24,8 +24,9 @@ from . import model_keyed, qb, writes
 from .permissions import CORRECTIONS, Policy, Rule, default_rule, own_customer, scope_condition
 
 OPERATIONS = ('read', 'create', 'update', 'delete', 'activity', 'print', *CORRECTIONS)
-KINDS = ('perm', 'field', 'custom', 'layout', 'list', 'naming', 'setting', 'state', 'rule')
+KINDS = ('perm', 'field', 'custom', 'naming', 'setting', 'state', 'rule')
 # Workspace overrides share the table but have their own routes (/api/_controls/workspaces), not POST /overrides.
+# 'layout' and 'list' rows of 0.6 and before stay in the table, unused.
 OVERRIDE_KINDS = ('perm', 'field', 'custom', 'layout', 'list', 'naming', 'setting', 'workspace', 'state', 'rule')
 WORKSPACE_ACCESS = 'Customizing workspaces needs an admin, or a role with "Customize workspaces" on.'
 PAGES = ('overview', 'attention', 'users', 'roles', 'permissions', 'security', 'settings', 'connectors', 'email', 'mcp', 'eva', 'usage', 'log', 'keys',
@@ -456,14 +457,12 @@ class Controls:
 
         An override that no longer validates fails closed and is reported. New instance fields go live for
         requests that start after the swap."""
-        # What the app's own layouts ignore (logged when the registry was built) is listed with the overrides' problems.
-        problems = [{'kind': 'layout', 'key': model.__name__, 'error': text, 'ignored': True}
-                    for model, text in getattr(self.registry, 'layout_warnings', ())]
+        problems = []
         self.roles = roles
         previous = self.database.layer
         fields = instance_fields(self.registry, fields, previous.fields)
         with activated(self.database, Layer(fields, previous.choices, previous.naming)):
-            self.custom.apply([row for row in stored if row['kind'] in ('field', 'layout', 'list', 'naming')], problems)
+            self.custom.apply([row for row in stored if row['kind'] in ('field', 'naming')], problems)
         layer = Layer(fields, self.custom.choices, self.custom.naming)
         with activated(self.database, layer):
             policy, settings = self.build(roles, stored, problems)
@@ -797,7 +796,7 @@ class Controls:
         with self.database._connection() as connection:
             stored = {(row['kind'], row['key']): row for row in connection.run(
                 qb.select(qb.table('evlet_overrides', 'o'), qb.all_columns('o'), 'u.username')
-                .join(qb.table('evlet_users', 'u'), qb.eq('u.id', qb.col('o.changed_by')), left=True).where(qb.ne('o.kind', 'workspace')))}
+                .join(qb.table('evlet_users', 'u'), qb.eq('u.id', qb.col('o.changed_by')), left=True).where(qb.in_('o.kind', KINDS)))}
         items = []
         meta = lambda kind, key: {'changed_by': stored[kind, key]['username'], 'changed_at': stored[kind, key]['changed_at']} if (kind, key) in stored else {'changed_by': None, 'changed_at': None}
         value = lambda kind, key: json.loads(stored[kind, key]['value']) if (kind, key) in stored else None

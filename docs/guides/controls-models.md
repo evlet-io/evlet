@@ -90,7 +90,7 @@ Controls > Security shows the admin rules read-only above the settings it can ch
 
 ## Models
 
-The Models page changes fields, the form layout and the list view of each model on this
+The Models page changes the fields of each model on this
 instance. These are overrides too, saved with the change bar.
 
 **Fields** (kind `field`, key `Model.field`). The value holds only what changed:
@@ -121,52 +121,11 @@ send through the API (create and update, legacy and document models alike); acti
 and other app code may still leave a field empty or set a hidden option. Read only applies to every
 role in the API. Added options and defaults apply on every write path. `/api/schema`
 shows the merged values (`choices` lists the shown options and `retired_choices` the hidden ones);
-sections and labels of fields a role can't read are left out.
+fields a role can't read are left out.
 
-**Form layout** (kind `layout`, key `Model`): `[{"title": ..., "fields": [{"name": ..., "width": 6 | 12}], "collapsible": true, "collapsed": false | true | "empty"}]`,
-1 to 12 sections, each with a title and at least one field, each field placed once. Fields placed nowhere, such as a field an
-app adds later or an instance field, go to an Other section that starts closed, as for a declared `Meta.layout` (added
-when the layout has none). Without either, the default Details group takes every field. Section ids stay positional (`main_details`, `section_2`, ...).
-A saved layout that no longer fits (a field removed since, or an item written wrong) still applies: each orphaned or
-wrong item, such as an unknown field, a field placed twice, a bad option, an empty section or an unknown side panel
-name, is left out and listed as a problem on the Overview ("Part of the Lead layout is ignored"), and the fields it
-would have placed go to Other; saving such a layout is refused. Problems the app's own `Meta.layout`
-ignores are listed there too ([Record layouts](record-layouts.md)).
-The browser renders forms from this layout; `width: 12` makes a field full width.
-Each section has **Can collapse** (`collapsible`) and **Starts**: open (`collapsed: false`), closed (`true`)
-or closed when empty (`"empty"`), as `evlet.Section` has ([Collapsible sections](record-layouts.md#collapsible-sections)).
-Both are optional and kept only on sections that can collapse, so layouts saved before them still load, as
-sections that always show. A Starts value other than these, or Starts on a section that can't collapse, is refused.
-**Fields go** sets `"flow": "columns"` (down each column) on a section; across, then down (`rows`) is the default and
-is not stored. Fields and sections move by dragging their grip with a mouse or a finger, or from the keyboard: Space on a
-grip lifts it, the arrow keys move it (across section edges), Space drops it and Escape puts it back, each step
-announced to screen readers. The arrow buttons still work.
-Record pages have no tabs: a layout is saved as the plain list of sections, or as `{"sections": [...], "panel":
-{...}}`. A saved layout with a record tab order (`tabs`, `default_tab`) keeps its sections and panel; the tab
-order is dropped, and sending one is refused. For a model whose `Meta.layout` declares `Main` or blocks
-([record layouts](record-layouts.md)), Controls moves fields and sections; the layout's blocks stay as the app
-declares them, a section keeps its place by title, and a section Controls adds goes last. Each model in
-`GET /api/_controls/state` lists its record parts in `tabs` (Activity, Details, its child tables and
-Related), the names the side panel can hide.
-**Side panel**: what a record shows when a list opens it in a side panel. Each section, field and record part (Details aside) has
-a panel button, pressed while it shows there; the Side panel card has the summary strip, Files and Record info (the record footer). A layout
-that sets this is saved as `{"sections": [...], "panel": {"sections": [...], "fields": [...], "tabs": [...], "blocks": [...]}}`,
-each list naming what the panel hides (`blocks` from `summary`, `key_fields`, `files` and `info`). `panel` replaces the
-app's `panel=False` flags and `Meta.panel` for this instance, keeping the order `Meta.panel` gives; `{}` shows
-everything; a layout without `panel` leaves it to the app, whose choice the toggles start from. Unknown names or a name
-given twice are refused. It is stored with the layout and needs no migration. Renaming a section keeps its choice;
-removing an instance field drops it. `/api/schema` names only fields the role can read. Hiding is display only: the
-same field, row and action checks apply, and the full page shows everything.
-
-**List view** (kind `list`, key `Model`): `{"columns": [...], "page_size": 25 | 50 | 100, "sort": "field" | "-field", "open_in": "page" | "panel"}`,
-1 to 8 columns. `/api/schema` drops the columns a role can't read and gives `page_size`, `order_by` and `open_in`.
-`open_in` (Open records in) is optional: a list view saved without it keeps the model's `Meta.open_in`.
-`list_tabs` (Tabs by) and `list_tab` (Opens on) are optional too and follow the rules of `Meta.list_tabs` and
-`Meta.list_tab` ([List tabs](lists.md#list-tabs)): a State, Select or Link field of the model, or `null` for no tabs, and
-`"all"`, one of its values or a linked record's title. `list_tab` needs `list_tabs`. A list view saved without them
-keeps the model's tabs, and a saved field that is later removed falls back to them. The export writes them as
-`Meta.list_tabs` and `Meta.list_tab` notes.
-The sort is also the server's order for a list request that names none, when the role can read it.
+Controls does not arrange forms or lists. A form shows the fields in the order the model declares them
+([the record page](../reference/ui-record-page.md)), and list columns come from `Meta.list_fields`. Form layouts and
+list views saved in 0.6 and before are ignored.
 
 ### Instance fields
 
@@ -283,7 +242,7 @@ missing targets remain invalid, and admin-only settings still require an admin.
 | Kind | File | Code |
 |---|---|---|
 | `perm` | `apps/<app>/<package>/permissions.py` | `rules = {("editor", Lead): Rule(operations=..., read_fields=..., write_fields=..., scope=...)}`. The `own_customer` preset is written as the public `own_customer()`, or `own_customer(field='id')` on the customer model |
-| `field`, `custom`, `naming`, `layout`, `list` | The file that declares the model, such as `apps/notes/models/item.py` | The field lines as models.py writes them, with the changes merged in, and the `Meta` options: `naming = Naming(...)`, `layout = (Section(...), ...)` with `tabs` and `default_tab`, and `list_fields`, `open_in`, `list_tabs` and `list_tab`. Pasted into the model, they reproduce the layout and list overrides. A model with a [record layout](record-layouts.md) gets its whole `layout = (Tab(...), ...)`, with the Controls sections in place. Field widths (set by the field type) and a list's page size and sort have no `Meta` form, so they are comments. Instance fields keep their `x_` name; rename them while moving them, since apps can't declare `x_` names. Hidden options are a comment. Arguments set in code, such as a callable default or validator, are written as `...` with a comment to copy them from models.py, so the code always compiles. |
+| `field`, `custom`, `naming` | The file that declares the model, such as `apps/notes/models/item.py` | The field lines as models.py writes them, with the changes merged in, and `naming = Naming(...)` in `Meta`. Instance fields keep their `x_` name; rename them while moving them, since apps can't declare `x_` names. Hidden options are a comment. Arguments set in code, such as a callable default or validator, are written as `...` with a comment to copy them from models.py, so the code always compiles. |
 | `setting` | `instances/<name>/routes.py` or `config.py`, or the app's `hooks.py` | `ControlsAccess(allow_ips=...)` for `security.controls_ips`; `security = Security(...)` for session length, lockout, minimum password length and `two_step`, which config.py reads (in config.py `password_min` applies to admins too, as the block's comment says) (the block keeps what config.py sets today with the overrides on top; restart, then reset the overrides); `two_step_roles = (...)` for `security.two_step_roles`, `controls_two_step = False` for `security.controls_two_step`, `assistants = {'mcp.rate': 30, ...}` for `mcp.*` and `mail = {'mail.personal': True}`, with their full keys. config.py does not read those four yet, as each block's comment says. A paused schedule is a comment beside the app's schedules |
 
 Paste the code, deploy, then reset the overrides. Overrides that no longer apply are left out.

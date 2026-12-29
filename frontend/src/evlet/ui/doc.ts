@@ -25,12 +25,12 @@ export function docWidthClasses(frame: number, main: number): string[] {
  * The record layout: main and side column, responsive to its own width. Under DOC_NARROW it gets `doc-narrow`;
  * the main column steps through `doc-m`, `doc-s` and `doc-xs`; `doc-sized` follows the first measure.
  */
-export function DocFrame(props: { tint: Tint; main: Child; side?: Child; sidePosition?: Prop<'left' | 'right' | 'off'>; density?: Prop<'comfortable' | 'compact'>; variant?: 'page' | 'panel';
+export function DocFrame(props: { tint: Tint; main: Child; side?: Child; sidePosition?: Prop<'left' | 'right' | 'off'>; density?: Prop<'comfortable' | 'compact'>;
   /** A media query under which the frame is narrow whatever its width. */
   narrowWhen?: string }): HTMLElement {
   const position = () => read(props.sidePosition ?? 'right');
   const accent = tint(props.tint);
-  const frame = html`<div class="doc" class:doc-panel=${props.variant === 'panel'} class:no-side=${() => position() === 'off' || !props.side} class:side-left=${() => position() === 'left'}
+  const frame = html`<div class="doc" class:no-side=${() => position() === 'off' || !props.side} class:side-left=${() => position() === 'left'}
     class:compact=${() => read(props.density ?? 'comfortable') === 'compact'} style:--acc=${`var(--t-${accent})`} style:--acc-bg=${`var(--t-${accent}-bg)`}>
     <div class="doc-main">${props.main}</div>${props.side ? when(() => position() !== 'off', () => html`<aside class="doc-side" aria-label="Side panel">${props.side}</aside>`) : null}</div>` as HTMLElement;
   // Measure the frame and its main column; without ResizeObserver (old browsers) it keeps the wide layout.

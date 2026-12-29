@@ -78,7 +78,7 @@ def test_delete_model_removes_records_rows_attachments_and_every_keyed_row(tmp_p
     admin = client(app)
     # Instance customization of the model: a custom field and overrides keyed by its class name.
     assert admin('POST', '/api/_controls/fields/TransitArrival', {'name': 'port', 'type': 'Text', 'label': 'Port'})[0] == 201
-    saved = save(admin, ('field', 'TransitArrival.ref', {'label': 'Reference'}), ('list', 'TransitArrival', {'columns': ['ref'], 'page_size': 25, 'sort': '-id'}))
+    saved = save(admin, ('field', 'TransitArrival.ref', {'label': 'Reference'}))
     assert saved[0] == 200, saved
     status, record, _ = admin('POST', '/api/transitarrival', {'ref': 'A-1', 'x_port': 'Jebel Ali', 'children': {'lines': [{'qty': 1}, {'qty': 2}]}})
     assert status == 201, record

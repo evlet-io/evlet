@@ -24,21 +24,6 @@
       "models": [
         {
           "name": "order",
-          "layout": [
-            {
-              "label": "Details",
-              "fields": [
-                "number",
-                "customer",
-                "remarks",
-                "docstate"
-              ],
-              "collapsible": false,
-              "collapsed": false,
-              "flow": "rows",
-              "main": true
-            }
-          ],
           "label": "Order",
           "plural": "Orders",
           "description": "",
@@ -58,28 +43,7 @@
             "title",
             "name"
           ],
-          "open_in": "page",
           "autosave": true,
-          "list_tabs": {
-            "field": "docstate",
-            "kind": "state",
-            "default": "all"
-          },
-          "record_layout": {
-            "blocks": [
-              {
-                "kind": "section",
-                "name": "Details",
-                "label": "Details",
-                "main": true
-              },
-              {
-                "kind": "table",
-                "name": "lines",
-                "main": true
-              }
-            ]
-          },
           "fields": [
             {
               "name": "number",
@@ -268,6 +232,9 @@
             "lines.rate"
           ],
           "sources": {},
+          "list_tabs": {
+            "field": "docstate"
+          },
           "permissions": {
             "create": true,
             "update": true,
@@ -393,20 +360,6 @@
         },
         {
           "name": "order_lines",
-          "layout": [
-            {
-              "label": "Details",
-              "fields": [
-                "description",
-                "quantity",
-                "rate"
-              ],
-              "collapsible": false,
-              "collapsed": false,
-              "flow": "rows",
-              "main": true
-            }
-          ],
           "label": "Line",
           "plural": "Lines",
           "description": "",
@@ -420,18 +373,7 @@
           "search_fields": [
             "description"
           ],
-          "open_in": "page",
           "autosave": true,
-          "record_layout": {
-            "blocks": [
-              {
-                "kind": "section",
-                "name": "Details",
-                "label": "Details",
-                "main": true
-              }
-            ]
-          },
           "fields": [
             {
               "name": "description",

@@ -131,14 +131,12 @@ export class Router<R extends Record<string, string>> {
 
   /**
    * Ask before leaving while `when()` is true. `ask` resolves true to leave; closing or reloading the tab
-   * gets the browser's own prompt. A query-only change never asks; `stays` replaces that rule.
+   * gets the browser's own prompt. A query-only change never asks.
    */
-  confirmLeave(when: () => boolean, ask: (to: Route<R> | null) => boolean | Promise<boolean>,
-    options: { stays?: (to: Route<R> | null, from: Route<R> | null) => boolean } = {}): () => void {
+  confirmLeave(when: () => boolean, ask: (to: Route<R> | null) => boolean | Promise<boolean>): () => void {
     const unload = (event: BeforeUnloadEvent) => { if (when()) { event.preventDefault(); event.returnValue = ''; } };
     this.window.addEventListener('beforeunload', unload);
-    const stays = options.stays ?? samePage;
-    const remove = this.guard((to, from) => stays(to, from) || !when() || ask(to));
+    const remove = this.guard((to, from) => samePage(to, from) || !when() || ask(to));
     const stop = () => { remove(); this.window.removeEventListener('beforeunload', unload); };
     onCleanup(stop);
     return stop;

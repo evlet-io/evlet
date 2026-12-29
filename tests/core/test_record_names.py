@@ -47,7 +47,7 @@ class Job(Model):
 
     class Meta:
         naming = Naming(Series('JOB-{#####}'), label='Job number')
-        layout = (('Job', ('name', 'summary')),)
+
         list_fields = ('name', 'summary')
         search_fields = ('name', 'summary')
 

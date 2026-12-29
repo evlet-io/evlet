@@ -164,8 +164,6 @@ describe('the shell', () => {
     ['.ff label', 'styles', 'flex-wrap:wrap'],
     ['.ff-hint', 'styles', 'white-space:nowrap'],
     ['.ff-hint.init', 'styles', 'color:var(--fg-4)'],
-    ['.ev-more-desc', 'screens', 'font-size:12px'],
-    ['.ev-more-desc', 'screens', 'color:var(--fg-3)'],
     // A board card's state icon keeps a list row's 6 px gap before the title.
     ['.card .t>.ev-state-ic', 'styles', 'margin-right:6px'],
     ['.card .t>.ev-state-ic', 'styles', 'vertical-align:-1px'],
@@ -226,7 +224,6 @@ describe('the record page', () => {
     const css = SCREENS.replace(/\/\*[\s\S]*?\*\//g, '');
     const block = /@media \(max-width:640px\)\{([\s\S]*?)\n\}/.exec(css.slice(css.indexOf('.ev-cards-list')))?.[1] ?? '';
     expect(block).toMatch(/\.doc\[class\] \.ev-cmp-grid \.fs-g[^{]*\{grid-template-columns:minmax\(0,1fr\)\}/);
-    expect(block).toMatch(/\.doc\[class\] \.ev-more-row\{grid-template-columns:minmax\(0,1fr\)\}/);
   });
 
   it('keeps a narrow drag handle for table rows under 480 px instead of hiding it', () => {

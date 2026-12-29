@@ -27,14 +27,13 @@ The documentation lives in `docs/`; [docs/llms.txt](docs/llms.txt) is the same l
 - [Permissions](docs/concepts/permissions.md): Role rules on models, fields and rows, and team scopes.
 - [The generated UI](docs/concepts/generated-ui.md): What the browser interface renders from the schema.
 - [Frontends and routing](docs/concepts/routing.md): Frontends, reserved paths, route resolution and `evlet routes`.
-- [Model meaning](docs/concepts/model-meaning.md): Key fields, cards, status, related records and attachments.
+- [Model meaning](docs/concepts/model-meaning.md): Key fields, status, related records and attachments.
 - [Ledger models](docs/concepts/ledger-models.md): Lean, high-volume tables that trusted Python writes.
 
 ## Guides
 
 - [What you can customize](docs/guides/customize-an-app.md): A walk through models, lists, actions, permissions and migrations.
-- [Record layouts](docs/guides/record-layouts.md): Sections, `Main` blocks, compact record pages and focus.
-- [Lists](docs/guides/lists.md): List tabs, list cards and filters.
+- [Lists](docs/guides/lists.md): List tabs, the list card and filters.
 - [Workspaces](docs/guides/workspaces.md): The sidebar: workspaces, sections, shortcuts, badges and icons.
 - [States and moves](docs/guides/states-and-moves.md): Declare a `State`, approvals, how it shows, moves and locks.
 - [Hooks and releases](docs/guides/hooks-and-releases.md): `@validate`, `@state`, `@release`, versions and restore.
@@ -90,7 +89,7 @@ The documentation lives in `docs/`; [docs/llms.txt](docs/llms.txt) is the same l
 - [Instance configuration](docs/reference/instance-config.md): `config.py`: `Instance`, `Security` and isolation.
 - [The app layout](docs/reference/app-layout.md): The folders of an app and what Evlet discovers in them.
 - [The Tool Engine](docs/reference/tools.md): Tools for Eva, MCP and the API, approvals and the tool log.
-- [The record page](docs/reference/ui-record-page.md): Cursor, title row, duplicate, side panel and unsaved changes.
+- [The record page](docs/reference/ui-record-page.md): What it shows, cursor, title row, duplicate and unsaved changes.
 - [Shell, search and shortcuts](docs/reference/ui-shell.md): Top bar, Explorer, breadcrumb, keyboard shortcuts and install.
 - [UI routes and build](docs/reference/ui-routes.md): Browser routes and how the interface is built and served.
 - [UI framework](docs/reference/ui-framework.md): Evlet's own browser framework: reactive core, router and screens.

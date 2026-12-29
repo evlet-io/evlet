@@ -4976,19 +4976,6 @@
         }
        ],
        "label": "Record payment",
-       "layout": [
-        {
-         "collapsed": false,
-         "collapsible": false,
-         "fields": [
-          "amount",
-          "paid_on"
-         ],
-         "flow": "rows",
-         "label": "Details",
-         "main": true
-        }
-       ],
        "list_fields": [],
        "name": "_prompt.invoice_record_payment",
        "permissions": {
@@ -4997,16 +4984,6 @@
         "update": true
        },
        "plural": "Record payment",
-       "record_layout": {
-        "blocks": [
-         {
-          "kind": "section",
-          "label": "Details",
-          "main": true,
-          "name": "Details"
-         }
-        ]
-       },
        "search_fields": [],
        "title_field": "id"
       }
@@ -5080,7 +5057,7 @@
    "items": [
     {
      "actor": null,
-     "at": "2026-12-29T06:34:29.339Z",
+     "at": "2026-12-29T06:57:56.441Z",
      "data": {
       "direction": "out",
       "party": null,
@@ -5092,7 +5069,7 @@
     },
     {
      "actor": 2,
-     "at": "2026-12-29T06:34:29.337Z",
+     "at": "2026-12-29T06:57:56.439Z",
      "data": {
       "assignee": null,
       "due": "2026-11-30",
@@ -5104,7 +5081,7 @@
     },
     {
      "actor": 2,
-     "at": "2026-12-29T06:34:29.334Z",
+     "at": "2026-12-29T06:57:56.436Z",
      "data": {
       "follow_up": 16,
       "text": "Balance due by the end of the month"
@@ -5114,7 +5091,7 @@
     },
     {
      "actor": 2,
-     "at": "2026-12-29T06:34:29.331Z",
+     "at": "2026-12-29T06:57:56.432Z",
      "data": {
       "assignee": 2,
       "due": "2026-11-15",
@@ -5126,7 +5103,7 @@
     },
     {
      "actor": 2,
-     "at": "2026-12-29T06:34:29.327Z",
+     "at": "2026-12-29T06:57:56.429Z",
      "data": {
       "text": "Customer asked for a copy by email"
      },
@@ -5135,7 +5112,7 @@
     },
     {
      "actor": 2,
-     "at": "2026-12-29T06:34:29.303Z",
+     "at": "2026-12-29T06:57:56.390Z",
      "data": {
       "action": "record_payment",
       "fields": {
@@ -5150,7 +5127,7 @@
     },
     {
      "actor": 2,
-     "at": "2026-12-29T06:34:29.281Z",
+     "at": "2026-12-29T06:57:56.368Z",
      "data": {
       "field": "number",
       "number": "INV-2026-00003"
@@ -5160,7 +5137,7 @@
     },
     {
      "actor": 2,
-     "at": "2026-12-29T06:34:29.281Z",
+     "at": "2026-12-29T06:57:56.368Z",
      "data": {
       "fields": {
        "outstanding": {
@@ -5183,7 +5160,7 @@
     },
     {
      "actor": 2,
-     "at": "2026-12-29T06:34:29.263Z",
+     "at": "2026-12-29T06:57:56.351Z",
      "data": {
       "action": "added",
       "id": 1,
@@ -5195,7 +5172,7 @@
     },
     {
      "actor": 2,
-     "at": "2026-12-29T06:34:29.243Z",
+     "at": "2026-12-29T06:57:56.333Z",
      "data": {
       "fields": {
        "total": {
@@ -5257,7 +5234,7 @@
     },
     {
      "actor": 2,
-     "at": "2026-12-29T06:34:29.222Z",
+     "at": "2026-12-29T06:57:56.313Z",
      "data": {
       "fields": {
        "customer": {
@@ -5307,7 +5284,7 @@
  "invoice_activity_follow_up": {
   "body": {
    "actor": 2,
-   "at": "2026-12-29T06:34:29.331Z",
+   "at": "2026-12-29T06:57:56.432Z",
    "data": {
     "assignee": 2,
     "due": "2026-11-15",
@@ -5323,7 +5300,7 @@
  "invoice_activity_follow_up_done": {
   "body": {
    "actor": 2,
-   "at": "2026-12-29T06:34:29.334Z",
+   "at": "2026-12-29T06:57:56.436Z",
    "data": {
     "follow_up": 16,
     "text": "Balance due by the end of the month"
@@ -5337,7 +5314,7 @@
  "invoice_activity_note": {
   "body": {
    "actor": 2,
-   "at": "2026-12-29T06:34:29.327Z",
+   "at": "2026-12-29T06:57:56.429Z",
    "data": {
     "text": "Customer asked for a copy by email"
    },
@@ -5521,7 +5498,7 @@
    "items": [
     {
      "actor": 2,
-     "at": "2026-12-29T06:34:29.263Z",
+     "at": "2026-12-29T06:57:56.351Z",
      "data": {
       "action": "added",
       "id": 1,
@@ -5533,7 +5510,7 @@
     },
     {
      "actor": 2,
-     "at": "2026-12-29T06:34:29.243Z",
+     "at": "2026-12-29T06:57:56.333Z",
      "data": {
       "fields": {
        "total": {
@@ -5595,7 +5572,7 @@
     },
     {
      "actor": 2,
-     "at": "2026-12-29T06:34:29.222Z",
+     "at": "2026-12-29T06:57:56.313Z",
      "data": {
       "fields": {
        "customer": {
@@ -5931,7 +5908,6 @@
      "value": "void"
     }
    ],
-   "more": false,
    "total": 3
   },
   "etag": null,
@@ -6551,20 +6527,6 @@
       }
      ],
      "label": "Customer",
-     "layout": [
-      {
-       "collapsed": false,
-       "collapsible": false,
-       "fields": [
-        "title",
-        "rate",
-        "credit_days"
-       ],
-       "flow": "rows",
-       "label": "Details",
-       "main": true
-      }
-     ],
      "list_fields": [
       "id",
       "title",
@@ -6572,7 +6534,6 @@
       "credit_days"
      ],
      "name": "customer",
-     "open_in": "page",
      "order": [
       "title",
       "rate",
@@ -6585,16 +6546,6 @@
       "update": true
      },
      "plural": "Customers",
-     "record_layout": {
-      "blocks": [
-       {
-        "kind": "section",
-        "label": "Details",
-        "main": true,
-        "name": "Details"
-       }
-      ]
-     },
      "relations": [
       {
        "label": "Invoices",
@@ -6848,23 +6799,6 @@
       }
      ],
      "label": "Ledger entry",
-     "layout": [
-      {
-       "collapsed": false,
-       "collapsible": false,
-       "fields": [
-        "customer",
-        "debit",
-        "credit",
-        "memo",
-        "source",
-        "reversal"
-       ],
-       "flow": "rows",
-       "label": "Details",
-       "main": true
-      }
-     ],
      "list_fields": [
       "id",
       "customer",
@@ -6873,7 +6807,6 @@
       "memo"
      ],
      "name": "ledgerentry",
-     "open_in": "page",
      "order": [
       "customer",
       "debit",
@@ -6890,16 +6823,6 @@
       "update": false
      },
      "plural": "Ledger entries",
-     "record_layout": {
-      "blocks": [
-       {
-        "kind": "section",
-        "label": "Details",
-        "main": true,
-        "name": "Details"
-       }
-      ]
-     },
      "resource": "ledgerentry",
      "search_fields": [
       "memo",
@@ -7319,33 +7242,6 @@
       "due_on"
      ],
      "label": "Invoice",
-     "layout": [
-      {
-       "collapsed": false,
-       "collapsible": false,
-       "fields": [
-        "number",
-        "customer",
-        "posting_date",
-        "due_on",
-        "docstate"
-       ],
-       "flow": "rows",
-       "label": "Invoice",
-       "main": true
-      },
-      {
-       "collapsed": false,
-       "collapsible": false,
-       "fields": [
-        "total",
-        "outstanding",
-        "remarks"
-       ],
-       "flow": "rows",
-       "label": "Amounts"
-      }
-     ],
      "list_fields": [
       "id",
       "number",
@@ -7356,9 +7252,7 @@
       "outstanding"
      ],
      "list_tabs": {
-      "default": "all",
-      "field": "docstate",
-      "kind": "state"
+      "field": "docstate"
      },
      "measures": [
       {
@@ -7413,7 +7307,6 @@
       }
      ],
      "name": "invoice",
-     "open_in": "page",
      "order": [
       "number",
       "customer",
@@ -7437,27 +7330,6 @@
       "update": true
      },
      "plural": "Invoices",
-     "record_layout": {
-      "blocks": [
-       {
-        "kind": "section",
-        "label": "Invoice",
-        "main": true,
-        "name": "Invoice"
-       },
-       {
-        "kind": "table",
-        "main": true,
-        "name": "lines"
-       },
-       {
-        "kind": "section",
-        "label": "Amounts",
-        "main": false,
-        "name": "Amounts"
-       }
-      ]
-     },
      "relations": [
       {
        "label": "Payments",
@@ -7754,20 +7626,6 @@
       }
      ],
      "label": "Payment",
-     "layout": [
-      {
-       "collapsed": false,
-       "collapsible": false,
-       "fields": [
-        "invoice",
-        "amount",
-        "paid_on"
-       ],
-       "flow": "rows",
-       "label": "Details",
-       "main": true
-      }
-     ],
      "list_fields": [
       "id",
       "invoice",
@@ -7775,7 +7633,6 @@
       "paid_on"
      ],
      "name": "payment",
-     "open_in": "page",
      "order": [
       "invoice",
       "amount",
@@ -7789,16 +7646,6 @@
       "update": true
      },
      "plural": "Payments",
-     "record_layout": {
-      "blocks": [
-       {
-        "kind": "section",
-        "label": "Details",
-        "main": true,
-        "name": "Details"
-       }
-      ]
-     },
      "resource": "payment",
      "search_fields": [
       "title",
@@ -7937,21 +7784,6 @@
       }
      ],
      "label": "Invoice line",
-     "layout": [
-      {
-       "collapsed": false,
-       "collapsible": false,
-       "fields": [
-        "item",
-        "qty",
-        "rate",
-        "amount"
-       ],
-       "flow": "rows",
-       "label": "Details",
-       "main": true
-      }
-     ],
      "list_fields": [
       "id",
       "item",
@@ -7960,23 +7792,12 @@
       "amount"
      ],
      "name": "invoice_lines",
-     "open_in": "page",
      "permissions": {
       "create": true,
       "delete": true,
       "update": true
      },
      "plural": "Invoice lines",
-     "record_layout": {
-      "blocks": [
-       {
-        "kind": "section",
-        "label": "Details",
-        "main": true,
-        "name": "Details"
-       }
-      ]
-     },
      "search_fields": [
       "item"
      ],
@@ -8084,7 +7905,7 @@
    "items": [
     {
      "actor": null,
-     "at": "2026-12-29T06:34:29.339Z",
+     "at": "2026-12-29T06:57:56.441Z",
      "data": {
       "direction": "out",
       "party": null,
@@ -8096,7 +7917,7 @@
     },
     {
      "actor": 2,
-     "at": "2026-12-29T06:34:29.337Z",
+     "at": "2026-12-29T06:57:56.439Z",
      "data": {
       "assignee": null,
       "due": "2026-11-30",
@@ -8108,7 +7929,7 @@
     },
     {
      "actor": 2,
-     "at": "2026-12-29T06:34:29.334Z",
+     "at": "2026-12-29T06:57:56.436Z",
      "data": {
       "follow_up": 16,
       "text": "Balance due by the end of the month"
@@ -8118,7 +7939,7 @@
     },
     {
      "actor": 2,
-     "at": "2026-12-29T06:34:29.331Z",
+     "at": "2026-12-29T06:57:56.432Z",
      "data": {
       "assignee": 2,
       "due": "2026-11-15",
@@ -8130,7 +7951,7 @@
     },
     {
      "actor": 2,
-     "at": "2026-12-29T06:34:29.327Z",
+     "at": "2026-12-29T06:57:56.429Z",
      "data": {
       "text": "Customer asked for a copy by email"
      },
@@ -8139,7 +7960,7 @@
     },
     {
      "actor": 2,
-     "at": "2026-12-29T06:34:29.303Z",
+     "at": "2026-12-29T06:57:56.390Z",
      "data": {
       "action": "record_payment",
       "fields": {
@@ -8154,7 +7975,7 @@
     },
     {
      "actor": 2,
-     "at": "2026-12-29T06:34:29.281Z",
+     "at": "2026-12-29T06:57:56.368Z",
      "data": {
       "field": "number",
       "number": "INV-2026-00003"
@@ -8164,7 +7985,7 @@
     },
     {
      "actor": 2,
-     "at": "2026-12-29T06:34:29.281Z",
+     "at": "2026-12-29T06:57:56.368Z",
      "data": {
       "fields": {
        "outstanding": {
@@ -8187,7 +8008,7 @@
     },
     {
      "actor": 2,
-     "at": "2026-12-29T06:34:29.263Z",
+     "at": "2026-12-29T06:57:56.351Z",
      "data": {
       "action": "added",
       "id": 1,
@@ -8199,7 +8020,7 @@
     },
     {
      "actor": 2,
-     "at": "2026-12-29T06:34:29.243Z",
+     "at": "2026-12-29T06:57:56.333Z",
      "data": {
       "fields": {
        "total": {
@@ -8261,7 +8082,7 @@
     },
     {
      "actor": 2,
-     "at": "2026-12-29T06:34:29.222Z",
+     "at": "2026-12-29T06:57:56.313Z",
      "data": {
       "fields": {
        "customer": {
@@ -8567,20 +8388,6 @@
       }
      ],
      "label": "Customer",
-     "layout": [
-      {
-       "collapsed": false,
-       "collapsible": false,
-       "fields": [
-        "title",
-        "rate",
-        "credit_days"
-       ],
-       "flow": "rows",
-       "label": "Details",
-       "main": true
-      }
-     ],
      "list_fields": [
       "id",
       "title",
@@ -8588,7 +8395,6 @@
       "credit_days"
      ],
      "name": "customer",
-     "open_in": "page",
      "order": [
       "title",
       "rate",
@@ -8601,16 +8407,6 @@
       "update": false
      },
      "plural": "Customers",
-     "record_layout": {
-      "blocks": [
-       {
-        "kind": "section",
-        "label": "Details",
-        "main": true,
-        "name": "Details"
-       }
-      ]
-     },
      "relations": [
       {
        "label": "Invoices",
@@ -8967,33 +8763,6 @@
       "due_on"
      ],
      "label": "Invoice",
-     "layout": [
-      {
-       "collapsed": false,
-       "collapsible": false,
-       "fields": [
-        "number",
-        "customer",
-        "posting_date",
-        "due_on",
-        "docstate"
-       ],
-       "flow": "rows",
-       "label": "Invoice",
-       "main": true
-      },
-      {
-       "collapsed": false,
-       "collapsible": false,
-       "fields": [
-        "total",
-        "outstanding",
-        "remarks"
-       ],
-       "flow": "rows",
-       "label": "Amounts"
-      }
-     ],
      "list_fields": [
       "id",
       "number",
@@ -9004,9 +8773,7 @@
       "outstanding"
      ],
      "list_tabs": {
-      "default": "all",
-      "field": "docstate",
-      "kind": "state"
+      "field": "docstate"
      },
      "measures": [
       {
@@ -9061,7 +8828,6 @@
       }
      ],
      "name": "invoice",
-     "open_in": "page",
      "order": [
       "number",
       "customer",
@@ -9085,27 +8851,6 @@
       "update": false
      },
      "plural": "Invoices",
-     "record_layout": {
-      "blocks": [
-       {
-        "kind": "section",
-        "label": "Invoice",
-        "main": true,
-        "name": "Invoice"
-       },
-       {
-        "kind": "table",
-        "main": true,
-        "name": "lines"
-       },
-       {
-        "kind": "section",
-        "label": "Amounts",
-        "main": false,
-        "name": "Amounts"
-       }
-      ]
-     },
      "relations": [
       {
        "label": "Payments",
@@ -9402,20 +9147,6 @@
       }
      ],
      "label": "Payment",
-     "layout": [
-      {
-       "collapsed": false,
-       "collapsible": false,
-       "fields": [
-        "invoice",
-        "amount",
-        "paid_on"
-       ],
-       "flow": "rows",
-       "label": "Details",
-       "main": true
-      }
-     ],
      "list_fields": [
       "id",
       "invoice",
@@ -9423,7 +9154,6 @@
       "paid_on"
      ],
      "name": "payment",
-     "open_in": "page",
      "order": [
       "invoice",
       "amount",
@@ -9437,16 +9167,6 @@
       "update": false
      },
      "plural": "Payments",
-     "record_layout": {
-      "blocks": [
-       {
-        "kind": "section",
-        "label": "Details",
-        "main": true,
-        "name": "Details"
-       }
-      ]
-     },
      "resource": "payment",
      "search_fields": [
       "title",
@@ -9585,21 +9305,6 @@
       }
      ],
      "label": "Invoice line",
-     "layout": [
-      {
-       "collapsed": false,
-       "collapsible": false,
-       "fields": [
-        "item",
-        "qty",
-        "rate",
-        "amount"
-       ],
-       "flow": "rows",
-       "label": "Details",
-       "main": true
-      }
-     ],
      "list_fields": [
       "id",
       "item",
@@ -9608,23 +9313,12 @@
       "amount"
      ],
      "name": "invoice_lines",
-     "open_in": "page",
      "permissions": {
       "create": false,
       "delete": false,
       "update": false
      },
      "plural": "Invoice lines",
-     "record_layout": {
-      "blocks": [
-       {
-        "kind": "section",
-        "label": "Details",
-        "main": true,
-        "name": "Details"
-       }
-      ]
-     },
      "search_fields": [
       "item"
      ],
@@ -10626,20 +10320,6 @@
       }
      ],
      "label": "Customer",
-     "layout": [
-      {
-       "collapsed": false,
-       "collapsible": false,
-       "fields": [
-        "title",
-        "rate",
-        "credit_days"
-       ],
-       "flow": "rows",
-       "label": "Details",
-       "main": true
-      }
-     ],
      "list_fields": [
       "id",
       "title",
@@ -10647,7 +10327,6 @@
       "credit_days"
      ],
      "name": "customer",
-     "open_in": "page",
      "order": [
       "title",
       "rate",
@@ -10660,16 +10339,6 @@
       "update": true
      },
      "plural": "Customers",
-     "record_layout": {
-      "blocks": [
-       {
-        "kind": "section",
-        "label": "Details",
-        "main": true,
-        "name": "Details"
-       }
-      ]
-     },
      "relations": [
       {
        "label": "Orders",
@@ -10789,26 +10458,12 @@
       }
      ],
      "label": "Product",
-     "layout": [
-      {
-       "collapsed": false,
-       "collapsible": false,
-       "fields": [
-        "title",
-        "price"
-       ],
-       "flow": "rows",
-       "label": "Details",
-       "main": true
-      }
-     ],
      "list_fields": [
       "id",
       "title",
       "price"
      ],
      "name": "product",
-     "open_in": "page",
      "order": [
       "title",
       "price",
@@ -10820,16 +10475,6 @@
       "update": true
      },
      "plural": "Products",
-     "record_layout": {
-      "blocks": [
-       {
-        "kind": "section",
-        "label": "Details",
-        "main": true,
-        "name": "Details"
-       }
-      ]
-     },
      "resource": "product",
      "search_fields": [
       "title",
@@ -11166,26 +10811,6 @@
       }
      ],
      "label": "Order",
-     "layout": [
-      {
-       "collapsed": false,
-       "collapsible": false,
-       "fields": [
-        "title",
-        "customer",
-        "stage",
-        "issued",
-        "due",
-        "reason",
-        "remark",
-        "total",
-        "line_count"
-       ],
-       "flow": "rows",
-       "label": "Details",
-       "main": true
-      }
-     ],
      "list_fields": [
       "id",
       "title",
@@ -11194,7 +10819,6 @@
       "issued"
      ],
      "name": "order",
-     "open_in": "page",
      "order": [
       "title",
       "customer",
@@ -11217,21 +10841,6 @@
       "update": true
      },
      "plural": "Orders",
-     "record_layout": {
-      "blocks": [
-       {
-        "kind": "section",
-        "label": "Details",
-        "main": true,
-        "name": "Details"
-       },
-       {
-        "kind": "table",
-        "main": true,
-        "name": "lines"
-       }
-      ]
-     },
      "resource": "order",
      "search_fields": [
       "title",
@@ -11390,21 +10999,6 @@
       }
      ],
      "label": "Line",
-     "layout": [
-      {
-       "collapsed": false,
-       "collapsible": false,
-       "fields": [
-        "product",
-        "qty",
-        "rate",
-        "amount"
-       ],
-       "flow": "rows",
-       "label": "Details",
-       "main": true
-      }
-     ],
      "list_fields": [
       "id",
       "product",
@@ -11413,7 +11007,6 @@
       "amount"
      ],
      "name": "order_lines",
-     "open_in": "page",
      "order": [],
      "permissions": {
       "create": true,
@@ -11421,21 +11014,6 @@
       "update": true
      },
      "plural": "Lines",
-     "record_layout": {
-      "blocks": [
-       {
-        "kind": "section",
-        "label": "Details",
-        "main": true,
-        "name": "Details"
-       },
-       {
-        "kind": "table",
-        "main": true,
-        "name": "parts"
-       }
-      ]
-     },
      "resource": "Order.lines",
      "search_fields": [],
      "sources": {},
@@ -11481,40 +11059,17 @@
       }
      ],
      "label": "Part",
-     "layout": [
-      {
-       "collapsed": false,
-       "collapsible": false,
-       "fields": [
-        "hours"
-       ],
-       "flow": "rows",
-       "label": "Details",
-       "main": true
-      }
-     ],
      "list_fields": [
       "id",
       "hours"
      ],
      "name": "order_lines_parts",
-     "open_in": "page",
      "permissions": {
       "create": true,
       "delete": true,
       "update": true
      },
      "plural": "Parts",
-     "record_layout": {
-      "blocks": [
-       {
-        "kind": "section",
-        "label": "Details",
-        "main": true,
-        "name": "Details"
-       }
-      ]
-     },
      "search_fields": [],
      "title_field": "id"
     }

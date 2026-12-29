@@ -46,8 +46,6 @@ export interface FieldSchema {
   colors?: Record<string, string>;
   /** Options Controls hid from new values; records that hold one keep it. */
   retired_choices?: string[];
-  /** Full width in the form, from a Controls layout. */
-  wide?: boolean;
   target?: string;
   /** A Link's form paths its Option reads (Ref in where=); the dropdown sends their values with each search. */
   inputs?: string[];
@@ -79,9 +77,7 @@ export interface ChildSchema { name: string; model: string; label: string; link:
   /** Table(sections=True): the rows may include section rows {id, section}, headings that group the rows below them. */
   sections?: boolean
   /** Table(sums=...): row fields added up in the total line, and under each section row. */
-  sums?: string[]
-  /** Table(totals=...): fields of the owning record shown under the table, in order, in place of the inferred totals. */
-  totals?: string[] }
+  sums?: string[] }
 
 /** A section row in a record's children: {id, section}. It has none of the row fields. */
 export const isSectionRow = (item: Record<string, unknown>) => typeof item.section === 'string' && Object.keys(item).every(key => key === 'id' || key === 'section' || key === '_key');
@@ -96,11 +92,6 @@ export interface StateSchema {
   show?: 'badge' | 'bar' | 'none';
 }
 
-/** Hidden names by kind in a list's side panel. Display only: permissions never read it. */
-export interface PanelSchema { sections?: string[]; fields?: string[]; tabs?: string[]; blocks?: string[]; order?: string[] }
-
-export interface ListTabsSchema { field: string; kind: 'state' | 'select' | 'link'; default: string }
-
 export interface ModelSchema {
   name: string;
   label: string;
@@ -113,41 +104,16 @@ export interface ModelSchema {
   fields: FieldSchema[];
   list_fields: string[];
   search_fields?: string[];
-  /** Form sections. collapsible and collapsed come from evlet.Section or a Controls layout. */
-  layout?: Array<{ label: string; fields: string[]; wide?: string[]; collapsible?: boolean; collapsed?: boolean | 'empty';
-    /** rows: across then down; columns: down the left column, then the right. */ flow?: 'rows' | 'columns';
-    /** evlet.Main: a group of the record page's main zone, which never collapses. */ main?: boolean;
-    /** Main(title=...): the main group shows its label as a small heading. */ heading?: boolean;
-    /** Section(description=...): a line of text under the title. */ description?: string }>;
-  /** Rows per page and default order, from a Controls list view. */
-  page_size?: number;
-  order_by?: string;
-  /** How the list opens a record: the full page (default) or a side panel beside the list. */
-  open_in?: 'page' | 'panel';
-  /** The list's tabs (Meta.list_tabs, Meta.list_tab or a Controls list view): the field whose values are the tabs and
-   * the tab the list opens on ("all", a value, or for a Link the linked record's title). Absent: no tabs. */
-  list_tabs?: ListTabsSchema;
+  /** The State field whose values are the list's tabs. Absent: no State, or the role cannot count by it. */
+  list_tabs?: { field: string };
   /** The State field a list board groups by (Meta.board); without it the list has no board. */
   board?: string;
   /** Meta.autosave: false keeps the "Discard your changes?" prompt instead of keeping unsaved changes. */
   autosave?: boolean;
-  /** Meta.summary: false leaves the record page's summary strip out. Absent means shown when it has values. */
-  summary?: boolean;
-  /** Meta.side_blocks: the record page's side blocks in order ('key_fields', 'related', 'files', 'info'). Absent means all. */
-  side_blocks?: string[];
-  /** Meta.focus: the field a new record's form puts the cursor in. Absent, or a field this role cannot edit: the
-   * first editable field. Display only. */
-  focus?: string;
   /** Meta.image: the Image field shown as the record's avatar or thumbnail. Absent when none, or the role cannot read it. */
   image?: string;
   /** Meta.duplicate: false hides the record's Duplicate action. Absent means Duplicate shows to roles that may create. */
   duplicate?: boolean;
-  /** What a record opened in a list's side panel leaves out, by kind: panel=False flags, Meta.panel or the Controls
-   * toggles. order is the order Meta.panel names tabs and blocks in. Absent means the panel shows everything. */
-  panel?: PanelSchema;
-  /** Every block of the record page in drawing order (Meta.layout). Absent: the first section is the main
-   * zone, the other sections follow, and every Table joins the main zone. */
-  record_layout?: RecordLayout;
   children?: ChildSchema[];
   actions?: ActionSchema[];
   permissions?: { create: boolean; update: boolean; delete: boolean };
@@ -167,23 +133,6 @@ export interface ModelSchema {
    */
   behavior?: Record<string, { filters?: Record<string, unknown> | Array<Record<string, unknown>>; filters_blocked?: boolean } & Record<string, unknown>>;
 }
-
-/** A filter condition of a layout block: [field, operator, value], where the value may be
- * `{"$expr": "ref", "args": ["field"]}` for that field of the record. */
-export type LayoutCondition = [string, string, unknown];
-
-/** One block of a record layout, in drawing order, with its stable name. Sections are named by title; their
- * fields are in the model's layout. */
-export type LayoutBlock = { name?: string } & (
-  | { kind: 'section'; label: string; main?: boolean }
-  | { kind: 'table'; name: string; main?: boolean; collapsible?: boolean; collapsed?: boolean | 'empty' }
-  | { kind: 'related'; model: string; link: string; label: string; filters: LayoutCondition[]; fields: string[]; limit: number; order: string[] }
-  | { kind: 'html'; html: string }
-  | { kind: 'chart'; type: 'bar' | 'line' | 'stat'; model: string; link: string; x: string | null; y: string[]; label: string | null; filters: LayoutCondition[] });
-
-/** The record layout: blocks marked main are the main zone, drawn open first (without one, the first section is),
- * and the rest are "more information". */
-export interface RecordLayout { blocks: LayoutBlock[] }
 
 /** A print design (evlet.PrintDesign) the role may print with; the PDF comes from the server. */
 export interface PrintSchema { name: string; title: string; default: boolean }

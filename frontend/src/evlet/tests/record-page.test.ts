@@ -2,12 +2,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { adminRoutes, byText, click, lastToast, press, recorded, requests, screen, start, stopAll, text, typeInto, until, type Route } from './screens-helpers';
 import { copy, id, type Recorded, type Sent, responses, server } from './server';
-import { blockFilters, viewAllHref } from '../app/record-blocks';
 import { createClient } from '../api';
 import { buildChanges } from '../model/changes';
 import { RecordStore } from '../model/record';
 import { isSectionRow, type AppSchema, can } from '../model/schema';
-import { fieldsSummary } from '../app/record-compact';
 import { localField } from '../ui/fields';
 
 // jsdom has no clipboard: tests that stub one take it away again.
@@ -30,7 +28,6 @@ describe('the record page', () => {
   const rowsIn = (host: Element) => [...host.querySelectorAll<HTMLElement>('.grid tbody tr[data-key]')];
   const cellOf = (row: Element, col: string) => [...row.querySelectorAll<HTMLElement>('td[data-col]')].find(td => td.dataset.col === col)!;
   /** Open a "more information" row by its title. */
-  const openRow = (host: Element, title: string) => click(host.querySelector(`[data-section="${title}"] :is(.ev-more-toggle, .ev-rel-toggle)`));
 
   describe('generated record view', () => {
     const customerRoutes = (orders: number, quotes = 0): Route[] => {
@@ -58,7 +55,6 @@ describe('the record page', () => {
       expect(host.querySelector('.ev-cmp-main h3:not(.ev-cmp-th h3)')).toBeNull();
       // The summary strip's values (due, total, line count) show there, not again in the form.
       expect([...host.querySelectorAll('.ev-cmp-main .ff')].map(item => item.getAttribute('data-field'))).toEqual(['customer', 'stage', 'issued', 'reason', 'remark']);
-      expect(host.querySelector('.ev-more-row')).toBeNull();
       expect(field(host, 'total')).toBeNull();
       expect(text(host.querySelector('.ev-cmp-main .ev-cmp-th h3'))).toBe('Lines');
       expect(text(host.querySelector('.ev-cmp-main .ev-cmp-count'))).toBe('120');
@@ -477,25 +473,11 @@ describe('the record page', () => {
     const stats = (host: Element) => [...host.querySelectorAll('.sum-t > span')].map(text);
     const blocks = (host: Element) => [...host.querySelectorAll('.side-sec h4')].map(item => text(item).replace(/All fields$/, ''));
 
-    it('E1: key fields the form does not show make the subtitle, and the summary keeps only what the header does not show', async () => {
-      const { host } = start(withOrder({ key_fields: ['customer', 'total'] }), '/app/order/0000000000001');
-      await until(() => expect(stats(host)).toEqual(['Due', 'Line count']));
-      // Both key fields are in the primary area, so they show there once and the subtitle stays empty.
-      expect(host.querySelector('.doc-head .doc-sub')).toBeNull();
-      expect(field(host, 'customer')).not.toBeNull();
-      expect(field(host, 'total')).not.toBeNull();
-    });
-
-    it('E1, E6: no summary strip when nothing is left to show, or when Meta.summary is False', async () => {
+    it('no summary strip when nothing is left to show', async () => {
       const { host } = start(withOrder({ key_fields: ['customer', 'due', 'total'], fields: copy(screen.schema).body.models.find((model: { name: string }) => model.name === 'order').fields
         .map((field: { name: string }) => field.name === 'line_count' ? { ...field, calculated: undefined } : field) }), '/app/order/0000000000001');
       await until(() => expect(host.querySelector('.ev-rec-foot [data-part="created"]')).not.toBeNull());
       expect(host.querySelector('.sum')).toBeNull();
-      stopAll();
-      const off = start(withOrder({ summary: false }), '/app/order/0000000000001');
-      await until(() => expect(text(off.host.querySelector('.doc-head h1'))).toContain('Big order'));
-      await until(() => expect(off.host.querySelector('.ev-rec-foot [data-part="created"]')).not.toBeNull());
-      expect(off.host.querySelector('.sum')).toBeNull();
     });
 
     it('E3: the read form leaves out the title the header edits; a new record keeps it in the form', async () => {
@@ -549,20 +531,6 @@ describe('the record page', () => {
       expect(blocks(host)).not.toContain('Related');
     });
 
-    it('E6: Meta.side_blocks without files leaves the attachments out of the side column', async () => {
-      const contact = (patch: Record<string, unknown>): Route[] => {
-        const schema = copy(screen.schema);
-        Object.assign(schema.body.models.find((model: { name: string }) => model.name === 'contact'), patch);
-        return [['GET', /\/api\/auth\/session$/, recorded.session], ['GET', /\/api\/schema$/, schema],
-          ['GET', /\/api\/contact\/0000000000001$/, screen.contact_detail], ['GET', /\/api\/contact\/0000000000001\/attachments$/, screen.attachments]];
-      };
-      const { host } = start(contact({}), '/app/contact/0000000000001');
-      await until(() => expect(blocks(host)).toContain('Attachments'));
-      stopAll();
-      const none = start(contact({ side_blocks: ['info', 'related'] }), '/app/contact/0000000000001');
-      await until(() => expect(none.host.querySelector('.ev-rec-foot')).not.toBeNull());
-      expect(blocks(none.host)).not.toContain('Attachments');
-    });
   });
 
   describe('a saved record with Tags, MultiSelect and Reference values', () => {
@@ -576,7 +544,6 @@ describe('the record page', () => {
       const types = { tags: 'tags', kinds: 'multiselect', about: 'reference' } as const;
       for (const [name, type] of Object.entries(types)) {
         order.fields.push({ ...remark, name, label: name, type, max_length: null, ...(type === 'multiselect' ? { choices: ['site_visit', 'remote'] } : {}) });
-        order.layout[0].fields.push(name);
       }
       const detail = copy(recorded.detail);
       Object.assign(detail.body, values);
@@ -611,216 +578,6 @@ describe('the record page', () => {
       for (const name of Object.keys(values)) expect(body, name).not.toHaveProperty(name);
       expect(Object.keys(body).filter(key => !key.startsWith('_'))).toEqual(['title']);
     });
-  });
-});
-
-// A declared record layout (Meta.layout with evlet.Main holding a Table, then Html, Chart and Related blocks), over the
-// responses recorded for the Site model (layout_* in screens-fixture.json): the blocks are "more information" rows
-// after the primary area, related jobs come from the list route and charts from the aggregate route with the
-// block's filters, and Html shows record values only as text.
-describe('the record layout', () => {
-  afterEach(() => { vi.unstubAllGlobals(); stopAll(); });
-
-  const site = screen.layout_site_detail.body.id as string;
-
-  function schema(change?: (model: any) => void): Recorded {
-    const body = copy(screen.layout_schema.body);
-    const model = body.models.find((item: { name: string }) => item.name === 'site');
-    change?.(model);
-    return { ...screen.layout_schema, body };
-  }
-  const filtersOf = (sent: Sent) => JSON.parse(new URL(sent.url, 'http://127.0.0.1').searchParams.get('filters') ?? 'null');
-  const jobs = (sent: Sent) => {
-    const filters = filtersOf(sent);
-    return filters.some((item: unknown[]) => item[0] === 'status') ? screen.layout_open_jobs : screen.layout_same_region;
-  };
-  const routes = (model?: (model: any) => void): Route[] => [
-    ['GET', /\/api\/auth\/session$/, recorded.session],
-    ['GET', /\/api\/schema$/, schema(model)],
-    ['GET', /\/api\/job\/aggregate\?/, (sent: Sent) => new URL(sent.url, 'http://127.0.0.1').searchParams.get('group_by') ? screen.layout_by_status : screen.layout_totals],
-    ['GET', /\/api\/job\?/, jobs],
-    ['GET', new RegExp(`/api/site/${site}$`), screen.layout_site_detail],
-    ['GET', /\/api\/site\?/, { status: 200, etag: null, body: { items: [screen.layout_site_detail.body], total: 1, limit: 50, offset: 0 } }],
-  ];
-
-  const rows = (host: Element) => [...host.querySelectorAll('.ev-more-row, .ev-rel')].map(row => text(row.querySelector(':is(.ev-more-toggle, .ev-rel-toggle)')));
-
-  /** Open the record and every "more information" row, which start closed. */
-  async function open(path = `/app/site/${site}`, model?: (model: any) => void) {
-    const started = start(routes(model), path);
-    await until(() => expect(text(started.host.querySelector('.doc-head h1'))).toContain('Dock'));
-    await until(() => expect(started.host.querySelector('.ev-more-row')).not.toBeNull());
-    started.host.querySelectorAll('.ev-more-toggle[aria-expanded="false"]').forEach(click);
-    return started;
-  }
-
-  describe('a declared record layout', () => {
-    it('shows its blocks in order as more information after the primary area, and no automatic Related', async () => {
-      const { host } = await open();
-      expect(host.querySelector('[role="tablist"]')).toBeNull();
-      // The primary area: Main's fields, then its Table.
-      expect(host.querySelector('.ev-cmp-main [data-field="region"]')).not.toBeNull();
-      expect(text(host.querySelector('.ev-cmp-main .ev-cmp-th h3'))).toBe('Visits');
-      // The blocks in the layout's order, then the fields no section lists (Other); listing related records itself turns
-      // the automatic Related row off.
-      expect(rows(host)).toEqual(['Notes', 'Totals', 'Hours by status', 'Open jobs', 'Same region', 'Other']);
-      expect(host.querySelector('.ev-more-row[data-section="Other"] [data-field="notes"]')).not.toBeNull();
-      // Every row of more information starts closed; the main zone has no toggle.
-      stopAll();
-      const closed = start(routes(), `/app/site/${site}`).host;
-      await until(() => expect(rows(closed)).toHaveLength(6));
-      expect([...closed.querySelectorAll('.ev-more-row')].every(row => row.classList.contains('closed'))).toBe(true);
-      expect(closed.querySelector('.ev-cmp-main .ev-more-toggle, .ev-cmp-main .fs-toggle')).toBeNull();
-    });
-
-    it('shows Html with record values as text, never as markup', async () => {
-      const { host } = await open();
-      const block = host.querySelector('.ev-html')!;
-      await until(() => expect(text(block)).toBe('Work at Dock <script>alert(1)</script> & Co in North. Write {braces} as they are.'));
-      expect(block.querySelector('script')).toBeNull();
-      expect(block.querySelector('strong')?.textContent).toBe('Dock <script>alert(1)</script> & Co');
-    });
-
-    it('charts declared measures through the aggregate route, filtered to this record', async () => {
-      const { host, sent } = await open();
-      await until(() => expect(text(host.querySelector('.ev-chart-stat'))).toContain('Jobs'));
-      const asked = requests(sent, 'GET', /\/api\/job\/aggregate/);
-      expect(asked.map(filtersOf)).toEqual([[['site', 'eq', site]], [['site', 'eq', site]]]);
-      expect(asked.map(item => new URL(item.url, 'http://127.0.0.1').searchParams.get('measures'))).toEqual(['hours,jobs', 'hours']);
-      // The stat numbers are the aggregate route's.
-      expect([...host.querySelectorAll('.ev-chart-stat .stat-card')].map(stat => `${text(stat.querySelector('span'))} ${text(stat.querySelector('b'))}`)).toEqual(['Hours 25.0000', 'Jobs 4']);
-      // The bar chart draws one bar per status, named for screen readers.
-      const bars = host.querySelector('.ev-chart-bar svg[role="img"]')!;
-      expect(bars.getAttribute('aria-label')).toBe('Hours by status chart');
-      expect([...bars.querySelectorAll('rect title')].map(node => node.textContent)).toEqual(['Done: Hours 12.0000', 'Open: Hours 13.0000']);
-    });
-
-    it('lists related records through the list route with the block filters, a Ref filled from the record', async () => {
-      const { host, sent } = await open();
-      await until(() => expect([...host.querySelectorAll('.ev-related[aria-label="Open jobs"] .ev-row-link')].map(text)).toEqual(['Design', 'Survey']));
-      const asked = requests(sent, 'GET', /\/api\/job\?/);
-      expect(asked.map(filtersOf)).toEqual(expect.arrayContaining([
-        [['site', 'eq', site], ['status', 'ne', 'done']],
-        [['site', 'eq', site], ['region', 'eq', 'north']],
-      ]));
-      // The closed row counts with one row first; the open row asks for its page.
-      const openJobs = asked.find(item => filtersOf(item).length === 2 && filtersOf(item)[1][0] === 'status' && new URL(item.url, 'http://127.0.0.1').searchParams.get('limit') !== '1')!;
-      expect(new URL(openJobs.url, 'http://127.0.0.1').searchParams.get('order_by')).toBe('-hours');
-      expect(new URL(openJobs.url, 'http://127.0.0.1').searchParams.get('limit')).toBe('2');
-      // Three open jobs at two a page: a pager, and View all opens the same list.
-      const block = host.querySelector('.ev-related[aria-label="Open jobs"]')!;
-      expect(text(block.querySelector('.ev-pager'))).toContain('1–2 of 3');
-      const all = block.querySelector<HTMLAnchorElement>('.ev-view-all')!;
-      expect(JSON.parse(new URL(all.href).searchParams.get('f')!)).toEqual([['site', 'eq', site], ['status', 'nin', ['done']]]);
-      // The Table shows in the primary area, with its row.
-      expect(text(host.querySelector('.ev-cmp-main [data-table-block="visits"]'))).toContain('Survey');
-    });
-
-    it('brings the automatic Related row back when Meta.side_blocks names it', async () => {
-      const { host } = await open(`/app/site/${site}`, model => { model.side_blocks = ['related']; });
-      expect(rows(host)).toEqual(['Notes', 'Totals', 'Hours by status', 'Open jobs', 'Same region', 'Other', 'Related']);
-    });
-
-    it('shows the same blocks in a side panel', async () => {
-      const { host } = await open(`/app/site?open=${site}`, model => { model.open_in = 'panel'; });
-      const panel = host.querySelector<HTMLElement>('.ev-panel')!;
-      expect(rows(panel)).toEqual(['Notes', 'Totals', 'Hours by status', 'Open jobs', 'Same region', 'Other']);
-      await until(() => expect(panel.querySelector('.ev-html')).not.toBeNull());
-      await until(() => expect(panel.querySelector('.ev-related[aria-label="Same region"]')).not.toBeNull());
-    });
-  });
-
-  describe('record layout filters', () => {
-    const block = { link: 'site', filters: [['region', 'eq', { $expr: 'ref', args: ['region'] }], ['hours', 'gt', { $expr: 'ref', args: ['limit'] }]] as Array<[string, string, unknown]> };
-
-    it('fills Ref values from the saved record, and matches nothing when an ordered compare has no value', () => {
-      expect(blockFilters(block, { id: 'a1', saved: name => ({ region: 'north', limit: '2' })[name] })).toEqual([['site', 'eq', 'a1'], ['region', 'eq', 'north'], ['hours', 'gt', '2']]);
-      expect(blockFilters({ ...block, filters: block.filters.slice(0, 1) }, { id: 'a1', saved: () => null })).toEqual([['site', 'eq', 'a1'], ['region', 'eq', null]]);
-      expect(blockFilters(block, { id: 'a1', saved: name => name === 'region' ? 'north' : null })).toBeNull();
-    });
-
-    it('offers View all only when the list filters can hold every condition', async () => {
-      const ctx = { schema: { schema: schema().body, model: (name: string) => schema().body.models.find((item: any) => item.name === name) },
-        router: { href: (_: string, params: { model: string }, query: { f: string }) => `/app/${params.model}?f=${query.f}` } } as any;
-      const job = ctx.schema.model('job');
-      expect(viewAllHref(ctx, job, [['site', 'eq', site], ['status', 'eq', 'open']])).toBe(`/app/job?f=${JSON.stringify([['site', 'eq', site], ['status', 'in', ['open']]])}`);
-      expect(viewAllHref(ctx, job, [['site', 'eq', site], ['nope', 'eq', 1]])).toBeNull();
-    });
-  });
-
-  describe('a new record with a declared layout', () => {
-    const focusedField = () => document.activeElement?.closest('[data-field]')?.getAttribute('data-field') ?? null;
-
-    it('focuses the first field of the primary area, even when the layout lists another section first', async () => {
-      const otherFirst = (model: any) => {
-        const blocks = model.record_layout.blocks;
-        model.record_layout.blocks = [blocks.find((block: { label?: string }) => block.label === 'Other'), ...blocks.filter((block: { label?: string }) => block.label !== 'Other')];
-      };
-      const { host } = start(routes(otherFirst), '/app/site/new');
-      await until(() => expect(host.querySelector('[data-field="notes"]')).not.toBeNull());
-      await until(() => expect(focusedField()).toBe('title'));
-    });
-
-    it('keeps the form order in the primary area', async () => {
-      const { host } = start(routes(), '/app/site/new');
-      await until(() => expect(host.querySelector('[data-field="title"]')).not.toBeNull());
-      await until(() => expect(focusedField()).toBe('title'));
-    });
-  });
-});
-
-// The two zones of a record layout, over the responses recorded for the Crew model (zones_* in screens-fixture.json):
-// every Main block drawn open in the order declared, without a toggle, whatever its place in Meta.layout; then "more
-// information" rows (sections, a TableSection, Related and Other) that start closed. The row editor of the Hand rows
-// follows the same rules.
-describe('record zones', () => {
-  afterEach(stopAll);
-
-  const crew = screen.zones_crew_detail.body.id as string;
-  const routes: Route[] = [
-    ['GET', /\/api\/auth\/session$/, recorded.session],
-    ['GET', /\/api\/schema$/, screen.zones_schema],
-    ['GET', new RegExp(`/api/crew/${crew}$`), screen.zones_crew_detail],
-    ['GET', /\/api\/crewvisit\?/, { status: 200, etag: null, body: { items: [], total: 0, limit: 5, offset: 0 } }],
-  ];
-  const rows = (host: Element) => [...host.querySelectorAll('.ev-more-row')].map(row => [text(row.querySelector('.ev-more-toggle')), row.classList.contains('closed')]);
-  const row = (host: Element, title: string) => host.querySelector<HTMLElement>(`.ev-more-row[data-section="${title}"]`)!;
-
-  it('draws every main open in order, without a toggle, then the rows of more information closed', async () => {
-    const { host } = start(routes, `/app/crew/${crew}`);
-    await until(() => expect(host.querySelector('.ev-cmp-main [data-field="site"]')).not.toBeNull());
-    const main = host.querySelector('.ev-cmp-main')!;
-    // Fields (the title is edited in the header), the Hands table, the People group under its heading, then the
-    // untitled fields after it.
-    expect([...main.querySelectorAll('.ff[data-field], [data-table-block], .ev-cmp-mh')].filter(node => !node.closest('[data-table-block]') || node.matches('[data-table-block]'))
-      .map(node => node.getAttribute('data-field') ?? node.getAttribute('data-table-block') ?? text(node))).toEqual(['site', 'hands', 'People', 'lead', 'starts', 'ends']);
-    expect(text(main.querySelector('[data-table-block="hands"] .ev-cmp-th h3'))).toBe('Hands');
-    expect(main.querySelector('.ev-more-toggle, .fs-toggle')).toBeNull();
-    // Sections, the Tools TableSection (no rows, collapsed='empty'), the Related block and Other: all closed.
-    expect(rows(host)).toEqual([['Costs', true], ['Permit', true], ['Tools', true], ['Visits', true], ['Other', true]]);
-    expect(row(host, 'Tools').querySelector('.ev-more-sum')).not.toBeNull();
-    click(row(host, 'Tools').querySelector('.ev-more-toggle'));
-    await until(() => expect(row(host, 'Tools').querySelector('[data-table-block="tools"]')).not.toBeNull());
-  });
-
-  it('opens a closed row that holds a required field on a new record', async () => {
-    const { host } = start(routes, '/app/crew/new');
-    await until(() => expect(row(host, 'Permit')).not.toBeNull());
-    expect(row(host, 'Permit').classList.contains('closed')).toBe(false);
-    expect(row(host, 'Costs').classList.contains('closed')).toBe(true);
-    expect(host.querySelector('.ev-cmp-main [data-field="title"]')).not.toBeNull();
-  });
-
-  it('lays out the row editor the same way: the row model main open, its section closed', async () => {
-    const { host } = start(routes, `/app/crew/${crew}`);
-    await until(() => expect(host.querySelector('[data-table-block="hands"] tbody tr[data-key] .g-exp')).not.toBeNull());
-    click(host.querySelector('[data-table-block="hands"] tbody tr[data-key] .g-exp'));
-    await until(() => expect(host.querySelector('.g-ed-main .ev-row-form')).not.toBeNull());
-    const form = host.querySelector('.g-ed-main .ev-row-form')!;
-    expect(form.querySelector('.ev-cmp-grid [data-field="person"]')).not.toBeNull();
-    const more = form.querySelector('.ev-more-row[data-section="More"]')!;
-    expect(more.classList.contains('closed')).toBe(true);
-    expect(text(more.querySelector('.ev-more-sum'))).toContain('Rigger');
   });
 });
 
@@ -892,27 +649,6 @@ describe('record sections', () => {
       step();
       expect(store.editVersion.peek()).toBe(before + 1);
     }
-  });
-});
-
-// A collapsed "More information" row summarises its fields on one line (record-compact.ts, fieldsSummary). Only an
-// empty value (null or '') reads "Not set": a paid invoice's outstanding 0.00, a zero quantity and No are values.
-describe('the section summary', () => {
-  it('shows zero and false as values, and only empty values as Not set', () => {
-    const fields = [
-      localField({ name: 'outstanding', type: 'currency', label: 'Outstanding', currency: 'AED', compute: { $expr: 'literal' } } as any, '0.00'),
-      localField({ name: 'qty', type: 'decimal', label: 'Qty', scale: 2, default: '0' } as any, '0.00'),
-      localField({ name: 'paid', type: 'boolean', label: 'Paid' }, false),
-      localField({ name: 'note', type: 'text', label: 'Note' }, ''),
-      localField({ name: 'due', type: 'date', label: 'Due' }, null),
-    ];
-    const summary = fieldsSummary(fields, null);
-    expect(summary).toContain('Outstanding: AED 0.00');
-    expect(summary).toContain('Qty: 0.00');
-    expect(summary).toContain('Paid: No');
-    expect(summary).toContain('Note: Not set');
-    expect(summary).toContain('Due: Not set');
-    expect(summary).not.toMatch(/Outstanding: Not set|Qty: Not set|Paid: Not set/);
   });
 });
 

@@ -47,6 +47,22 @@ out on the server, in plain Python ([Calculations](docs/concepts/calculations.md
   `SCHEMA_VERSION_MISMATCH` are gone. A derived value sent by a caller is refused with `DERIVED_FIELD_WRITE`. The
   browser calculates nothing: the screens and your pages ask `POST /api/_draft/{model}` for a preview.
 - An `Application` without `auth` does not save models that declare `derive()` over HTTP.
+- **Layouts are removed.** A model says what a record is, not how a screen arranges it. The generated record page shows
+  the title, the summary strip, every visible field in the order the model declares it, each `Table`, then the related
+  records. For anything else write a page of your own ([Custom pages](docs/guides/custom-pages.md)). These fail at
+  start-up with a message that says so; delete them, no migration needed:
+  - `Meta.layout`, `Meta.cards`, `Meta.summary`, `Meta.side_blocks`, `Meta.focus`, `Meta.open_in`, `Meta.panel`,
+    `Meta.panel_summary`, `Meta.list_tabs` and `Meta.list_tab`, for models, rows and prompts.
+  - `panel=` on fields and Tables, and `Table(totals=...)`. Totals are derived fields of the record.
+  - `Main`, `Section`, `TableSection` and `Html`, which `evlet` no longer exports. `Related` stays for `Meta.relations`
+    and now needs `link=`; `Chart` stays for reports and takes no `model`, `link` or `filters`.
+- **A record opens on its own page.** The side panel beside a list is gone, with `?open=` addresses. The filter panel stays.
+- **List tabs come from the State.** A model without a State has no tabs, and every list opens on All. A list's tab counts
+  no longer answer `more`.
+- **Controls no longer edits form layouts and list views.** Ones saved before are ignored and stay in the database.
+  Labels, rules, options, instance fields and naming work as before.
+- **HTTP.** `/api/schema` has no `layout`, `record_layout`, `panel`, `cards`, `focus`, `open_in`, `summary` or
+  `side_blocks`; `list_tabs` is `{"field": ...}`.
 - Run `evlet migrate` on every instance: framework step `0025_no_calculation_versions` drops the table of formula versions.
 
 ### Added

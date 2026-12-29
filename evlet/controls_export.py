@@ -9,7 +9,7 @@ import ipaddress
 from pathlib import Path
 
 from .controls import SCHEDULE, SCOPES, SETTINGS
-from .models import ValidationError, storage_name
+from .models import ValidationError
 
 PROPS = ('label', 'help_text', 'tooltip', 'placeholder', 'hidden', 'required', 'read_only', 'default')
 UNKNOWN = '...'
@@ -52,67 +52,6 @@ def literal(value):
 
 def call(name, args=(), kwargs=None):
     return f"{name}({', '.join([*map(literal, args), *(f'{key}={literal(value)}' for key, value in (kwargs or {}).items())])})"
-
-
-def block_code(block, sections, main=None):
-    """Python source for one Meta.layout block, with Controls sections by title. `main` names the Main block."""
-    from .forms import Chart
-    from .meaning import Related
-    from .ui.metadata import Html, Main, Section, TableSection
-    if isinstance(block, Main):
-        if isinstance(block.fields, str):
-            return repr(block)
-        section = sections.get(main)
-        fields = tuple(item['name'] for item in section['fields']) if section is not None else ()
-        if not fields and not block.tables:
-            return None
-        return call('Main', (fields, *block.tables), {'title': block.title} if block.title is not None else {})
-    if isinstance(block, (Section, tuple, list)):
-        section = sections.get(block.title if isinstance(block, Section) else block[0])
-        if section is None:
-            return None
-        options = {**({'collapsed': section.get('collapsed', False)} if section.get('collapsible') and section.get('collapsed', False) is not True else {}),
-                   **({} if section.get('collapsible') else {'collapsible': False}), **({'flow': 'columns'} if section.get('flow') == 'columns' else {}),
-                   **({'description': block.description} if isinstance(block, Section) and block.description is not None else {})}
-        return call('Section', (section['title'], tuple(item['name'] for item in section['fields'])), options)
-    if isinstance(block, (str, TableSection)):
-        return repr(block)
-    if isinstance(block, Html):
-        return call('Html', (block.content,))
-    model = block.model if isinstance(block.model, str) else storage_name(block.model)
-    if isinstance(block, Related):
-        options = {'label': block.label, 'filters': block.filters, 'fields': block.fields or None, 'limit': block.limit,
-                   'order': None if block.order == ('-id',) else block.order[0] if len(block.order) == 1 else block.order}
-        return call('Related', (model, *((block.link,) if block.link else ())), {key: value for key, value in options.items() if value is not None})
-    if isinstance(block, Chart):
-        options = {'x': block.x, 'y': block.y, 'label': block.label, 'model': model, 'link': block.link, 'filters': block.filters}
-        return call('Chart', (block.type,), {key: value for key, value in options.items() if value is not None})
-    return UNKNOWN
-
-
-def layout_code(model, sections):
-    """Meta.layout with the app's blocks and a Controls layout's sections, as Python source.
-
-    Sections the app does not place go last; removed ones are left out."""
-    from .ui.metadata import Section, form_fields, layout_blocks, view_for
-    layout = model.Meta.layout
-    by_title = {section['title']: section for section in sections}
-    placed = set()
-    # The stable name of each declared group of fields (a Main's title or the model's label, a Section's title).
-    names = {id(block['block']): block['name'] for block in layout_blocks(model, layout, form_fields(model, model.Meta), view_for(model)['label'])[0]
-             if block['kind'] == 'section'}
-
-    def blocks(items, indent):
-        lines = []
-        for block in items:
-            placed.add(names.get(id(block)))
-            text = block_code(block, by_title, names.get(id(block)))
-            if text is not None:
-                lines.append(f'{indent}{text},')
-        return lines
-    lines = blocks(layout, '    ')
-    lines += [f'    {block_code(Section(section["title"], ()), by_title)},' for section in sections if section['title'] not in placed]
-    return 'layout = (\n' + '\n'.join(lines) + '\n)'
 
 
 def field_line(name, kind, args, kwargs, props):
@@ -199,8 +138,8 @@ class Exporter:
                 f"    ({role!r}, {model.__name__}): Rule(operations={literal(tuple(value['ops']))}, read_fields={fields(value['read'])}, "
                 f"write_fields={fields(value['write'])}, scope={self.scope(role, model, value['scope'])}),")
 
-    def model_class(self, name, fields, naming, meta=()):
-        """class Model(Model): the changed field lines, the instance fields and the Meta options."""
+    def model_class(self, name, fields, naming):
+        """class Model(Model): the changed field lines, the instance fields and the naming series."""
         model = self.models[name]
         lines = [f'class {name}(Model):']
         declared = model.__declared_fields__
@@ -210,9 +149,8 @@ class Exporter:
                 lines.append(instance_line(field, definition, props, self.registry))
             else:
                 lines.append(field_line(field, type(declared[field]).__name__, *getattr(declared[field], 'arguments', ((), {})), props))
-        if naming is not None or meta:
-            lines += [''] * (len(lines) > 1) + ['    class Meta:']
         if naming is not None:
+            lines += [''] * (len(lines) > 1) + ['    class Meta:']
             file = model.Meta.naming
             lines += ['        naming = Naming(', f'            {file.field!r},']
             for series in naming:
@@ -221,42 +159,7 @@ class Exporter:
             if file.date_field:
                 lines.append(f'            date_field={file.date_field!r},')
             lines.append('        )')
-        lines += ['        ' + line for line in meta]
         return '\n'.join(lines)
-
-    def layout(self, name, value):
-        """Meta.layout as Section(...) lines."""
-        from .customization import panel_of, sections_of, width
-        model, sections = self.models[name], sections_of(value)
-        declared = model.__declared_fields__
-        lines = ['layout = (']
-        for section in sections:
-            options = {'collapsible': False} if not section.get('collapsible') else \
-                {'collapsed': section.get('collapsed', False)} if section.get('collapsed', False) is not True else {}
-            if section.get('flow') == 'columns':
-                options['flow'] = 'columns'
-            lines.append('    ' + call('Section', (section['title'], tuple(item['name'] for item in section['fields'])), options) + ',')
-        lines.append(')')
-        # Meta.layout has no field widths: a field's type sets them (LongText is full width).
-        wide = [entry['name'] for section in sections for entry in section['fields']
-                if entry['name'] in declared and entry['width'] != width(declared[entry['name']])]
-        if wide:
-            lines.append(f"# Widths have no Meta form; this instance changes them for: {', '.join(wide)}")
-        # What the side panel hides is panel=False on the field, Section or Table, or Meta.panel.
-        if panel_of(value):
-            lines.append(f'# Side panel hides (panel=False or Meta.panel): {panel_of(value)!r}')
-        from .ui.metadata import Section
-        if any(not isinstance(block, (Section, tuple, list)) for block in getattr(getattr(model, 'Meta', None), 'layout', None) or ()):
-            # A record layout keeps its blocks, with this instance's sections in their places.
-            lines[:len(sections) + 2] = layout_code(model, sections).splitlines()
-        return lines
-
-    def list_view(self, value):
-        """Meta.list_fields, open_in, list_tabs and list_tab; page size and sort stay as a note."""
-        lines = [f"list_fields = {literal(tuple(name for name in value['columns'] if name != 'id'))}"]
-        lines += [f'{key} = {value[key]!r}' for key in ('open_in', 'list_tabs', 'list_tab') if key in value]
-        lines.append(f"# Page size {value['page_size']} and sort {value['sort']!r} have no Meta option; they stay instance overrides.")
-        return lines
 
     def settings(self, values):
         """Security settings for config.py, allowed networks for routes.py and paused schedules beside the app's schedules."""
@@ -310,23 +213,19 @@ class Exporter:
                 perms.setdefault(file, []).append(line)
             elif kind == 'field':
                 name, field = key.split('.', 1)
-                classes.setdefault(name, [{}, None, []])[0][field] = value
+                classes.setdefault(name, [{}, None])[0][field] = value
             elif kind == 'custom':
-                fields = classes.setdefault(key, [{}, None, []])[0]
+                fields = classes.setdefault(key, [{}, None])[0]
                 for definition in value:
                     fields.setdefault(definition['name'], {})
             elif kind == 'naming':
-                classes.setdefault(key, [{}, None, []])[1] = value
-            elif kind == 'layout':
-                classes.setdefault(key, [{}, None, []])[2][:0] = self.layout(key, value)
-            elif kind == 'list':
-                classes.setdefault(key, [{}, None, []])[2].extend(self.list_view(value))
+                classes.setdefault(key, [{}, None])[1] = value
             else:
                 settings[key] = value
         for file, lines in perms.items():
             files.setdefault(file, []).insert(0, 'rules = {\n' + '\n'.join(lines) + '\n}')
-        for name, (fields, naming, meta) in classes.items():
-            files.setdefault(self.models_file(self.models[name]), []).append(self.model_class(name, fields, naming, meta))
+        for name, (fields, naming) in classes.items():
+            files.setdefault(self.models_file(self.models[name]), []).append(self.model_class(name, fields, naming))
         for file, code in self.settings(settings):
             files.setdefault(file, []).append(code)
         return [{'file': file, 'code': '\n\n'.join(blocks) + '\n'} for file, blocks in sorted(files.items())]
@@ -339,5 +238,5 @@ def export(controls, query):
         items = [item for item in items if item['kind'] == query.get('kind') and item['key'] == query.get('key')]
     # An override that no longer validates has nothing to move; a list with a skipped naming series still applies.
     failed = {(problem['kind'], problem['key']) for problem in controls.problems
-              if not problem['error'].startswith('Series ') and not problem.get('ignored')}
+              if not problem['error'].startswith('Series ')}
     return Exporter(controls).export([item for item in items if (item['kind'], item['key']) not in failed])

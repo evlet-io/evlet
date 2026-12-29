@@ -1,7 +1,7 @@
 // Autofocus on forms that start empty (docs/ui.md, New records): a new record and a prompt focus their first
 // editable field; an existing record, a touch device and a focus moved elsewhere are left alone.
 import { afterEach, describe, expect, it } from 'vitest';
-import { autofocusForm, initialFocusField, layoutFocusOrder } from '../ui/autofocus';
+import { autofocusForm, initialFocusField } from '../ui/autofocus';
 import { localField } from '../ui/fields';
 import { DEFAULT_LIMITS } from '../app/unsaved';
 import { adminRoutes, byText, click, recorded, screen, start, stopAll, text, typeInto, until, type Route } from './screens-helpers';
@@ -19,43 +19,19 @@ const model = { name: 'thing' };
 const tick = () => new Promise(resolve => setTimeout(resolve, 0));
 const focusedField = () => document.activeElement?.closest('[data-field]')?.getAttribute('data-field') ?? null;
 
-describe('layoutFocusOrder', () => {
-  const sections = [{ label: 'A' }, { label: 'B' }, { label: 'C' }];
-  it('orders sections as the layout shows them and leaves out the others', () => {
-    expect(layoutFocusOrder(sections, ['C', 'A']).map(section => section.label)).toEqual(['C', 'A']);
-  });
-  it('keeps the form order without a layout or when it names none of them', () => {
-    expect(layoutFocusOrder(sections, null).map(section => section.label)).toEqual(['A', 'B', 'C']);
-    expect(layoutFocusOrder(sections, ['Z']).map(section => section.label)).toEqual(['A', 'B', 'C']);
-  });
-});
-
 describe('initialFocusField', () => {
   it('picks the first field that shows and can be edited', () => {
-    expect(initialFocusField(model, [{ fields: [text_('a'), text_('b')] }])).toBe('a');
+    expect(initialFocusField([text_('a'), text_('b')])).toBe('a');
   });
 
   it('skips read-only, calculated, hidden, and locked fields', () => {
     const fields = [text_('ro', { read_only: true }), text_('calc', { calculated: true }), text_('hid', { hidden: true }),
       text_('locked', {}, { locked: true }), text_('ok')];
-    expect(initialFocusField(model, [{ fields }])).toBe('ok');
-  });
-
-  it('skips the fields of a closed section', () => {
-    expect(initialFocusField(model, [{ fields: [text_('a')], open: false }, { fields: [text_('b')] }])).toBe('b');
-  });
-
-  it('puts the model\'s own choice (Meta.focus) first when it shows and can be edited', () => {
-    const layout = [{ fields: [text_('a'), text_('b')] }, { fields: [text_('c')] }];
-    expect(initialFocusField({ name: 'thing', focus: 'c' }, layout)).toBe('c');
-    // Not on this tab, read-only, or in a closed section: the first editable field as before.
-    expect(initialFocusField({ name: 'thing', focus: 'zzz' }, layout)).toBe('a');
-    expect(initialFocusField({ name: 'thing', focus: 'b' }, [{ fields: [text_('a'), text_('b', { read_only: true })] }])).toBe('a');
-    expect(initialFocusField({ name: 'thing', focus: 'c' }, [{ fields: [text_('a')] }, { fields: [text_('c')], open: false }])).toBe('a');
+    expect(initialFocusField(fields)).toBe('ok');
   });
 
   it('returns null when nothing qualifies', () => {
-    expect(initialFocusField(model, [{ fields: [text_('a', { read_only: true })] }, { fields: [text_('b')], open: false }])).toBeNull();
+    expect(initialFocusField([text_('a', { read_only: true })])).toBeNull();
   });
 });
 
@@ -106,26 +82,6 @@ describe('new record forms', () => {
     await until(() => expect(text(host.querySelector('.doc-head h1'))).toBe('New quote'));
     await until(() => expect(focusedField()).toBe('customer'));
     expect(document.activeElement?.matches('button.in-link')).toBe(true);
-  });
-
-  it('focuses the field Meta.focus names, not the first one', async () => {
-    const schema = copy(screen.schema);
-    schema.body.models.find((item: { name: string }) => item.name === 'order').focus = 'customer';
-    const { host } = start([['GET', /\/api\/auth\/session$/, recorded.session], ['GET', /\/api\/schema$/, schema]], '/app/order/new');
-    await until(() => expect(text(host.querySelector('.doc-head h1'))).toBe('New order'));
-    await until(() => expect(focusedField()).toBe('customer'));
-  });
-
-  it('skips the fields of a collapsed section', async () => {
-    const schema = copy(screen.schema);
-    const order = schema.body.models.find((item: { name: string }) => item.name === 'order');
-    // The first section is the primary area, which never folds; here it has nothing to type in.
-    order.layout = [{ label: 'Totals', collapsible: false, collapsed: false, flow: 'rows', fields: ['total', 'line_count'] },
-      { label: 'Basics', collapsible: true, collapsed: true, flow: 'rows', fields: ['title', 'customer'] },
-      { label: 'More', collapsible: false, collapsed: false, flow: 'rows', fields: ['stage', 'issued', 'due', 'reason', 'remark'] }];
-    const { host } = start([['GET', /\/api\/auth\/session$/, recorded.session], ['GET', /\/api\/schema$/, schema]], '/app/order/new');
-    await until(() => expect(host.querySelector('.ev-more-row.closed[data-section="Basics"]')).not.toBeNull());
-    await until(() => expect(focusedField()).toBe('stage'));
   });
 
   it('focuses the first field again after a draft is restored, keeping its values', async () => {
@@ -191,10 +147,4 @@ describe('prompts', () => {
     expect(focusedField()).toBe('visit_on');
   });
 
-  it('focuses the field Meta.focus names', async () => {
-    const opened = copy(screen.prompt_open);
-    opened.body._outcome.prompt.models[0].focus = 'kind';
-    await open(opened);
-    await until(() => expect(focusedField()).toBe('kind'));
-  });
 });

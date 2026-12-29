@@ -5,32 +5,8 @@ import { untrack } from '../reactive';
 import { keyboardFirst } from './core';
 import type { FieldLike } from './fields';
 
-/** One section of a form in screen order: its fields, and whether it is open (a closed section is skipped). */
-export interface FocusSection { fields: FieldLike[]; open?: boolean }
-
-/**
- * The field a new form focuses first, or null: Meta.focus when it shows and can be edited in an open section,
- * else the first such field in screen order.
- */
-export function initialFocusField(model: { name: string; focus?: string | null }, layout: FocusSection[]): string | null {
-  const open = layout.filter(section => section.open !== false);
-  if (model.focus) {
-    const chosen = open.flatMap(section => section.fields).find(field => field.meta.name === model.focus);
-    if (chosen && takesFocus(chosen)) return chosen.meta.name;
-  }
-  for (const section of open) {
-    const found = section.fields.find(takesFocus);
-    if (found) return found.meta.name;
-  }
-  return null;
-}
-
-/** A form's sections in the order `shown` names them; with no match, the form's own order. */
-export function layoutFocusOrder<S extends { label: string }>(sections: readonly S[], shown: readonly string[] | null): S[] {
-  if (!shown) return [...sections];
-  const ordered = shown.flatMap(label => sections.filter(section => section.label === label));
-  return ordered.length ? ordered : [...sections];
-}
+/** The field a new form focuses first: the first one shown that can be edited, or null. */
+export const initialFocusField = (fields: FieldLike[]): string | null => fields.find(takesFocus)?.meta.name ?? null;
 
 function takesFocus(field: FieldLike): boolean {
   const meta = field.meta;

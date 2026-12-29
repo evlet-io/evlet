@@ -114,8 +114,6 @@ export function listQuery(model: ScreenModel | undefined, view: 'list' | 'board'
     else rest.push(entry);
   }
   if (rest.length) query.f = JSON.stringify(rest);
-  const home = model?.list_tabs?.default;
-  if (!query.tab && home && home !== 'all') query.tab = 'all';
   return query;
 }
 

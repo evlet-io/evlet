@@ -99,7 +99,6 @@ ALLOWED_TOP = {
     ('forms', 'ui.metadata'),
     ('search', 'ui.metadata'),
     # admin
-    ('controls_export', 'ui.metadata'),
     ('controls_system', 'cli.proxy'),
     ('customization', 'ui.metadata'),
     ('printing', 'ui.metadata'),

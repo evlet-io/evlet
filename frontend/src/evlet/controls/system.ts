@@ -304,8 +304,7 @@ export function JobsPage(ctx: ControlsContext): HTMLElement {
 
 // ---------- overrides ----------
 
-const KINDS: Array<[string, string]> = [['perm', 'Permissions'], ['field', 'Fields'], ['custom', 'Instance fields'], ['layout', 'Form layouts'],
-  ['list', 'List views'], ['naming', 'Naming'], ['setting', 'Settings']];
+const KINDS: Array<[string, string]> = [['perm', 'Permissions'], ['field', 'Fields'], ['custom', 'Instance fields'], ['naming', 'Naming'], ['setting', 'Settings']];
 const SCHEDULE = /^schedule\.([a-z][a-z0-9_]*)\.active$/;
 
 /** What the Overrides page shows for one saved override: the target, the app file value and this instance's value. */

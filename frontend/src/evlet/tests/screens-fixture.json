@@ -38,863 +38,6 @@
   "etag": null,
   "status": 200
  },
- "compact_measures": {
-  "body": {
-   "measures": {
-    "parcels": 2,
-    "weight": "11.5000"
-   }
-  },
-  "etag": null,
-  "status": 200
- },
- "compact_parcels": {
-  "body": {
-   "items": [
-    {
-     "id": "0000000000002",
-     "label": "Box B",
-     "name": null,
-     "shipment": "0000000000001",
-     "title": "0000000000002",
-     "weight": "7.0000"
-    },
-    {
-     "id": "0000000000001",
-     "label": "Box A",
-     "name": null,
-     "shipment": "0000000000001",
-     "title": "0000000000001",
-     "weight": "4.5000"
-    }
-   ],
-   "limit": 5,
-   "offset": 0,
-   "total": 2
-  },
-  "etag": null,
-  "status": 200
- },
- "compact_schema": {
-  "body": {
-   "currency_decimals": {
-    "BHD": 3,
-    "BIF": 0,
-    "CLF": 4,
-    "CLP": 0,
-    "DJF": 0,
-    "GNF": 0,
-    "IQD": 3,
-    "ISK": 0,
-    "JOD": 3,
-    "JPY": 0,
-    "KMF": 0,
-    "KRW": 0,
-    "KWD": 3,
-    "LYD": 3,
-    "OMR": 3,
-    "PYG": 0,
-    "RWF": 0,
-    "TND": 3,
-    "UGX": 0,
-    "UYI": 0,
-    "UYW": 4,
-    "VND": 0,
-    "VUV": 0,
-    "XAF": 0,
-    "XOF": 0,
-    "XPF": 0
-   },
-   "models": [
-    {
-     "actions": [],
-     "attachments": false,
-     "autosave": true,
-     "behavior": {
-      "carrier": {},
-      "declared": {},
-      "fee": {},
-      "name": {},
-      "notes": {},
-      "status": {},
-      "title": {},
-      "total": {}
-     },
-     "cards": [
-      "total",
-      "parcels",
-      "weight"
-     ],
-     "child_only": false,
-     "children": [
-      {
-       "filterable": true,
-       "label": "Stops",
-       "link": "evlet_owner",
-       "max_rows": 100,
-       "min_rows": 0,
-       "model": "shipment_stops",
-       "name": "stops",
-       "row_changes": true
-      }
-     ],
-     "derives": [
-      "total"
-     ],
-     "description": "",
-     "document_version": 1,
-     "fields": [
-      {
-       "default_kind": "none",
-       "help_text": "",
-       "hidden": false,
-       "index": false,
-       "label": "Shipment",
-       "max_length": 255,
-       "name": "title",
-       "operators": [
-        "eq",
-        "ne",
-        "in",
-        "nin",
-        "contains",
-        "icontains",
-        "nicontains",
-        "startswith",
-        "isnull"
-       ],
-       "placeholder": "",
-       "read_only": false,
-       "required": true,
-       "stored": true,
-       "type": "text",
-       "unique": false
-      },
-      {
-       "default": "",
-       "default_kind": "static",
-       "help_text": "",
-       "hidden": false,
-       "index": false,
-       "label": "Carrier",
-       "max_length": 255,
-       "name": "carrier",
-       "operators": [
-        "eq",
-        "ne",
-        "in",
-        "nin",
-        "contains",
-        "icontains",
-        "nicontains",
-        "startswith",
-        "isnull"
-       ],
-       "placeholder": "",
-       "read_only": false,
-       "required": false,
-       "stored": true,
-       "type": "text",
-       "unique": false
-      },
-      {
-       "choices": [
-        "booked",
-        "sent"
-       ],
-       "default": "booked",
-       "default_kind": "static",
-       "help_text": "",
-       "hidden": false,
-       "index": false,
-       "label": "Status",
-       "max_length": 255,
-       "name": "status",
-       "operators": [
-        "eq",
-        "ne",
-        "in",
-        "nin",
-        "isnull"
-       ],
-       "placeholder": "",
-       "read_only": false,
-       "required": false,
-       "stored": true,
-       "type": "select",
-       "unique": false
-      },
-      {
-       "default": "0.0000",
-       "default_kind": "static",
-       "help_text": "",
-       "hidden": false,
-       "index": false,
-       "label": "Declared value",
-       "maximum": null,
-       "minimum": "0",
-       "name": "declared",
-       "operators": [
-        "eq",
-        "ne",
-        "gt",
-        "gte",
-        "lt",
-        "lte",
-        "between",
-        "isnull",
-        "in",
-        "nin"
-       ],
-       "placeholder": "",
-       "read_only": false,
-       "required": false,
-       "scale": 4,
-       "stored": true,
-       "type": "decimal",
-       "unique": false
-      },
-      {
-       "default": "0.0000",
-       "default_kind": "static",
-       "help_text": "",
-       "hidden": false,
-       "index": false,
-       "label": "Fee",
-       "maximum": null,
-       "minimum": "0",
-       "name": "fee",
-       "operators": [
-        "eq",
-        "ne",
-        "gt",
-        "gte",
-        "lt",
-        "lte",
-        "between",
-        "isnull",
-        "in",
-        "nin"
-       ],
-       "placeholder": "",
-       "read_only": false,
-       "required": false,
-       "scale": 4,
-       "stored": true,
-       "type": "decimal",
-       "unique": false
-      },
-      {
-       "calculated": true,
-       "default_kind": "none",
-       "help_text": "",
-       "hidden": false,
-       "index": false,
-       "label": "Total",
-       "maximum": null,
-       "minimum": null,
-       "name": "total",
-       "operators": [
-        "eq",
-        "ne",
-        "gt",
-        "gte",
-        "lt",
-        "lte",
-        "between",
-        "isnull",
-        "in",
-        "nin"
-       ],
-       "placeholder": "",
-       "read_only": true,
-       "required": false,
-       "scale": 4,
-       "stored": true,
-       "type": "decimal",
-       "unique": false
-      },
-      {
-       "default_kind": "none",
-       "help_text": "",
-       "hidden": false,
-       "index": false,
-       "label": "Notes",
-       "max_length": 65535,
-       "name": "notes",
-       "operators": [
-        "eq",
-        "ne",
-        "in",
-        "nin",
-        "contains",
-        "icontains",
-        "nicontains",
-        "startswith",
-        "isnull"
-       ],
-       "placeholder": "",
-       "read_only": false,
-       "required": false,
-       "stored": true,
-       "type": "longtext",
-       "unique": false
-      },
-      {
-       "default_kind": "none",
-       "help_text": "",
-       "hidden": true,
-       "index": false,
-       "label": "Name",
-       "max_length": 140,
-       "name": "name",
-       "operators": [
-        "eq",
-        "ne",
-        "in",
-        "nin",
-        "contains",
-        "icontains",
-        "nicontains",
-        "startswith",
-        "isnull"
-       ],
-       "placeholder": "",
-       "read_only": true,
-       "required": false,
-       "stored": true,
-       "type": "text",
-       "unique": true
-      }
-     ],
-     "key_fields": [
-      "carrier",
-      "status"
-     ],
-     "label": "Shipment",
-     "layout": [
-      {
-       "collapsed": false,
-       "collapsible": false,
-       "fields": [
-        "title",
-        "carrier",
-        "status"
-       ],
-       "flow": "rows",
-       "label": "Shipment",
-       "main": true
-      },
-      {
-       "collapsed": true,
-       "collapsible": true,
-       "description": "What the shipment is worth and what it costs.",
-       "fields": [
-        "declared",
-        "fee",
-        "total"
-       ],
-       "flow": "rows",
-       "label": "Charges"
-      },
-      {
-       "collapsed": "empty",
-       "collapsible": true,
-       "fields": [
-        "notes"
-       ],
-       "flow": "rows",
-       "label": "Notes"
-      }
-     ],
-     "list_fields": [
-      "id",
-      "title",
-      "carrier",
-      "status",
-      "declared"
-     ],
-     "measures": [
-      {
-       "field": null,
-       "function": "count",
-       "link": "shipment",
-       "model": "parcel",
-       "name": "parcels",
-       "per_record": true,
-       "where": null
-      },
-      {
-       "field": "weight",
-       "function": "sum",
-       "link": "shipment",
-       "model": "parcel",
-       "name": "weight",
-       "per_record": true,
-       "where": null
-      }
-     ],
-     "name": "shipment",
-     "open_in": "page",
-     "order": [
-      "title",
-      "carrier",
-      "status",
-      "declared",
-      "fee",
-      "total",
-      "notes",
-      "name",
-      "stops.place"
-     ],
-     "permissions": {
-      "create": true,
-      "delete": true,
-      "update": true
-     },
-     "plural": "Shipments",
-     "record_layout": {
-      "blocks": [
-       {
-        "kind": "section",
-        "label": "Shipment",
-        "main": true,
-        "name": "Shipment"
-       },
-       {
-        "kind": "table",
-        "main": true,
-        "name": "stops"
-       },
-       {
-        "kind": "section",
-        "label": "Charges",
-        "main": false,
-        "name": "Charges"
-       },
-       {
-        "kind": "section",
-        "label": "Notes",
-        "main": false,
-        "name": "Notes"
-       },
-       {
-        "fields": [
-         "label",
-         "weight"
-        ],
-        "filters": [],
-        "kind": "related",
-        "label": "Parcels",
-        "limit": 5,
-        "link": "shipment",
-        "main": false,
-        "model": "parcel",
-        "name": "Parcels",
-        "order": [
-         "-id"
-        ]
-       }
-      ]
-     },
-     "relations": [
-      {
-       "label": "Parcels",
-       "limit": 10,
-       "link": "shipment",
-       "model": "parcel",
-       "name": "parcel.shipment",
-       "order": [
-        "-id"
-       ]
-      }
-     ],
-     "resource": "shipment",
-     "search_fields": [
-      "title",
-      "carrier",
-      "status",
-      "name"
-     ],
-     "sources": {},
-     "status": "status",
-     "title_field": "title"
-    },
-    {
-     "actions": [],
-     "attachments": false,
-     "autosave": true,
-     "behavior": {
-      "label": {},
-      "name": {},
-      "shipment": {},
-      "title": {},
-      "weight": {}
-     },
-     "child_only": false,
-     "children": [],
-     "description": "",
-     "document_version": 1,
-     "fields": [
-      {
-       "default_kind": "none",
-       "help_text": "",
-       "hidden": false,
-       "index": false,
-       "label": "Shipment",
-       "maximum": null,
-       "minimum": 1,
-       "name": "shipment",
-       "operators": [
-        "eq",
-        "ne",
-        "in",
-        "nin",
-        "isnull"
-       ],
-       "placeholder": "",
-       "read_only": false,
-       "required": true,
-       "stored": true,
-       "target": "shipment",
-       "type": "link",
-       "unique": false
-      },
-      {
-       "default_kind": "none",
-       "help_text": "",
-       "hidden": false,
-       "index": false,
-       "label": "Label",
-       "max_length": 255,
-       "name": "label",
-       "operators": [
-        "eq",
-        "ne",
-        "in",
-        "nin",
-        "contains",
-        "icontains",
-        "nicontains",
-        "startswith",
-        "isnull"
-       ],
-       "placeholder": "",
-       "read_only": false,
-       "required": true,
-       "stored": true,
-       "type": "text",
-       "unique": false
-      },
-      {
-       "default": "0.0000",
-       "default_kind": "static",
-       "help_text": "",
-       "hidden": false,
-       "index": false,
-       "label": "Weight",
-       "maximum": null,
-       "minimum": "0",
-       "name": "weight",
-       "operators": [
-        "eq",
-        "ne",
-        "gt",
-        "gte",
-        "lt",
-        "lte",
-        "between",
-        "isnull",
-        "in",
-        "nin"
-       ],
-       "placeholder": "",
-       "read_only": false,
-       "required": false,
-       "scale": 4,
-       "stored": true,
-       "type": "decimal",
-       "unique": false
-      },
-      {
-       "default_kind": "none",
-       "help_text": "",
-       "hidden": true,
-       "index": false,
-       "label": "Name",
-       "max_length": 140,
-       "name": "name",
-       "operators": [
-        "eq",
-        "ne",
-        "in",
-        "nin",
-        "contains",
-        "icontains",
-        "nicontains",
-        "startswith",
-        "isnull"
-       ],
-       "placeholder": "",
-       "read_only": true,
-       "required": false,
-       "stored": true,
-       "type": "text",
-       "unique": true
-      },
-      {
-       "default_kind": "none",
-       "help_text": "",
-       "hidden": true,
-       "index": false,
-       "label": "Title",
-       "max_length": 255,
-       "name": "title",
-       "operators": [
-        "eq",
-        "ne",
-        "in",
-        "nin",
-        "contains",
-        "icontains",
-        "nicontains",
-        "startswith",
-        "isnull"
-       ],
-       "placeholder": "",
-       "read_only": true,
-       "required": false,
-       "stored": true,
-       "type": "text",
-       "unique": false
-      }
-     ],
-     "label": "Parcel",
-     "layout": [
-      {
-       "collapsed": false,
-       "collapsible": false,
-       "fields": [
-        "shipment",
-        "label",
-        "weight"
-       ],
-       "flow": "rows",
-       "label": "Details",
-       "main": true
-      }
-     ],
-     "list_fields": [
-      "id",
-      "shipment",
-      "label",
-      "weight"
-     ],
-     "name": "parcel",
-     "open_in": "page",
-     "order": [
-      "shipment",
-      "label",
-      "weight",
-      "name",
-      "title"
-     ],
-     "permissions": {
-      "create": true,
-      "delete": true,
-      "update": true
-     },
-     "plural": "Parcels",
-     "record_layout": {
-      "blocks": [
-       {
-        "kind": "section",
-        "label": "Details",
-        "main": true,
-        "name": "Details"
-       }
-      ]
-     },
-     "resource": "parcel",
-     "search_fields": [
-      "label",
-      "title",
-      "name"
-     ],
-     "sources": {},
-     "title_field": "title"
-    },
-    {
-     "actions": [],
-     "attachments": false,
-     "autosave": true,
-     "child_only": true,
-     "children": [],
-     "description": "",
-     "fields": [
-      {
-       "default": "",
-       "default_kind": "static",
-       "help_text": "",
-       "hidden": false,
-       "index": false,
-       "label": "Place",
-       "max_length": 255,
-       "name": "place",
-       "operators": [
-        "eq",
-        "ne",
-        "in",
-        "nin",
-        "contains",
-        "icontains",
-        "nicontains",
-        "startswith",
-        "isnull"
-       ],
-       "placeholder": "",
-       "read_only": false,
-       "required": false,
-       "stored": true,
-       "type": "text",
-       "unique": false
-      }
-     ],
-     "label": "Stop",
-     "layout": [
-      {
-       "collapsed": false,
-       "collapsible": false,
-       "fields": [
-        "place"
-       ],
-       "flow": "rows",
-       "label": "Details",
-       "main": true
-      }
-     ],
-     "list_fields": [
-      "id",
-      "place"
-     ],
-     "name": "shipment_stops",
-     "open_in": "page",
-     "permissions": {
-      "create": true,
-      "delete": true,
-      "update": true
-     },
-     "plural": "Stops",
-     "record_layout": {
-      "blocks": [
-       {
-        "kind": "section",
-        "label": "Details",
-        "main": true,
-        "name": "Details"
-       }
-      ]
-     },
-     "search_fields": [
-      "place"
-     ],
-     "title_field": "place"
-    }
-   ],
-   "timezone": "UTC",
-   "ui_version": 1,
-   "version": 1,
-   "workspaces": [
-    {
-     "app": "app",
-     "groups": [
-      {
-       "color": null,
-       "icon": null,
-       "items": [
-        {
-         "badge": false,
-         "filters": null,
-         "icon": null,
-         "key": "model:shipment",
-         "kind": "model",
-         "label": "Shipments",
-         "model": "shipment",
-         "view": "list"
-        }
-       ],
-       "key": "documents",
-       "label": "Documents",
-       "link": false,
-       "section": null
-      },
-      {
-       "color": null,
-       "icon": null,
-       "items": [
-        {
-         "badge": false,
-         "filters": null,
-         "icon": null,
-         "key": "model:parcel",
-         "kind": "model",
-         "label": "Parcels",
-         "model": "parcel",
-         "view": "list"
-        }
-       ],
-       "key": "records",
-       "label": "Records",
-       "link": false,
-       "section": null
-      }
-     ],
-     "home": null,
-     "icon": "layers",
-     "key": "app",
-     "label": "Evlet",
-     "source": "automatic"
-    }
-   ]
-  },
-  "etag": null,
-  "status": 200
- },
- "compact_shipment_detail": {
-  "body": {
-   "_audit": {
-    "created_at": "2026-11-04T10:01:00.000Z",
-    "created_by": {
-     "id": 2,
-     "name": "owner"
-    },
-    "modified_at": "2026-11-04T10:01:00.000Z",
-    "modified_by": {
-     "id": 2,
-     "name": "owner"
-    }
-   },
-   "carrier": "Falcon Freight",
-   "children": {
-    "stops": [
-     {
-      "id": "0000000000001",
-      "place": "Jebel Ali"
-     }
-    ]
-   },
-   "declared": "1200.0000",
-   "fee": "35.5000",
-   "id": "0000000000001",
-   "name": null,
-   "notes": null,
-   "status": "booked",
-   "title": "Spring order",
-   "total": "1235.5000"
-  },
-  "etag": "\"0f5ee95242be9a72675cd8a586afe1a9ecdac0de5fecceeb4f58b87dd381f1f7\"",
-  "status": 200
- },
  "contact_create": {
   "body": {
    "_audit": {
@@ -1755,96 +898,81 @@
   "etag": null,
   "status": 200
  },
- "layout_by_status": {
-  "body": {
-   "group_by": [
-    "status"
-   ],
-   "items": [
-    {
-     "hours": "12.0000",
-     "status": "done"
-    },
-    {
-     "hours": "13.0000",
-     "status": "open"
-    }
-   ],
-   "measures": [
-    "hours"
-   ]
-  },
-  "etag": null,
-  "status": 200
- },
- "layout_open_jobs": {
+ "orders_open": {
   "body": {
    "items": [
     {
-     "hours": "8.0000",
-     "id": "0000000000002",
-     "name": null,
-     "region": "south",
-     "site": "0000000000001",
-     "status": "open",
-     "title": "Design"
-    },
-    {
-     "hours": "3.5000",
-     "id": "0000000000001",
-     "name": null,
-     "region": "north",
-     "site": "0000000000001",
-     "status": "open",
-     "title": "Survey"
-    }
-   ],
-   "limit": 2,
-   "offset": 0,
-   "total": 3
-  },
-  "etag": null,
-  "status": 200
- },
- "layout_same_region": {
-  "body": {
-   "items": [
-    {
-     "hours": "1.5000",
-     "id": "0000000000004",
-     "name": null,
-     "region": "north",
-     "site": "0000000000001",
-     "status": "open",
-     "title": "Review"
-    },
-    {
-     "hours": "12.0000",
+     "customer": "0000000000001",
+     "due": "2026-11-04",
      "id": "0000000000003",
+     "issued": "2026-10-20",
+     "line_count": 0,
      "name": null,
-     "region": "north",
-     "site": "0000000000001",
-     "status": "done",
-     "title": "Build"
+     "reason": null,
+     "remark": null,
+     "stage": "open",
+     "title": "Warehouse racks",
+     "total": "0.00"
     },
     {
-     "hours": "3.5000",
+     "customer": "0000000000001",
+     "due": "2026-11-04",
      "id": "0000000000001",
+     "issued": "2026-10-20",
+     "line_count": 0,
      "name": null,
-     "region": "north",
-     "site": "0000000000001",
-     "status": "open",
-     "title": "Survey"
+     "reason": null,
+     "remark": null,
+     "stage": "open",
+     "title": "Office fit-out",
+     "total": "0.00"
+    }
+   ],
+   "limit": 20,
+   "offset": 0,
+   "total": 2
+  },
+  "etag": null,
+  "status": 200
+ },
+ "page_measures": {
+  "body": {
+   "measures": {
+    "parcels": 2,
+    "weight": "11.5000"
+   }
+  },
+  "etag": null,
+  "status": 200
+ },
+ "page_parcels": {
+  "body": {
+   "items": [
+    {
+     "id": "0000000000002",
+     "label": "Box B",
+     "name": null,
+     "shipment": "0000000000001",
+     "title": "0000000000002",
+     "weight": "7.0000"
+    },
+    {
+     "id": "0000000000001",
+     "label": "Box A",
+     "name": null,
+     "shipment": "0000000000001",
+     "title": "0000000000001",
+     "weight": "4.5000"
     }
    ],
    "limit": 5,
    "offset": 0,
-   "total": 3
+   "total": 2
   },
   "etag": null,
   "status": 200
  },
- "layout_schema": {
+ "page_schema": {
   "body": {
    "currency_decimals": {
     "BHD": 3,
@@ -1880,23 +1008,30 @@
      "attachments": false,
      "autosave": true,
      "behavior": {
+      "carrier": {},
+      "declared": {},
+      "fee": {},
       "name": {},
       "notes": {},
-      "region": {},
-      "title": {}
+      "status": {},
+      "title": {},
+      "total": {}
      },
      "child_only": false,
      "children": [
       {
        "filterable": true,
-       "label": "Visits",
+       "label": "Stops",
        "link": "evlet_owner",
        "max_rows": 100,
        "min_rows": 0,
-       "model": "site_visits",
-       "name": "visits",
+       "model": "shipment_stops",
+       "name": "stops",
        "row_changes": true
       }
+     ],
+     "derives": [
+      "total"
      ],
      "description": "",
      "document_version": 1,
@@ -1906,7 +1041,7 @@
        "help_text": "",
        "hidden": false,
        "index": false,
-       "label": "Site name",
+       "label": "Shipment",
        "max_length": 255,
        "name": "title",
        "operators": [
@@ -1928,18 +1063,45 @@
        "unique": false
       },
       {
-       "choices": [
-        "north",
-        "south"
-       ],
-       "default": "north",
+       "default": "",
        "default_kind": "static",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "label": "Region",
+       "label": "Carrier",
        "max_length": 255,
-       "name": "region",
+       "name": "carrier",
+       "operators": [
+        "eq",
+        "ne",
+        "in",
+        "nin",
+        "contains",
+        "icontains",
+        "nicontains",
+        "startswith",
+        "isnull"
+       ],
+       "placeholder": "",
+       "read_only": false,
+       "required": false,
+       "stored": true,
+       "type": "text",
+       "unique": false
+      },
+      {
+       "choices": [
+        "booked",
+        "sent"
+       ],
+       "default": "booked",
+       "default_kind": "static",
+       "help_text": "",
+       "hidden": false,
+       "index": false,
+       "label": "Status",
+       "max_length": 255,
+       "name": "status",
        "operators": [
         "eq",
         "ne",
@@ -1952,6 +1114,96 @@
        "required": false,
        "stored": true,
        "type": "select",
+       "unique": false
+      },
+      {
+       "default": "0.0000",
+       "default_kind": "static",
+       "help_text": "",
+       "hidden": false,
+       "index": false,
+       "label": "Declared value",
+       "maximum": null,
+       "minimum": "0",
+       "name": "declared",
+       "operators": [
+        "eq",
+        "ne",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "between",
+        "isnull",
+        "in",
+        "nin"
+       ],
+       "placeholder": "",
+       "read_only": false,
+       "required": false,
+       "scale": 4,
+       "stored": true,
+       "type": "decimal",
+       "unique": false
+      },
+      {
+       "default": "0.0000",
+       "default_kind": "static",
+       "help_text": "",
+       "hidden": false,
+       "index": false,
+       "label": "Fee",
+       "maximum": null,
+       "minimum": "0",
+       "name": "fee",
+       "operators": [
+        "eq",
+        "ne",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "between",
+        "isnull",
+        "in",
+        "nin"
+       ],
+       "placeholder": "",
+       "read_only": false,
+       "required": false,
+       "scale": 4,
+       "stored": true,
+       "type": "decimal",
+       "unique": false
+      },
+      {
+       "calculated": true,
+       "default_kind": "none",
+       "help_text": "",
+       "hidden": false,
+       "index": false,
+       "label": "Total",
+       "maximum": null,
+       "minimum": null,
+       "name": "total",
+       "operators": [
+        "eq",
+        "ne",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "between",
+        "isnull",
+        "in",
+        "nin"
+       ],
+       "placeholder": "",
+       "read_only": true,
+       "required": false,
+       "scale": 4,
+       "stored": true,
+       "type": "decimal",
        "unique": false
       },
       {
@@ -2007,174 +1259,77 @@
        "unique": true
       }
      ],
-     "label": "Site",
-     "layout": [
-      {
-       "collapsed": false,
-       "collapsible": false,
-       "fields": [
-        "title",
-        "region"
-       ],
-       "flow": "rows",
-       "label": "Site",
-       "main": true
-      },
-      {
-       "collapsed": true,
-       "collapsible": true,
-       "fields": [
-        "notes"
-       ],
-       "flow": "rows",
-       "label": "Other"
-      }
+     "key_fields": [
+      "carrier",
+      "status"
      ],
+     "label": "Shipment",
      "list_fields": [
       "id",
       "title",
-      "region"
+      "carrier",
+      "status",
+      "declared"
      ],
-     "name": "site",
-     "open_in": "page",
+     "measures": [
+      {
+       "field": null,
+       "function": "count",
+       "link": "shipment",
+       "model": "parcel",
+       "name": "parcels",
+       "per_record": true,
+       "where": null
+      },
+      {
+       "field": "weight",
+       "function": "sum",
+       "link": "shipment",
+       "model": "parcel",
+       "name": "weight",
+       "per_record": true,
+       "where": null
+      }
+     ],
+     "name": "shipment",
      "order": [
       "title",
-      "region",
+      "carrier",
+      "status",
+      "declared",
+      "fee",
+      "total",
       "notes",
       "name",
-      "visits.note",
-      "visits.hours"
+      "stops.place"
      ],
      "permissions": {
       "create": true,
       "delete": true,
       "update": true
      },
-     "plural": "Sites",
-     "record_layout": {
-      "blocks": [
-       {
-        "kind": "section",
-        "label": "Site",
-        "main": true,
-        "name": "Site"
-       },
-       {
-        "kind": "table",
-        "main": true,
-        "name": "visits"
-       },
-       {
-        "html": "<p>Work at <strong>{title}</strong> in {region}. Write {{braces}} as they are.</p>",
-        "kind": "html",
-        "main": false,
-        "name": "Notes"
-       },
-       {
-        "filters": [],
-        "kind": "chart",
-        "label": "Totals",
-        "link": "site",
-        "main": false,
-        "model": "job",
-        "name": "Totals",
-        "type": "stat",
-        "x": null,
-        "y": [
-         "hours",
-         "jobs"
-        ]
-       },
-       {
-        "filters": [],
-        "kind": "chart",
-        "label": "Hours by status",
-        "link": "site",
-        "main": false,
-        "model": "job",
-        "name": "Hours by status",
-        "type": "bar",
-        "x": "status",
-        "y": [
-         "hours"
-        ]
-       },
-       {
-        "fields": [
-         "title",
-         "status",
-         "hours"
-        ],
-        "filters": [
-         [
-          "status",
-          "ne",
-          "done"
-         ]
-        ],
-        "kind": "related",
-        "label": "Open jobs",
-        "limit": 2,
-        "link": "site",
-        "main": false,
-        "model": "job",
-        "name": "Open jobs",
-        "order": [
-         "-hours"
-        ]
-       },
-       {
-        "fields": [],
-        "filters": [
-         [
-          "region",
-          "eq",
-          {
-           "$expr": "ref",
-           "args": [
-            "region"
-           ]
-          }
-         ]
-        ],
-        "kind": "related",
-        "label": "Same region",
-        "limit": 5,
-        "link": "site",
-        "main": false,
-        "model": "job",
-        "name": "Same region",
-        "order": [
-         "-id"
-        ]
-       },
-       {
-        "kind": "section",
-        "label": "Other",
-        "main": false,
-        "name": "Other"
-       }
-      ]
-     },
+     "plural": "Shipments",
      "relations": [
       {
-       "label": "Jobs",
+       "label": "Parcels",
        "limit": 10,
-       "link": "site",
-       "model": "job",
-       "name": "job.site",
+       "link": "shipment",
+       "model": "parcel",
+       "name": "parcel.shipment",
        "order": [
         "-id"
        ]
       }
      ],
-     "resource": "site",
+     "resource": "shipment",
      "search_fields": [
       "title",
-      "region",
+      "carrier",
+      "status",
       "name"
      ],
      "sources": {},
+     "status": "status",
      "title_field": "title"
     },
     {
@@ -2182,12 +1337,11 @@
      "attachments": false,
      "autosave": true,
      "behavior": {
-      "hours": {},
+      "label": {},
       "name": {},
-      "region": {},
-      "site": {},
-      "status": {},
-      "title": {}
+      "shipment": {},
+      "title": {},
+      "weight": {}
      },
      "child_only": false,
      "children": [],
@@ -2199,10 +1353,10 @@
        "help_text": "",
        "hidden": false,
        "index": false,
-       "label": "Site",
+       "label": "Shipment",
        "maximum": null,
        "minimum": 1,
-       "name": "site",
+       "name": "shipment",
        "operators": [
         "eq",
         "ne",
@@ -2214,7 +1368,7 @@
        "read_only": false,
        "required": true,
        "stored": true,
-       "target": "site",
+       "target": "shipment",
        "type": "link",
        "unique": false
       },
@@ -2223,9 +1377,9 @@
        "help_text": "",
        "hidden": false,
        "index": false,
-       "label": "Title",
+       "label": "Label",
        "max_length": 255,
-       "name": "title",
+       "name": "label",
        "operators": [
         "eq",
         "ne",
@@ -2245,69 +1399,15 @@
        "unique": false
       },
       {
-       "choices": [
-        "open",
-        "done"
-       ],
-       "default": "open",
-       "default_kind": "static",
-       "help_text": "",
-       "hidden": false,
-       "index": false,
-       "label": "Status",
-       "max_length": 255,
-       "name": "status",
-       "operators": [
-        "eq",
-        "ne",
-        "in",
-        "nin",
-        "isnull"
-       ],
-       "placeholder": "",
-       "read_only": false,
-       "required": false,
-       "stored": true,
-       "type": "select",
-       "unique": false
-      },
-      {
-       "choices": [
-        "north",
-        "south"
-       ],
-       "default": "north",
-       "default_kind": "static",
-       "help_text": "",
-       "hidden": false,
-       "index": false,
-       "label": "Region",
-       "max_length": 255,
-       "name": "region",
-       "operators": [
-        "eq",
-        "ne",
-        "in",
-        "nin",
-        "isnull"
-       ],
-       "placeholder": "",
-       "read_only": false,
-       "required": false,
-       "stored": true,
-       "type": "select",
-       "unique": false
-      },
-      {
        "default": "0.0000",
        "default_kind": "static",
        "help_text": "",
        "hidden": false,
        "index": false,
-       "label": "Hours",
+       "label": "Weight",
        "maximum": null,
        "minimum": "0",
-       "name": "hours",
+       "name": "weight",
        "operators": [
         "eq",
         "ne",
@@ -2353,83 +1453,59 @@
        "stored": true,
        "type": "text",
        "unique": true
-      }
-     ],
-     "label": "Job",
-     "layout": [
-      {
-       "collapsed": false,
-       "collapsible": false,
-       "fields": [
-        "site",
-        "title",
-        "status",
-        "region",
-        "hours"
-       ],
-       "flow": "rows",
-       "label": "Details",
-       "main": true
-      }
-     ],
-     "list_fields": [
-      "id",
-      "site",
-      "title",
-      "status",
-      "region"
-     ],
-     "measures": [
-      {
-       "field": "hours",
-       "function": "sum",
-       "link": null,
-       "model": null,
-       "name": "hours",
-       "per_record": false,
-       "where": null
       },
       {
-       "field": null,
-       "function": "count",
-       "link": null,
-       "model": null,
-       "name": "jobs",
-       "per_record": false,
-       "where": null
+       "default_kind": "none",
+       "help_text": "",
+       "hidden": true,
+       "index": false,
+       "label": "Title",
+       "max_length": 255,
+       "name": "title",
+       "operators": [
+        "eq",
+        "ne",
+        "in",
+        "nin",
+        "contains",
+        "icontains",
+        "nicontains",
+        "startswith",
+        "isnull"
+       ],
+       "placeholder": "",
+       "read_only": true,
+       "required": false,
+       "stored": true,
+       "type": "text",
+       "unique": false
       }
      ],
-     "name": "job",
-     "open_in": "page",
+     "label": "Parcel",
+     "list_fields": [
+      "id",
+      "shipment",
+      "label",
+      "weight"
+     ],
+     "name": "parcel",
      "order": [
-      "site",
-      "title",
-      "status",
-      "region",
-      "hours",
-      "name"
+      "shipment",
+      "label",
+      "weight",
+      "name",
+      "title"
      ],
      "permissions": {
       "create": true,
       "delete": true,
       "update": true
      },
-     "plural": "Jobs",
-     "record_layout": {
-      "blocks": [
-       {
-        "kind": "section",
-        "label": "Details",
-        "main": true,
-        "name": "Details"
-       }
-      ]
-     },
-     "resource": "job",
+     "plural": "Parcels",
+     "resource": "parcel",
      "search_fields": [
+      "label",
       "title",
-      "status",
-      "region",
       "name"
      ],
      "sources": {},
@@ -2449,9 +1525,9 @@
        "help_text": "",
        "hidden": false,
        "index": false,
-       "label": "Note",
+       "label": "Place",
        "max_length": 255,
-       "name": "note",
+       "name": "place",
        "operators": [
         "eq",
         "ne",
@@ -2469,79 +1545,24 @@
        "stored": true,
        "type": "text",
        "unique": false
-      },
-      {
-       "default": "0.0000",
-       "default_kind": "static",
-       "help_text": "",
-       "hidden": false,
-       "index": false,
-       "label": "Hours",
-       "maximum": null,
-       "minimum": "0",
-       "name": "hours",
-       "operators": [
-        "eq",
-        "ne",
-        "gt",
-        "gte",
-        "lt",
-        "lte",
-        "between",
-        "isnull",
-        "in",
-        "nin"
-       ],
-       "placeholder": "",
-       "read_only": false,
-       "required": false,
-       "scale": 4,
-       "stored": true,
-       "type": "decimal",
-       "unique": false
       }
      ],
-     "label": "Visit",
-     "layout": [
-      {
-       "collapsed": false,
-       "collapsible": false,
-       "fields": [
-        "note",
-        "hours"
-       ],
-       "flow": "rows",
-       "label": "Details",
-       "main": true
-      }
-     ],
+     "label": "Stop",
      "list_fields": [
       "id",
-      "note",
-      "hours"
+      "place"
      ],
-     "name": "site_visits",
-     "open_in": "page",
+     "name": "shipment_stops",
      "permissions": {
       "create": true,
       "delete": true,
       "update": true
      },
-     "plural": "Visits",
-     "record_layout": {
-      "blocks": [
-       {
-        "kind": "section",
-        "label": "Details",
-        "main": true,
-        "name": "Details"
-       }
-      ]
-     },
+     "plural": "Stops",
      "search_fields": [
-      "note"
+      "place"
      ],
-     "title_field": "note"
+     "title_field": "place"
     }
    ],
    "timezone": "UTC",
@@ -2559,10 +1580,10 @@
          "badge": false,
          "filters": null,
          "icon": null,
-         "key": "model:site",
+         "key": "model:shipment",
          "kind": "model",
-         "label": "Sites",
-         "model": "site",
+         "label": "Shipments",
+         "model": "shipment",
          "view": "list"
         }
        ],
@@ -2579,10 +1600,10 @@
          "badge": false,
          "filters": null,
          "icon": null,
-         "key": "model:job",
+         "key": "model:parcel",
          "kind": "model",
-         "label": "Jobs",
-         "model": "job",
+         "label": "Parcels",
+         "model": "parcel",
          "view": "list"
         }
        ],
@@ -2603,7 +1624,7 @@
   "etag": null,
   "status": 200
  },
- "layout_site": {
+ "page_shipment_detail": {
   "body": {
    "_audit": {
     "created_at": "2026-11-04T09:55:00.000Z",
@@ -2617,111 +1638,25 @@
      "name": "owner"
     }
    },
-   "_row_ids": {
-    "visit-1": "0000000000001"
-   },
+   "carrier": "Falcon Freight",
    "children": {
-    "visits": [
+    "stops": [
      {
-      "hours": "2.0000",
       "id": "0000000000001",
-      "note": "Survey"
+      "place": "Jebel Ali"
      }
     ]
    },
+   "declared": "1200.0000",
+   "fee": "35.5000",
    "id": "0000000000001",
    "name": null,
    "notes": null,
-   "region": "north",
-   "title": "Dock <script>alert(1)</script> & Co"
+   "status": "booked",
+   "title": "Spring order",
+   "total": "1235.5000"
   },
-  "etag": "\"e8542d0a561ef877ea780fa63b0ccd01f23126985957bf23013093909caee60a\"",
-  "status": 201
- },
- "layout_site_detail": {
-  "body": {
-   "_audit": {
-    "created_at": "2026-11-04T09:55:00.000Z",
-    "created_by": {
-     "id": 2,
-     "name": "owner"
-    },
-    "modified_at": "2026-11-04T09:55:00.000Z",
-    "modified_by": {
-     "id": 2,
-     "name": "owner"
-    }
-   },
-   "children": {
-    "visits": [
-     {
-      "hours": "2.0000",
-      "id": "0000000000001",
-      "note": "Survey"
-     }
-    ]
-   },
-   "id": "0000000000001",
-   "name": null,
-   "notes": null,
-   "region": "north",
-   "title": "Dock <script>alert(1)</script> & Co"
-  },
-  "etag": "\"e8542d0a561ef877ea780fa63b0ccd01f23126985957bf23013093909caee60a\"",
-  "status": 200
- },
- "layout_totals": {
-  "body": {
-   "group_by": [],
-   "items": [
-    {
-     "hours": "25.0000",
-     "jobs": 4
-    }
-   ],
-   "measures": [
-    "hours",
-    "jobs"
-   ]
-  },
-  "etag": null,
-  "status": 200
- },
- "orders_open": {
-  "body": {
-   "items": [
-    {
-     "customer": "0000000000001",
-     "due": "2026-11-04",
-     "id": "0000000000003",
-     "issued": "2026-10-20",
-     "line_count": 0,
-     "name": null,
-     "reason": null,
-     "remark": null,
-     "stage": "open",
-     "title": "Warehouse racks",
-     "total": "0.00"
-    },
-    {
-     "customer": "0000000000001",
-     "due": "2026-11-04",
-     "id": "0000000000001",
-     "issued": "2026-10-20",
-     "line_count": 0,
-     "name": null,
-     "reason": null,
-     "remark": null,
-     "stage": "open",
-     "title": "Office fit-out",
-     "total": "0.00"
-    }
-   ],
-   "limit": 20,
-   "offset": 0,
-   "total": 2
-  },
-  "etag": null,
+  "etag": "\"0f5ee95242be9a72675cd8a586afe1a9ecdac0de5fecceeb4f58b87dd381f1f7\"",
   "status": 200
  },
  "prompt_open": {
@@ -2854,22 +1789,6 @@
         }
        ],
        "label": "Plan a visit",
-       "layout": [
-        {
-         "collapsed": false,
-         "collapsible": false,
-         "fields": [
-          "account",
-          "visit_on",
-          "kind",
-          "rate",
-          "hours"
-         ],
-         "flow": "rows",
-         "label": "Plan a visit",
-         "main": true
-        }
-       ],
        "list_fields": [],
        "name": "_prompt.plan_visit",
        "permissions": {
@@ -2878,21 +1797,6 @@
         "update": true
        },
        "plural": "Plan a visit",
-       "record_layout": {
-        "blocks": [
-         {
-          "kind": "section",
-          "label": "Plan a visit",
-          "main": true,
-          "name": "Plan a visit"
-         },
-         {
-          "kind": "table",
-          "main": true,
-          "name": "stops"
-         }
-        ]
-       },
        "search_fields": [],
        "title_field": "id"
       },
@@ -2941,19 +1845,6 @@
         }
        ],
        "label": "Stop",
-       "layout": [
-        {
-         "collapsed": false,
-         "collapsible": false,
-         "fields": [
-          "place",
-          "hours"
-         ],
-         "flow": "rows",
-         "label": "Details",
-         "main": true
-        }
-       ],
        "list_fields": [],
        "name": "_prompt.plan_visit.stops",
        "permissions": {
@@ -2962,16 +1853,6 @@
         "update": true
        },
        "plural": "Stop",
-       "record_layout": {
-        "blocks": [
-         {
-          "kind": "section",
-          "label": "Details",
-          "main": true,
-          "name": "Details"
-         }
-        ]
-       },
        "search_fields": [],
        "title_field": "id"
       }
@@ -3139,24 +2020,11 @@
       }
      ],
      "label": "Account",
-     "layout": [
-      {
-       "collapsed": false,
-       "collapsible": false,
-       "fields": [
-        "title"
-       ],
-       "flow": "rows",
-       "label": "Details",
-       "main": true
-      }
-     ],
      "list_fields": [
       "id",
       "title"
      ],
      "name": "account",
-     "open_in": "page",
      "order": [
       "title",
       "name"
@@ -3167,16 +2035,6 @@
       "update": true
      },
      "plural": "Accounts",
-     "record_layout": {
-      "blocks": [
-       {
-        "kind": "section",
-        "label": "Details",
-        "main": true,
-        "name": "Details"
-       }
-      ]
-     },
      "resource": "account",
      "search_fields": [
       "title",
@@ -3648,20 +2506,6 @@
       }
      ],
      "label": "Customer",
-     "layout": [
-      {
-       "collapsed": false,
-       "collapsible": false,
-       "fields": [
-        "title",
-        "rate",
-        "credit_days"
-       ],
-       "flow": "rows",
-       "label": "Details",
-       "main": true
-      }
-     ],
      "list_fields": [
       "id",
       "title",
@@ -3669,7 +2513,6 @@
       "credit_days"
      ],
      "name": "customer",
-     "open_in": "page",
      "order": [
       "title",
       "rate",
@@ -3682,16 +2525,6 @@
       "update": true
      },
      "plural": "Customers",
-     "record_layout": {
-      "blocks": [
-       {
-        "kind": "section",
-        "label": "Details",
-        "main": true,
-        "name": "Details"
-       }
-      ]
-     },
      "resource": "customer",
      "search_fields": [
       "title",
@@ -4119,20 +2952,6 @@
       }
      ],
      "label": "Customer",
-     "layout": [
-      {
-       "collapsed": false,
-       "collapsible": false,
-       "fields": [
-        "title",
-        "rate",
-        "credit_days"
-       ],
-       "flow": "rows",
-       "label": "Details",
-       "main": true
-      }
-     ],
      "list_fields": [
       "id",
       "title",
@@ -4140,7 +2959,6 @@
       "credit_days"
      ],
      "name": "customer",
-     "open_in": "page",
      "order": [
       "title",
       "rate",
@@ -4153,16 +2971,6 @@
       "update": true
      },
      "plural": "Customers",
-     "record_layout": {
-      "blocks": [
-       {
-        "kind": "section",
-        "label": "Details",
-        "main": true,
-        "name": "Details"
-       }
-      ]
-     },
      "relations": [
       {
        "label": "Orders",
@@ -4292,26 +3100,12 @@
       }
      ],
      "label": "Product",
-     "layout": [
-      {
-       "collapsed": false,
-       "collapsible": false,
-       "fields": [
-        "title",
-        "price"
-       ],
-       "flow": "rows",
-       "label": "Details",
-       "main": true
-      }
-     ],
      "list_fields": [
       "id",
       "title",
       "price"
      ],
      "name": "product",
-     "open_in": "page",
      "order": [
       "title",
       "price",
@@ -4323,16 +3117,6 @@
       "update": true
      },
      "plural": "Products",
-     "record_layout": {
-      "blocks": [
-       {
-        "kind": "section",
-        "label": "Details",
-        "main": true,
-        "name": "Details"
-       }
-      ]
-     },
      "resource": "product",
      "search_fields": [
       "title",
@@ -4669,26 +3453,6 @@
       }
      ],
      "label": "Order",
-     "layout": [
-      {
-       "collapsed": false,
-       "collapsible": false,
-       "fields": [
-        "title",
-        "customer",
-        "stage",
-        "issued",
-        "due",
-        "reason",
-        "remark",
-        "total",
-        "line_count"
-       ],
-       "flow": "rows",
-       "label": "Details",
-       "main": true
-      }
-     ],
      "list_fields": [
       "id",
       "title",
@@ -4697,7 +3461,6 @@
       "issued"
      ],
      "name": "order",
-     "open_in": "page",
      "order": [
       "title",
       "customer",
@@ -4720,21 +3483,6 @@
       "update": true
      },
      "plural": "Orders",
-     "record_layout": {
-      "blocks": [
-       {
-        "kind": "section",
-        "label": "Details",
-        "main": true,
-        "name": "Details"
-       },
-       {
-        "kind": "table",
-        "main": true,
-        "name": "lines"
-       }
-      ]
-     },
      "resource": "order",
      "search_fields": [
       "title",
@@ -4918,21 +3666,6 @@
       }
      ],
      "label": "Contact",
-     "layout": [
-      {
-       "collapsed": false,
-       "collapsible": false,
-       "fields": [
-        "title",
-        "email",
-        "phone",
-        "notes"
-       ],
-       "flow": "rows",
-       "label": "Details",
-       "main": true
-      }
-     ],
      "list_fields": [
       "id",
       "title",
@@ -4940,7 +3673,6 @@
       "phone"
      ],
      "name": "contact",
-     "open_in": "page",
      "order": [
       "title",
       "email",
@@ -4954,16 +3686,6 @@
       "update": true
      },
      "plural": "Contacts",
-     "record_layout": {
-      "blocks": [
-       {
-        "kind": "section",
-        "label": "Details",
-        "main": true,
-        "name": "Details"
-       }
-      ]
-     },
      "resource": "contact",
      "search_fields": [
       "title",
@@ -5118,20 +3840,6 @@
       }
      ],
      "label": "Quote",
-     "layout": [
-      {
-       "collapsed": false,
-       "collapsible": false,
-       "fields": [
-        "number",
-        "customer",
-        "issued"
-       ],
-       "flow": "rows",
-       "label": "Details",
-       "main": true
-      }
-     ],
      "list_fields": [
       "id",
       "number",
@@ -5145,7 +3853,6 @@
       "manual": false,
       "placeholder": "Assigned on save"
      },
-     "open_in": "page",
      "order": [
       "number",
       "customer",
@@ -5159,16 +3866,6 @@
       "update": true
      },
      "plural": "Quotes",
-     "record_layout": {
-      "blocks": [
-       {
-        "kind": "section",
-        "label": "Details",
-        "main": true,
-        "name": "Details"
-       }
-      ]
-     },
      "resource": "quote",
      "search_fields": [
       "number",
@@ -5325,21 +4022,6 @@
       }
      ],
      "label": "Line",
-     "layout": [
-      {
-       "collapsed": false,
-       "collapsible": false,
-       "fields": [
-        "product",
-        "qty",
-        "rate",
-        "amount"
-       ],
-       "flow": "rows",
-       "label": "Details",
-       "main": true
-      }
-     ],
      "list_fields": [
       "id",
       "product",
@@ -5348,7 +4030,6 @@
       "amount"
      ],
      "name": "order_lines",
-     "open_in": "page",
      "order": [],
      "permissions": {
       "create": true,
@@ -5356,21 +4037,6 @@
       "update": true
      },
      "plural": "Lines",
-     "record_layout": {
-      "blocks": [
-       {
-        "kind": "section",
-        "label": "Details",
-        "main": true,
-        "name": "Details"
-       },
-       {
-        "kind": "table",
-        "main": true,
-        "name": "parts"
-       }
-      ]
-     },
      "resource": "Order.lines",
      "search_fields": [],
      "sources": {},
@@ -5416,40 +4082,17 @@
       }
      ],
      "label": "Part",
-     "layout": [
-      {
-       "collapsed": false,
-       "collapsible": false,
-       "fields": [
-        "hours"
-       ],
-       "flow": "rows",
-       "label": "Details",
-       "main": true
-      }
-     ],
      "list_fields": [
       "id",
       "hours"
      ],
      "name": "order_lines_parts",
-     "open_in": "page",
      "permissions": {
       "create": true,
       "delete": true,
       "update": true
      },
      "plural": "Parts",
-     "record_layout": {
-      "blocks": [
-       {
-        "kind": "section",
-        "label": "Details",
-        "main": true,
-        "name": "Details"
-       }
-      ]
-     },
      "search_fields": [],
      "title_field": "id"
     }
@@ -6039,12 +4682,12 @@
  "totals_bill": {
   "body": {
    "_audit": {
-    "created_at": "2026-11-04T10:07:00.000Z",
+    "created_at": "2026-11-04T09:59:00.000Z",
     "created_by": {
      "id": 2,
      "name": "owner"
     },
-    "modified_at": "2026-11-04T10:07:00.000Z",
+    "modified_at": "2026-11-04T09:59:00.000Z",
     "modified_by": {
      "id": 2,
      "name": "owner"
@@ -6126,12 +4769,12 @@
  "totals_empty": {
   "body": {
    "_audit": {
-    "created_at": "2026-11-04T10:10:00.000Z",
+    "created_at": "2026-11-04T10:02:00.000Z",
     "created_by": {
      "id": 2,
      "name": "owner"
     },
-    "modified_at": "2026-11-04T10:10:00.000Z",
+    "modified_at": "2026-11-04T10:02:00.000Z",
     "modified_by": {
      "id": 2,
      "name": "owner"
@@ -6155,12 +4798,12 @@
  "totals_prompt": {
   "body": {
    "_audit": {
-    "created_at": "2026-11-04T10:07:00.000Z",
+    "created_at": "2026-11-04T09:59:00.000Z",
     "created_by": {
      "id": 2,
      "name": "owner"
     },
-    "modified_at": "2026-11-04T10:07:00.000Z",
+    "modified_at": "2026-11-04T09:59:00.000Z",
     "modified_by": {
      "id": 2,
      "name": "owner"
@@ -6188,11 +4831,6 @@
          "row_changes": true,
          "sums": [
           "amount"
-         ],
-         "totals": [
-          "net_total",
-          "discount_percent",
-          "grand_total"
          ]
         }
        ],
@@ -6257,7 +4895,6 @@
         }
        ],
        "label": "Quick bill",
-       "layout": [],
        "list_fields": [],
        "name": "_prompt.quick_bill",
        "permissions": {
@@ -6266,15 +4903,6 @@
         "update": true
        },
        "plural": "Quick bill",
-       "record_layout": {
-        "blocks": [
-         {
-          "kind": "table",
-          "main": true,
-          "name": "lines"
-         }
-        ]
-       },
        "search_fields": [],
        "title_field": "id"
       },
@@ -6323,19 +4951,6 @@
         }
        ],
        "label": "QuickLine",
-       "layout": [
-        {
-         "collapsed": false,
-         "collapsible": false,
-         "fields": [
-          "item",
-          "amount"
-         ],
-         "flow": "rows",
-         "label": "Details",
-         "main": true
-        }
-       ],
        "list_fields": [],
        "name": "_prompt.quick_bill.lines",
        "permissions": {
@@ -6344,16 +4959,6 @@
         "update": true
        },
        "plural": "QuickLine",
-       "record_layout": {
-        "blocks": [
-         {
-          "kind": "section",
-          "label": "Details",
-          "main": true,
-          "name": "Details"
-         }
-        ]
-       },
        "search_fields": [],
        "title_field": "id"
       }
@@ -6477,13 +5082,6 @@
        "row_changes": true,
        "sums": [
         "amount"
-       ],
-       "totals": [
-        "net_total",
-        "discount_percent",
-        "discount",
-        "freight",
-        "grand_total"
        ]
       }
      ],
@@ -6701,18 +5299,6 @@
       }
      ],
      "label": "Bill",
-     "layout": [
-      {
-       "collapsed": false,
-       "collapsible": false,
-       "fields": [
-        "title"
-       ],
-       "flow": "rows",
-       "label": "Details",
-       "main": true
-      }
-     ],
      "list_fields": [
       "id",
       "title",
@@ -6721,7 +5307,6 @@
       "discount"
      ],
      "name": "bill",
-     "open_in": "page",
      "order": [
       "title",
       "net_total",
@@ -6741,21 +5326,6 @@
       "update": true
      },
      "plural": "Bills",
-     "record_layout": {
-      "blocks": [
-       {
-        "kind": "section",
-        "label": "Details",
-        "main": true,
-        "name": "Details"
-       },
-       {
-        "kind": "table",
-        "main": true,
-        "name": "lines"
-       }
-      ]
-     },
      "resource": "bill",
      "search_fields": [
       "title",
@@ -6893,21 +5463,6 @@
       }
      ],
      "label": "Bill line",
-     "layout": [
-      {
-       "collapsed": false,
-       "collapsible": false,
-       "fields": [
-        "item",
-        "qty",
-        "rate",
-        "amount"
-       ],
-       "flow": "rows",
-       "label": "Details",
-       "main": true
-      }
-     ],
      "list_fields": [
       "id",
       "item",
@@ -6916,23 +5471,12 @@
       "amount"
      ],
      "name": "bill_lines",
-     "open_in": "page",
      "permissions": {
       "create": true,
       "delete": true,
       "update": true
      },
      "plural": "Bill lines",
-     "record_layout": {
-      "blocks": [
-       {
-        "kind": "section",
-        "label": "Details",
-        "main": true,
-        "name": "Details"
-       }
-      ]
-     },
      "search_fields": [
       "item"
      ],
@@ -7192,20 +5736,6 @@
       }
      ],
      "label": "Customer",
-     "layout": [
-      {
-       "collapsed": false,
-       "collapsible": false,
-       "fields": [
-        "title",
-        "rate",
-        "credit_days"
-       ],
-       "flow": "rows",
-       "label": "Details",
-       "main": true
-      }
-     ],
      "list_fields": [
       "id",
       "title",
@@ -7213,7 +5743,6 @@
       "credit_days"
      ],
      "name": "customer",
-     "open_in": "page",
      "order": [
       "title",
       "rate",
@@ -7226,16 +5755,6 @@
       "update": false
      },
      "plural": "Customers",
-     "record_layout": {
-      "blocks": [
-       {
-        "kind": "section",
-        "label": "Details",
-        "main": true,
-        "name": "Details"
-       }
-      ]
-     },
      "relations": [
       {
        "label": "Orders",
@@ -7365,26 +5884,12 @@
       }
      ],
      "label": "Product",
-     "layout": [
-      {
-       "collapsed": false,
-       "collapsible": false,
-       "fields": [
-        "title",
-        "price"
-       ],
-       "flow": "rows",
-       "label": "Details",
-       "main": true
-      }
-     ],
      "list_fields": [
       "id",
       "title",
       "price"
      ],
      "name": "product",
-     "open_in": "page",
      "order": [
       "title",
       "price",
@@ -7396,16 +5901,6 @@
       "update": false
      },
      "plural": "Products",
-     "record_layout": {
-      "blocks": [
-       {
-        "kind": "section",
-        "label": "Details",
-        "main": true,
-        "name": "Details"
-       }
-      ]
-     },
      "resource": "product",
      "search_fields": [
       "title",
@@ -7722,26 +6217,6 @@
       }
      ],
      "label": "Order",
-     "layout": [
-      {
-       "collapsed": false,
-       "collapsible": false,
-       "fields": [
-        "title",
-        "customer",
-        "stage",
-        "issued",
-        "due",
-        "reason",
-        "remark",
-        "total",
-        "line_count"
-       ],
-       "flow": "rows",
-       "label": "Details",
-       "main": true
-      }
-     ],
      "list_fields": [
       "id",
       "title",
@@ -7750,7 +6225,6 @@
       "issued"
      ],
      "name": "order",
-     "open_in": "page",
      "order": [
       "title",
       "customer",
@@ -7773,21 +6247,6 @@
       "update": false
      },
      "plural": "Orders",
-     "record_layout": {
-      "blocks": [
-       {
-        "kind": "section",
-        "label": "Details",
-        "main": true,
-        "name": "Details"
-       },
-       {
-        "kind": "table",
-        "main": true,
-        "name": "lines"
-       }
-      ]
-     },
      "resource": "order",
      "search_fields": [
       "title",
@@ -7870,26 +6329,12 @@
       }
      ],
      "label": "Contact",
-     "layout": [
-      {
-       "collapsed": false,
-       "collapsible": false,
-       "fields": [
-        "title",
-        "email"
-       ],
-       "flow": "rows",
-       "label": "Details",
-       "main": true
-      }
-     ],
      "list_fields": [
       "id",
       "title",
       "email"
      ],
      "name": "contact",
-     "open_in": "page",
      "order": [
       "title",
       "email"
@@ -7900,16 +6345,6 @@
       "update": false
      },
      "plural": "Contacts",
-     "record_layout": {
-      "blocks": [
-       {
-        "kind": "section",
-        "label": "Details",
-        "main": true,
-        "name": "Details"
-       }
-      ]
-     },
      "resource": "contact",
      "search_fields": [
       "title",
@@ -8062,20 +6497,6 @@
       }
      ],
      "label": "Quote",
-     "layout": [
-      {
-       "collapsed": false,
-       "collapsible": false,
-       "fields": [
-        "number",
-        "customer",
-        "issued"
-       ],
-       "flow": "rows",
-       "label": "Details",
-       "main": true
-      }
-     ],
      "list_fields": [
       "id",
       "number",
@@ -8089,7 +6510,6 @@
       "manual": false,
       "placeholder": "Assigned on save"
      },
-     "open_in": "page",
      "order": [
       "number",
       "customer",
@@ -8103,16 +6523,6 @@
       "update": false
      },
      "plural": "Quotes",
-     "record_layout": {
-      "blocks": [
-       {
-        "kind": "section",
-        "label": "Details",
-        "main": true,
-        "name": "Details"
-       }
-      ]
-     },
      "resource": "quote",
      "search_fields": [
       "number",
@@ -8269,21 +6679,6 @@
       }
      ],
      "label": "Line",
-     "layout": [
-      {
-       "collapsed": false,
-       "collapsible": false,
-       "fields": [
-        "product",
-        "qty",
-        "rate",
-        "amount"
-       ],
-       "flow": "rows",
-       "label": "Details",
-       "main": true
-      }
-     ],
      "list_fields": [
       "id",
       "product",
@@ -8292,7 +6687,6 @@
       "amount"
      ],
      "name": "order_lines",
-     "open_in": "page",
      "order": [],
      "permissions": {
       "create": false,
@@ -8300,21 +6694,6 @@
       "update": false
      },
      "plural": "Lines",
-     "record_layout": {
-      "blocks": [
-       {
-        "kind": "section",
-        "label": "Details",
-        "main": true,
-        "name": "Details"
-       },
-       {
-        "kind": "table",
-        "main": true,
-        "name": "parts"
-       }
-      ]
-     },
      "resource": "Order.lines",
      "search_fields": [],
      "sources": {},
@@ -8360,40 +6739,17 @@
       }
      ],
      "label": "Part",
-     "layout": [
-      {
-       "collapsed": false,
-       "collapsible": false,
-       "fields": [
-        "hours"
-       ],
-       "flow": "rows",
-       "label": "Details",
-       "main": true
-      }
-     ],
      "list_fields": [
       "id",
       "hours"
      ],
      "name": "order_lines_parts",
-     "open_in": "page",
      "permissions": {
       "create": false,
       "delete": false,
       "update": false
      },
      "plural": "Parts",
-     "record_layout": {
-      "blocks": [
-       {
-        "kind": "section",
-        "label": "Details",
-        "main": true,
-        "name": "Details"
-       }
-      ]
-     },
      "search_fields": [],
      "title_field": "id"
     }
@@ -8649,1001 +7005,6 @@
     }
    ],
    "title": "Sales"
-  },
-  "etag": null,
-  "status": 200
- },
- "zones_crew_detail": {
-  "body": {
-   "_audit": {
-    "created_at": "2026-11-04T10:05:00.000Z",
-    "created_by": {
-     "id": 2,
-     "name": "owner"
-    },
-    "modified_at": "2026-11-04T10:05:00.000Z",
-    "modified_by": {
-     "id": 2,
-     "name": "owner"
-    }
-   },
-   "children": {
-    "hands": [
-     {
-      "id": "0000000000001",
-      "note": "",
-      "person": "Lina",
-      "role": "Rigger"
-     }
-    ],
-    "tools": []
-   },
-   "cost": 0,
-   "ends": "",
-   "id": "0000000000001",
-   "lead": "",
-   "name": null,
-   "notes": null,
-   "permit": "P-17",
-   "site": "Dock 4",
-   "starts": "",
-   "title": "Night shift"
-  },
-  "etag": "\"a286dc7c381318be25f60576ee506b9e84e3334064f0cb851e3600ac88f8e7e3\"",
-  "status": 200
- },
- "zones_schema": {
-  "body": {
-   "currency_decimals": {
-    "BHD": 3,
-    "BIF": 0,
-    "CLF": 4,
-    "CLP": 0,
-    "DJF": 0,
-    "GNF": 0,
-    "IQD": 3,
-    "ISK": 0,
-    "JOD": 3,
-    "JPY": 0,
-    "KMF": 0,
-    "KRW": 0,
-    "KWD": 3,
-    "LYD": 3,
-    "OMR": 3,
-    "PYG": 0,
-    "RWF": 0,
-    "TND": 3,
-    "UGX": 0,
-    "UYI": 0,
-    "UYW": 4,
-    "VND": 0,
-    "VUV": 0,
-    "XAF": 0,
-    "XOF": 0,
-    "XPF": 0
-   },
-   "models": [
-    {
-     "actions": [],
-     "attachments": false,
-     "autosave": true,
-     "behavior": {
-      "cost": {},
-      "ends": {},
-      "lead": {},
-      "name": {},
-      "notes": {},
-      "permit": {},
-      "site": {},
-      "starts": {},
-      "title": {}
-     },
-     "child_only": false,
-     "children": [
-      {
-       "filterable": true,
-       "label": "Hands",
-       "link": "evlet_owner",
-       "max_rows": 100,
-       "min_rows": 0,
-       "model": "crew_hands",
-       "name": "hands",
-       "row_changes": true
-      },
-      {
-       "filterable": true,
-       "label": "Tools",
-       "link": "evlet_owner",
-       "max_rows": 100,
-       "min_rows": 0,
-       "model": "crew_tools",
-       "name": "tools",
-       "row_changes": true
-      }
-     ],
-     "description": "",
-     "document_version": 1,
-     "fields": [
-      {
-       "default_kind": "none",
-       "help_text": "",
-       "hidden": false,
-       "index": false,
-       "label": "Title",
-       "max_length": 255,
-       "name": "title",
-       "operators": [
-        "eq",
-        "ne",
-        "in",
-        "nin",
-        "contains",
-        "icontains",
-        "nicontains",
-        "startswith",
-        "isnull"
-       ],
-       "placeholder": "",
-       "read_only": false,
-       "required": true,
-       "stored": true,
-       "type": "text",
-       "unique": false
-      },
-      {
-       "default": "",
-       "default_kind": "static",
-       "help_text": "",
-       "hidden": false,
-       "index": false,
-       "label": "Site",
-       "max_length": 255,
-       "name": "site",
-       "operators": [
-        "eq",
-        "ne",
-        "in",
-        "nin",
-        "contains",
-        "icontains",
-        "nicontains",
-        "startswith",
-        "isnull"
-       ],
-       "placeholder": "",
-       "read_only": false,
-       "required": false,
-       "stored": true,
-       "type": "text",
-       "unique": false
-      },
-      {
-       "default": "",
-       "default_kind": "static",
-       "help_text": "",
-       "hidden": false,
-       "index": false,
-       "label": "Lead",
-       "max_length": 255,
-       "name": "lead",
-       "operators": [
-        "eq",
-        "ne",
-        "in",
-        "nin",
-        "contains",
-        "icontains",
-        "nicontains",
-        "startswith",
-        "isnull"
-       ],
-       "placeholder": "",
-       "read_only": false,
-       "required": false,
-       "stored": true,
-       "type": "text",
-       "unique": false
-      },
-      {
-       "default": "",
-       "default_kind": "static",
-       "help_text": "",
-       "hidden": false,
-       "index": false,
-       "label": "Starts",
-       "max_length": 255,
-       "name": "starts",
-       "operators": [
-        "eq",
-        "ne",
-        "in",
-        "nin",
-        "contains",
-        "icontains",
-        "nicontains",
-        "startswith",
-        "isnull"
-       ],
-       "placeholder": "",
-       "read_only": false,
-       "required": false,
-       "stored": true,
-       "type": "text",
-       "unique": false
-      },
-      {
-       "default": "",
-       "default_kind": "static",
-       "help_text": "",
-       "hidden": false,
-       "index": false,
-       "label": "Ends",
-       "max_length": 255,
-       "name": "ends",
-       "operators": [
-        "eq",
-        "ne",
-        "in",
-        "nin",
-        "contains",
-        "icontains",
-        "nicontains",
-        "startswith",
-        "isnull"
-       ],
-       "placeholder": "",
-       "read_only": false,
-       "required": false,
-       "stored": true,
-       "type": "text",
-       "unique": false
-      },
-      {
-       "default": 0,
-       "default_kind": "static",
-       "help_text": "",
-       "hidden": false,
-       "index": false,
-       "label": "Cost",
-       "maximum": null,
-       "minimum": null,
-       "name": "cost",
-       "operators": [
-        "eq",
-        "ne",
-        "gt",
-        "gte",
-        "lt",
-        "lte",
-        "between",
-        "isnull",
-        "in",
-        "nin"
-       ],
-       "placeholder": "",
-       "read_only": false,
-       "required": false,
-       "stored": true,
-       "type": "integer",
-       "unique": false
-      },
-      {
-       "default_kind": "none",
-       "help_text": "",
-       "hidden": false,
-       "index": false,
-       "label": "Permit",
-       "max_length": 255,
-       "name": "permit",
-       "operators": [
-        "eq",
-        "ne",
-        "in",
-        "nin",
-        "contains",
-        "icontains",
-        "nicontains",
-        "startswith",
-        "isnull"
-       ],
-       "placeholder": "",
-       "read_only": false,
-       "required": true,
-       "stored": true,
-       "type": "text",
-       "unique": false
-      },
-      {
-       "default_kind": "none",
-       "help_text": "",
-       "hidden": false,
-       "index": false,
-       "label": "Notes",
-       "max_length": 65535,
-       "name": "notes",
-       "operators": [
-        "eq",
-        "ne",
-        "in",
-        "nin",
-        "contains",
-        "icontains",
-        "nicontains",
-        "startswith",
-        "isnull"
-       ],
-       "placeholder": "",
-       "read_only": false,
-       "required": false,
-       "stored": true,
-       "type": "longtext",
-       "unique": false
-      },
-      {
-       "default_kind": "none",
-       "help_text": "",
-       "hidden": true,
-       "index": false,
-       "label": "Name",
-       "max_length": 140,
-       "name": "name",
-       "operators": [
-        "eq",
-        "ne",
-        "in",
-        "nin",
-        "contains",
-        "icontains",
-        "nicontains",
-        "startswith",
-        "isnull"
-       ],
-       "placeholder": "",
-       "read_only": true,
-       "required": false,
-       "stored": true,
-       "type": "text",
-       "unique": true
-      }
-     ],
-     "label": "Crew",
-     "layout": [
-      {
-       "collapsed": false,
-       "collapsible": false,
-       "fields": [
-        "title",
-        "site"
-       ],
-       "flow": "rows",
-       "label": "Crew",
-       "main": true
-      },
-      {
-       "collapsed": false,
-       "collapsible": false,
-       "fields": [
-        "lead"
-       ],
-       "flow": "rows",
-       "heading": true,
-       "label": "People",
-       "main": true
-      },
-      {
-       "collapsed": false,
-       "collapsible": false,
-       "fields": [
-        "starts",
-        "ends"
-       ],
-       "flow": "rows",
-       "label": "Crew 2",
-       "main": true
-      },
-      {
-       "collapsed": true,
-       "collapsible": true,
-       "fields": [
-        "cost"
-       ],
-       "flow": "rows",
-       "label": "Costs"
-      },
-      {
-       "collapsed": true,
-       "collapsible": true,
-       "description": "Needed before work starts.",
-       "fields": [
-        "permit"
-       ],
-       "flow": "rows",
-       "label": "Permit"
-      },
-      {
-       "collapsed": true,
-       "collapsible": true,
-       "fields": [
-        "notes"
-       ],
-       "flow": "rows",
-       "label": "Other"
-      }
-     ],
-     "list_fields": [
-      "id",
-      "title",
-      "site",
-      "lead",
-      "starts"
-     ],
-     "name": "crew",
-     "open_in": "page",
-     "order": [
-      "title",
-      "site",
-      "lead",
-      "starts",
-      "ends",
-      "cost",
-      "permit",
-      "notes",
-      "name",
-      "hands.person",
-      "hands.role",
-      "hands.note",
-      "tools.tool"
-     ],
-     "permissions": {
-      "create": true,
-      "delete": true,
-      "update": true
-     },
-     "plural": "Crews",
-     "record_layout": {
-      "blocks": [
-       {
-        "kind": "section",
-        "label": "Crew",
-        "main": true,
-        "name": "Crew"
-       },
-       {
-        "kind": "table",
-        "main": true,
-        "name": "hands"
-       },
-       {
-        "kind": "section",
-        "label": "People",
-        "main": true,
-        "name": "People"
-       },
-       {
-        "kind": "section",
-        "label": "Crew 2",
-        "main": true,
-        "name": "Crew 2"
-       },
-       {
-        "kind": "section",
-        "label": "Costs",
-        "main": false,
-        "name": "Costs"
-       },
-       {
-        "kind": "section",
-        "label": "Permit",
-        "main": false,
-        "name": "Permit"
-       },
-       {
-        "collapsed": "empty",
-        "collapsible": true,
-        "kind": "table",
-        "main": false,
-        "name": "tools"
-       },
-       {
-        "fields": [],
-        "filters": [],
-        "kind": "related",
-        "label": "Visits",
-        "limit": 5,
-        "link": "crew",
-        "main": false,
-        "model": "crewvisit",
-        "name": "Visits",
-        "order": [
-         "-id"
-        ]
-       },
-       {
-        "kind": "section",
-        "label": "Other",
-        "main": false,
-        "name": "Other"
-       }
-      ]
-     },
-     "relations": [
-      {
-       "label": "Crew visits",
-       "limit": 10,
-       "link": "crew",
-       "model": "crewvisit",
-       "name": "crewvisit.crew",
-       "order": [
-        "-id"
-       ]
-      }
-     ],
-     "resource": "crew",
-     "search_fields": [
-      "title",
-      "site",
-      "lead",
-      "starts",
-      "ends",
-      "permit",
-      "name"
-     ],
-     "sources": {},
-     "title_field": "title"
-    },
-    {
-     "actions": [],
-     "attachments": false,
-     "autosave": true,
-     "behavior": {
-      "crew": {},
-      "name": {},
-      "note": {},
-      "title": {}
-     },
-     "child_only": false,
-     "children": [],
-     "description": "",
-     "document_version": 1,
-     "fields": [
-      {
-       "default_kind": "none",
-       "help_text": "",
-       "hidden": false,
-       "index": false,
-       "label": "Crew",
-       "maximum": null,
-       "minimum": 1,
-       "name": "crew",
-       "operators": [
-        "eq",
-        "ne",
-        "in",
-        "nin",
-        "isnull"
-       ],
-       "placeholder": "",
-       "read_only": false,
-       "required": true,
-       "stored": true,
-       "target": "crew",
-       "type": "link",
-       "unique": false
-      },
-      {
-       "default": "",
-       "default_kind": "static",
-       "help_text": "",
-       "hidden": false,
-       "index": false,
-       "label": "Note",
-       "max_length": 255,
-       "name": "note",
-       "operators": [
-        "eq",
-        "ne",
-        "in",
-        "nin",
-        "contains",
-        "icontains",
-        "nicontains",
-        "startswith",
-        "isnull"
-       ],
-       "placeholder": "",
-       "read_only": false,
-       "required": false,
-       "stored": true,
-       "type": "text",
-       "unique": false
-      },
-      {
-       "default_kind": "none",
-       "help_text": "",
-       "hidden": true,
-       "index": false,
-       "label": "Name",
-       "max_length": 140,
-       "name": "name",
-       "operators": [
-        "eq",
-        "ne",
-        "in",
-        "nin",
-        "contains",
-        "icontains",
-        "nicontains",
-        "startswith",
-        "isnull"
-       ],
-       "placeholder": "",
-       "read_only": true,
-       "required": false,
-       "stored": true,
-       "type": "text",
-       "unique": true
-      },
-      {
-       "default_kind": "none",
-       "help_text": "",
-       "hidden": true,
-       "index": false,
-       "label": "Title",
-       "max_length": 255,
-       "name": "title",
-       "operators": [
-        "eq",
-        "ne",
-        "in",
-        "nin",
-        "contains",
-        "icontains",
-        "nicontains",
-        "startswith",
-        "isnull"
-       ],
-       "placeholder": "",
-       "read_only": true,
-       "required": false,
-       "stored": true,
-       "type": "text",
-       "unique": false
-      }
-     ],
-     "label": "Crew visit",
-     "layout": [
-      {
-       "collapsed": false,
-       "collapsible": false,
-       "fields": [
-        "crew",
-        "note"
-       ],
-       "flow": "rows",
-       "label": "Details",
-       "main": true
-      }
-     ],
-     "list_fields": [
-      "id",
-      "crew",
-      "note"
-     ],
-     "name": "crewvisit",
-     "open_in": "page",
-     "order": [
-      "crew",
-      "note",
-      "name",
-      "title"
-     ],
-     "permissions": {
-      "create": true,
-      "delete": true,
-      "update": true
-     },
-     "plural": "Crew visits",
-     "record_layout": {
-      "blocks": [
-       {
-        "kind": "section",
-        "label": "Details",
-        "main": true,
-        "name": "Details"
-       }
-      ]
-     },
-     "resource": "crewvisit",
-     "search_fields": [
-      "note",
-      "title",
-      "name"
-     ],
-     "sources": {},
-     "title_field": "title"
-    },
-    {
-     "actions": [],
-     "attachments": false,
-     "autosave": true,
-     "child_only": true,
-     "children": [],
-     "description": "",
-     "fields": [
-      {
-       "default": "",
-       "default_kind": "static",
-       "help_text": "",
-       "hidden": false,
-       "index": false,
-       "label": "Person",
-       "max_length": 255,
-       "name": "person",
-       "operators": [
-        "eq",
-        "ne",
-        "in",
-        "nin",
-        "contains",
-        "icontains",
-        "nicontains",
-        "startswith",
-        "isnull"
-       ],
-       "placeholder": "",
-       "read_only": false,
-       "required": false,
-       "stored": true,
-       "type": "text",
-       "unique": false
-      },
-      {
-       "default": "",
-       "default_kind": "static",
-       "help_text": "",
-       "hidden": false,
-       "index": false,
-       "label": "Role",
-       "max_length": 255,
-       "name": "role",
-       "operators": [
-        "eq",
-        "ne",
-        "in",
-        "nin",
-        "contains",
-        "icontains",
-        "nicontains",
-        "startswith",
-        "isnull"
-       ],
-       "placeholder": "",
-       "read_only": false,
-       "required": false,
-       "stored": true,
-       "type": "text",
-       "unique": false
-      },
-      {
-       "default": "",
-       "default_kind": "static",
-       "help_text": "",
-       "hidden": false,
-       "index": false,
-       "label": "Note",
-       "max_length": 255,
-       "name": "note",
-       "operators": [
-        "eq",
-        "ne",
-        "in",
-        "nin",
-        "contains",
-        "icontains",
-        "nicontains",
-        "startswith",
-        "isnull"
-       ],
-       "placeholder": "",
-       "read_only": false,
-       "required": false,
-       "stored": true,
-       "type": "text",
-       "unique": false
-      }
-     ],
-     "label": "Hand",
-     "layout": [
-      {
-       "collapsed": false,
-       "collapsible": false,
-       "fields": [
-        "person"
-       ],
-       "flow": "rows",
-       "label": "Hand",
-       "main": true
-      },
-      {
-       "collapsed": true,
-       "collapsible": true,
-       "fields": [
-        "role",
-        "note"
-       ],
-       "flow": "rows",
-       "label": "More"
-      }
-     ],
-     "list_fields": [
-      "id",
-      "person",
-      "role",
-      "note"
-     ],
-     "name": "crew_hands",
-     "open_in": "page",
-     "permissions": {
-      "create": true,
-      "delete": true,
-      "update": true
-     },
-     "plural": "Hands",
-     "record_layout": {
-      "blocks": [
-       {
-        "kind": "section",
-        "label": "Hand",
-        "main": true,
-        "name": "Hand"
-       },
-       {
-        "kind": "section",
-        "label": "More",
-        "main": false,
-        "name": "More"
-       }
-      ]
-     },
-     "search_fields": [
-      "person",
-      "role",
-      "note"
-     ],
-     "title_field": "person"
-    },
-    {
-     "actions": [],
-     "attachments": false,
-     "autosave": true,
-     "child_only": true,
-     "children": [],
-     "description": "",
-     "fields": [
-      {
-       "default": "",
-       "default_kind": "static",
-       "help_text": "",
-       "hidden": false,
-       "index": false,
-       "label": "Tool",
-       "max_length": 255,
-       "name": "tool",
-       "operators": [
-        "eq",
-        "ne",
-        "in",
-        "nin",
-        "contains",
-        "icontains",
-        "nicontains",
-        "startswith",
-        "isnull"
-       ],
-       "placeholder": "",
-       "read_only": false,
-       "required": false,
-       "stored": true,
-       "type": "text",
-       "unique": false
-      }
-     ],
-     "label": "Tool",
-     "layout": [
-      {
-       "collapsed": false,
-       "collapsible": false,
-       "fields": [
-        "tool"
-       ],
-       "flow": "rows",
-       "label": "Details",
-       "main": true
-      }
-     ],
-     "list_fields": [
-      "id",
-      "tool"
-     ],
-     "name": "crew_tools",
-     "open_in": "page",
-     "permissions": {
-      "create": true,
-      "delete": true,
-      "update": true
-     },
-     "plural": "Tools",
-     "record_layout": {
-      "blocks": [
-       {
-        "kind": "section",
-        "label": "Details",
-        "main": true,
-        "name": "Details"
-       }
-      ]
-     },
-     "search_fields": [
-      "tool"
-     ],
-     "title_field": "tool"
-    }
-   ],
-   "timezone": "UTC",
-   "ui_version": 1,
-   "version": 1,
-   "workspaces": [
-    {
-     "app": "app",
-     "groups": [
-      {
-       "color": null,
-       "icon": null,
-       "items": [
-        {
-         "badge": false,
-         "filters": null,
-         "icon": null,
-         "key": "model:crew",
-         "kind": "model",
-         "label": "Crews",
-         "model": "crew",
-         "view": "list"
-        }
-       ],
-       "key": "documents",
-       "label": "Documents",
-       "link": false,
-       "section": null
-      },
-      {
-       "color": null,
-       "icon": null,
-       "items": [
-        {
-         "badge": false,
-         "filters": null,
-         "icon": null,
-         "key": "model:crewvisit",
-         "kind": "model",
-         "label": "Crew visits",
-         "model": "crewvisit",
-         "view": "list"
-        }
-       ],
-       "key": "records",
-       "label": "Records",
-       "link": false,
-       "section": null
-      }
-     ],
-     "home": null,
-     "icon": "layers",
-     "key": "app",
-     "label": "Evlet",
-     "source": "automatic"
-    }
-   ]
   },
   "etag": null,
   "status": 200

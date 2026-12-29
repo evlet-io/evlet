@@ -10,11 +10,6 @@ from support import ROLES, client
 
 OVERRIDES = [
     ('field', 'Project.status', {'label': 'Stage', 'help_text': 'Where the work is'}),
-    ('list', 'Project', {'columns': ['title', 'status', 'budget'], 'page_size': 25, 'sort': '-status',
-                         'list_tabs': 'status', 'list_tab': 'done'}),
-    ('layout', 'Project', {'sections': [{'title': 'Project', 'fields': [{'name': 'title', 'width': 6}, {'name': 'status', 'width': 6}]},
-                                        {'title': 'Budget', 'fields': [{'name': 'budget', 'width': 6}]}],
-                           'panel': {'fields': ['budget', 'status']}}),
     ('perm', 'viewer|Project', {'ops': ['read'], 'read': ['title', 'status', 'budget'], 'write': None, 'scope': None}),
     ('workspace', 'projects', {'groups': [{'key': 'projects', 'items': [
         {'shortcut': {'model': 'project', 'filters': {'status': 'done'}, 'label': 'Done projects'}},
@@ -57,10 +52,6 @@ def test_the_playground_upgrade_moves_project_status_and_the_settings_that_name_
         assert connection.execute('SELECT version FROM evlet_config').fetchone()[0] == version + 1
     saved = stored(path)
     assert ('field', 'Project.status') not in saved and saved['field', 'Project.docstate'] == OVERRIDES[0][2]
-    assert saved['list', 'Project'] == {'columns': ['title', 'docstate', 'budget'], 'page_size': 25, 'sort': '-docstate',
-                                        'list_tabs': 'docstate', 'list_tab': 'done'}
-    assert [item['name'] for item in saved['layout', 'Project']['sections'][0]['fields']] == ['title', 'docstate']
-    assert saved['layout', 'Project']['panel'] == {'fields': ['budget', 'docstate']}
     assert saved['perm', 'viewer|Project']['read'] == ['title', 'docstate', 'budget']
     shortcuts = [item['shortcut'] for item in saved['workspace', 'projects']['groups'][0]['items']]
     assert [shortcut['filters'] for shortcut in shortcuts] == [

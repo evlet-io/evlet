@@ -24,7 +24,6 @@ class BuildSteps:
     sequences: Callable  # evlet/sequences.py
     namings: Callable
     measures: Callable  # evlet/measures.py
-    cards: Callable  # evlet/meaning.py
     activities: Callable  # evlet/activity.py
     api: Callable  # evlet/permissions.py
     ledger_schema: Callable  # evlet/ledger.py
@@ -156,22 +155,9 @@ def check_search_meta(name, meta, fields):
             raise ValueError(f'{name}.Meta.option: Ref() reads the form a Link is on; declare it in that Link\'s option=')
 
 
-def check_totals(name, fields, tables):
-    """Table(totals=...): each name is a shown field of the owning model, listed once, under one Table."""
-    owners = {}
+def check_sums(name, tables):
+    """Table(sums=...): each name is a stored number field of the rows."""
     for table_name, table in tables.items():
-        for field in getattr(table, 'totals', ()):
-            where = f'{name}.{table_name}: totals names {field!r}'
-            if field in tables:
-                raise ValueError(f'{where}, which is a Table; name fields of {name}')
-            if field not in fields:
-                raise ValueError(f'{where}, which is not a field of {name}')
-            if fields[field].hidden:
-                raise ValueError(f'{where}, which is hidden=True; a total shows on the form')
-            if field in owners:
-                raise ValueError(f'{where} twice' if owners[field] == table_name
-                                 else f'{where}, which is already in the totals of {owners[field]}')
-            owners[field] = table_name
         rows = getattr(table.child, '__declared_fields__', {})
         for field in getattr(table, 'sums', ()):
             if getattr(rows.get(field), 'kind', None) not in ('integer', 'decimal', 'currency', 'percent', 'duration') or rows[field].hidden:
@@ -242,7 +228,7 @@ class ModelType(type):
         cls.__app_fields__ = MappingProxyType(fields)
         cls.__app_stored__ = MappingProxyType({key: value for key, value in fields.items() if value.stored})
         cls.__tables__ = MappingProxyType(tables)
-        check_totals(name, fields, tables)
+        check_sums(name, tables)
         if getattr(cls, '__transient__', False) and any(getattr(table, 'sections', False) for table in tables.values()):
             raise ValueError(f'{name}: section rows (Table(..., sections=True)) are for Tables of saved records, '
                              'not dialogs, reports or slips')
@@ -535,12 +521,6 @@ class Registry:
         from .naming import configure
         configure(self, child_models)
         self.measures = MappingProxyType(STEPS.measures(self, models))
-        # Cards at the top of a compact record page: derived fields and per-record measures (evlet/meaning.py).
-        self.cards = MappingProxyType(STEPS.cards(self, models, child_models))
-        # Record layouts (Meta.layout); what a layout ignores is logged once and listed in Controls.
-        from .ui.metadata import compile_layouts
-        layouts, self.layout_warnings = compile_layouts(self)
-        self.layouts = MappingProxyType(layouts)
         # The folders of the app pages' scripts, {hash: folder} (evlet/ui/scripts.py); compile_pages fills it.
         self.script_roots = {}
         # Checks apps add to another app's models (evlet.Extend), in app install order.

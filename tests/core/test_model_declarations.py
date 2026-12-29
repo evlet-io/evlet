@@ -1,4 +1,4 @@
-"""Declaring models: fields and defaults, reserved and unsafe names, the State field, layouts, registries and build steps."""
+"""Declaring models: fields and defaults, reserved and unsafe names, the State field, registries and build steps."""
 
 import dataclasses
 from decimal import Decimal
@@ -115,27 +115,6 @@ def test_a_child_is_not_a_root_model():
     assert [child.name for child in Registry(order).children] == ['lines']
 
 
-def test_a_layout_leaves_fields_for_other_and_names_mistakes():
-    def visit(layout):
-        return type('Visit', (Model,), {'title': Text(), 'room': Text(), 'notes': Text(), 'secret': Text(hidden=True),
-                                        'Meta': type('Meta', (), {'layout': layout})})
-    main = {'collapsible': False, 'collapsed': False, 'flow': 'rows', 'main': True}
-    other = {'label': 'Other', 'collapsible': True, 'collapsed': True, 'flow': 'rows'}
-    assert view_for(visit((('Visit', ('title',)),)))['layout'] == [
-        {'label': 'Visit', 'fields': ['title'], **main}, {'fields': ['room', 'notes'], **other}]
-    assert view_for(visit((('Visit', ('title', 'room', 'notes')),)))['layout'] == [
-        {'label': 'Visit', 'fields': ['title', 'room', 'notes'], **main}]
-    # A mistake is ignored with a warning naming the model and the item; the fields it misplaced go to Other.
-    built = Registry(visit((('Visit', ('title', 'room')), ('More', ('room',)), ('Extra', ('title', 'secret', 'nope')))))
-    assert [text for _, text in built.layout_warnings] == [
-        "Visit.Meta.layout: ('More', ('room',)) places 'room' again; it is ignored",
-        "Visit.Meta.layout: ('Extra', ('title', 'secret', 'nope')) places 'title' again; it is ignored",
-        "Visit.Meta.layout: ('Extra', ('title', 'secret', 'nope')) names 'secret', which is not a visible field of Visit; it is ignored",
-        "Visit.Meta.layout: ('Extra', ('title', 'secret', 'nope')) names 'nope', which is not a visible field of Visit; it is ignored"]
-    assert view_for(built.models['visit'])['layout'] == [{'label': 'Visit', 'fields': ['title', 'room'], **main},
-                                                         {'fields': ['notes'], **other}]
-
-
 # The State field is always docstate
 
 @pytest.mark.parametrize('base, name', [(Model, 'status'), (Model, 'stage'), (Model, 'state'), (Model, 'Docstate'), (Child, 'status')])
@@ -165,7 +144,7 @@ def test_the_state_shows_as_status_unless_it_has_a_label():
 # Build steps that higher layers own, set by evlet/__init__.py
 
 ORDER = ('ledger_declared', 'ledger_class', 'statemanager', 'activity_declared',
-         'meaning', 'guards', 'sequences', 'namings', 'measures', 'cards',
+         'meaning', 'guards', 'sequences', 'namings', 'measures',
          'activities', 'api', 'ledger_schema')
 
 

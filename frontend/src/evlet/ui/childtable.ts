@@ -8,7 +8,7 @@ import { parse, sum, text, type Num } from '../model/number';
 import { isCalculated, type FieldSchema } from '../model/schema';
 import { Button, Checkbox, Icon, IconButton, IconTile, Key } from './base';
 import { read, textOf, uid, type Prop, type Tint } from './core';
-import { BaseField, currencyFor, currencyPlaces, displayValue, FieldControl, fieldFor, helpTextOf, LinkGo, moneyMeta, writeValue, type Control, type FieldLike, type LinkSource } from './fields';
+import { BaseField, currencyFor, currencyPlaces, displayValue, FieldControl, helpTextOf, LinkGo, moneyMeta, writeValue, type Control, type FieldLike, type LinkSource } from './fields';
 import { moneyChild } from './money';
 import { kindOf } from './kinds';
 import { DialogFooter, openModal, openPopover, toast } from './layers';
@@ -214,13 +214,6 @@ export function ChildTable(props: ChildTableProps): HTMLElement {
   }));
   // A sum shows once: in the total line, or under the table while its column is hidden. Empty tables show none.
   const summaryShown = derive(() => rows.get().length === 0 ? [] : summary.filter(item => !item.column || !columns.get().some(column => column.key === item.column)));
-  // Table(totals=...): the owner's fields in place of the inferred totals; editable ones are edited in their line.
-  const declared = (table.meta.totals ?? []).map(name => table.owner.fields.get(name)).filter((field): field is Field => Boolean(field));
-  const totalLine = (field: Field, last: boolean) => html`<div class="g-tl" class:gt=${last} class:invalid=${() => Boolean(field.error.get())}
-    hidden=${() => !field.rules.get().visible} data-field=${field.name}><span>${field.label}</span>${when(() => field.editable.get(),
-      () => FieldControl(field, { label: field.label, links: props.links }).element, () => html`<b class="num">${displayValue(field, { links: props.links })}</b>`)}<span
-      class="err" role="alert">${() => field.error.get() ?? ''}</span></div>`;
-
   const rows = table.rows;
   const selection = cell(new Set<string>(), { name: `${table.name} (selection)` });
   const editing = cell<Spot>(null, { name: `${table.name} (editing)`, equals: sameSpot });
@@ -441,7 +434,7 @@ export function ChildTable(props: ChildTableProps): HTMLElement {
     return null;
   };
   // Tab into the table lands on its first (or last) editable cell, or Add row when empty; the rest is reached with
-  // the arrow keys (docs/guides/record-layouts.md#tab-order).
+  // the arrow keys (docs/reference/ui-record-page.md#tab-order).
   const enter = (back: boolean): boolean => {
     if (untrack(() => expanded.get()) !== null) return false;
     const spot = edge(back ? -1 : 1);
@@ -864,8 +857,7 @@ export function ChildTable(props: ChildTableProps): HTMLElement {
     </div>
     <div class="g-under">${when(locked, () => derived && !read(props.lockedText ?? '') ? null : html`<span class="g-lock">${Icon('lock', { size: 'xs' })}${() => read(props.lockedText ?? 'Locked. Lines can’t change after the record is issued.')}</span>`,
       () => html`<span class="muted hide-sm g-keys">${Key('Tab')} next cell · ${Key('Enter')} cell below · ${Key('Esc')} cancel</span>`)}
-      <span class="grow"></span>${declared.length ? when(() => rows.get().length > 0, () => html`<div class="g-totals">${declared.map((field, index) => totalLine(field, index === declared.length - 1))}</div>`)
-        : when(() => summaryShown.get().length > 0, () => html`<div class="g-sum">${each(summaryShown, item => item.label, item => html`<div class:gt=${Boolean(item().grand)}><span>${item().label}</span><b class="num">${item().value}</b></div>`)}</div>`)}</div>
+      <span class="grow"></span>${when(() => summaryShown.get().length > 0, () => html`<div class="g-sum">${each(summaryShown, item => item.label, item => html`<div class:gt=${Boolean(item().grand)}><span>${item().label}</span><b class="num">${item().value}</b></div>`)}</div>`)}</div>
     ${props.heading?.footer ? when(focused, () => html`<div class="g-foot">${props.heading!.footer!()}</div>`) : null}
   </div>` as HTMLElement;
   scroller = grid.querySelector('.g-scroll') as HTMLElement;

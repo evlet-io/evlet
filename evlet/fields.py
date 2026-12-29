@@ -68,8 +68,8 @@ FORMULAS = ("compute", "initial")
 RULES = ("applies_when", "required_when", "locked_when", "visible_when", "visible_if", "required_if", "read_only_if")
 
 
-def refuse_formulas(options, what):
-    """Raise for an option that took a formula, saying what to use now; TypeError for any other unknown one."""
+def refuse_removed(options, what):
+    """Raise for an option 0.7 removed, saying what to use now; TypeError for any other unknown one."""
     for name in options:
         if name == "compute":
             raise ValueError(f"{what}: compute= was removed. Declare the field derived=True and set it in the document's "
@@ -80,6 +80,9 @@ def refuse_formulas(options, what):
         if name in RULES:
             raise ValueError(f"{what}: {name}= was removed. Check the value in a @validate method "
                              "(docs/guides/validation.md); showing or hiding a field belongs to the page")
+        if name in ("panel", "totals"):
+            raise ValueError(f"{what}: {name}= was removed: models have no layouts. Lay the record out in a page of your own "
+                             "(docs/guides/custom-pages.md)")
         raise TypeError(f"{what} got an unexpected option {name!r}")
 
 
@@ -160,9 +163,9 @@ class Field:
     def __init__(self, *, required=False, default=MISSING, unique=False, index=False, validator=None,
                  label=None, help_text="", tooltip="", placeholder="", suffix="", hidden=False, read_only=False,
                  stored=True, query=None, fetch=None, filters=None, versioned=True, tracking="value",
-                 panel=True, copy=True, column=True, derived=False, look=None, remember=False,
+                 copy=True, column=True, derived=False, look=None, remember=False,
                  standard_filter=False, **removed):
-        refuse_formulas(removed, type(self).__name__)
+        refuse_removed(removed, type(self).__name__)
         if tracking not in ("value", "mask", "exclude"):
             raise ValueError("tracking is value, mask or exclude")
         self.tracking = tracking
@@ -187,10 +190,6 @@ class Field:
         help_references(help_text)
         self.label, self.help_text, self.tooltip, self.placeholder, self.suffix = label, help_text, tooltip, placeholder, suffix
         self.hidden, self.read_only = hidden, read_only
-        # Shown in the list's side panel. Display only; permissions ignore it.
-        if type(panel) is not bool:
-            raise ValueError("panel must be True or False")
-        self.panel = panel
         # Copied by the browser's Duplicate. Display only; permissions ignore it.
         if type(copy) is not bool:
             raise ValueError("copy must be True or False")
@@ -241,7 +240,7 @@ class Field:
             raise ValueError("standard_filter must be True or False")
         if standard_filter and (self.kind in ('state', 'image', 'reference') or hidden or (not stored and query is None)):
             raise ValueError("standard_filter=True needs a visible, stored field the list can filter on; a State filters "
-                             "through Meta.list_tabs")
+                             "through the tabs of the list")
         self.standard_filter = standard_filter
 
     def __set_name__(self, owner, name):

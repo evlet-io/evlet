@@ -287,90 +287,40 @@ values.
 Routes are the paths the Python server serves (`evlet/ui/routes.py`): `/docs` and
 `/docs/:topic`, `/app/:model` (list), `/app/:model/new` (a new record; field values in the query
 fill it, `?customer=4`), `/app/:model/:id` (a record) and the older
-`/app/:model/:id/view`, which opens the record. A list with a record in its side panel keeps
-it in `?open=` (the id, or `new`). `/reports` and `/reports/:report` are reports
+`/app/:model/:id/view`, which opens the record. `/reports` and `/reports/:report` are reports
 ([Reports](../guides/reports.md)); `/controls` loads Controls as its own chunk (`frontend/src/evlet/controls/`,
 see [Controls](../guides/controls.md)); any other address opens Docs. The earlier
 development paths `/ui/...` and `/m/:model` are gone. A list keeps its search, sort, page, view, tab and filters in the query, so
-a link opens the same list. Without `?tab=` it opens on the model's default tab (`Meta.list_tab`); choosing
-another, All included, puts it in the query. A record with unsaved changes asks before the page changes or the
+a link opens the same list. Without `?tab=` it opens on All. A record with unsaved changes asks before the page changes or the
 tab closes. Signing in keeps the address the user opened.
-
-### Side panel
-
-A list opens a record on its own page or in a side panel beside it. `Meta.open_in = "panel"`
-sets the app's default and the Controls list view ("Open records in") changes it for an
-instance; the instance's setting wins. There is no per-person choice in the list. It is a layout
-setting, not a permission. The record panel and the docked filter panel are never open together:
-opening a record closes the filters (they stay applied), Filter closes the record (asking about
-unsaved changes), and closing a record that closed the filters opens them again. A link with
-`?open=` opens the panel whatever the setting, and Ctrl or Cmd click on a title opens the full
-page in a new browser tab.
-
-- The list narrows: it keeps the title (with the document number under it when the title is
-  something else), the State and the first amount, and hides the measures and the bulk bar. When
-  the list is narrower than 460 px each record takes two lines. The open row is current
-  (`aria-current`) and stays in view.
-- Up and Down move along the list and the panel follows; switching rows replaces the history
-  entry, so Back closes the panel. Escape and the close button close it and return focus to the
-  row. The divider resizes the panel, and the width is kept per list.
-- The panel is the record page's own view (`RecordView`, with `DocFrame`'s panel variant), not a copy: the same
-  title row, banners, compact card, side column and record footer, less what `Meta.panel` hides. The frame is
-  responsive to its own width, so a panel of the default width has one column and its side column (Files, or
-  Attachments and Activity) opens as a drawer from a button at the end of the panel's top line, and a wide panel
-  shows it beside the main column, as the page does.
-  The header keeps the split move button and one outline button and puts the rest in More; key facts are the
-  subtitle; "more information" rows open and close with the same saved state as the record page
-  (`form.<model>.open`, by title; [collapsible sections](../guides/record-layouts.md#collapsible-sections)); child tables are the
-  same ChildTable grids; the save bar is pinned to the bottom of the panel.
-- Unsaved changes follow the record page: another row, Close, Escape, Back or leaving the list asks
-  (`confirmLeave` with `stays`). Expand opens the record page with the same record store, so unsaved
-  edits come along without a prompt.
-- New opens `?open=new`; values in the link fill the new record as on `/app/:model/new`. Create
-  shows the new record in the panel and its row in the list. Prompts, moves and actions work as on
-  the page; a saved or moved record updates its row.
-- When the content area is narrower than 900 px the panel covers the list with a back link
-  (`Invoices`), and on phones it takes the screen.
-- The panel shows only what the model lets it: the schema's `panel` lists hidden `sections`,
-  `fields`, `tabs` and `blocks` (`summary`, `files`, `info`), and `order`, the order `Meta.panel`
-  names tabs and blocks in (`panelView` in `app/meta.ts`). Details shows while anything in it does.
-  A required field that is empty on a new record always shows. When anything is hidden, Details
-  ends with "Some parts of this invoice show only on the full page" (the model label) and an Open full page link. The
-  full page ignores `panel` ([What a side panel shows](ui-record-page.md#what-a-side-panel-shows)).
 
 ### What the model decides
 
 | Model | Screen |
 |---|---|
-| Fields the role can read | The only fields shown anywhere; the rest are absent, not hidden |
+| Fields the role can read | The only fields shown anywhere, in the order the model declares them; the rest are absent, not hidden |
 | `permissions.create`, `update`, `delete` | New buttons and menu entries, editing in place, bulk Delete and the record's Delete. Every screen asks `can(model, verb)` (`model/schema.ts`): never on `Meta.api = "read"`, and an absent permission means no. Display only; the server checks every write |
 | `Meta.list_fields` | List columns (up to eight, without `id`); without it the first eight visible fields that are not `column=False` |
 | `column=False` on a field | Out of the list's default columns and the Table grid's default columns (it starts hidden in the Columns menu, and Reset columns hides it again); still on the form and the row editor, and still read for each row, for example as a currency source |
 | `Meta.title_field` | The record title (edited in place) and the pinned first list column |
 | `Meta.search_fields` | The list search box; Link dropdowns, record pickers and the palette search the title and these fields fuzzily, ranked ([Search and Link options](../guides/search-and-link-options.md)) |
 | `Meta.option`, `Link(option=)` | Each Link option's title and the muted subtext line below it, built on the server |
-| `Meta.layout` | The record page in two zones, from `record_layout` in the schema: every block marked `main` (`Main` groups of fields, a titled one under a small heading, and `Main` Tables) drawn open first, in order, never collapsing; then every other block (sections, `TableSection`s, Related lists, Html and charts) as "more information" rows that start closed. Without a main block the first section is the main zone. Readable fields the layout leaves out follow under Other, and Tables it leaves out after it; the row editor follows the same rules over the row model's layout ([Record layouts](../guides/record-layouts.md)) |
-| `Meta.open_in` | `"page"` (default) opens a record from the list on its own page; `"panel"` opens it in a side panel beside the narrowed list. The Controls list view and the person's layout menu can change it (see [Side panel](#side-panel)) |
-| `Meta.list_tabs`, `Meta.list_tab` | The list's tabs: All and one per value of a State, Select or Link field (the State without `list_tabs`, none with `list_tabs = None`), with counts from `GET /api/{model}/list_tabs`, and the tab the list opens on (`"all"` by default). A Link shows its 8 most used values, labelled by title ([List tabs](../guides/lists.md#list-tabs)) |
 | `Meta.board` | Names the model's State field, such as `"stage"`, to offer a List and Board switch on its list; the board has one column per state. Without it the list has no board, and `?view=board` opens the table. Any other field fails registration |
 | `Meta.autosave` | `True` (default): leaving a record with unsaved edits keeps them for later instead of asking to discard them; `False` keeps the leave prompt ([Unsaved changes](ui-record-page.md#unsaved-changes)) |
-| `Table(...)` | Its own block, never a field: in the main zone (`Main('lines')`, or every Table of a model without `Meta.layout`) or as a row of more information (`TableSection`), always with its title bar, total line and totals (ChildTable, paging in over 100 rows) |
+| `Table(...)` | Its own block after the fields, never a field, with its title bar and total line (ChildTable, paging in over 100 rows) |
 | `derived=True`, `fetch=`, `query=` | Values the server works out, read only for derived and query ones, refreshed by a preview after each committed edit |
 | `Table(sums=...)` | The sums of those columns at the foot of the table, added up in the browser |
 | `@action` (arguments or `inputs`) | Header buttons; an action with inputs opens the prompt the server answers for them, and a move's remark and asked fields open in the same modal (`openForm`). An action that returns a Prompt opens it; an `Outcome` is followed (a toast, a record, a new record to review) |
 | `Prompt` ([Prompts and bound records](../guides/prompts.md)) | A modal built from the record engine when an action or an `@api` shortcut returns it; it asks for its derived values and submits through its ticket. `Outcome(new=...)` opens New filled in, with a note |
-| `State` with rules | List tabs per state unless `Meta.list_tabs` names another field (counts from `GET /api/{model}/list_tabs`), a board when `Meta.board` names the State, a header status badge (`show="badge"`, the default) or the stage bar (`show="bar"`) or neither (`show="none"`), move buttons; the badge and the bar offer only the moves this person may take now (`allowed` in `_moves`), the rest are plain text; blocked moves stay visible and say why (`_moves`). With a state tab chosen, the board shows that one column; tabs by another field narrow the cards and keep every column. A board move offers Undo only when a declared move leads back for this role; a move that asks for values is made from the record, whose dialog asks for them |
+| `State` with rules | List tabs per state ([List tabs](../guides/lists.md#list-tabs); counts from `GET /api/{model}/list_tabs`), a board when `Meta.board` names the State, a header status badge (`show="badge"`, the default) or the stage bar (`show="bar"`) or neither (`show="none"`), move buttons; the badge and the bar offer only the moves this person may take now (`allowed` in `_moves`), the rest are plain text; blocked moves stay visible and say why (`_moves`). With a state tab chosen, the board shows that one column. A board move offers Undo only when a declared move leads back for this role; a move that asks for values is made from the record, whose dialog asks for them |
 | Locked steps, `versioned=False` | Lock banner; only the declared fields stay editable; lines lock |
 | A rule with `remark` | The move dialog asks for the remark, required when `_moves` says so |
 | `Sequence` | The number in mono as the title; "Number assigned on ..." until then |
 | `Meta.measures` | Model-level measures as stat cards over the list (following its filters and search), board column counts and totals of the first declared sum measure (from the aggregate route, with the measure's `where`, as exact amounts); per-record measures in the record's summary strip |
 | `Meta.status`, `Select(colors=...)` | A status badge in the record header and the same badge in the list column; never a button unless it is the State with moves to offer |
-| `Meta.key_fields` | The header's subtitle (the first two with a value); the fields themselves show in the form. Never the summary strip |
-| `Meta.cards`, `Main`, `Section(description=...)`, `TableSection` | The compact record page: key cards, the main zone, collapsible "more information" rows ([Compact record page](../guides/record-layouts.md#compact-record-page)) |
-| Calculated fields, per-record measures | The summary strip, at most four: calculated values the header facts don't show, then per-record measures. No strip when nothing is left; `Meta.summary = False` turns it off |
-| `Meta.relations` | The Related section after "more information", always open: a badge per relation with its count (one read counts them all). A badge opens a dialog of that relation's records: search, twenty a page with a pager, Go to list for the filtered list, and New with the Link filled in ([Lists](../guides/lists.md)) |
-| `Meta.side_blocks` | `files` keeps the attachments in the side column (without it they go); `related` keeps the automatic Related section when the layout lists related records itself. `key_fields` and `info` are accepted and change nothing |
-| `panel=False` on a field, `Section` or `Table`; `Meta.panel_summary = False`; `Meta.panel` | What a record opened in a list's side panel leaves out, or (`Meta.panel`) the only parts it keeps, in order. The schema carries `panel` only when something is hidden; the full page ignores it ([Side panel](#side-panel)) |
+| `Meta.key_fields` | The two values a phone's list card and a record picker add; on the record page the fields show in the form as any other |
+| Calculated fields, per-record measures | The summary strip, at most four: calculated values the header facts don't show, then per-record measures. No strip when nothing is left |
+| `Meta.relations` | The Related section after the Tables: a badge per relation with its count (one read counts them all). A badge opens a dialog of that relation's records: search, twenty a page with a pager, Go to list for the filtered list, and New with the Link filled in ([Lists](../guides/lists.md)) |
 | `copy=False` on a field or `Table`; `Meta.duplicate = False` | What a record's Duplicate leaves out of the new record, or (`Meta.duplicate`) no Duplicate action at all. Duplicate shows only with `permissions.create`; the schema carries `copy` and `duplicate` only when off ([Duplicate](ui-record-page.md#duplicate)) |
 | `attachments` | The Attachments block of the side column, with upload and a remove button on each file (asks first) for roles that can update while the record is not locked |
 | Activity | Activity in the side column: entries by day with actors named from the page's `users` (the engine as "The system") and a RelativeTime each, field changes old and new, Table rows counted, moves, numbers, files, messages, calls and follow ups with their due date, assignee and done state; entries marked `partial` say some details are hidden. The note box shows only when the schema's `activity.kinds` lets the role post a note |
@@ -391,8 +341,7 @@ or a Table are listed in the Documents section of their app's workspace, the oth
 
 Appearance, region, start page and sidebar counts are the person's Settings, kept on the server
 ([Settings](../guides/settings.md)), and so is the theme ([Themes](ui-components.md#themes)). Layout preferences (sidebar, list column
-widths, child table columns, quick access, how each list opens records, the side panel's width,
-which form sections a person opened or closed, the chosen workspace and its closed sidebar sections) are kept in browser storage under `evlet.<username>.`.
+widths, child table columns, quick access, the chosen workspace and its closed sidebar sections) are kept in browser storage under `evlet.<username>.`.
 They never hold record data: recent records and recent searches stay in memory for the signed-in
 session and go on sign-out. Each recent record keeps when it was last opened; the history button beside
 the notification bell lists them with the relative time and the exact time on hover. The account area is at the
@@ -423,8 +372,7 @@ diff; `tests/web/test_recorded_contracts.py` records both again and compares).
 
 ## Limits
 
-- Home, accounts, form dialogs, the layout control and Doc
-  layout page are not built.
+- Home, accounts and form dialogs are not built.
 - Bulk moves and deletes read each record first, one request per record.
 - The board loads the first 100 records of the filter. Column counts and totals come from the
   server; the aggregate route has no search, so while searching columns count the loaded cards

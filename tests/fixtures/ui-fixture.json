@@ -2,22 +2,6 @@
   "models": [
     {
       "name": "customer",
-      "layout": [
-        {
-          "label": "Details",
-          "fields": [
-            "customer_name",
-            "email",
-            "active",
-            "currency",
-            "notes"
-          ],
-          "collapsible": false,
-          "collapsed": false,
-          "flow": "columns",
-          "main": true
-        }
-      ],
       "label": "Customer",
       "plural": "Customers",
       "description": "Good work starts with good relationships.",
@@ -34,18 +18,7 @@
         "title",
         "name"
       ],
-      "open_in": "page",
       "autosave": true,
-      "record_layout": {
-        "blocks": [
-          {
-            "kind": "section",
-            "name": "Details",
-            "label": "Details",
-            "main": true
-          }
-        ]
-      },
       "fields": [
         {
           "name": "customer_name",
@@ -340,27 +313,6 @@
     },
     {
       "name": "invoice",
-      "layout": [
-        {
-          "label": "Details",
-          "fields": [
-            "name",
-            "customer",
-            "project",
-            "reference",
-            "total",
-            "posting_date",
-            "status",
-            "tax_rate",
-            "amount_paid",
-            "payment_status"
-          ],
-          "collapsible": false,
-          "collapsed": false,
-          "flow": "rows",
-          "main": true
-        }
-      ],
       "label": "Invoice",
       "plural": "Invoices",
       "description": "Keep each piece of work connected to a customer.",
@@ -381,24 +333,7 @@
         "status",
         "title"
       ],
-      "open_in": "panel",
       "autosave": true,
-      "focus": "customer",
-      "panel": {
-        "fields": [
-          "tax_rate"
-        ]
-      },
-      "record_layout": {
-        "blocks": [
-          {
-            "kind": "section",
-            "name": "Details",
-            "label": "Details",
-            "main": true
-          }
-        ]
-      },
       "fields": [
         {
           "name": "customer",
@@ -820,22 +755,6 @@
     },
     {
       "name": "payment",
-      "layout": [
-        {
-          "label": "Details",
-          "fields": [
-            "invoice",
-            "reference",
-            "currency",
-            "amount",
-            "received_at"
-          ],
-          "collapsible": false,
-          "collapsed": false,
-          "flow": "rows",
-          "main": true
-        }
-      ],
       "label": "Payment",
       "plural": "Payments",
       "description": "Record payments and the invoices they belong to.",
@@ -853,18 +772,7 @@
         "title",
         "name"
       ],
-      "open_in": "page",
       "autosave": false,
-      "record_layout": {
-        "blocks": [
-          {
-            "kind": "section",
-            "name": "Details",
-            "label": "Details",
-            "main": true
-          }
-        ]
-      },
       "fields": [
         {
           "name": "invoice",
@@ -1070,22 +978,6 @@
     },
     {
       "name": "ledgerentry",
-      "layout": [
-        {
-          "label": "Details",
-          "fields": [
-            "invoice",
-            "customer",
-            "posting_date",
-            "amount",
-            "memo"
-          ],
-          "collapsible": false,
-          "collapsed": false,
-          "flow": "rows",
-          "main": true
-        }
-      ],
       "label": "Ledger entry",
       "plural": "Ledger entries",
       "description": "What posted invoices owe. Only Post to ledger on an invoice writes entries.",
@@ -1102,18 +994,7 @@
         "title",
         "name"
       ],
-      "open_in": "page",
       "autosave": true,
-      "record_layout": {
-        "blocks": [
-          {
-            "kind": "section",
-            "name": "Details",
-            "label": "Details",
-            "main": true
-          }
-        ]
-      },
       "fields": [
         {
           "name": "invoice",
@@ -1313,52 +1194,6 @@
     },
     {
       "name": "project",
-      "layout": [
-        {
-          "label": "Project",
-          "fields": [
-            "title",
-            "customer",
-            "docstate"
-          ],
-          "collapsible": false,
-          "collapsed": false,
-          "flow": "rows",
-          "main": true
-        },
-        {
-          "label": "Budget",
-          "fields": [
-            "budget",
-            "progress"
-          ],
-          "collapsible": true,
-          "collapsed": false,
-          "flow": "rows",
-          "description": "What the project may spend and how far the work has come."
-        },
-        {
-          "label": "Schedule",
-          "fields": [
-            "starts_on"
-          ],
-          "collapsible": true,
-          "collapsed": true,
-          "flow": "rows",
-          "description": "When the work starts."
-        },
-        {
-          "label": "Notes",
-          "fields": [
-            "brief",
-            "notes"
-          ],
-          "collapsible": true,
-          "collapsed": "empty",
-          "flow": "rows",
-          "description": "Goals, scope and anything else worth keeping."
-        }
-      ],
       "label": "Project",
       "plural": "Projects",
       "description": "Track a small project and its customer.",
@@ -1375,66 +1210,7 @@
         "docstate",
         "name"
       ],
-      "open_in": "panel",
       "autosave": true,
-      "list_tabs": {
-        "field": "docstate",
-        "kind": "state",
-        "default": "active"
-      },
-      "side_blocks": [
-        "related",
-        "info",
-        "key_fields"
-      ],
-      "panel": {
-        "sections": [
-          "Notes",
-          "Schedule"
-        ],
-        "tabs": [
-          "activity",
-          "tasks"
-        ],
-        "blocks": [
-          "files",
-          "key_fields",
-          "summary"
-        ],
-        "order": [
-          "details",
-          "related",
-          "info"
-        ]
-      },
-      "record_layout": {
-        "blocks": [
-          {
-            "kind": "section",
-            "name": "Project",
-            "label": "Project",
-            "main": true
-          },
-          {
-            "kind": "section",
-            "name": "Budget",
-            "label": "Budget",
-            "main": false
-          },
-          {
-            "kind": "section",
-            "name": "Schedule",
-            "label": "Schedule",
-            "main": false
-          },
-          {
-            "kind": "section",
-            "name": "Notes",
-            "label": "Notes",
-            "main": false
-          }
-        ]
-      },
       "fields": [
         {
           "name": "title",
@@ -1705,6 +1481,9 @@
         "name"
       ],
       "sources": {},
+      "list_tabs": {
+        "field": "docstate"
+      },
       "permissions": {
         "create": true,
         "update": true,
@@ -1916,12 +1695,6 @@
           "follow_up_done"
         ]
       },
-      "cards": [
-        "invoiced",
-        "paid",
-        "tasks",
-        "open_tasks"
-      ],
       "relations": [
         {
           "name": "invoice.project",
@@ -1937,20 +1710,6 @@
     },
     {
       "name": "projecttask",
-      "layout": [
-        {
-          "label": "Details",
-          "fields": [
-            "project",
-            "title",
-            "done"
-          ],
-          "collapsible": false,
-          "collapsed": false,
-          "flow": "rows",
-          "main": true
-        }
-      ],
       "label": "Project task",
       "plural": "Project tasks",
       "description": "",
@@ -1964,18 +1723,7 @@
         "title",
         "name"
       ],
-      "open_in": "page",
       "autosave": true,
-      "record_layout": {
-        "blocks": [
-          {
-            "kind": "section",
-            "name": "Details",
-            "label": "Details",
-            "main": true
-          }
-        ]
-      },
       "fields": [
         {
           "name": "project",
@@ -2086,262 +1834,6 @@
     },
     {
       "name": "item",
-      "layout": [
-        {
-          "label": "Item",
-          "fields": [
-            "photo",
-            "item_code",
-            "item_name",
-            "item_group",
-            "stock_uom",
-            "brand",
-            "standard_rate",
-            "disabled"
-          ],
-          "collapsible": false,
-          "collapsed": false,
-          "flow": "rows",
-          "main": true
-        },
-        {
-          "label": "Details",
-          "fields": [
-            "weight_kg",
-            "introduced_on",
-            "default_customer",
-            "description",
-            "hs_code",
-            "country_of_origin",
-            "length_cm",
-            "width_cm",
-            "height_cm",
-            "volume_litres",
-            "shelf_life_days",
-            "warranty_months",
-            "is_stock_item",
-            "has_batch",
-            "has_serial",
-            "inspection_required",
-            "valuation_method",
-            "lead_time_days",
-            "tax_category"
-          ],
-          "collapsible": false,
-          "collapsed": false,
-          "flow": "rows"
-        },
-        {
-          "label": "GCC markets",
-          "fields": [
-            "uae_price",
-            "uae_min_qty",
-            "uae_lead_days",
-            "uae_listed",
-            "uae_launch",
-            "uae_channel",
-            "uae_vat",
-            "uae_discount",
-            "uae_promo_price",
-            "uae_status",
-            "ksa_price",
-            "ksa_min_qty",
-            "ksa_lead_days",
-            "ksa_listed",
-            "ksa_launch",
-            "ksa_channel",
-            "ksa_vat",
-            "ksa_discount",
-            "ksa_promo_price",
-            "ksa_status",
-            "oman_price",
-            "oman_min_qty",
-            "oman_lead_days",
-            "oman_listed",
-            "oman_launch",
-            "oman_channel",
-            "oman_vat",
-            "oman_discount",
-            "oman_promo_price",
-            "oman_status",
-            "qatar_price",
-            "qatar_min_qty",
-            "qatar_lead_days",
-            "qatar_listed",
-            "qatar_launch",
-            "qatar_channel",
-            "qatar_vat",
-            "qatar_discount",
-            "qatar_promo_price",
-            "qatar_status",
-            "bahrain_price",
-            "bahrain_min_qty",
-            "bahrain_lead_days",
-            "bahrain_listed",
-            "bahrain_launch",
-            "bahrain_channel",
-            "bahrain_vat",
-            "bahrain_discount",
-            "bahrain_promo_price",
-            "bahrain_status",
-            "kuwait_price",
-            "kuwait_min_qty",
-            "kuwait_lead_days",
-            "kuwait_listed",
-            "kuwait_launch",
-            "kuwait_channel",
-            "kuwait_vat",
-            "kuwait_discount",
-            "kuwait_promo_price",
-            "kuwait_status"
-          ],
-          "collapsible": false,
-          "collapsed": false,
-          "flow": "rows"
-        },
-        {
-          "label": "Other markets",
-          "fields": [
-            "india_price",
-            "india_min_qty",
-            "india_lead_days",
-            "india_listed",
-            "india_launch",
-            "india_channel",
-            "india_vat",
-            "india_discount",
-            "india_promo_price",
-            "india_status",
-            "egypt_price",
-            "egypt_min_qty",
-            "egypt_lead_days",
-            "egypt_listed",
-            "egypt_launch",
-            "egypt_channel",
-            "egypt_vat",
-            "egypt_discount",
-            "egypt_promo_price",
-            "egypt_status",
-            "jordan_price",
-            "jordan_min_qty",
-            "jordan_lead_days",
-            "jordan_listed",
-            "jordan_launch",
-            "jordan_channel",
-            "jordan_vat",
-            "jordan_discount",
-            "jordan_promo_price",
-            "jordan_status",
-            "export_price",
-            "export_min_qty",
-            "export_lead_days",
-            "export_listed",
-            "export_launch",
-            "export_channel",
-            "export_vat",
-            "export_discount",
-            "export_promo_price",
-            "export_status"
-          ],
-          "collapsible": false,
-          "collapsed": false,
-          "flow": "rows"
-        },
-        {
-          "label": "Warehouses",
-          "fields": [
-            "dubai_reorder_level",
-            "dubai_reorder_qty",
-            "dubai_bin",
-            "dubai_stocked",
-            "dubai_counted_on",
-            "dubai_safety_stock",
-            "jebel_ali_reorder_level",
-            "jebel_ali_reorder_qty",
-            "jebel_ali_bin",
-            "jebel_ali_stocked",
-            "jebel_ali_counted_on",
-            "jebel_ali_safety_stock",
-            "abu_dhabi_reorder_level",
-            "abu_dhabi_reorder_qty",
-            "abu_dhabi_bin",
-            "abu_dhabi_stocked",
-            "abu_dhabi_counted_on",
-            "abu_dhabi_safety_stock",
-            "sharjah_reorder_level",
-            "sharjah_reorder_qty",
-            "sharjah_bin",
-            "sharjah_stocked",
-            "sharjah_counted_on",
-            "sharjah_safety_stock",
-            "riyadh_reorder_level",
-            "riyadh_reorder_qty",
-            "riyadh_bin",
-            "riyadh_stocked",
-            "riyadh_counted_on",
-            "riyadh_safety_stock",
-            "jeddah_reorder_level",
-            "jeddah_reorder_qty",
-            "jeddah_bin",
-            "jeddah_stocked",
-            "jeddah_counted_on",
-            "jeddah_safety_stock",
-            "muscat_reorder_level",
-            "muscat_reorder_qty",
-            "muscat_bin",
-            "muscat_stocked",
-            "muscat_counted_on",
-            "muscat_safety_stock",
-            "doha_reorder_level",
-            "doha_reorder_qty",
-            "doha_bin",
-            "doha_stocked",
-            "doha_counted_on",
-            "doha_safety_stock"
-          ],
-          "collapsible": false,
-          "collapsed": false,
-          "flow": "rows"
-        },
-        {
-          "label": "Specifications",
-          "fields": [
-            "colour",
-            "material",
-            "finish",
-            "grade",
-            "model_number",
-            "part_number",
-            "standard",
-            "voltage",
-            "power_rating",
-            "thread_size",
-            "pressure_rating",
-            "temperature_range",
-            "shelf_life",
-            "pack_type",
-            "certification",
-            "manufacturer",
-            "manufacturer_part",
-            "range",
-            "season",
-            "style",
-            "size_code",
-            "pattern",
-            "capacity",
-            "connector",
-            "coating",
-            "hardness",
-            "density",
-            "flavour",
-            "fragrance",
-            "gauge"
-          ],
-          "collapsible": false,
-          "collapsed": false,
-          "flow": "rows"
-        }
-      ],
       "label": "Item",
       "plural": "Items",
       "description": "Items with about 200 fields, prices and barcodes: a list to try filters on.",
@@ -2360,63 +1852,8 @@
         "title",
         "name"
       ],
-      "open_in": "page",
       "autosave": true,
       "image": "photo",
-      "record_layout": {
-        "blocks": [
-          {
-            "kind": "section",
-            "name": "Item",
-            "label": "Item",
-            "main": true
-          },
-          {
-            "kind": "section",
-            "name": "Details",
-            "label": "Details",
-            "main": false
-          },
-          {
-            "kind": "section",
-            "name": "GCC markets",
-            "label": "GCC markets",
-            "main": false
-          },
-          {
-            "kind": "section",
-            "name": "Other markets",
-            "label": "Other markets",
-            "main": false
-          },
-          {
-            "kind": "section",
-            "name": "Warehouses",
-            "label": "Warehouses",
-            "main": false
-          },
-          {
-            "kind": "section",
-            "name": "Specifications",
-            "label": "Specifications",
-            "main": false
-          },
-          {
-            "kind": "table",
-            "name": "prices",
-            "main": false,
-            "collapsible": true,
-            "collapsed": true
-          },
-          {
-            "kind": "table",
-            "name": "barcodes",
-            "main": false,
-            "collapsible": true,
-            "collapsed": true
-          }
-        ]
-      },
       "fields": [
         {
           "name": "item_code",
@@ -8373,32 +7810,6 @@
     },
     {
       "name": "employee",
-      "layout": [
-        {
-          "label": "Employee",
-          "fields": [
-            "full_name",
-            "email",
-            "skill_count"
-          ],
-          "collapsible": false,
-          "collapsed": false,
-          "flow": "rows",
-          "main": true
-        },
-        {
-          "label": "Team",
-          "fields": [
-            "department",
-            "reports_to"
-          ],
-          "collapsible": false,
-          "collapsed": false,
-          "flow": "rows",
-          "main": true,
-          "heading": true
-        }
-      ],
       "label": "Employee",
       "plural": "Employees",
       "description": "People and who they report to.",
@@ -8416,116 +7827,7 @@
         "title",
         "name"
       ],
-      "open_in": "page",
       "autosave": true,
-      "record_layout": {
-        "blocks": [
-          {
-            "kind": "section",
-            "name": "Employee",
-            "label": "Employee",
-            "main": true
-          },
-          {
-            "kind": "section",
-            "name": "Team",
-            "label": "Team",
-            "main": true
-          },
-          {
-            "kind": "table",
-            "name": "skills",
-            "main": true
-          },
-          {
-            "kind": "table",
-            "name": "skill_levels",
-            "main": false,
-            "collapsible": true,
-            "collapsed": "empty"
-          },
-          {
-            "kind": "html",
-            "html": "<p>Skills of <strong>{full_name}</strong> are kept with the record. Their team is listed below.</p>",
-            "name": "Notes",
-            "main": false
-          },
-          {
-            "kind": "chart",
-            "type": "stat",
-            "model": "employee",
-            "link": "reports_to",
-            "x": null,
-            "y": [
-              "people"
-            ],
-            "label": "Direct reports",
-            "filters": [],
-            "name": "Direct reports",
-            "main": false
-          },
-          {
-            "kind": "chart",
-            "type": "bar",
-            "model": "employee",
-            "link": "reports_to",
-            "x": "department",
-            "y": [
-              "people"
-            ],
-            "label": "Direct reports by department",
-            "filters": [],
-            "name": "Direct reports by department",
-            "main": false
-          },
-          {
-            "kind": "related",
-            "model": "employee",
-            "link": "reports_to",
-            "label": "Direct reports",
-            "filters": [],
-            "fields": [
-              "full_name",
-              "email",
-              "department"
-            ],
-            "limit": 5,
-            "order": [
-              "full_name"
-            ],
-            "name": "Direct reports 2",
-            "main": false
-          },
-          {
-            "kind": "related",
-            "model": "employee",
-            "link": "reports_to",
-            "label": "Reports in the same department",
-            "filters": [
-              [
-                "department",
-                "eq",
-                {
-                  "$expr": "ref",
-                  "args": [
-                    "department"
-                  ]
-                }
-              ]
-            ],
-            "fields": [
-              "full_name",
-              "email"
-            ],
-            "limit": 5,
-            "order": [
-              "-id"
-            ],
-            "name": "Reports in the same department",
-            "main": false
-          }
-        ]
-      },
       "fields": [
         {
           "name": "full_name",
@@ -8849,9 +8151,6 @@
           "follow_up_done"
         ]
       },
-      "cards": [
-        "skill_count"
-      ],
       "relations": [
         {
           "name": "employee.reports_to",
@@ -8867,22 +8166,6 @@
     },
     {
       "name": "expense",
-      "layout": [
-        {
-          "label": "Expense",
-          "fields": [
-            "title",
-            "amount",
-            "payment",
-            "card_last4",
-            "split_total"
-          ],
-          "collapsible": false,
-          "collapsed": false,
-          "flow": "rows",
-          "main": true
-        }
-      ],
       "label": "Expense",
       "plural": "Expenses",
       "description": "Expense claims, checked against how they were paid.",
@@ -8899,28 +8182,7 @@
         "card_last4",
         "name"
       ],
-      "open_in": "page",
       "autosave": true,
-      "record_layout": {
-        "blocks": [
-          {
-            "kind": "section",
-            "name": "Expense",
-            "label": "Expense",
-            "main": true
-          },
-          {
-            "kind": "table",
-            "name": "splits",
-            "main": true
-          },
-          {
-            "kind": "table",
-            "name": "receipts",
-            "main": true
-          }
-        ]
-      },
       "fields": [
         {
           "name": "title",
@@ -9154,25 +8416,6 @@
     },
     {
       "name": "quote",
-      "layout": [
-        {
-          "label": "Details",
-          "fields": [
-            "title",
-            "customer",
-            "valid_until",
-            "discount_percent",
-            "net_total",
-            "discount",
-            "grand_total",
-            "docstate"
-          ],
-          "collapsible": false,
-          "collapsed": false,
-          "flow": "rows",
-          "main": true
-        }
-      ],
       "label": "Quote",
       "plural": "Quotes",
       "description": "",
@@ -9189,28 +8432,7 @@
         "docstate",
         "name"
       ],
-      "open_in": "page",
       "autosave": true,
-      "list_tabs": {
-        "field": "docstate",
-        "kind": "state",
-        "default": "all"
-      },
-      "record_layout": {
-        "blocks": [
-          {
-            "kind": "section",
-            "name": "Details",
-            "label": "Details",
-            "main": true
-          },
-          {
-            "kind": "table",
-            "name": "lines",
-            "main": true
-          }
-        ]
-      },
       "fields": [
         {
           "name": "title",
@@ -9496,6 +8718,9 @@
         "lines.amount"
       ],
       "sources": {},
+      "list_tabs": {
+        "field": "docstate"
+      },
       "permissions": {
         "create": true,
         "update": true,
@@ -9697,23 +8922,6 @@
     },
     {
       "name": "item_prices",
-      "layout": [
-        {
-          "label": "Details",
-          "fields": [
-            "price_list",
-            "customer",
-            "currency",
-            "rate",
-            "min_qty",
-            "valid_from"
-          ],
-          "collapsible": false,
-          "collapsed": false,
-          "flow": "rows",
-          "main": true
-        }
-      ],
       "label": "Price",
       "plural": "Prices",
       "description": "",
@@ -9729,18 +8937,7 @@
         "price_list",
         "currency"
       ],
-      "open_in": "page",
       "autosave": true,
-      "record_layout": {
-        "blocks": [
-          {
-            "kind": "section",
-            "name": "Details",
-            "label": "Details",
-            "main": true
-          }
-        ]
-      },
       "fields": [
         {
           "name": "price_list",
@@ -9925,19 +9122,6 @@
     },
     {
       "name": "item_barcodes",
-      "layout": [
-        {
-          "label": "Details",
-          "fields": [
-            "barcode",
-            "barcode_type"
-          ],
-          "collapsible": false,
-          "collapsed": false,
-          "flow": "rows",
-          "main": true
-        }
-      ],
       "label": "Barcode",
       "plural": "Barcodes",
       "description": "",
@@ -9951,18 +9135,7 @@
         "barcode",
         "barcode_type"
       ],
-      "open_in": "page",
       "autosave": true,
-      "record_layout": {
-        "blocks": [
-          {
-            "kind": "section",
-            "name": "Details",
-            "label": "Details",
-            "main": true
-          }
-        ]
-      },
       "fields": [
         {
           "name": "barcode",
@@ -10031,19 +9204,6 @@
     },
     {
       "name": "employee_skills",
-      "layout": [
-        {
-          "label": "Details",
-          "fields": [
-            "skill",
-            "level"
-          ],
-          "collapsible": false,
-          "collapsed": false,
-          "flow": "rows",
-          "main": true
-        }
-      ],
       "label": "Skill",
       "plural": "Skills",
       "description": "",
@@ -10057,18 +9217,7 @@
         "skill",
         "level"
       ],
-      "open_in": "page",
       "autosave": true,
-      "record_layout": {
-        "blocks": [
-          {
-            "kind": "section",
-            "name": "Details",
-            "label": "Details",
-            "main": true
-          }
-        ]
-      },
       "fields": [
         {
           "name": "skill",
@@ -10137,19 +9286,6 @@
     },
     {
       "name": "employee_skill_levels",
-      "layout": [
-        {
-          "label": "Details",
-          "fields": [
-            "level",
-            "skills"
-          ],
-          "collapsible": false,
-          "collapsed": false,
-          "flow": "rows",
-          "main": true
-        }
-      ],
       "label": "Skill level",
       "plural": "Skill levels",
       "description": "",
@@ -10162,18 +9298,7 @@
       "search_fields": [
         "level"
       ],
-      "open_in": "page",
       "autosave": true,
-      "record_layout": {
-        "blocks": [
-          {
-            "kind": "section",
-            "name": "Details",
-            "label": "Details",
-            "main": true
-          }
-        ]
-      },
       "fields": [
         {
           "name": "level",
@@ -10244,19 +9369,6 @@
     },
     {
       "name": "expense_splits",
-      "layout": [
-        {
-          "label": "Details",
-          "fields": [
-            "person",
-            "amount"
-          ],
-          "collapsible": false,
-          "collapsed": false,
-          "flow": "rows",
-          "main": true
-        }
-      ],
       "label": "Expense split",
       "plural": "Expense splits",
       "description": "",
@@ -10269,18 +9381,7 @@
       "search_fields": [
         "person"
       ],
-      "open_in": "page",
       "autosave": true,
-      "record_layout": {
-        "blocks": [
-          {
-            "kind": "section",
-            "name": "Details",
-            "label": "Details",
-            "main": true
-          }
-        ]
-      },
       "fields": [
         {
           "name": "person",
@@ -10352,19 +9453,6 @@
     },
     {
       "name": "expense_receipts",
-      "layout": [
-        {
-          "label": "Details",
-          "fields": [
-            "reference",
-            "note"
-          ],
-          "collapsible": false,
-          "collapsed": false,
-          "flow": "rows",
-          "main": true
-        }
-      ],
       "label": "Expense receipt",
       "plural": "Expense receipts",
       "description": "",
@@ -10378,18 +9466,7 @@
         "reference",
         "note"
       ],
-      "open_in": "page",
       "autosave": true,
-      "record_layout": {
-        "blocks": [
-          {
-            "kind": "section",
-            "name": "Details",
-            "label": "Details",
-            "main": true
-          }
-        ]
-      },
       "fields": [
         {
           "name": "reference",
@@ -10456,21 +9533,6 @@
     },
     {
       "name": "quote_lines",
-      "layout": [
-        {
-          "label": "Details",
-          "fields": [
-            "description",
-            "qty",
-            "rate",
-            "amount"
-          ],
-          "collapsible": false,
-          "collapsed": false,
-          "flow": "rows",
-          "main": true
-        }
-      ],
       "label": "Quote line",
       "plural": "Quote lines",
       "description": "",
@@ -10485,18 +9547,7 @@
       "search_fields": [
         "description"
       ],
-      "open_in": "page",
       "autosave": true,
-      "record_layout": {
-        "blocks": [
-          {
-            "kind": "section",
-            "name": "Details",
-            "label": "Details",
-            "main": true
-          }
-        ]
-      },
       "fields": [
         {
           "name": "description",

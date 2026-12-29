@@ -31,7 +31,7 @@ describe('document lifecycle contract', () => {
     expect(requests(sent, 'POST', /\/moves\//)[0].headers['if-match']).toBe(f.draft.etag);
     expect(byText(host, '.doc-head button', 'Reopen')).not.toBeNull();
     expect(byText(host, '.doc-head button', 'Confirm')).toBeNull();
-    expect(host.querySelector('.ev-more-row[data-section="Revisions"]')).toBeNull();
+    expect(host.querySelector('[data-section="Revisions"]')).toBeNull();
   });
 
   it('reopens with the remark the rule requires', async () => {
@@ -86,19 +86,19 @@ describe('stateLook', () => {
 });
 
 const voided = String(invoice.invoice_void.body.id), draft = String(invoice.invoice_draft.body.id);
-function schema(panel = false, recolor?: Record<string, string | null>): Recorded {
+function schema(badge = false, recolor?: Record<string, string | null>): Recorded {
   const body = copy(invoice.schema).body;
   const model = body.models.find((item: { name: string }) => item.name === 'invoice');
-  if (panel) model.open_in = 'panel';
+  if (badge) model.state.show = 'badge';
   for (const [key, color] of Object.entries(recolor ?? {})) model.state.steps.find((item: { key: string }) => item.key === key).color = color;
   return { ...invoice.schema, body };
 }
 // The void invoice's activity: the void move, by sara, with its remark.
 const activity: Recorded = { status: 200, etag: null, body: { items: [{ id: 9, kind: 'moved', actor: 2, at: '2026-11-09T08:00:00.000Z',
   data: { from: 'issued', to: 'void', move: 'Void' }, rule: 'void', remark: 'Customer cancelled the order' }], total: 1, limit: 50, offset: 0, users: { 2: 'sara' } } };
-const routes = (panel = false, recolor?: Record<string, string | null>): Route[] => [
+const routes = (badge = false, recolor?: Record<string, string | null>): Route[] => [
   ['GET', /\/api\/auth\/session$/, invoice.session],
-  ['GET', /\/api\/schema$/, schema(panel, recolor)],
+  ['GET', /\/api\/schema$/, schema(badge, recolor)],
   ['GET', /\/api\/invoice\?/, invoice.invoices],
   ['GET', /\/api\/invoice\/measures/, invoice.invoice_measures],
   ['GET', /\/api\/invoice\/aggregate/, invoice.invoice_aggregate_by_status],
@@ -146,21 +146,21 @@ describe('a cancelled record', () => {
   });
 
   it('has its title struck through, red Cancelled text and a soft red strip with when, who and why', async () => {
-    const { host } = start(routes(true), `/app/invoice?open=${voided}`);
-    await until(() => expect(host.querySelector('.ev-panel .doc-head h1')).not.toBeNull());
-    const head = host.querySelector('.ev-panel .doc-head')!;
+    const { host } = start(routes(true), `/app/invoice/${voided}`);
+    await until(() => expect(host.querySelector('.doc-head h1')).not.toBeNull());
+    const head = host.querySelector('.doc-head')!;
     await until(() => expect(head.classList.contains('is-cancelled')).toBe(true));
     expect(head.querySelector('.doc-status .ev-status-cancelled')).not.toBeNull();
     // No second lock: the cancelled text says it already.
     expect(head.querySelector('.doc-lock')).toBeNull();
-    const strip = () => host.querySelector('.ev-panel .inv-banner.b-rose');
+    const strip = () => host.querySelector('.inv-banner.b-rose');
     await until(() => expect(text(strip()!.querySelector(':scope > div'))).toMatch(/^Void on 09-11-2026 by sara\. Reason: Customer cancelled the order\./));
   });
 
   it('shows a draft as a dashed Draft pill in the header', async () => {
-    const { host } = start(routes(true), `/app/invoice?open=${draft}`);
-    await until(() => expect(host.querySelector('.ev-panel .doc-head .doc-status .ev-status-draft')).not.toBeNull());
-    expect(host.querySelector('.ev-panel .doc-head')!.classList.contains('is-cancelled')).toBe(false);
+    const { host } = start(routes(true), `/app/invoice/${draft}`);
+    await until(() => expect(host.querySelector('.doc-head .doc-status .ev-status-draft')).not.toBeNull());
+    expect(host.querySelector('.doc-head')!.classList.contains('is-cancelled')).toBe(false);
   });
 });
 

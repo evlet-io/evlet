@@ -98,6 +98,5 @@ as `{"id", "section"}`; the browser computes the sums from the rows, and nothing
 
 The table editor does not draw them yet: it leaves section rows out of the grid, and its change
 sets keep them where they are. Paging (`lines/`) counts real rows only. Duplicate copies only the
-rows, so a duplicate starts without the sections. A child row model's own `Meta.layout` (`Section`
-blocks with titles and descriptions) groups the fields of its row editor.
+rows, so a duplicate starts without the sections.
 

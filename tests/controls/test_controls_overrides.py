@@ -204,8 +204,6 @@ def test_a_policy_that_cannot_be_built_denies_everyone_but_admin(secured, monkey
 
 RETIRED = [
     ('field', 'RetiredModel.retired_field', {'label': 'Old label'}),
-    ('layout', 'RetiredModel', [{'title': 'Old section', 'fields': []}]),
-    ('list', 'RetiredModel', {'columns': ['old'], 'page_size': 25, 'sort': '-id'}),
     ('naming', 'RetiredModel', [{'id': 'old', 'format': 'OLD-{####}', 'when': ''}]),
     ('perm', 'retired_role|Customer', READ),
     ('perm', 'editor|RetiredModel', NOTHING),

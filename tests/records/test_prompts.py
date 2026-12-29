@@ -4,7 +4,7 @@ from datetime import date
 
 import pytest
 
-from evlet import (Child, Currency, Date, Decimal, Link, Main, Model, Outcome, Prompt, RecordId, Rule, State, Table, Text,
+from evlet import (Child, Currency, Date, Decimal, Link, Model, Outcome, Prompt, RecordId, Rule, State, Table, Text,
                    ValidationError, action, depends, qb, release, validate)
 from evlet.auth import KeyAccess, User
 from evlet.calc import F
@@ -173,7 +173,7 @@ class ConfirmQuotation(Prompt):
     class Meta:
         title = 'Confirm quotation'
         primary = 'Create sales order'
-        layout = (Main(('order_date', 'customer_po', 'total')), Main('lines'))
+
 
     def load(self, quotation):
         self.lines = [{'quotation_line': str(line.id), 'item': line.item, 'open_qty': line.qty - line.confirmed_qty,
@@ -318,7 +318,7 @@ def test_an_action_returns_a_prompt_with_a_ticket_and_writes_nothing(app):
     assert [row['confirm_qty'] for row in surface['values']['children']['lines']] == ['2.00', '3.00']
     model = surface['models'][0]
     assert model['name'] == '_prompt.confirm_quotation' and model['children'][0]['model'] == '_prompt.confirm_quotation.lines'
-    assert [block['kind'] for block in model['record_layout']['blocks']] == ['section', 'table']
+    assert 'layout' not in model and 'record_layout' not in model
     # load() filled the lines, so the table takes no new rows: max_rows is the rows it has.
     assert model['children'][0]['max_rows'] == 2
     # The browser asks the server for the totals, as on a record.

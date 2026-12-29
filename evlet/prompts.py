@@ -21,7 +21,7 @@ from .permissions import trusted
 
 RESULT_LIMIT = 65536
 EXPIRES = 3600
-META = ('title', 'primary', 'layout', 'focus')
+META = ('title', 'primary')
 
 # Every Prompt class by its id (module.qualname); a ticket names the prompt it opened.
 PROMPTS = {}
@@ -44,7 +44,7 @@ def ensure_tickets(connection):
 
 
 class Prompt(Model):
-    """A form without storage: fields, Child Tables, derive() and @validate, laid out with Meta.layout.
+    """A form without storage: fields, Child Tables, derive() and @validate.
 
     load(self, source) fills it; submit(self) runs in one transaction. Return the class, or an instance with
     starting values, from an @action, a submit() or an @api function to show it."""
@@ -287,7 +287,6 @@ class PromptDraft(Draft):
 def build(context, prompt, source, starting=None, values=None, *, wire=False):
     """The prompt's draft: load(source), the starting values, then `values` (a person's input when `wire`, else
     trusted Python values that replace whole tables)."""
-    check(prompt)
     draft = PromptDraft(prompt, context=context.read_context(), source=source)
     with trusted():
         draft.load(source)
@@ -369,41 +368,22 @@ def outcome_of(business, context, value, *, origin=None, model=None, record_id=N
     return json.loads(encoded)
 
 
-def check(prompt):
-    """Meta.layout and Meta.focus of a prompt (or its rows), checked when it is first shown; returns the layout blocks."""
-    from .ui.metadata import check_focus, layout_blocks
-    title = option(prompt, 'title') or prompt.__name__
-    visible = {key: field for key, field in prompt.__app_fields__.items() if not field.hidden}
-    blocks, warnings = layout_blocks(prompt, option(prompt, 'layout'), visible, title)
-    if warnings:
-        raise ValueError(warnings[0])
-    if option(prompt, 'focus') is not None:
-        check_focus(f'{prompt.__name__}.Meta.focus', prompt, option(prompt, 'focus'))
-    return blocks
-
-
 def schema(registry, prompt, name):
-    """The prompt as the browser's record engine reads a model: fields, layout and Tables."""
+    """The prompt as the browser's record engine reads a model: fields and Tables."""
     from .reactivity import map_filters, plans, serialized as rule
     from .ui.metadata import field_schema
     title = option(prompt, 'title') or prompt.__name__
-    blocks = check(prompt)
     entries = [{
         'name': name, 'label': title, 'plural': title, 'title_field': 'id', 'list_fields': [], 'search_fields': [],
         'fields': [{**field_schema(field), 'stored': True} for field in prompt.__app_fields__.values()],
-        'layout': [block['group'] for block in blocks if block['kind'] == 'section'],
-        'record_layout': {'blocks': [{'kind': block['kind'], 'name': block['name'], 'main': block['main'],
-                                      **({'label': block['name']} if block['kind'] == 'section' else {})} for block in blocks]},
         'behavior': {key: {kind: map_filters(entry, rule) if kind == 'filters' else rule(entry)
                            for kind, entry in value.items()} for key, value in plans(prompt).items()},
         'children': [{'name': table, 'model': declared.child.__form_name__, 'label': declared.label or table.replace('_', ' ').capitalize(),
                       'row_changes': True, 'min_rows': declared.min_rows, 'max_rows': min(declared.max_rows, 100),
-                      **({'totals': list(declared.totals)} if declared.totals else {}),
                       **({'sums': list(declared.sums)} if declared.sums else {}),
                       **({'read_only': True} if declared.derived else {})}
                      for table, declared in prompt.__tables__.items()],
         'permissions': {'create': True, 'update': True, 'delete': False}, 'actions': [], 'autosave': False,
-        **({'focus': option(prompt, 'focus')} if option(prompt, 'focus') else {}),
     }]
     for table, declared in prompt.__tables__.items():
         entries += schema(registry, declared.child, declared.child.__form_name__)

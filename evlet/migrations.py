@@ -475,23 +475,6 @@ def rename_in_overrides(connection, table, model, old, new):
             continue
         if kind == 'field' and key == f'{model}.{old}':
             target = f'{model}.{new}'
-        elif kind == 'list' and key == model and isinstance(value, dict):
-            if isinstance(value.get('columns'), list):
-                value['columns'] = [rename(name) for name in value['columns']]
-            if isinstance(value.get('sort'), str):
-                descending = value['sort'].startswith('-')
-                value['sort'] = ('-' if descending else '') + rename(value['sort'].removeprefix('-'))
-            if 'list_tabs' in value:
-                value['list_tabs'] = rename(value['list_tabs'])
-        elif kind == 'layout' and key == model:
-            sections = value.get('sections') if isinstance(value, dict) else value
-            for section in sections if isinstance(sections, list) else ():
-                for item in section.get('fields', ()) if isinstance(section, dict) else ():
-                    if isinstance(item, dict) and item.get('name') == old:
-                        item['name'] = new
-            panel = value.get('panel') if isinstance(value, dict) else None
-            if isinstance(panel, dict) and isinstance(panel.get('fields'), list):
-                panel['fields'] = sorted(rename(name) for name in panel['fields'])
         elif kind == 'perm' and key.partition('|')[2] == model and isinstance(value, dict):
             for part in ('read', 'write'):
                 if isinstance(value.get(part), list):
